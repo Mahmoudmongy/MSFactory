@@ -73,7 +73,7 @@ python scripts/create_admin.py --email you@company.com --company "اسم شرك�
 | `MSFACTORY_SECRET_KEY` | مفتاح سري قوي (٣٢ حرف على الأقل في الإنتاج) |
 | `MSFACTORY_DATABASE_URL` | رابط قاعدة البيانات (PostgreSQL) |
 | `MSFACTORY_REDIS_URL` | Redis لتحديد معدل الطلبات (اختياري — يفشل بأمان) |
-| `MSFACTORY_CORS_ORIGINS` | الأصول المسموحة، مفصولة بفواصل |
+| `MSFACTORY_CORS_ORIGINS` | الأصول المسموحة، مفصولة بفواصل |\n| `MSFACTORY_MANAGER_ALLOWED_HOSTS` | أسماء مضيفي Manager المسموحة بالضبط، مفصولة بفواصل؛ الافتراضي `cloud.manager.io` |
 
 ## الاختبارات
 
