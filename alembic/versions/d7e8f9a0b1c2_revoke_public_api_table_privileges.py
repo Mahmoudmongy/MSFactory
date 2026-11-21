@@ -22,17 +22,18 @@ def upgrade() -> None:
     op.execute("""
     DO $$
     DECLARE role_name text;
+    migration_owner text := current_user;
     BEGIN
       FOREACH role_name IN ARRAY ARRAY['anon', 'authenticated'] LOOP
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
           EXECUTE format(
             'REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM %I',
-            role_name
+            migration_owner, role_name
           );
           EXECUTE format(
-            'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public '
+            'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public '
             'REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM %I',
-            role_name
+            migration_owner, role_name
           );
           IF current_setting('server_version_num')::integer >= 170000 THEN
             EXECUTE format(
@@ -40,7 +41,7 @@ def upgrade() -> None:
               role_name
             );
             EXECUTE format(
-              'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public '
+              'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public '
               'REVOKE MAINTAIN ON TABLES FROM %I',
               role_name
             );
@@ -63,12 +64,12 @@ def downgrade() -> None:
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
           EXECUTE format(
             'GRANT TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public TO %I',
-            role_name
+            migration_owner, role_name
           );
           EXECUTE format(
-            'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public '
+            'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public '
             'GRANT TRUNCATE, REFERENCES, TRIGGER ON TABLES TO %I',
-            role_name
+            migration_owner, role_name
           );
           IF current_setting('server_version_num')::integer >= 170000 THEN
             EXECUTE format(
@@ -76,7 +77,7 @@ def downgrade() -> None:
               role_name
             );
             EXECUTE format(
-              'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public '
+              'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public '
               'GRANT MAINTAIN ON TABLES TO %I',
               role_name
             );
