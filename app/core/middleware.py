@@ -62,7 +62,6 @@ def _limit_for(path: str) -> tuple[str, int]:
 
 def _memory_allow(key: str, limit: int, window: int) -> bool:
     """Enforce a local fixed-window limit when the shared Redis store is down."""
-    now = int(time.time())
     with _MEMORY_LOCK:
         current = _MEMORY_BUCKETS.get(key)
         count = current[1] + 1 if current and current[0] == window else 1
