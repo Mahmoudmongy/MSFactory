@@ -6,10 +6,9 @@ layer, so a single request maps to a single database transaction.
 Two engines exist because the database is remote and a round trip is expensive:
 ``engine`` is the transactional engine used for writes, and ``read_engine`` runs
 reads in autocommit. A transactional read pays BEGIN and COMMIT as well as the
-statement, and the pre-ping that guards the write pool adds another round trip;
-for a read that does not need atomicity across statements that is pure latency.
-The read pool recycles connections so one dropped by the provider is replaced
-rather than handed out dead, and ``read_session`` retries once if it dies anyway.
+statement. The read pool recycles idle connections; if connection acquisition
+still fails, ``read_session`` disposes the stale pool and retries acquisition
+once. An error raised by the query itself is propagated and never replayed.
 """
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -73,4 +72,32 @@ def read_session() -> Iterator[Session]:
             if attempt == 2:
                 raise
         finally:
-            session.close()
+            session.close()@contextmanager
+def read_session() -> Iterator[Session]:
+    """Yield an autocommit session, retrying connection acquisition once.
+
+    Only acquisition is retried. Replaying a query after it has started could
+    hide a real statement error, so OperationalError from the caller's block
+    propagates unchanged.
+    """
+    session = None
+    for attempt in (1, 2):
+        candidate = ReadSessionLocal()
+        try:
+            candidate.connection()
+        except OperationalError:
+            candidate.close()
+            if attempt == 2:
+                raise
+            read_engine.dispose()
+            continue
+        session = candidate
+        break
+
+    if session is None:  # defensive: the loop either yields or raises
+        raise OperationalError("read connection unavailable", {}, None)
+
+    try:
+        yield session
+    finally:
+        session.close()
