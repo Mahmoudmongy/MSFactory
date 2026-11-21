@@ -57,4 +57,12 @@ finally:
         conn.close()
 PY
 
+# Optional demo data. A fresh deployment starts with no users, and that is the
+# correct default: anyone can register their own company from the sign-in
+# screen. Set MSFACTORY_SEED_DEMO=true only for a demo instance whose published
+# credentials are meant to work. Idempotent, so repeated starts are harmless.
+if [ "${MSFACTORY_SEED_DEMO}" = "true" ]; then
+    python -m app.seed || echo "demo seed skipped" >&2
+fi
+
 exec python -m uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}"

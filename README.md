@@ -40,7 +40,26 @@ python -m alembic upgrade head
 python -m app.seed
 ```
 
-الدخول التجريبي: **admin@msfactory.eg / Admin123!@#**
+**أول تشغيل:** افتح التطبيق → **«أنشئ شركة جديدة»** → املأ اسم الشركة وبريدك
+وكلمة مرور. الحساب والشركة وشجرة الحسابات (٣١ حساب) بيتعملوا في خطوة واحدة.
+
+## إنشاء يوزر رئيسي
+
+من الشاشة: اضغط «أنشئ شركة جديدة».
+
+أو من السيرفر، وتحكم كامل في البريد والباسورد:
+
+```bash
+python scripts/create_admin.py --email you@company.com --company "اسم شركتك"
+```
+
+بيطبع باسورد قوي مرة واحدة. تشغيله تاني بنفس الإيميل بيعمل إعادة تعيين للباسورد
+ويفكّ القفل.
+
+> بيانات الدخول التجريبية **admin@msfactory.eg / Admin123!@#** بتتنشأ فقط لو
+> شغّلت `python -m app.seed` بنفسك (أو `MSFACTORY_SEED_DEMO=true` في الحاوية).
+> النشر الجديد بيبدأ من غير مستخدمين، فمتوقع إن الدخول بيهم يفشل قبل ما تشغّل
+> السيد. متستخدمهاش في موقع حقيقي: الباسورد منشور في الريبو.
 
 > `uvicorn` مش على PATH — استخدم `python -m uvicorn` دايماً.
 
@@ -59,12 +78,19 @@ python -m app.seed
 ## الاختبارات
 
 ```bash
-MSFACTORY_LOGIN_RATE_LIMIT_PER_MINUTE=1000 \
-MSFACTORY_RATE_LIMIT_PER_MINUTE=5000 \
+scripts/local_pg.sh start
+export MSFACTORY_TEST_DATABASE_URL="$(scripts/local_pg.sh url)"
+export MSFACTORY_LOGIN_RATE_LIMIT_PER_MINUTE=1000
+export MSFACTORY_RATE_LIMIT_PER_MINUTE=5000
 python -m pytest
 ```
 
-> نرفع حد الطلبات أثناء الاختبار وإلا فإن محدّد الدخول يوقفها.
+السويت بيقفل الجداول بين كل اختبار، فمحتاج PostgreSQL حقيقي وبيتعارض إن
+شغّلته على قاعدة بيانات حيّة. `scripts/local_pg.sh` بيعمل كلستر محلي مؤقت على
+بورت ٥٥٤٣٢ (بينزّل بايناريه لو مش موجودين، من غير ما يحتاج صلاحيات root).
+
+> **متشغّلش الاختبارات على قاعدة بيانات الإنتاج.** على Supabase البعيد السويت
+> بتاخد ٤٠ دقيقة لأن كل استعلام بيعمل رحلة شبكة؛ محليًا بتخلص في أقل من دقيقة.
 > تنبيه: تشغيل الاختبارات يعطّل حساب الديمو — أعد `python -m app.seed` بعده.
 
 ## النشر بـ Docker

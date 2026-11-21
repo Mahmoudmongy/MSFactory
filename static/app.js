@@ -584,8 +584,7 @@ function setHashQuery(changes) {
 
 // ---------------------------------------------------------------- auth screens
 
-/** The sign-in screen. Accounts are created by an administrator from the team
- * screen, so there is no self-service registration here. */
+/** The sign-in screen, with a way through to first-run registration. */
 function renderAuth() {
   const view = el(`<div class="auth screen--plain">
     <div class="auth__logo">
@@ -606,7 +605,8 @@ function renderAuth() {
       </div>
       <button class="btn btn--block" type="submit">تسجيل الدخول</button>
     </form>
-    <p class="auth__switch">للحصول على بيانات الدخول، تواصل مع مسؤول الشركة.</p>
+    <p class="auth__switch">ما عندكش حساب؟
+      <button type="button" data-go-signup>أنشئ شركة جديدة</button></p>
   </div>`);
 
   view.querySelector("form").onsubmit = async (event) => {
@@ -625,6 +625,83 @@ function renderAuth() {
       button.textContent = "تسجيل الدخول";
     }
   };
+  view.querySelector("[data-go-signup]").onclick = () => renderSignup();
+  setScreen(view, { plain: true });
+}
+
+/** Self-service sign-up: one form creates the user, the company and its chart
+ * of accounts, then lands the owner on the dashboard.
+ *
+ * A freshly deployed instance has no users at all, so a login-only screen is a
+ * locked door — there is nobody to ask for credentials. Registration is the
+ * first-run path, not an afterthought. */
+function renderSignup() {
+  const view = el(`<div class="auth screen--plain">
+    <div class="auth__logo">
+      <div class="auth__mark">MS</div>
+      <h1 class="auth__title">شركة جديدة</h1>
+      <p class="auth__sub">دقيقة واحدة وتكون جاهز للعمل</p>
+    </div>
+    <form novalidate>
+      <div class="field">
+        <label class="field__label" for="company_name">اسم الشركة</label>
+        <input class="input" id="company_name" name="company_name" type="text"
+          autocomplete="organization" required maxlength="200" placeholder="مثال: شركة النور للتجارة" />
+      </div>
+      <div class="field">
+        <label class="field__label" for="full_name">اسمك</label>
+        <input class="input" id="full_name" name="full_name" type="text"
+          autocomplete="name" placeholder="اسم المسؤول" />
+      </div>
+      <div class="field">
+        <label class="field__label" for="email">البريد الإلكتروني</label>
+        <input class="input" id="email" name="email" type="email" inputmode="email" dir="ltr"
+          autocomplete="username" required placeholder="you@company.com" />
+      </div>
+      <div class="field">
+        <label class="field__label" for="password">كلمة المرور</label>
+        <input class="input" id="password" name="password" type="password" dir="ltr"
+          autocomplete="new-password" required minlength="8" placeholder="٨ أحرف على الأقل" />
+        <div class="field__hint">٨ أحرف على الأقل. خزّنها في مكان آمن — مفيش استرجاع تلقائي.</div>
+      </div>
+      <button class="btn btn--block" type="submit">إنشاء الشركة والدخول</button>
+    </form>
+    <p class="auth__switch">عندك حساب بالفعل؟
+      <button type="button" data-go-login>تسجيل الدخول</button></p>
+  </div>`);
+
+  view.querySelector("form").onsubmit = async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const button = form.querySelector("button[type=submit]");
+    const data = Object.fromEntries(new FormData(form));
+    if ((data.password || "").length < 8) {
+      toast("كلمة المرور لازم ٨ أحرف على الأقل", "error");
+      return;
+    }
+    button.disabled = true;
+    button.textContent = "جارٍ الإنشاء...";
+    try {
+      store.save(
+        await api("/auth/register", {
+          method: "POST",
+          body: {
+            email: data.email,
+            password: data.password,
+            full_name: data.full_name || "",
+            company_name: data.company_name,
+          },
+        })
+      );
+      await bootstrap();
+      toast("تم إنشاء الشركة. أهلاً بيك 👋");
+    } catch (error) {
+      toast(error.message, "error");
+      button.disabled = false;
+      button.textContent = "إنشاء الشركة والدخول";
+    }
+  };
+  view.querySelector("[data-go-login]").onclick = () => renderAuth();
   setScreen(view, { plain: true });
 }
 
@@ -2047,22 +2124,52 @@ function flattenRow(row) {
   return flat;
 }
 
+/* A report row that names an account, an item or a party links to that thing's
+ * own screen. The id that makes the link work is machinery, not information, so
+ * it is hidden rather than shown as a bare number column. */
+const DRILLDOWN_TARGETS = [
+  { id: "account_id", columns: ["code", "name", "name_ar", "account"], href: (id) => `#/ledger/${id}` },
+  { id: "contact_id", columns: ["name", "name_ar", "contact", "party"], href: (id) => `#/contacts/${id}` },
+  {
+    id: "item_id",
+    columns: ["item_name", "item_name_ar", "name", "name_ar", "item", "code", "sku"],
+    href: (id) => `#/inventory/item/${id}`,
+  },
+];
+const HIDDEN_COLUMNS = DRILLDOWN_TARGETS.map((target) => target.id);
+
+/** The screen a row's ``key`` cell should open, or "" when it opens nothing. */
+function drilldownHref(row, key) {
+  for (const target of DRILLDOWN_TARGETS) {
+    if (!target.columns.includes(key)) continue;
+    const id = Number(row[target.id]);
+    if (id) return target.href(id);
+  }
+  return "";
+}
+
 function reportTable(rows) {
   if (!rows.length) return emptyState("✓", "لا توجد بيانات", "لا شيء لعرضه في هذا القسم");
   const flat = rows.map(flattenRow);
   const columns = [];
-  for (const row of flat) for (const key of Object.keys(row)) if (!columns.includes(key)) columns.push(key);
+  for (const row of flat)
+    for (const key of Object.keys(row))
+      if (!columns.includes(key) && !HIDDEN_COLUMNS.includes(key)) columns.push(key);
   const numeric = (key) => (isMoneyKey(key) || isPercentKey(key) ? "num" : "");
   return `<div class="card card--flush table-wrap"><table>
     <thead><tr>${columns
       .map((key) => `<th class="${numeric(key)}">${escapeHtml(columnLabel(key))}</th>`)
       .join("")}</tr></thead>
     <tbody>${flat
-      .map(
-        (row) => `<tr>${columns
-          .map((key) => `<td class="${numeric(key)}">${formatCell(key, row[key])}</td>`)
-          .join("")}</tr>`
-      )
+      .map((row) => {
+        return `<tr>${columns
+          .map((key) => {
+            const cell = formatCell(key, row[key]);
+            const href = drilldownHref(row, key);
+            return `<td class="${numeric(key)}">${href ? `<a href="${href}">${cell}</a>` : cell}</td>`;
+          })
+          .join("")}</tr>`;
+      })
       .join("")}</tbody></table></div>`;
 }
 
@@ -2695,6 +2802,14 @@ function openAccountSheet(accounts, onDone) {
    catalogue, the warehouses and the movement ledger. Movements (receipt, issue,
    transfer, damage, count) are recorded from a sheet, so a storekeeper can move
    stock from a phone without leaving the screen. */
+
+const ACCOUNT_TYPE_LABELS = {
+  asset: "الأصول",
+  liability: "الالتزامات",
+  equity: "حقوق الملكية",
+  income: "الإيرادات",
+  expense: "المصروفات",
+};
 
 const ITEM_TYPE_LABELS = {
   purchased: "مُشترى",
@@ -3553,16 +3668,15 @@ function openMovementSheet(lookups, onDone = () => renderInventory()) {
 // ------------------------------------------------- ledger (chart of accounts)
 
 async function renderLedger(accountId) {
-  if (accountId) return renderReport("account-balances", {}, "#/ledger");
+  if (accountId) return renderAccountActivity(accountId);
   setScreen(spinner(), { appbar: appbar({ title: "شجرة الحسابات والميزان" }), tabbar: tabbar() });
   try {
     const [accounts, trial] = await Promise.all([loadAccounts(true), api("/reports/trial-balance")]);
-    const TYPE_LABELS = { asset: "الأصول", liability: "الالتزامات", equity: "حقوق الملكية", income: "الإيرادات", expense: "المصروفات" };
     // One section per account type, parents bolded and children indented, so the
     // chart reads as a tree rather than a flat list.
     const byType = {};
     for (const a of accounts) (byType[a.type] ||= []).push(a);
-    const tree = Object.entries(TYPE_LABELS)
+    const tree = Object.entries(ACCOUNT_TYPE_LABELS)
       .filter(([type]) => byType[type]?.length)
       .map(
         ([type, label]) => `<div class="section-title">${label}</div>
@@ -3603,6 +3717,58 @@ async function renderLedger(accountId) {
     );
   } catch (error) {
     setScreen(emptyState("⚠️", "خطأ", error.message), { tabbar: tabbar() });
+  }
+}
+
+/** One account's ledger, with a running balance and a link back to the tree.
+
+ * This is the target of every drill-down in the reports: an account code or
+ * name in a report is a link here, because the number alone never answers the
+ * question the user actually has — "where did this come from?".
+ */
+async function renderAccountActivity(accountId, params = {}) {
+  setScreen(spinner(), { appbar: appbar({ title: "حركة الحساب", back: "#/ledger" }), tabbar: tabbar() });
+  try {
+    const query = new URLSearchParams(params).toString();
+    const data = await api(`/reports/accounts/${accountId}/activity${query ? `?${query}` : ""}`);
+    const account = data.account;
+    const movements = data.movements || [];
+    const view = el(`<div>
+      <div class="card">
+        <h2 class="card__title">${escapeHtml(account.name_ar || account.name)}</h2>
+        <div class="list__meta num">${escapeHtml(account.code)} · ${escapeHtml(ACCOUNT_TYPE_LABELS[account.type] || account.type)}</div>
+        <div class="totals" style="border-top:0;margin-top:12px">
+          <div class="totals__row"><span>رصيد افتتاحي</span><span class="num">${money(data.opening)}</span></div>
+          <div class="totals__row"><span>إجمالي مدين</span><span class="num">${money(data.total_debit)}</span></div>
+          <div class="totals__row"><span>إجمالي دائن</span><span class="num">${money(data.total_credit)}</span></div>
+          <div class="totals__row totals__row--grand"><span>الرصيد الحالي</span>
+            <span class="num">${money(data.closing)}</span></div>
+        </div>
+      </div>
+
+      <div class="section-title">الحركات (${movements.length})</div>
+      <div class="card card--flush table-wrap">
+        ${movements.length
+          ? `<table><thead><tr><th>التاريخ</th><th>القيد</th><th>البيان</th>
+              <th class="num">مدين</th><th class="num">دائن</th><th class="num">الرصيد</th></tr></thead>
+            <tbody>${movements
+              .map(
+                (row) => `<tr><td class="num">${date(row.date)}</td>
+                <td class="num">${escapeHtml(row.reference || "—")}</td>
+                <td>${escapeHtml(row.description || row.memo || "—")}${
+                  row.contact_name ? `<div class="list__meta">${escapeHtml(row.contact_name)}</div>` : ""
+                }</td>
+                <td class="num">${Number(row.debit) ? money(row.debit) : "—"}</td>
+                <td class="num">${Number(row.credit) ? money(row.credit) : "—"}</td>
+                <td class="num">${money(row.balance)}</td></tr>`
+              )
+              .join("")}</tbody></table>`
+          : emptyState("📄", "لا توجد حركات", "هذا الحساب ليس عليه أي قيود في الفترة المختارة")}
+      </div>
+    </div>`);
+    setScreen(view, { appbar: appbar({ title: account.name_ar || account.name, back: "#/ledger" }), tabbar: tabbar() });
+  } catch (error) {
+    setScreen(emptyState("⚠️", "تعذّر تحميل حركة الحساب", error.message), { tabbar: tabbar() });
   }
 }
 

@@ -205,6 +205,9 @@ class LedgerMixin:
             grouped.setdefault(account.type, []).append(
                 {
                     "id": account.id,
+                    # ``id`` is kept for the accounts tree, which reads it; the
+                    # report table needs the explicit name to build a drill-down.
+                    "account_id": account.id,
                     "code": account.code,
                     "name": account.name,
                     "name_ar": account.name_ar,

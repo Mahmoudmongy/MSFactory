@@ -83,6 +83,18 @@ class Settings(BaseSettings):
                 )
             if len(self.secret_key) < 32:
                 raise ValueError("MSFACTORY_SECRET_KEY must be at least 32 characters in production")
+            # A production deploy that quietly fell back to the development
+            # default would boot fine and then read an empty local database,
+            # which looks exactly like "my data disappeared". Fail instead.
+            # Disposable ``*_test`` databases are exempt so the suite can run
+            # against a local cluster.
+            if "127.0.0.1" in self.database_url or "localhost" in self.database_url:
+                database = self.database_url.rsplit("/", 1)[-1].split("?")[0]
+                if not database.endswith("_test"):
+                    raise ValueError(
+                        "MSFACTORY_DATABASE_URL still points at localhost in production. "
+                        "Set it to the real database (Supabase pooler) URL."
+                    )
         return self
 
 

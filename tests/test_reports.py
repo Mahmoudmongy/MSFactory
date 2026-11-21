@@ -455,3 +455,33 @@ def test_privacy_mode_masks_display_but_never_an_input_value():
     """A masked input would save "•••••" back to the database."""
     js = _app_source()
     assert 'value="${money(' not in js
+
+
+class TestDrilldownIds:
+    """A report row must say which record it names, or its number is a dead end.
+
+    The screens build a link from these ids, so a report that omits one shows a
+    balance the user can never open.
+    """
+
+    def test_trial_balance_rows_carry_the_account_id(self, client, token, seeded):
+        report = client.get("/api/v1/reports/trial-balance", headers=auth(token)).json()
+        assert report["rows"]
+        assert all("account_id" in row for row in report["rows"])
+
+    def test_account_balances_keep_both_id_and_account_id(self, client, token):
+        """The accounts tree reads ``id``; the report table needs ``account_id``."""
+        report = client.get("/api/v1/reports/account-balances", headers=auth(token)).json()
+        for rows in report["by_type"].values():
+            for row in rows:
+                assert row["account_id"] == row["id"]
+
+    def test_customer_balance_rows_carry_the_contact_id(self, client, token, seeded):
+        report = client.get("/api/v1/reports/customer-balances", headers=auth(token)).json()
+        assert report["contacts"]
+        assert all("contact_id" in row for row in report["contacts"])
+
+    def test_stock_rows_carry_the_item_id(self, client, token, seeded):
+        report = client.get("/api/v1/reports/stock-valuation", headers=auth(token)).json()
+        assert report["lines"]
+        assert all("item_id" in row for row in report["lines"])
