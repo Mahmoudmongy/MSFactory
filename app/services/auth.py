@@ -39,7 +39,11 @@ class AuthService:
         return user
 
     def authenticate(self, *, email: str, password: str) -> User:
-        user = self.db.scalar(select(User).where(User.email == email.strip().lower()))
+        # Serialize attempts for one account. Without a row lock, simultaneous
+        # failures can all read the same counter and overwrite one another.
+        user = self.db.scalar(
+            select(User).where(User.email == email.strip().lower()).with_for_update()
+        )
         # Always run a hash comparison so timing does not reveal whether the
         # email exists.
         if not user:
