@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ...core.errors import AuthenticationError
 from ...db.models import Company, Membership, User
 from ...db.session import get_session
 from ...services.auth import AuthService
@@ -43,7 +44,15 @@ def register(payload: RegisterRequest, db: Session = Depends(get_session)):
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_session)):
     auth = AuthService(db)
-    user = auth.authenticate(email=payload.email, password=payload.password)
+    try:
+        user = auth.authenticate(email=payload.email, password=payload.password)
+    except AuthenticationError:
+        # Failed-attempt counters and lockout timestamps are security state.
+        # Persist them before the exception handler turns the error into a 401;
+        # otherwise the request-scoped session closes and rolls the update back.
+        db.commit()
+        raise
+
     membership = db.scalar(
         select(Membership).where(Membership.user_id == user.id, Membership.is_active.is_(True))
     )
