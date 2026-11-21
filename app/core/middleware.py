@@ -21,7 +21,6 @@ _redis_retry_at = 0.0
 _REDIS_RETRY_INTERVAL_SECONDS = 5.0
 _MEMORY_BUCKETS: dict[str, tuple[int, int]] = {}
 _MEMORY_LOCK = threading.Lock()
-_MEMORY_PRUNE_AT = 0.0
 _MEMORY_MAX_BUCKETS = 20_000
 
 _CLIENT_IP_HEADERS = ("cf-connecting-ip", "x-real-ip", "x-forwarded-for")
@@ -63,7 +62,6 @@ def _limit_for(path: str) -> tuple[str, int]:
 
 def _memory_allow(key: str, limit: int, window: int) -> bool:
     """Enforce a local fixed-window limit when the shared Redis store is down."""
-    global _MEMORY_PRUNE_AT
     now = int(time.time())
     with _MEMORY_LOCK:
         current = _MEMORY_BUCKETS.get(key)
@@ -72,16 +70,20 @@ def _memory_allow(key: str, limit: int, window: int) -> bool:
 
         # Bound memory even if an attacker rotates source IPs. Prune expired
         # buckets periodically, and evict the oldest window if still oversized.
-        if len(_MEMORY_BUCKETS) > _MEMORY_MAX_BUCKETS and now >= _MEMORY_PRUNE_AT:
-            expired = [bucket for bucket, (bucket_window, _) in _MEMORY_BUCKETS.items()
-                       if bucket_window < window]
+        if len(_MEMORY_BUCKETS) > _MEMORY_MAX_BUCKETS:
+            expired = [
+                bucket for bucket, (bucket_window, _) in _MEMORY_BUCKETS.items()
+                if bucket_window < window
+            ]
             for bucket in expired:
                 _MEMORY_BUCKETS.pop(bucket, None)
             if len(_MEMORY_BUCKETS) > _MEMORY_MAX_BUCKETS:
-                oldest = sorted(_MEMORY_BUCKETS, key=lambda item: _MEMORY_BUCKETS[item][0])
+                oldest = sorted(
+                    _MEMORY_BUCKETS,
+                    key=lambda item: _MEMORY_BUCKETS[item][0],
+                )
                 for bucket in oldest[: len(_MEMORY_BUCKETS) - _MEMORY_MAX_BUCKETS]:
                     _MEMORY_BUCKETS.pop(bucket, None)
-            _MEMORY_PRUNE_AT = now + 60
     return count <= limit
 
 
