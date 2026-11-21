@@ -72,9 +72,12 @@ def health():
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
-    except Exception:  # pragma: no cover - depends on live infra
+    except Exception as exc:  # pragma: no cover - depends on live infra
         database_ok = False
-    return {"status": "ok" if database_ok else "degraded", "database": database_ok, "version": app.version}
+        # Do not log connection strings or provider error messages.
+        logger.error("health check failed: database unavailable (%s)", type(exc).__name__)
+    payload = {"status": "ok" if database_ok else "degraded", "database": database_ok, "version": app.version}
+    return payload if database_ok else JSONResponse(status_code=503, content=payload)
 
 
 app.include_router(api_router)
