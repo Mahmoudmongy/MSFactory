@@ -17,8 +17,8 @@ def upgrade() -> None:
     # Existing public tables were granted TRUNCATE, REFERENCES, TRIGGER and
     # (on PostgreSQL 17) MAINTAIN to anon/authenticated. These roles have no
     # application DML grants and the browser never talks to the Data API.
-    # Remove the unnecessary privileges and prevent the postgres migration
-    # owner from granting them to future tables by default.
+    # Remove unnecessary privileges and prevent the migration role from
+    # granting them to future tables by default.
     op.execute("""
     DO $$
     DECLARE role_name text;
@@ -28,7 +28,7 @@ def upgrade() -> None:
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
           EXECUTE format(
             'REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM %I',
-            migration_owner, role_name
+            role_name
           );
           EXECUTE format(
             'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public '
@@ -59,12 +59,13 @@ def downgrade() -> None:
     op.execute("""
     DO $$
     DECLARE role_name text;
+    migration_owner text := current_user;
     BEGIN
       FOREACH role_name IN ARRAY ARRAY['anon', 'authenticated'] LOOP
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
           EXECUTE format(
             'GRANT TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public TO %I',
-            migration_owner, role_name
+            role_name
           );
           EXECUTE format(
             'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public '
