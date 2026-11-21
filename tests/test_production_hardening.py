@@ -257,8 +257,7 @@ def test_read_session_does_not_retry_a_query_error(monkeypatch):
     fake = FakeSession()
     monkeypatch.setattr(db_session, "ReadSessionLocal", lambda: fake)
 
-    with pytest.raises(OperationalError):
-        with db_session.read_session():
-            raise OperationalError("SELECT", {}, OSError("statement failed"))
+    with pytest.raises(OperationalError), db_session.read_session():
+        raise OperationalError("SELECT", {}, OSError("statement failed"))
 
     assert fake.closed is True
