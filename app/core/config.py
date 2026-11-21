@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # Private Manager hosts are allowed only for isolated tests. Production
     # imports must target HTTPS endpoints with globally routable DNS addresses.
     manager_allow_private_urls: bool = False
+    # Exact hostnames allowed for Manager imports. Add a self-hosted hostname
+    # explicitly; private/loopback destinations remain forbidden in production.
+    manager_allowed_hosts: str = "cloud.manager.io"
 
     # Database
     database_url: str = "postgresql+psycopg://msfactory:msfactory_dev_pw@127.0.0.1:5432/msfactory"
@@ -51,6 +54,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def manager_allowed_host_list(self) -> set[str]:
+        return {host.strip().lower().rstrip(".") for host in self.manager_allowed_hosts.split(",") if host.strip()}
 
     @property
     def uses_transaction_pooler(self) -> bool:
