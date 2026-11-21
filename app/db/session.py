@@ -62,25 +62,13 @@ def get_session() -> Iterator[Session]:
 
 @contextmanager
 def read_session() -> Iterator[Session]:
-    """A short-lived autocommit session, retried once on a dropped connection."""
-    for attempt in (1, 2):
-        session = ReadSessionLocal()
-        try:
-            yield session
-            return
-        except OperationalError:
-            if attempt == 2:
-                raise
-        finally:
-            session.close()@contextmanager
-def read_session() -> Iterator[Session]:
     """Yield an autocommit session, retrying connection acquisition once.
 
     Only acquisition is retried. Replaying a query after it has started could
     hide a real statement error, so OperationalError from the caller's block
     propagates unchanged.
     """
-    session = None
+    session: Session | None = None
     for attempt in (1, 2):
         candidate = ReadSessionLocal()
         try:
@@ -91,11 +79,14 @@ def read_session() -> Iterator[Session]:
                 raise
             read_engine.dispose()
             continue
+        except Exception:
+            candidate.close()
+            raise
         session = candidate
         break
 
     if session is None:  # defensive: the loop either yields or raises
-        raise OperationalError("read connection unavailable", {}, None)
+        raise OperationalError("read connection unavailable", {}, RuntimeError("connection acquisition failed"))
 
     try:
         yield session
