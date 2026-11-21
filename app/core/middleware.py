@@ -1,8 +1,8 @@
 """Redis-backed fixed-window rate limiting middleware.
 
 Fails open if Redis is unavailable: an outage of the cache should not take the
-whole application down, and the limits here are a safety net rather than the
-primary control (that is authentication).
+whole application down. A failed health check is retried periodically so a
+temporary Redis outage does not disable rate limiting until the next restart.
 """
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ from .config import settings
 from .redis_client import get_redis, redis_available
 
 _redis_ok: bool | None = None
+_redis_retry_at = 0.0
+_REDIS_RETRY_INTERVAL_SECONDS = 5.0
 
 # Behind a proxy (Cloudflare, Fly, any load balancer) every request arrives from
 # the proxy's address, so limiting on the socket peer would put all users in one
@@ -37,6 +39,20 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _redis_is_ready() -> bool:
+    """Return cached Redis health, rechecking after a short outage cooldown."""
+    global _redis_ok, _redis_retry_at
+    now = time.monotonic()
+    if _redis_ok is True:
+        return True
+    if _redis_ok is False and now < _redis_retry_at:
+        return False
+
+    _redis_ok = redis_available()
+    _redis_retry_at = 0.0 if _redis_ok else now + _REDIS_RETRY_INTERVAL_SECONDS
+    return _redis_ok
+
+
 def _limit_for(path: str) -> int:
     if path.endswith("/auth/login") or path.endswith("/auth/register"):
         return settings.login_rate_limit_per_minute
@@ -45,13 +61,11 @@ def _limit_for(path: str) -> int:
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        global _redis_ok
+        global _redis_ok, _redis_retry_at
         if request.url.path.startswith(("/static", "/health", "/docs", "/openapi.json")):
             return await call_next(request)
 
-        if _redis_ok is None:
-            _redis_ok = redis_available()
-        if not _redis_ok:
+        if not _redis_is_ready():
             return await call_next(request)
 
         client = _client_ip(request)
@@ -69,4 +83,5 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 )
         except Exception:
             _redis_ok = False
+            _redis_retry_at = time.monotonic() + _REDIS_RETRY_INTERVAL_SECONDS
         return await call_next(request)
