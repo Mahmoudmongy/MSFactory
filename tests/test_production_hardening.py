@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from sqlalchemy import select
 
 import pytest
+from sqlalchemy import select
 
 from app.core import middleware
 from app.db.models import User
@@ -152,7 +152,6 @@ def test_manager_does_not_follow_redirects():
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
-
 
 
 def test_manager_rejects_hosts_outside_the_explicit_allowlist(monkeypatch):
