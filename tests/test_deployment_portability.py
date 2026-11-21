@@ -352,3 +352,12 @@ def test_dockerignore_keeps_secrets_out_of_the_image():
 
     assert ".env" in ignored
     assert ".git/" in ignored
+
+
+def test_worker_forwards_the_manager_host_allowlist():
+    """Custom Manager hosts must be explicitly configured, not accepted from arbitrary input."""
+    root = Path(__file__).resolve().parents[1]
+    worker = (root / "cloudflare" / "worker.js").read_text()
+
+    assert "MSFACTORY_MANAGER_ALLOWED_HOSTS" in worker
+    assert '|| "cloud.manager.io"' in worker
