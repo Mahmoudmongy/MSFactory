@@ -73,7 +73,7 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 | `MSFACTORY_DATABASE_URL` | رابط Supabase من الخطوة 2 |
 | `MSFACTORY_SECRET_KEY` | المفتاح من الخطوة 3.2 |
 
-الـ Worker بيقراهم ويمررهم للكونتينر وقت التشغيل. من غيرهم الكونتينر مش هيقوم.
+الـ Worker بيقراهم ويمررهم للكونتينر وقت التشغيل. من غيرهم الكونتينر مش هيقوم.\n\n**قائمة خوادم Manager.io (اختياري):** لو بتستورد من Manager على دومين عام خاص بيك، أضف متغيرًا عاديًا (Plaintext) باسم `MSFACTORY_MANAGER_ALLOWED_HOSTS` واكتب اسم المضيف فقط، مثل `manager.example.com`. لو عندك أكثر من خادم افصل بينهم بفواصل. الافتراضي `cloud.manager.io`. لازم يكون الاتصال HTTPS على المنفذ 443؛ عناوين localhost والشبكات الخاصة وmetadata مرفوضة في الإنتاج. لا تضبط `MSFACTORY_MANAGER_ALLOW_PRIVATE_URLS=true` في الإنتاج.
 
 ---
 
