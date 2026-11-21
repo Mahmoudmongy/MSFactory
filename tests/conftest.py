@@ -20,6 +20,8 @@ import pytest
 os.environ.setdefault("MSFACTORY_ARGON2_TIME_COST", "1")
 os.environ.setdefault("MSFACTORY_ARGON2_MEMORY_COST", "8192")
 os.environ.setdefault("MSFACTORY_ARGON2_PARALLELISM", "1")
+# Manager import tests use an isolated loopback HTTP fixture; never enable this in production.
+os.environ.setdefault("MSFACTORY_MANAGER_ALLOW_PRIVATE_URLS", "true")
 
 
 def _load_dotenv() -> None:
