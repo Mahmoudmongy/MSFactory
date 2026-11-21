@@ -199,3 +199,66 @@ def test_health_check_returns_503_when_database_is_unavailable(client, monkeypat
     assert response.status_code == 503
     assert response.json()["status"] == "degraded"
     assert response.json()["database"] is False
+
+
+
+def test_read_session_retries_only_connection_acquisition(monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    from app.db import session as db_session
+
+    class FakeSession:
+        def __init__(self, fails):
+            self.fails = fails
+            self.closed = False
+            self.connection_calls = 0
+
+        def connection(self):
+            self.connection_calls += 1
+            if self.fails:
+                raise OperationalError("connect", {}, OSError("temporary outage"))
+
+        def close(self):
+            self.closed = True
+
+    first = FakeSession(fails=True)
+    second = FakeSession(fails=False)
+    candidates = iter((first, second))
+    disposed = []
+
+    monkeypatch.setattr(db_session, "ReadSessionLocal", lambda: next(candidates))
+    monkeypatch.setattr(db_session.read_engine, "dispose", lambda: disposed.append(True))
+
+    with db_session.read_session() as active:
+        assert active is second
+
+    assert first.closed is True
+    assert second.closed is True
+    assert disposed == [True]
+    assert first.connection_calls == 1
+    assert second.connection_calls == 1
+
+
+def test_read_session_does_not_retry_a_query_error(monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    from app.db import session as db_session
+
+    class FakeSession:
+        def __init__(self):
+            self.closed = False
+
+        def connection(self):
+            return None
+
+        def close(self):
+            self.closed = True
+
+    fake = FakeSession()
+    monkeypatch.setattr(db_session, "ReadSessionLocal", lambda: fake)
+
+    with pytest.raises(OperationalError):
+        with db_session.read_session():
+            raise OperationalError("SELECT", {}, OSError("statement failed"))
+
+    assert fake.closed is True
