@@ -1,7 +1,6 @@
 """Regression tests for authentication, throttling and Manager URL safety."""
 from __future__ import annotations
 
-import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from sqlalchemy import select
@@ -104,6 +103,7 @@ def test_manager_rejects_loopback_and_plain_http_outside_test_mode():
 def test_manager_rejects_private_dns_answers(monkeypatch):
     import socket
 
+    monkeypatch.setattr(middleware.settings, "manager_allowed_hosts", "manager.example.com")
     monkeypatch.setattr(
         socket,
         "getaddrinfo",
@@ -152,3 +152,51 @@ def test_manager_does_not_follow_redirects():
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+
+def test_manager_rejects_hosts_outside_the_explicit_allowlist(monkeypatch):
+    monkeypatch.setattr(middleware.settings, "manager_allowed_hosts", "cloud.manager.io")
+    credentials = ManagerCredentials(
+        base_url="https://attacker-controlled.example",
+        api_key="test-key-12345678",
+        business="test-business",
+    )
+    with pytest.raises(ManagerError, match="قائمة الخوادم"):
+        ManagerClient(credentials, allow_private_urls=False)
+
+
+def test_manager_pins_the_same_address_that_was_validated(monkeypatch):
+    import socket
+
+    calls = []
+
+    def resolve(*args, **kwargs):
+        calls.append(args[0])
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolve)
+    monkeypatch.setattr(middleware.settings, "manager_allowed_hosts", "manager.example.com")
+    client = ManagerClient(
+        ManagerCredentials(
+            base_url="https://manager.example.com",
+            api_key="test-key-12345678",
+            business="test-business",
+        ),
+        allow_private_urls=False,
+    )
+    assert client._pinned_ip == "93.184.216.34"
+    assert calls == ["manager.example.com"]
+
+
+def test_health_check_returns_503_when_database_is_unavailable(client, monkeypatch):
+    from app import main as app_main
+
+    def unavailable():
+        raise OSError("database connection details must not leak")
+
+    monkeypatch.setattr(app_main.engine, "connect", unavailable)
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert response.json()["status"] == "degraded"
+    assert response.json()["database"] is False
