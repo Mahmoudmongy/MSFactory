@@ -42,7 +42,9 @@ class ManagerCredentials:
     business: str
 
 
-def _resolve_endpoint(base_url: str, *, allow_private_urls: bool) -> tuple[str, str, int, str]:
+def _resolve_endpoint(
+    base_url: str, *, allow_private_urls: bool, allowed_hosts: set[str]
+) -> tuple[str, str, int, str, str]:
     parsed = urllib.parse.urlsplit(base_url.strip())
     host = parsed.hostname
     if parsed.scheme != "https" and not (
@@ -53,6 +55,9 @@ def _resolve_endpoint(base_url: str, *, allow_private_urls: bool) -> tuple[str, 
         raise ManagerError("رابط Manager غير صالح.")
     if "%" in host:
         raise ManagerError("اسم مضيف Manager غير صالح.")
+    normalized_host = host.rstrip(".").lower()
+    if not allow_private_urls and normalized_host not in allowed_hosts:
+        raise ManagerError("اسم خادم Manager غير موجود في قائمة الخوادم المسموح بها.")
 
     try:
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
@@ -87,7 +92,9 @@ def _resolve_endpoint(base_url: str, *, allow_private_urls: bool) -> tuple[str, 
     if not safe:
         raise ManagerError("عنوان Manager يجب أن يشير إلى خادم عام مسموح به.")
 
-    return parsed.scheme, host, port, parsed.path.rstrip("/")
+    # Return the validated address itself; resolving a second time would reopen
+    # a DNS-rebinding window between validation and the actual TCP connection.
+    return parsed.scheme, host, port, parsed.path.rstrip("/"), parsed_addresses[0].compressed
 
 
 class _PinnedHTTPConnection(http.client.HTTPConnection):
@@ -157,11 +164,11 @@ class ManagerClient:
             if allow_private_urls is None
             else allow_private_urls
         )
-        scheme, host, port, path = _resolve_endpoint(
-            credentials.base_url, allow_private_urls=allow_private
+        scheme, host, port, path, self._pinned_ip = _resolve_endpoint(
+            credentials.base_url,
+            allow_private_urls=allow_private,
+            allowed_hosts=settings.manager_allowed_host_list,
         )
-        address_info = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-        self._pinned_ip = address_info[0][4][0].split("%", 1)[0]
         host_part = f"[{host}]" if ":" in host else host
         port_part = "" if (scheme == "https" and port == 443) or (scheme == "http" and port == 80) else f":{port}"
         self._base_url = f"{scheme}://{host_part}{port_part}{path}"
