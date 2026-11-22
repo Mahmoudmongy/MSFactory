@@ -226,7 +226,7 @@ REVOKE ALL ON FUNCTION private.touch_updated_at() FROM PUBLIC, anon, authenticat
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['profiles','companies','company_settings','contacts','fiscal_periods','tax_codes',
+  FOREACH t IN ARRAY ARRAY['profiles','companies','contacts','fiscal_periods','tax_codes',
     'invoices','payments','item_groups','units_of_measure','warehouses','items','item_variants','work_orders',
     'import_jobs','import_mappings'] LOOP
     EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION private.touch_updated_at()','trg_'||t||'_updated_at',t);
