@@ -1933,6 +1933,16 @@ def main() -> None:
             ).fetchone()[0])
             assert employee_updated["city"]=="كفر الدوار"
             assert employee_updated["phone2"]=="01099999999"
+            employee_image_path=f"{company_a}/{employee['id']}/id-card.jpg"
+            conn.execute(
+                "INSERT INTO storage.objects(bucket_id,name) VALUES('employee-documents',%s)",
+                (employee_image_path,)
+            )
+            employee_image=unpack_json(conn.execute(
+                "SELECT public.update_employee_profile(%s,%s,%s::jsonb)",
+                (company_a,employee["id"],json.dumps({"id_image_path":employee_image_path}))
+            ).fetchone()[0])
+            assert employee_image["id_image_path"]==employee_image_path
             try:
                 with conn.transaction():
                     conn.execute(
@@ -1992,6 +2002,17 @@ def main() -> None:
             assert not conn.execute("SELECT private.has_permission(%s,'invoice:manage')",(company_a,)).fetchone()[0]
             assert not conn.execute("SELECT private.has_permission(%s,'document:delete')",(company_a,)).fetchone()[0]
             assert not conn.execute("SELECT private.has_permission(%s,'user:manage')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT count(*) FROM storage.objects WHERE bucket_id='employee-documents'").fetchone()[0]==0
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "INSERT INTO storage.objects(bucket_id,name) VALUES('employee-documents',%s)",
+                        (f"{company_a}/999/id-card.jpg",)
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Custom employee without user:manage uploaded an ID document")
             assert conn.execute("SELECT count(*) FROM public.contacts WHERE company_id=%s",(company_a,)).fetchone()[0]==1
             assert conn.execute("SELECT count(*) FROM public.contacts WHERE company_id=%s AND kind='supplier'",(company_a,)).fetchone()[0]==0
             try:
