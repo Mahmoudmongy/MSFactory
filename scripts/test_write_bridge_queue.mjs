@@ -303,6 +303,7 @@ test('fiscal period lifecycle is loaded and managed through the permission-check
   assert.match(app, /function periodForm\(\)/);
   assert.match(app, /setFiscalPeriodStatus/);
   assert.match(migration, /private\.has_permission\(p_company_id,'period:manage'\)/);
+  assert.match(migration, /fiscal_period\.create/);
   assert.match(migration, /fiscal_period\.close/);
   assert.match(migration, /fiscal_period\.reopen/);
 });
