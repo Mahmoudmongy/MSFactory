@@ -1932,6 +1932,10 @@ def main() -> None:
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute(
+                "INSERT INTO public.employee_profiles(company_id,profile_id,username,full_name) SELECT %s,id,'custom-user','Custom employee' FROM public.profiles WHERE auth_user_id=%s",
+                (company_a,user_c)
+            )
             permission_result=unpack_json(conn.execute(
                 "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
                 (company_a,user_c,json.dumps({
