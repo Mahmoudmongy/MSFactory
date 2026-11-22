@@ -901,6 +901,9 @@ def main() -> None:
             else:
                 raise AssertionError("Viewer without account:manage updated an account")
 
+        # Seed historical stock fixtures as the database owner; the prior
+        # viewer/tenant checks intentionally used SET LOCAL ROLE authenticated.
+        conn.execute("RESET ROLE")
         receipt_id = conn.execute("""
             INSERT INTO public.stock_movements
               (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
