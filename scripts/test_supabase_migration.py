@@ -215,6 +215,99 @@ def main() -> None:
                 (first_entry["id"],),
             ).fetchone()[0] == reversal["id"]
 
+        # Atomic receipt/payment RPC: FIFO allocation, overpayment, journal,
+        # idempotency, permission denial and full rollback on invalid input.
+        payment_invoice_old = conn.execute("""
+            INSERT INTO public.invoices
+              (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
+               discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
+               issued_at,company_id,created_at,updated_at)
+            VALUES ('sales','PAYMENT-TEST-OLD',%s,CURRENT_DATE-2,'issued','',
+                    'EGP',40,0,0,40,0,NULL,%s,now(),%s,now(),now())
+            RETURNING id
+        """, (contact_id, profile_a, company_a)).fetchone()[0]
+        payment_invoice_new = conn.execute("""
+            INSERT INTO public.invoices
+              (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
+               discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
+               issued_at,company_id,created_at,updated_at)
+            VALUES ('sales','PAYMENT-TEST-NEW',%s,CURRENT_DATE-1,'issued','',
+                    'EGP',60,0,0,60,0,NULL,%s,now(),%s,now(),now())
+            RETURNING id
+        """, (contact_id, profile_a, company_a)).fetchone()[0]
+        conn.commit()
+
+        payment_payload = {
+            "kind": "receive", "contact_id": contact_id, "date": date.today().isoformat(),
+            "amount": 120, "bank_account_id": cash_account,
+            "reference": "TEST-RECEIPT", "idempotency_key": "payment-fifo-test-0001"
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            payment_args = (company_a, json.dumps(payment_payload))
+            payment = unpack_json(conn.execute(
+                "SELECT public.create_payment(%s,%s::jsonb)", payment_args
+            ).fetchone()[0])
+            replay = unpack_json(conn.execute(
+                "SELECT public.create_payment(%s,%s::jsonb)", payment_args
+            ).fetchone()[0])
+            assert payment["id"] == replay["id"], "Payment idempotency created a duplicate"
+            assert float(payment["allocated"]) == 100 and float(payment["unallocated"]) == 20
+            allocations = conn.execute("""
+                SELECT invoice_id,amount FROM public.payment_allocations
+                WHERE payment_id=%s ORDER BY id
+            """, (payment["id"],)).fetchall()
+            assert allocations == [(payment_invoice_old, 40), (payment_invoice_new, 60)], allocations
+            invoice_states = conn.execute("""
+                SELECT id,status,amount_paid FROM public.invoices
+                WHERE id IN (%s,%s) ORDER BY issue_date,id
+            """, (payment_invoice_old, payment_invoice_new)).fetchall()
+            assert all(row[1] == "paid" and float(row[2]) in (40,60) for row in invoice_states), invoice_states
+            journal_totals = conn.execute("""
+                SELECT sum(debit),sum(credit) FROM public.journal_lines
+                WHERE entry_id=%s AND company_id=%s
+            """, (payment["journal_entry_id"], company_a)).fetchone()
+            assert float(journal_totals[0]) == 120 and float(journal_totals[1]) == 120
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
+            ).fetchone()[0] == 1
+
+            bad_payment = dict(payment_payload)
+            bad_payment["idempotency_key"] = "payment-invalid-bank-0001"
+            bad_payment["bank_account_id"] = capital_account
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_payment(%s,%s::jsonb)",
+                        (company_a, json.dumps(bad_payment))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Payment with a non-cash equity account was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
+            ).fetchone()[0] == 1, "Rejected payment left a partial voucher"
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_payment(%s,%s::jsonb)",
+                        (company_a, json.dumps({
+                            "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                            "amount":1,"bank_account_id":cash_account,
+                            "idempotency_key":"viewer-payment-test-0001"
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without payment:manage created a payment")
+
         # Regression: warehouse quantities come from movements; layer value is
         # company-wide and prorated across warehouses by quantity share.
         conn.execute(
