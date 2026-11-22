@@ -126,7 +126,7 @@ export function loadBootstrap({ fresh = false } = {}) {
 
       const [
         accounts, contacts, invoices, payments, journal, items, units, stock,
-        movements, warehouses, workOrders, teamRows, settingRows,
+        movements, warehouses, workOrders, damageEvents, teamRows, settingRows,
       ] = await Promise.all([
         rows('accounts', companyId, '*', 'code'),
         rows('contacts', companyId, '*', 'name'),
@@ -163,7 +163,7 @@ export function loadBootstrap({ fresh = false } = {}) {
 
       return {
         accounts, contacts, invoices, payments, journal, items, units, stock,
-        movements, warehouses, work_orders: workOrders, team, settings,
+        movements, warehouses, work_orders: workOrders, damage_events: damageEvents, team, settings,
         roles: Object.keys(ROLE_PERMISSIONS).map((value) => ({ value, label: value })),
         session: {
           user: { id: ctx.profile.id, email: ctx.profile.email, full_name: ctx.profile.full_name },
@@ -282,6 +282,9 @@ export async function apiJson(path, options = {}) {
       });
       if(error) throw error;
       return result(data);
+    }
+    if (path === '/inventory/damage-events' && method === 'GET') {
+      return result(await rows('stock_damage_events', companyId, '*,item:items(name),source_warehouse:warehouses(name)', 'movement_date'));
     }
     if (path === '/inventory/movements/damage' && method === 'POST') {
       const { data, error } = await supabase.rpc('record_inventory_damage', {
