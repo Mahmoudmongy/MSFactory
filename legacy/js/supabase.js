@@ -262,7 +262,7 @@ export async function apiJson(path, options = {}) {
       }
       return result({...item,variants:savedVariants});
     }
-    if ((match = path.match(/^\\/inventory\\/items\\/(\\d+)\\/variants$/)) && method === 'POST') {
+    if ((match = path.match(/^\/inventory\/items\/(\d+)\/variants$/)) && method === 'POST') {
       const itemId=Number(match[1]);
       const {data:itemRow,error:itemError}=await supabase.from('items').select('id')
         .eq('id',itemId).eq('company_id',companyId).maybeSingle();
@@ -280,17 +280,17 @@ export async function apiJson(path, options = {}) {
       if(error) throw error;
       return result(data);
     }
-    if ((match = path.match(/^\\/production\\/work-orders\\/(\\d+)\\/start$/)) && method === 'POST') {
+    if ((match = path.match(/^\/production\/work-orders\/(\d+)\/start$/)) && method === 'POST') {
       const {data,error}=await supabase.rpc('start_work_order',{p_company_id:companyId,p_work_order_id:Number(match[1])});
       if(error) throw error;
       return result(data);
     }
-    if ((match = path.match(/^\\/production\\/work-orders\\/(\\d+)\\/complete$/)) && method === 'POST') {
+    if ((match = path.match(/^\/production\/work-orders\/(\d+)\/complete$/)) && method === 'POST') {
       const {data,error}=await supabase.rpc('complete_work_order',{p_company_id:companyId,p_work_order_id:Number(match[1]),p_payload:body});
       if(error) throw error;
       return result(data);
     }
-    if ((match = path.match(/^\\/production\\/work-orders\\/(\\d+)\\/cancel$/)) && method === 'POST') {
+    if ((match = path.match(/^\/production\/work-orders\/(\d+)\/cancel$/)) && method === 'POST') {
       const {data,error}=await supabase.rpc('cancel_work_order',{p_company_id:companyId,p_work_order_id:Number(match[1]),p_reason:body.reason || ''});
       if(error) throw error;
       return result(data);
