@@ -202,6 +202,39 @@ function wrapBizSave() {
   window.saveBiz = wrapped;
 }
 
+/**
+ * Route invoice deletion through the database. Drafts may be deleted; issued
+ * invoices are accounting facts and must be voided through a dedicated
+ * reversal RPC (not yet wired), so this wrapper refuses to erase them locally.
+ */
+function wrapDocumentDelete() {
+  const original = window.delGo;
+  if (typeof original !== 'function' || original.__factoryWrapped) return;
+
+  const wrapped = function (source, id, ...args) {
+    if (source !== 'doc') return original.call(this, source, id, ...args);
+
+    const state = window.__factoryGetState?.() || {};
+    const invoice = (state.docs || []).find((row) => String(row.id) === String(id));
+    if (!invoice) {
+      notify('الفاتورة غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+      return;
+    }
+    if (String(invoice.st || invoice.status || '').toLowerCase() !== 'draft') {
+      notify('لا يمكن حذف فاتورة مُصدَرة. يجب إلغاء الفاتورة بعكس القيد والمخزون أولاً.');
+      return;
+    }
+
+    const work = [{
+      entity: null,
+      request: () => apiJson(`/invoices/${serverRef(invoice)}`, { method: 'DELETE' }),
+    }];
+    void writeQueue.enqueue('deleteInvoiceDraft', work, runWork).catch(() => {});
+  };
+  wrapped.__factoryWrapped = true;
+  window.delGo = wrapped;
+}
+
 /** Install the wrappers. Safe to call more than once. */
 export function installWriteBridge() {
   // --- customers and suppliers ---------------------------------------------
@@ -487,4 +520,5 @@ export function installWriteBridge() {
   });
 
   wrapBizSave();
+  wrapDocumentDelete();
 }
