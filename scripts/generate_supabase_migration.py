@@ -76,7 +76,7 @@ CREATE UNIQUE INDEX ix_profiles_email ON profiles (email);
 
     # Preserve integer surrogate references in all existing domain tables, but
     # point them to profiles, which are linked to auth.users by auth_user_id.
-    sql = re.sub(r"\busers\b", "profiles", sql)
+    sql = re.sub(r"REFERENCES users \(", "REFERENCES profiles (", sql)
     template = TEMPLATE.read_text(encoding="utf-8")
     return (
         "/* Generated from Alembic head; Supabase Auth owns identity and sessions. */\n"
