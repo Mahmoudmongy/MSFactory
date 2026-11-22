@@ -309,6 +309,7 @@ function mapWorkOrders(rows) {
   const STATUS = { draft: 0, in_progress: 1, completed: 2, cancelled: 0 };
   return rows.map((o) => ({
     id: o.id,
+    cloudId: String(o.id),
     no: o.number,
     date: day(o.start_date),
     ts: o.start_date ? new Date(o.start_date).getTime() : Date.now(),
