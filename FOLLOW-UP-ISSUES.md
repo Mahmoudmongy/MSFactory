@@ -1,0 +1,34 @@
+# FOLLOW-UP-ISSUES.md
+
+Issues found during the Supabase Auth / Cloudflare Pages migration. This log is not a reason to stop the migration; each item is revisited after the current migration slice is complete.
+
+## FU-001 — Historical Manager.io panel targets a different schema
+- **Evidence:** `legacy/js/manager-history.js` queries `customers`, `suppliers`, `products`, `inventory_location_balances`, `manager_inventory_cost_history`, `manager_inventory_write_offs`, `manager_invoice_source_lines`, `manager_voucher_lines`, `manager_accounts`, `manager_ledger_transactions`, `manager_journal_entries`, and other tables using a `user_id` filter.
+- **Cross-check:** The active SQLAlchemy model registry in `app/db/models/__init__.py` exposes a different normalized schema (`contacts`, `items`, `accounts`, `journal_entries`, `stock_movements`, etc.); those Manager-prefixed tables are not part of its model registry.
+- **Impact:** The historical panel will not work against a fresh Supabase schema unless its data model is migrated or the panel is explicitly mapped to the normalized schema. It must not silently be removed.
+- **Reproduction:** Open the Manager.io history panel after Supabase schema setup and inspect its Supabase query errors / missing relation names.
+- **Status:** Open — schema mapping and data-source decision required.
+
+## FU-002 — Legacy write bridge covers only a subset of operational writes
+- **Evidence:** `legacy/js/write-bridge.js` currently wraps contacts, warehouses, invoices, manual journal entries, items, accounts, damage write-offs, payments, and company settings. The API router also exposes imports, reports, team, documents, and production endpoints; the UI contains returns and production workflows.
+- **Impact:** A direct-Supabase adapter cannot be declared feature-complete merely because the bootstrap reads are migrated. Every save, edit, reverse, delete, import, and stock/production action needs an explicit database/RPC path and acceptance test.
+- **Reproduction:** Trace each UI save handler and confirm whether it invokes a wrapper or still only mutates the in-memory state.
+- **Status:** Open — tracked by the feature-to-acceptance matrix.
+
+## FU-003 — Existing browser verification script is a demo-API integration test
+- **Evidence:** `scripts/check_legacy.py` requires `MSFACTORY_DEMO_EMAIL`, `MSFACTORY_DEMO_PASSWORD`, and a running HTTP API at `LEGACY_BASE`; it logs in through the previous backend assumptions.
+- **Impact:** It cannot validate the new Supabase Auth + RLS architecture as written, and should not be run with hard-coded demo credentials.
+- **Reproduction:** Run `python scripts/check_legacy.py` without those environment variables; it exits before browser verification.
+- **Status:** Open — replace with isolated Supabase Auth/RLS integration tests and Preview E2E using disposable test users.
+
+## FU-004 — Supabase Auth email/redirect configuration is a remote dashboard setting
+- **Evidence:** The connected Supabase management actions can read the new project's URL and publishable key, tables, migrations, and health, but do not expose the Auth URL configuration / SMTP settings update action.
+- **Impact:** Password-recovery delivery and the Pages redirect allowlist cannot be claimed verified until the new Pages URL is known and Auth settings are checked.
+- **Reproduction:** Inspect Supabase Authentication → URL Configuration and SMTP settings in the new project's dashboard.
+- **Status:** Open — verify before Preview acceptance.
+
+## FU-005 — Former Container runtime files remain in the repository
+- **Evidence:** `Dockerfile`, `server.py`, `cloudflare/worker.js`, and Python application packages remain in Git history and the working tree. The Pages build does not invoke them.
+- **Impact:** They are not required by the new static deployment, but deleting them before all feature parity checks would destroy useful migration references.
+- **Reproduction:** Inspect Cloudflare Pages build command and `scripts/build_static.sh`; neither starts FastAPI nor builds a Container.
+- **Status:** Open — archive/remove from active packaging only after all legacy API dependencies have been replaced and tests prove no references remain.
