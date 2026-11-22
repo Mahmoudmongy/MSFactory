@@ -523,6 +523,37 @@ export function installWriteBridge() {
     window[name] = wrapped;
   }
 
+  function wrapProductionCost() {
+    const original = window.saveX;
+    if (typeof original !== 'function' || original.__factoryWrapped) return;
+    const wrapped = function (id, ...args) {
+      const beforeState = window.__factoryGetState?.() || {};
+      const beforeOrder = (beforeState.po || []).find((row) => String(row.id) === String(id));
+      const beforeCount = beforeOrder?.x?.length || 0;
+      const result = original.apply(this, [id, ...args]);
+      const state = window.__factoryGetState?.() || {};
+      const order = (state.po || []).find((row) => String(row.id) === String(id));
+      const extra = order?.x?.[beforeCount];
+      if (order && extra) {
+        const accountId = serverIdOf(state.accts || [], extra.a);
+        const work = [{
+          entity: order,
+          request: () => json(`/production/work-orders/${serverRef(order)}/costs`, 'POST', {
+            account_id: accountId,
+            amount: Number(extra.amt) || 0,
+            notes: extra.note || '',
+            idempotency_key: 'work-order-cost:' + String(order.id) + ':' + String(beforeCount),
+          }),
+        }];
+        void writeQueue.enqueue('saveWorkOrderCost', work, runWork).catch(() => {});
+      }
+      return result;
+    };
+    wrapped.__factoryWrapped = true;
+    window.saveX = wrapped;
+  }
+  wrapProductionCost();
+
   wrapProductionAction('adv', (order) =>
     Number(order.st) === 1
       ? (id) => json(`/production/work-orders/${id}/start`, 'POST', {})
