@@ -101,6 +101,7 @@ AS $$
       WHERE m.company_id=p_company_id
         AND m.user_id=private.current_profile_id()
         AND m.is_active
+        AND mp.company_id=p_company_id
         AND mp.permission=p_permission
       LIMIT 1
     ),
@@ -278,6 +279,12 @@ BEGIN
   END IF;
   SELECT id INTO v_target_profile FROM public.profiles WHERE auth_user_id=p_employee_id;
   IF v_target_profile IS NULL THEN RAISE EXCEPTION 'Employee auth user was not found' USING ERRCODE='P0002'; END IF;
+  IF NOT EXISTS(
+    SELECT 1 FROM public.employee_profiles
+    WHERE company_id=p_company_id AND profile_id=v_target_profile AND is_active
+  ) THEN
+    RAISE EXCEPTION 'Employee profile is not registered in this company' USING ERRCODE='P0002';
+  END IF;
   SELECT id,role INTO v_membership_id,v_target_role FROM public.memberships
   WHERE company_id=p_company_id AND user_id=v_target_profile AND is_active
   FOR UPDATE;
