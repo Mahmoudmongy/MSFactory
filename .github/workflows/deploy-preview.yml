@@ -1,9 +1,6 @@
 name: Deploy MSFactory Preview
 
 on:
-  push:
-    branches:
-      - refactor/supabase-auth-cloudflare-free
   workflow_dispatch:
 
 permissions:
