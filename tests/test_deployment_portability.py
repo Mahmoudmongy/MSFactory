@@ -285,3 +285,13 @@ def test_auth_page_resumes_existing_session_instead_of_showing_company_signup():
     assert "await ensureCompanyMembership()" in source
     assert "location.replace('index.html')" in source
     assert "void resumeExistingSession()" in source
+
+
+def test_stock_damage_bootstrap_does_not_embed_ambiguous_warehouse_relation():
+    """Damage events reference warehouses twice; the read only needs scalar fields."""
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "legacy" / "js" / "supabase.js").read_text()
+
+    assert "rows('stock_damage_events', companyId, 'id,movement_date,total_cost,reason,reversed_at', 'movement_date')" in source
+    assert "source_warehouse:warehouses(" not in source
+    assert "damaged_warehouse:warehouses(" not in source
