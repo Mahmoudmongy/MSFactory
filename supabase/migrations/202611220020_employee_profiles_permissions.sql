@@ -353,33 +353,33 @@ DROP POLICY IF EXISTS employee_documents_read ON storage.objects;
 CREATE POLICY employee_documents_read ON storage.objects
 FOR SELECT TO authenticated USING (
   bucket_id='employee-documents'
-  AND name ~ '^[0-9]+/[0-9]+/'
-  AND private.has_permission(split_part(name,'/',1)::integer,'user:manage')
+  AND name ~ '^[0-9]{1,9}/[0-9]+/'
+  AND private.has_permission(CASE WHEN name ~ '^[0-9]{1,9}/' THEN split_part(name,'/',1)::integer ELSE -1 END,'user:manage')
 );
 DROP POLICY IF EXISTS employee_documents_insert ON storage.objects;
 CREATE POLICY employee_documents_insert ON storage.objects
 FOR INSERT TO authenticated WITH CHECK (
   bucket_id='employee-documents'
-  AND name ~ '^[0-9]+/[0-9]+/'
-  AND private.has_permission(split_part(name,'/',1)::integer,'user:manage')
+  AND name ~ '^[0-9]{1,9}/[0-9]+/'
+  AND private.has_permission(CASE WHEN name ~ '^[0-9]{1,9}/' THEN split_part(name,'/',1)::integer ELSE -1 END,'user:manage')
 );
 DROP POLICY IF EXISTS employee_documents_update ON storage.objects;
 CREATE POLICY employee_documents_update ON storage.objects
 FOR UPDATE TO authenticated USING (
   bucket_id='employee-documents'
-  AND name ~ '^[0-9]+/[0-9]+/'
-  AND private.has_permission(split_part(name,'/',1)::integer,'user:manage')
+  AND name ~ '^[0-9]{1,9}/[0-9]+/'
+  AND private.has_permission(CASE WHEN name ~ '^[0-9]{1,9}/' THEN split_part(name,'/',1)::integer ELSE -1 END,'user:manage')
 ) WITH CHECK (
   bucket_id='employee-documents'
-  AND name ~ '^[0-9]+/[0-9]+/'
-  AND private.has_permission(split_part(name,'/',1)::integer,'user:manage')
+  AND name ~ '^[0-9]{1,9}/[0-9]+/'
+  AND private.has_permission(CASE WHEN name ~ '^[0-9]{1,9}/' THEN split_part(name,'/',1)::integer ELSE -1 END,'user:manage')
 );
 DROP POLICY IF EXISTS employee_documents_delete ON storage.objects;
 CREATE POLICY employee_documents_delete ON storage.objects
 FOR DELETE TO authenticated USING (
   bucket_id='employee-documents'
-  AND name ~ '^[0-9]+/[0-9]+/'
-  AND private.has_permission(split_part(name,'/',1)::integer,'user:manage')
+  AND name ~ '^[0-9]{1,9}/[0-9]+/'
+  AND private.has_permission(CASE WHEN name ~ '^[0-9]{1,9}/' THEN split_part(name,'/',1)::integer ELSE -1 END,'user:manage')
 );
 
 -- Deleting a draft is a distinct permission from editing/issuing documents.
