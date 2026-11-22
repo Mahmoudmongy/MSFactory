@@ -715,6 +715,51 @@ def main() -> None:
             ).fetchone()
             assert float(journal_total[0])==60 and float(journal_total[1])==60, journal_total
 
+            # Payment reversal restores invoice allocation and paid status,
+            # while retaining the original and reversing journal entries.
+            allocation_payment_payload = {
+                "kind":"receive","contact_id":contact_id,
+                "date":date.today().isoformat(),"amount":20,
+                "bank_account_id":cash_account,"reference":"PAY-ALLOC-REV",
+                "idempotency_key":"payment-allocation-reversal-0001"
+            }
+            allocation_payment = unpack_json(conn.execute(
+                "SELECT public.create_payment(%s,%s::jsonb)",
+                (company_a,json.dumps(allocation_payment_payload))
+            ).fetchone()[0])
+            paid_state = conn.execute(
+                "SELECT amount_paid,status FROM public.invoices WHERE id=%s",
+                (issue_draft["id"],)
+            ).fetchone()
+            assert float(paid_state[0])==20 and paid_state[1]=="partially_paid"
+            assert conn.execute(
+                "SELECT count(*) FROM public.payment_allocations WHERE payment_id=%s",
+                (allocation_payment["id"],)
+            ).fetchone()[0] == 1
+            allocation_reversal = unpack_json(conn.execute(
+                "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                (company_a,allocation_payment["id"],json.dumps({"reason":"اختبار عكس تخصيص فاتورة"}))
+            ).fetchone()[0])
+            allocation_reversal_replay = unpack_json(conn.execute(
+                "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                (company_a,allocation_payment["id"],json.dumps({"reason":"إعادة إرسال"}))
+            ).fetchone()[0])
+            assert allocation_reversal["status"]=="reversed"
+            assert allocation_reversal_replay["status"]=="reversed"
+            unpaid_state = conn.execute(
+                "SELECT amount_paid,status FROM public.invoices WHERE id=%s",
+                (issue_draft["id"],)
+            ).fetchone()
+            assert float(unpaid_state[0])==0 and unpaid_state[1]=="issued"
+            assert conn.execute(
+                "SELECT count(*) FROM public.payment_allocations WHERE payment_id=%s",
+                (allocation_payment["id"],)
+            ).fetchone()[0] == 0
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='payment_reversal' AND source_id=%s",
+                (company_a,allocation_payment["id"])
+            ).fetchone()[0] == 1
+
             # A stock shortage must leave the invoice draft and all stock/journal
             # tables untouched (the stock movement inserted earlier in the RPC
             # is part of the same transaction and therefore rolls back).
