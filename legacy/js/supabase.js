@@ -243,15 +243,9 @@ export async function apiJson(path, options = {}) {
       return result(data);
     }
     if ((match = path.match(/^\/inventory\/items\/(\d+)\/variants$/)) && method === 'POST') {
-      const itemId=Number(match[1]);
-      const {data:itemRow,error:itemError}=await supabase.from('items').select('id')
-        .eq('id',itemId).eq('company_id',companyId).maybeSingle();
-      if(itemError) throw itemError;
-      if(!itemRow) throw new Error('Item is unavailable in this company');
-      const {data,error}=await supabase.from('item_variants').insert({
-        item_id:itemId,company_id:companyId,code:body.code || '',colour:body.colour || '',
-        size:body.size || '',attributes:body.attributes || '{}',barcode:body.barcode || '',is_active:true,
-      }).select('*').single();
+      const {data,error}=await supabase.rpc('add_item_variant',{
+        p_company_id:companyId,p_item_id:Number(match[1]),p_payload:body,
+      });
       if(error) throw error;
       return result(data);
     }
@@ -300,7 +294,11 @@ export async function apiJson(path, options = {}) {
       return result(data);
     }
     if ((match = path.match(/^\/inventory\/items\/(\d+)$/)) && method === 'PATCH') {
-      return result(await updateOne('items', match[1], body, companyId));
+      const {data,error}=await supabase.rpc('update_item',{
+        p_company_id:companyId,p_item_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
     }
     if (path === '/accounts' && method === 'POST') {
       return result(await insertOne('accounts', {
