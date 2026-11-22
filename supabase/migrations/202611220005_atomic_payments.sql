@@ -44,7 +44,7 @@ BEGIN
   END IF;
 
   v_kind := p_payload->>'kind';
-  IF v_kind NOT IN ('receive','spend') THEN
+  IF v_kind IS NULL OR v_kind NOT IN ('receive','spend') THEN
     RAISE EXCEPTION 'Payment kind must be receive or spend' USING ERRCODE='22023';
   END IF;
   v_contact_id := NULLIF(p_payload->>'contact_id','')::integer;
@@ -182,7 +182,7 @@ BEGIN
   v_journal := private.post_journal_entry_core(
     p_company_id,v_payment_date,
     CASE WHEN v_kind='receive' THEN 'سند قبض ' ELSE 'سند دفع ' END||v_number,
-    v_journal_lines,v_journal_key,'payment',v_payment_id,NULL,v_reference
+    v_journal_lines,v_journal_key,'payment',v_payment_id,NULL,v_number
   );
 
   UPDATE public.payments SET journal_entry_id=(v_journal->>'id')::integer
