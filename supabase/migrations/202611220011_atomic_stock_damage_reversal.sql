@@ -28,7 +28,7 @@ DECLARE
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
   v_profile:=private.current_profile_id();
-  IF v_profile IS NULL OR NOT private.has_permission(p_company_id,'inventory:manage') THEN
+  IF v_profile IS NULL OR NOT private.has_permission(p_company_id,'stock:manage') THEN
     RAISE EXCEPTION 'Inventory management permission required' USING ERRCODE='42501';
   END IF;
   SELECT * INTO v_event FROM public.stock_damage_events
