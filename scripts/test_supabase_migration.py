@@ -319,6 +319,33 @@ def main() -> None:
             ).fetchone()[0])
             assert batch["count"] == 2 and len(batch["payments"]) == 2
             assert [x["id"] for x in batch["payments"]] == [x["id"] for x in batch_replay["payments"]]
+            batch_ids = [x["id"] for x in batch["payments"]]
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s) AND batch_key=%s",
+                (company_a,batch_ids,batch_payload["idempotency_key"])
+            ).fetchone()[0] == 2, "Split voucher rows were not linked to one logical batch"
+            batch_reversed = unpack_json(conn.execute(
+                "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                (company_a,batch_ids[0],json.dumps({"reason":"اختبار عكس سند مجزأ"}))
+            ).fetchone()[0])
+            batch_reversal_replay = unpack_json(conn.execute(
+                "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                (company_a,batch_ids[0],json.dumps({"reason":"إعادة إرسال"}))
+            ).fetchone()[0])
+            assert batch_reversed["status"]=="reversed" and batch_reversed["count"]==2
+            assert batch_reversal_replay["status"]=="reversed" and batch_reversal_replay["count"]==2
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s) AND reversed_at IS NOT NULL AND reversal_journal_id IS NOT NULL",
+                (company_a,batch_ids)
+            ).fetchone()[0] == 2, "Split voucher reversal did not reverse every cash-account row"
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='reversal' AND source_id=ANY(%s)",
+                (company_a,batch_ids)
+            ).fetchone()[0] == 2, "Split voucher reversal did not create one reversing journal per payment row"
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND id IN (SELECT journal_entry_id FROM public.payments WHERE id=ANY(%s)) AND reversed_by_entry_id IS NOT NULL",
+                (company_a,batch_ids)
+            ).fetchone()[0] == 2, "Original split-voucher journals were not linked to their reversals"
             assert conn.execute(
                 "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
             ).fetchone()[0] == 3, "Split voucher idempotency created duplicate payment rows"
@@ -326,6 +353,17 @@ def main() -> None:
             bad_payment = dict(payment_payload)
             bad_payment["idempotency_key"] = "payment-invalid-bank-0001"
             bad_payment["bank_account_id"] = capital_account
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                        (company_a,payment["id"],json.dumps({"reason":"رفض صلاحية المشاهدة"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without payment:manage reversed a payment")
+
             try:
                 with conn.transaction():
                     conn.execute(
