@@ -282,16 +282,43 @@ function wrapDocumentDelete() {
       notify('الفاتورة غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
       return;
     }
-    if (String(invoice.st || invoice.status || '').toLowerCase() !== 'draft') {
-      notify('لا يمكن حذف فاتورة مُصدَرة. يجب إلغاء الفاتورة بعكس القيد والمخزون أولاً.');
+    if (invoice.manager_read_only) {
+      notify('الفاتورة المستوردة من Manager.io للعرض فقط ولا يمكن تعديلها أو إلغاؤها هنا.');
       return;
     }
-
+    const status = String(invoice.st || invoice.status || '').toLowerCase();
+    if (status === 'void') {
+      notify('الفاتورة ملغاة بالفعل.');
+      return;
+    }
+    if (status === 'draft') {
+      if (!invoice.cloudId) return original.call(this, source, id, ...args);
+      const work = [{
+        entity: null,
+        request: () => apiJson(`/invoices/${serverRef(invoice)}`, { method: 'DELETE' }),
+      }];
+      void writeQueue.enqueue('deleteInvoiceDraft', work, runWork).catch(() => {});
+      return;
+    }
+    if (['sales_return', 'purchase_return'].includes(String(invoice.kind || ''))) {
+      notify('لا يمكن إلغاء مرتجع مُصدَر؛ يجب إنشاء مستند تصحيح عكسي.');
+      return;
+    }
+    if (Number(invoice.amount_paid || invoice.paid_amount || 0) > 0) {
+      notify('اعكس سندات القبض أو الدفع المخصصة لهذه الفاتورة أولاً، ثم أعد الإلغاء.');
+      return;
+    }
+    if (!invoice.cloudId) {
+      notify('لا يمكن إلغاء فاتورة محلية غير متزامنة؛ زامن البيانات أولاً.');
+      return;
+    }
     const work = [{
       entity: null,
-      request: () => apiJson(`/invoices/${serverRef(invoice)}`, { method: 'DELETE' }),
+      request: () => apiJson(`/invoices/${serverRef(invoice)}/void`, {
+        method: 'POST', body: { reason: 'إلغاء من شاشة الفواتير' },
+      }),
     }];
-    void writeQueue.enqueue('deleteInvoiceDraft', work, runWork).catch(() => {});
+    void writeQueue.enqueue('voidInvoice', work, runWork).catch(() => {});
   };
   wrapped.__factoryWrapped = true;
   window.delGo = wrapped;
