@@ -509,6 +509,65 @@ def main() -> None:
                 (shortage_draft["id"],)
             ).fetchone()[0]==before_movements
 
+            source_line_id = conn.execute(
+                "SELECT id FROM public.invoice_lines WHERE invoice_id=%s",
+                (issue_draft["id"],)
+            ).fetchone()[0]
+            return_payload = {
+                "original_invoice_id":issue_draft["id"],
+                "issue_date":date.today().isoformat(),
+                "notes":"مرتجع اختبار",
+                "idempotency_key":"invoice-return-test-0001",
+                "lines":[{"source_line_id":source_line_id,"quantity":1}]
+            }
+            returned = unpack_json(conn.execute(
+                "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                (company_a,json.dumps(return_payload))
+            ).fetchone()[0])
+            returned_replay = unpack_json(conn.execute(
+                "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                (company_a,json.dumps(return_payload))
+            ).fetchone()[0])
+            assert returned["status"]=="issued" and returned["return_of_id"]==issue_draft["id"]
+            assert returned["id"]==returned_replay["id"], "Return idempotency created a duplicate"
+            return_line = conn.execute(
+                "SELECT quantity,cost_amount,cost_purchased,cost_manufactured,source_line_id "
+                "FROM public.invoice_lines WHERE invoice_id=%s",
+                (returned["id"],)
+            ).fetchone()
+            assert float(return_line[0])==1 and float(return_line[1])==10
+            assert float(return_line[2])==10 and float(return_line[3])==0
+            assert return_line[4]==source_line_id
+            return_move = conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements "
+                "WHERE source_type='invoice_return' AND source_id=%s",
+                (returned["id"],)
+            ).fetchone()
+            assert float(return_move[0])==1 and float(return_move[1])==10
+            return_journal = conn.execute(
+                "SELECT sum(debit),sum(credit) FROM public.journal_lines WHERE entry_id=%s",
+                (returned["journal_entry_id"],)
+            ).fetchone()
+            assert float(return_journal[0])==30 and float(return_journal[1])==30
+
+            excessive_return = dict(return_payload)
+            excessive_return["idempotency_key"]="invoice-return-excessive-0001"
+            excessive_return["lines"]=[{"source_line_id":source_line_id,"quantity":2}]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                        (company_a,json.dumps(excessive_return))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Return accepted more than the remaining source-line quantity")
+            assert conn.execute(
+                "SELECT count(*) FROM public.invoices WHERE return_of_id=%s",
+                (issue_draft["id"],)
+            ).fetchone()[0]==1, "Rejected return left a partial credit note"
+
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
@@ -531,6 +590,23 @@ def main() -> None:
                 pass
             else:
                 raise AssertionError("Viewer without invoice:manage created an invoice draft")
+            viewer_return = {
+                "original_invoice_id":issue_draft["id"],
+                "issue_date":date.today().isoformat(),
+                "idempotency_key":"viewer-return-test-0001",
+                "lines":[{"source_line_id":source_line_id,"quantity":1}]
+            }
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                        (company_a,json.dumps(viewer_return))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without invoice:manage created a return")
+
             try:
                 with conn.transaction():
                     conn.execute("""
