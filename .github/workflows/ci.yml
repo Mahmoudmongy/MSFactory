@@ -71,7 +71,7 @@ jobs:
 
       - name: Check frontend ES modules
         run: |
-          for file in legacy/js/supabase.js legacy/js/auth.js legacy/js/change-password.js legacy/js/auth-bootstrap.js legacy/js/read-bridge.js legacy/js/write-bridge.js legacy/js/write-bridge-queue.mjs; do
+          for file in legacy/js/app.js legacy/js/supabase.js legacy/js/auth.js legacy/js/change-password.js legacy/js/auth-bootstrap.js legacy/js/read-bridge.js legacy/js/write-bridge.js legacy/js/write-bridge-queue.mjs; do
             node --input-type=module --check < "$file"
           done
 
