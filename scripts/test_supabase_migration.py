@@ -979,6 +979,55 @@ def main() -> None:
                 "SELECT public.issue_invoice(%s,%s)",
                 (company_a,purchase_draft["id"])
             ).fetchone()[0])
+
+            # Move the full receipt away from its source warehouse while
+            # keeping the company-wide quantity unchanged. A void must reject
+            # this: stock in another warehouse cannot satisfy the source
+            # invoice's warehouse reversal.
+            conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                   created_by_id,created_at,company_id)
+                VALUES
+                  (CURRENT_DATE,'transfer_out',%s,%s,%s,-2,12,-24,'transfer',NULL,'PUR-VOID-OUT','',
+                   NULL,NULL,%s,now(),%s),
+                  (CURRENT_DATE,'transfer_in',%s,%s,%s,2,12,24,'transfer',NULL,'PUR-VOID-IN','',
+                   NULL,NULL,%s,now(),%s)
+            """,(purchase_item_id,purchase_variant_id,raw_wh,profile_a,company_a,
+                  purchase_item_id,purchase_variant_id,fg_wh,profile_a,company_a))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                        (company_a,purchase_draft["id"],json.dumps({"reason":"رفض الإلغاء بعد التحويل"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Purchase invoice void used stock from a different warehouse")
+            assert conn.execute(
+                "SELECT status FROM public.invoices WHERE id=%s",(purchase_draft["id"],)
+            ).fetchone()[0]=="issued"
+            assert conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (purchase_issued["journal_entry_id"],)
+            ).fetchone()[0] is None
+
+            # Return the quantity to its source warehouse; the same invoice
+            # can now be voided safely, and the reversal remains one atomic fact.
+            conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                   created_by_id,created_at,company_id)
+                VALUES
+                  (CURRENT_DATE,'transfer_out',%s,%s,%s,-2,12,-24,'transfer',NULL,'PUR-VOID-RETURN-OUT','',
+                   NULL,NULL,%s,now(),%s),
+                  (CURRENT_DATE,'transfer_in',%s,%s,%s,2,12,24,'transfer',NULL,'PUR-VOID-RETURN-IN','',
+                   NULL,NULL,%s,now(),%s)
+            """,(purchase_item_id,purchase_variant_id,fg_wh,profile_a,company_a,
+                  purchase_item_id,purchase_variant_id,raw_wh,profile_a,company_a))
             purchase_voided = unpack_json(conn.execute(
                 "SELECT public.void_invoice(%s,%s,%s::jsonb)",
                 (company_a,purchase_draft["id"],json.dumps({"reason":"اختبار عكس فاتورة شراء"}))
