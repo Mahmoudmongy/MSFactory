@@ -482,6 +482,12 @@ def main() -> None:
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_b),))
             company_b = conn.execute("SELECT (public.create_company('مصنع باء')).id").fetchone()[0]
+            conn.execute(
+                "SELECT public.create_warehouse(%s,%s::jsonb)",
+                (company_b,json.dumps({
+                    "code":"MAIN","name":"مخزن باء","name_ar":"مخزن باء","is_group":False
+                }))
+            )
 
         # Regression: warehouse quantities come from movements; layer value is
         # company-wide and prorated across warehouses by quantity share.
