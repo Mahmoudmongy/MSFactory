@@ -23,14 +23,14 @@ async function boot() {
     return;
   }
   const ctx = await getCurrentContext({ fresh: true });
-  $('cp-user').textContent = 'الحساب: ' + (ctx.profile.full_name || ctx.profile.email);
+  $('cp-user').textContent = 'الحساب: ' + (ctx.profile.full_name || ctx.profile.username || 'المستخدم');
   form.hidden = false;
   say('أدخل كلمة المرور الجديدة ثم احفظها.', false);
 }
 
 supabase.auth.onAuthStateChange((event) => {
   if (event === 'PASSWORD_RECOVERY') {
-    say('تم التحقق من رابط الاستعادة. اختر كلمة مرور جديدة.', false);
+    say('اختر كلمة مرور جديدة لحسابك.', false);
     if (form) form.hidden = false;
   }
 });
@@ -50,7 +50,7 @@ submit?.addEventListener('click', async () => {
     setTimeout(() => location.replace('index.html'), 700);
   } catch (error) {
     console.error('Password update failed:', error);
-    say(error?.message || 'تعذر تحديث كلمة المرور. افتح رابط الاستعادة من البريد مرة أخرى.');
+    say(error?.message || 'تعذر تحديث كلمة المرور. تأكد من أنك سجلت الدخول إلى حسابك أولاً.');
   } finally {
     submit.disabled = false;
   }
