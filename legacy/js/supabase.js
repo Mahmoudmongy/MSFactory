@@ -491,6 +491,28 @@ export async function apiJson(path, options = {}) {
       if (error) throw error;
       return result(data);
     }
+    if (path === '/employee-profiles' && method === 'GET') {
+      const {data,error}=await supabase.from('employee_profiles')
+        .select('*,profile:profiles(id,auth_user_id,email),membership:memberships(role,is_active)')
+        .eq('company_id',companyId).order('id',{ascending:true});
+      if(error) throw error;
+      return result(data || []);
+    }
+    if (path === '/employee-profiles' && method === 'POST') {
+      const {data,error}=await supabase.rpc('create_employee_profile',{
+        p_company_id:companyId,p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/employee-profiles\/(\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_employee_profile',{
+        p_company_id:companyId,p_employee_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
+
     if (path === '/settings' && method === 'PATCH') {
       const settings = body.settings || {};
       const values = Object.entries(settings).map(([key, value]) => ({
