@@ -1801,6 +1801,179 @@ def main() -> None:
             ).fetchone()
             assert original_damage_journal[0] is not None
 
+        # Manual stock movements and item-master maintenance use the
+        # same authenticated RPC path as the browser. Verify atomicity,
+        # idempotency, FIFO valuation, accounting and the SQL report surface.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            group = unpack_json(conn.execute(
+                "SELECT public.create_item_group(%s,%s::jsonb)",
+                (company_a,json.dumps({"name":"مجموعة اختبار الحركات"}))
+            ).fetchone()[0])
+            group = unpack_json(conn.execute(
+                "SELECT public.update_item_group(%s,%s,%s::jsonb)",
+                (company_a,group["id"],json.dumps({"name":"مجموعة اختبار الحركات المعدلة"}))
+            ).fetchone()[0])
+            unit = unpack_json(conn.execute(
+                "SELECT public.create_unit(%s,%s::jsonb)",
+                (company_a,json.dumps({"code":"MANUAL-TEST","name":"Test unit","name_ar":"وحدة اختبار"}))
+            ).fetchone()[0])
+            unit = unpack_json(conn.execute(
+                "SELECT public.update_unit(%s,%s,%s::jsonb)",
+                (company_a,unit["id"],json.dumps({"name":"Test unit updated","name_ar":"وحدة اختبار معدلة"}))
+            ).fetchone()[0])
+            manual_item = unpack_json(conn.execute(
+                "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"MANUAL-STOCK-TEST","name":"Manual stock test","name_ar":"اختبار حركة مخزون",
+                    "item_type":"purchased","track_inventory":True,"base_unit_id":unit["id"],
+                    "item_group_id":group["id"],"default_warehouse_id":raw_wh,
+                    "purchase_price":7,"variants":[{"code":"MANUAL-STOCK-V1","colour":"أبيض","size":"M","barcode":"MANUAL-STOCK-BARCODE"}]
+                }))
+            ).fetchone()[0])
+            manual_item_id=manual_item["id"]
+            manual_variant_id=manual_item["variants"][0]["id"]
+            receipt_payload={
+                "kind":"receipt","item_id":manual_item_id,"variant_id":manual_variant_id,
+                "warehouse_id":raw_wh,"quantity":12,"unit_cost":7,
+                "movement_date":date.today().isoformat(),"reference":"MANUAL-RECEIPT",
+                "idempotency_key":"manual-stock-receipt-0001"
+            }
+            receipt=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(receipt_payload))
+            ).fetchone()[0])
+            receipt_replay=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(receipt_payload))
+            ).fetchone()[0])
+            assert receipt["id"]==receipt_replay["id"] and float(receipt["total_cost"])==84
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND item_id=%s",
+                (company_a,manual_item_id)
+            ).fetchone()[0]==1, "Manual receipt replay duplicated a stock movement"
+            transfer_payload={
+                "kind":"transfer","item_id":manual_item_id,"variant_id":manual_variant_id,
+                "warehouse_id":raw_wh,"to_warehouse_id":fg_wh,"quantity":3,
+                "movement_date":date.today().isoformat(),"reference":"MANUAL-TRANSFER",
+                "idempotency_key":"manual-stock-transfer-0001"
+            }
+            transfer=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(transfer_payload))
+            ).fetchone()[0])
+            transfer_replay=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(transfer_payload))
+            ).fetchone()[0])
+            assert transfer["out_movement_id"]==transfer_replay["out_movement_id"]
+            assert float(transfer["total_cost"])==21
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND source_type='transfer'",
+                (company_a,manual_item_id)
+            ).fetchone()[0]==2
+            issue_payload={
+                "kind":"issue","item_id":manual_item_id,"variant_id":manual_variant_id,
+                "warehouse_id":fg_wh,"quantity":2,"movement_date":date.today().isoformat(),
+                "reference":"MANUAL-ISSUE","idempotency_key":"manual-stock-issue-0001"
+            }
+            issue=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(issue_payload))
+            ).fetchone()[0])
+            issue_replay=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(issue_payload))
+            ).fetchone()[0])
+            assert issue["id"]==issue_replay["id"] and float(issue["total_cost"])==14
+            count_payload={
+                "kind":"count","item_id":manual_item_id,"variant_id":manual_variant_id,
+                "warehouse_id":raw_wh,"counted_quantity":8,"movement_date":date.today().isoformat(),
+                "reference":"MANUAL-COUNT","idempotency_key":"manual-stock-count-0001"
+            }
+            counted=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(count_payload))
+            ).fetchone()[0])
+            assert float(counted["quantity"])==1 and float(counted["total_cost"])==7
+            stock_rows=conn.execute(
+                "SELECT warehouse_id,quantity,value FROM public.stock_on_hand WHERE company_id=%s AND item_id=%s",
+                (company_a,manual_item_id)
+            ).fetchall()
+            stock_by_wh={row[0]:(float(row[1]),float(row[2])) for row in stock_rows}
+            assert stock_by_wh[raw_wh]==(8.0,56.0) and stock_by_wh[fg_wh]==(1.0,7.0),stock_by_wh
+            updated_variant=unpack_json(conn.execute(
+                "SELECT public.update_item_variant(%s,%s,%s,%s::jsonb)",
+                (company_a,manual_item_id,manual_variant_id,json.dumps({
+                    "colour":"أوف وايت","barcode":"MANUAL-STOCK-BARCODE-UPDATED"
+                }))
+            ).fetchone()[0])
+            assert updated_variant["colour"]=="أوف وايت"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_item_variant(%s,%s,%s,%s::jsonb)",
+                        (company_a,manual_item_id,manual_variant_id,json.dumps({"is_active":False}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("A variant with positive stock was deactivated")
+            valuation=unpack_json(conn.execute(
+                "SELECT public.get_stock_valuation(%s,NULL,%s)",
+                (company_a,manual_item_id)
+            ).fetchone()[0])
+            assert abs(float(valuation["total_value"])-63)<0.0001
+            trial=unpack_json(conn.execute(
+                "SELECT public.get_trial_balance(%s,%s,%s)",
+                (company_a,date.today(),date.today())
+            ).fetchone()[0])
+            profit=unpack_json(conn.execute(
+                "SELECT public.get_profit_loss(%s,%s,%s)",
+                (company_a,date.today(),date.today())
+            ).fetchone()[0])
+            balance=unpack_json(conn.execute(
+                "SELECT public.get_balance_sheet(%s,%s)",
+                (company_a,date.today())
+            ).fetchone()[0])
+            activity=unpack_json(conn.execute(
+                "SELECT public.get_account_activity(%s,%s,%s,%s)",
+                (company_a,cash_account,date.today(),date.today())
+            ).fetchone()[0])
+            assert isinstance(trial["rows"],list) and isinstance(profit["rows"],list)
+            assert isinstance(balance["rows"],list) and isinstance(activity["rows"],list)
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.delete_item_group(%s,%s)",(company_a,group["id"]))
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("A group assigned to an item was deleted")
+            for warehouse_id,qty,idem in [
+                (raw_wh,8,"manual-stock-drain-raw-0001"),
+                (fg_wh,1,"manual-stock-drain-fg-0001"),
+            ]:
+                drained=unpack_json(conn.execute(
+                    "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                    (company_a,json.dumps({
+                        "kind":"issue","item_id":manual_item_id,"variant_id":manual_variant_id,
+                        "warehouse_id":warehouse_id,"quantity":qty,"movement_date":date.today().isoformat(),
+                        "reference":"MANUAL-DRAIN","idempotency_key":idem
+                    }))
+                ).fetchone()[0])
+                assert float(drained["quantity"])==qty
+            inactive_variant=unpack_json(conn.execute(
+                "SELECT public.update_item_variant(%s,%s,%s,%s::jsonb)",
+                (company_a,manual_item_id,manual_variant_id,json.dumps({"is_active":False}))
+            ).fetchone()[0])
+            assert inactive_variant["is_active"] is False
+            unit_inactive=unpack_json(conn.execute(
+                "SELECT public.update_unit(%s,%s,%s::jsonb)",
+                (company_a,unit["id"],json.dumps({"is_active":False}))
+            ).fetchone()[0])
+            assert unit_inactive["is_active"] is False
+
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
