@@ -293,14 +293,14 @@ BEGIN
       INSERT INTO public.stock_movements(
         movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
         source_type,source_id,reference,notes,created_by_id,created_at,company_id
-      ) VALUES(CURRENT_DATE,'adjustment_in',v_item.id,v_variant_id,v_warehouse_id,
+      ) VALUES(v_invoice.issue_date,'adjustment_in',v_item.id,v_variant_id,v_warehouse_id,
         v_line.quantity,v_unit_cost,v_total_cost,'invoice_void',p_invoice_id,
         v_invoice.number,v_reason,v_profile_id,now(),p_company_id)
       RETURNING id INTO v_movement_id;
       INSERT INTO public.stock_layers(
         item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
         warehouse_id,movement_id,source_type,source_id,created_at,company_id
-      ) VALUES(v_item.id,v_variant_id,CURRENT_DATE,v_line.quantity,v_line.quantity,
+      ) VALUES(v_item.id,v_variant_id,v_invoice.issue_date,v_line.quantity,v_line.quantity,
         v_unit_cost,v_warehouse_id,v_movement_id,'invoice_void',p_invoice_id,now(),p_company_id);
     ELSE
       -- The source invoice's warehouse must still hold the purchased
@@ -343,7 +343,7 @@ BEGIN
       INSERT INTO public.stock_movements(
         movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
         source_type,source_id,reference,notes,created_by_id,created_at,company_id
-      ) VALUES(CURRENT_DATE,'adjustment_out',v_item.id,v_variant_id,v_warehouse_id,
+      ) VALUES(v_invoice.issue_date,'adjustment_out',v_item.id,v_variant_id,v_warehouse_id,
         -v_line.quantity,0,0,'invoice_void',p_invoice_id,
         v_invoice.number,v_reason,v_profile_id,now(),p_company_id)
       RETURNING id INTO v_movement_id;
