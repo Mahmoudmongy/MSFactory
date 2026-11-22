@@ -37,7 +37,7 @@ Issues found during the Supabase Auth / Cloudflare Pages migration. This log is 
 - **Evidence:** The branch now includes `supabase/functions/create-employee-account/index.ts`, company-scoped `employee_profiles`, atomic `create_employee_membership()`, explicit `membership_permissions`, `update_employee_profile()`, and audited permission changes. The browser's `saveE` uses the new Edge Function and RPCs; Deno type-check and PostgreSQL permission tests are part of CI.
 - **Impact:** Employee creation still fails on the new Supabase project until the Edge Function is deployed. Password invitation/acceptance and last-owner protection are not implemented.
 - **Reproduction:** On a Preview project with migrations but without the function deployed, create an employee login from إدارة الموظفين.
-- **Status:** Code implemented and CI-covered; remote Edge Function deployment, real Auth invitation/password recovery, employee deactivation, private ID-image upload and last-owner protection remain unverified/open.
+- **Status:** Code implemented and CI-covered; remote Edge Function deployment, real Auth invitation/password recovery, employee deactivation, private ID-image upload and invitation acceptance remain unverified/open; last-owner removal is blocked and tested.
 
 ## FU-007 — Manager.io import needs a protected server-side HTTP boundary
 - **Evidence:** The existing integration in `app/services/manager_client.py` fetches an external Manager.io API using a user-supplied base URL and API key. PR #4 contains an unmerged hardening change for HTTPS-only production URLs, hostname allowlisting, private/reserved-IP rejection, DNS validation, redirect rejection, response-size limits, and secret-safe errors.
