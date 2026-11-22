@@ -26,6 +26,18 @@ const ENTITY_ENDPOINTS: Record<string,string> = {
 function reply(status:number,body:Record<string,unknown>){
   return new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 }
+function sanitizeSource(value:unknown):unknown{
+  if(Array.isArray(value))return value.map(sanitizeSource);
+  if(value&&typeof value==="object"){
+    const result:Record<string,unknown>={};
+    for(const [key,item] of Object.entries(value as Record<string,unknown>)){
+      if(/password|secret|api.?key|access.?token|refresh.?token/i.test(key))continue;
+      result[key]=sanitizeSource(item);
+    }
+    return result;
+  }
+  return value;
+}
 function unwrap(payload:unknown):Array<{key:string,item:Record<string,unknown>}>{
   const rows=Array.isArray(payload)?payload:
     payload&&typeof payload==="object"&&Array.isArray((payload as Record<string,unknown>).items)
@@ -34,7 +46,7 @@ function unwrap(payload:unknown):Array<{key:string,item:Record<string,unknown>}>
     const value=row&&typeof row==="object"?row as Record<string,unknown>:{};
     const item=value.item&&typeof value.item==="object"?value.item as Record<string,unknown>:value;
     const key=String(value.key||item.key||item.id||"");
-    return {key,item};
+    return {key,item:sanitizeSource(item) as Record<string,unknown>};
   }).filter(row=>row.key.length>0);
 }
 async function managerGet(endpoint:string,apiKey:string,business?:string,skip=0){
@@ -134,7 +146,7 @@ Deno.serve(async(request:Request)=>{
     }
     return reply(200,{success:true,preview:true,counts,samples,message:"هذه معاينة للأعداد والعينات فقط؛ لم يتم حفظ أو ترحيل أي بيانات."});
   }catch(error){
-    const message=error instanceof Error?error.message:"Manager import failed";
+    const rawMessage=error instanceof Error?error.message:"Manager import failed";\n    const message=rawMessage.split(apiKey).join("[REDACTED]");
     if(jobId!==null){
       await admin.from("import_jobs").update({status:"failed",finished_at:new Date().toISOString(),error:message,report:{phase:"failed",error:message}}).eq("id",jobId).eq("company_id",companyId);
     }
