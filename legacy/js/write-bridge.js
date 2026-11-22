@@ -229,7 +229,7 @@ function wrapDocumentDelete() {
         return;
       }
       const result = original.call(this, source, id, ...args);
-      if (order.cloudId || Number(order.id)>0) {
+      if (order.cloudId) {
         const work = [{
           entity: null,
           request: () => json(`/production/work-orders/${serverRef(order)}/cancel`, 'POST', { reason: 'إلغاء من شاشة أوامر الإنتاج' }),
