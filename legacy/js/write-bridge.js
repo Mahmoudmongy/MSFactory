@@ -193,9 +193,8 @@ function wrapBizSave() {
       if (!settings[key]) delete settings[key];
     }
     if (Object.keys(settings).length) {
-      pending = pending
-        .then(() => runWork('saveBiz', [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }]))
-        .catch((error) => console.error('Write bridge (saveBiz):', error));
+      const work = [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }];
+      void writeQueue.enqueue('saveBiz', work, runWork).catch(() => {});
     }
     return result;
   };
