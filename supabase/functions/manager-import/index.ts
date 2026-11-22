@@ -146,7 +146,8 @@ Deno.serve(async(request:Request)=>{
     }
     return reply(200,{success:true,preview:true,counts,samples,message:"هذه معاينة للأعداد والعينات فقط؛ لم يتم حفظ أو ترحيل أي بيانات."});
   }catch(error){
-    const rawMessage=error instanceof Error?error.message:"Manager import failed";\n    const message=rawMessage.split(apiKey).join("[REDACTED]");
+    const rawMessage=error instanceof Error?error.message:"Manager import failed";
+    const message=rawMessage.split(apiKey).join("[REDACTED]");
     if(jobId!==null){
       await admin.from("import_jobs").update({status:"failed",finished_at:new Date().toISOString(),error:message,report:{phase:"failed",error:message}}).eq("id",jobId).eq("company_id",companyId);
     }
