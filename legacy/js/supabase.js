@@ -134,11 +134,27 @@ export async function getCurrentContext({ fresh = false } = {}) {
   return contextPromise;
 }
 
+const BOOTSTRAP_PAGE_SIZE = 1000;
 async function rows(table, companyId, select = '*', orderBy = 'id') {
-  const { data, error } = await supabase
-    .from(table).select(select).eq('company_id', companyId).order(orderBy, { ascending: true });
-  if (error) throw error;
-  return data || [];
+  const all = [];
+  for (let from = 0; ; from += BOOTSTRAP_PAGE_SIZE) {
+    let query = supabase.from(table).select(select)
+      .eq('company_id', companyId).order(orderBy, { ascending: true });
+    // Give each page a deterministic tie-breaker. The stock view has no id;
+    // its natural key is item + variant + warehouse.
+    if (table === 'stock_on_hand') {
+      query = query.order('variant_id', { ascending: true })
+        .order('warehouse_id', { ascending: true });
+    } else if (orderBy !== 'id') {
+      query = query.order('id', { ascending: true });
+    }
+    const { data, error } = await query.range(from, from + BOOTSTRAP_PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = data || [];
+    all.push(...page);
+    if (page.length < BOOTSTRAP_PAGE_SIZE) break;
+  }
+  return all;
 }
 
 /**
