@@ -274,6 +274,7 @@ test('employee profiles and custom permissions use Auth, RLS and private documen
   assert.match(app, /employee-documents/);
   assert.match(migration, /CREATE TABLE public\.employee_profiles/);
   assert.match(migration, /CREATE TABLE public\.membership_permissions/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.create_employee_membership/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION private\.has_permission/);
   assert.match(migration, /document:delete/);
   assert.match(migration, /employee-documents/);
@@ -284,6 +285,7 @@ test('employee profiles and custom permissions use Auth, RLS and private documen
   assert.match(contactMigration, /customer:manage/);
   assert.match(contactMigration, /supplier:manage/);
   assert.match(edge, /auth\.admin\.createUser/);
+  assert.match(edge, /create_employee_membership/);
   assert.match(edge, /Only a company owner or administrator/);
   assert.match(edge, /update_employee_permissions/);
 });
