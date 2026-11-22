@@ -245,12 +245,16 @@ export async function apiJson(path, options = {}) {
     }
     if (path === '/inventory/warehouses' && method === 'POST') {
       const code = body.code || ('WH-' + crypto.randomUUID().slice(0, 8).toUpperCase());
-      return result(await insertOne('warehouses', {
-        ...body, code, name: body.name || '', name_ar: body.name_ar || body.name || '',
-        parent_id: body.parent_id || null, is_group: Boolean(body.is_group),
-        address: body.address || '', notes: body.notes || '', is_active: body.is_active !== false,
-        kind: body.kind || '',
-      }, companyId));
+      const {data,error}=await supabase.rpc('create_warehouse',{
+        p_company_id:companyId,p_payload:{
+          ...body,code,name:body.name || '',name_ar:body.name_ar || body.name || '',
+          parent_id:body.parent_id || null,is_group:Boolean(body.is_group),
+          address:body.address || '',notes:body.notes || '',is_active:body.is_active !== false,
+          kind:body.kind || '',
+        },
+      });
+      if(error) throw error;
+      return result(data);
     }
     if ((match = path.match(/^\/inventory\/warehouses\/(\d+)$/)) && method === 'PATCH') {
       const {data,error}=await supabase.rpc('update_warehouse',{
