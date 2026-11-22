@@ -203,8 +203,10 @@ test('master-record lifecycle supports warehouse rename, deactivate and safe del
   assert.ok(client.includes("path.match(/^\\/inventory\\/warehouses\\/(\\d+)$/)"));
   assert.match(client, /rpc\('create_warehouse'/);
   assert.match(client, /rpc\('update_warehouse'/);
+  assert.match(client, /rpc\('delete_warehouse'/);
   assert.match(warehouseMigration, /CREATE OR REPLACE FUNCTION public\.create_warehouse/);
   assert.match(warehouseMigration, /CREATE OR REPLACE FUNCTION public\.update_warehouse/);
+  assert.match(warehouseMigration, /CREATE OR REPLACE FUNCTION public\.delete_warehouse/);
   assert.match(warehouseMigration, /Moving this warehouse would create a parent cycle/);
   assert.match(warehouseMigration, /warehouse:manage/);
   assert.match(client, /deleteOne\('warehouses'/);
@@ -220,8 +222,10 @@ test('chart-of-accounts create and update use hierarchy-safe audited RPCs', asyn
   const migration = await readFile(new URL('../supabase/migrations/202611220017_atomic_account_maintenance.sql', import.meta.url), 'utf8');
   assert.match(client, /rpc\('create_account'/);
   assert.match(client, /rpc\('update_account'/);
+  assert.match(client, /rpc\('delete_account'/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.create_account/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_account/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.delete_account/);
   assert.match(migration, /Moving this account would create a parent cycle/);
   assert.match(migration, /cannot change after journal activity/);
   assert.match(migration, /audit_logs/);
