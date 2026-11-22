@@ -74,8 +74,14 @@ BEGIN
   v_item_id:=NULLIF(p_payload->>'item_id','')::integer;
   SELECT * INTO v_item FROM public.items WHERE id=v_item_id AND company_id=p_company_id AND is_active AND track_inventory FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Finished item is invalid or not stocked' USING ERRCODE='23503'; END IF;
-  IF jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array' OR jsonb_array_length(p_payload->'outputs')=0 THEN
+  IF jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Production outputs must be an array' USING ERRCODE='22023';
+  END IF;
+  IF jsonb_array_length(p_payload->'outputs')=0 THEN
     RAISE EXCEPTION 'Production order requires at least one colour/size output' USING ERRCODE='22023';
+  END IF;
+  IF p_payload ? 'materials' AND jsonb_typeof(p_payload->'materials') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Production materials must be an array' USING ERRCODE='22023';
   END IF;
   v_wh:=COALESCE(NULLIF(p_payload->>'warehouse_id','')::integer,v_item.default_warehouse_id);
   IF v_wh IS NULL OR NOT EXISTS(SELECT 1 FROM public.warehouses WHERE id=v_wh AND company_id=p_company_id AND is_active AND NOT is_group) THEN
@@ -89,9 +95,9 @@ BEGIN
       WHERE id=v_variant AND item_id=v_item_id AND company_id=p_company_id AND is_active) THEN
       RAISE EXCEPTION 'Invalid output variant or planned quantity' USING ERRCODE='22023';
     END IF;
-    IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_payload->'outputs') x
-      WHERE (x->>'variant_id')::integer=v_variant
-      GROUP BY x->>'variant_id' HAVING count(*)>1) THEN
+    IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_payload->'outputs') AS elem(value)
+      WHERE (elem.value->>'variant_id')::integer=v_variant
+      GROUP BY elem.value->>'variant_id' HAVING count(*)>1) THEN
       RAISE EXCEPTION 'Duplicate output variant' USING ERRCODE='22023';
     END IF;
     v_total:=v_total+v_qty;
@@ -168,6 +174,7 @@ DECLARE
   v_total numeric(18,4):=0;
   v_journal jsonb;
   v_lines jsonb;
+  v_movement integer;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
   v_profile:=private.current_profile_id();
@@ -216,7 +223,7 @@ BEGIN
 
     INSERT INTO public.stock_movements(movement_date,kind,item_id,variant_id,warehouse_id,quantity,
       unit_cost,total_cost,source_type,source_id,reference,notes,created_by_id,created_at,company_id)
-    VALUES(v_order.start_date,'production_issue',v_material.item_id,v_variant,v_wh,-v_material.quantity,
+    VALUES(CASE WHEN v_order.start_date<CURRENT_DATE THEN v_order.start_date ELSE CURRENT_DATE END,'production_issue',v_material.item_id,v_variant,v_wh,-v_material.quantity,
       0,0,'work_order',v_order.id,v_order.number,'',v_profile,now(),p_company_id)
     RETURNING id INTO v_movement;
 
@@ -248,7 +255,7 @@ BEGIN
     v_cost:=round(v_cost,4);
     UPDATE public.stock_movements SET total_cost=v_cost,unit_cost=v_cost/v_material.quantity
     WHERE id=v_movement AND company_id=p_company_id;
-    UPDATE public.work_order_materials SET cost_amount=v_cost
+    UPDATE public.work_order_materials SET cost_amount=v_cost,variant_id=v_variant,warehouse_id=v_wh
     WHERE id=v_material.id AND company_id=p_company_id;
     v_total:=v_total+v_cost;
   END LOOP;
@@ -301,8 +308,8 @@ BEGIN
     SELECT o.*,COALESCE(NULLIF(p.value->>'quantity','')::numeric,o.planned_quantity) AS actual_quantity
     FROM public.work_order_outputs o
     LEFT JOIN LATERAL (
-      SELECT value FROM jsonb_array_elements(COALESCE(p_payload->'outputs','[]'::jsonb)) x
-      WHERE (x->>'variant_id')::integer=o.variant_id LIMIT 1
+      SELECT elem.value FROM jsonb_array_elements(COALESCE(p_payload->'outputs','[]'::jsonb)) AS elem(value)
+      WHERE (elem.value->>'variant_id')::integer=o.variant_id LIMIT 1
     ) p ON TRUE
     WHERE o.work_order_id=p_work_order_id AND o.company_id=p_company_id
     ORDER BY o.id FOR UPDATE OF o
@@ -311,6 +318,15 @@ BEGIN
     IF v_qty<0 THEN RAISE EXCEPTION 'Produced quantity cannot be negative' USING ERRCODE='22023'; END IF;
     v_total_qty:=v_total_qty+v_qty;
   END LOOP;
+  IF p_payload ? 'outputs' AND jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Actual production outputs must be an array' USING ERRCODE='22023';
+  END IF;
+  IF EXISTS(
+    SELECT 1 FROM jsonb_array_elements(COALESCE(p_payload->'outputs','[]'::jsonb)) AS elem(value)
+    WHERE NOT EXISTS(SELECT 1 FROM public.work_order_outputs o
+      WHERE o.work_order_id=p_work_order_id AND o.company_id=p_company_id
+        AND o.variant_id=(elem.value->>'variant_id')::integer)
+  ) THEN RAISE EXCEPTION 'Actual output variant is not planned for this order' USING ERRCODE='22023'; END IF;
   IF v_total_qty<=0 THEN RAISE EXCEPTION 'At least one positive finished quantity is required' USING ERRCODE='22023'; END IF;
   v_unit:=CASE WHEN v_total_qty>0 THEN v_order.material_cost/v_total_qty ELSE 0 END;
 
@@ -333,12 +349,11 @@ BEGIN
       unit_cost,total_cost,source_type,source_id,reference,notes,created_by_id,created_at,company_id)
     VALUES(CURRENT_DATE,'production_receipt',v_output.item_id,v_output.variant_id,v_wh,v_qty,
       v_unit,round(v_qty*v_unit,4),'production_receipt',v_order.id,v_order.number,'',
-      v_profile,now(),p_company_id);
+      v_profile,now(),p_company_id) RETURNING id INTO v_movement;
     INSERT INTO public.stock_layers(item_id,variant_id,received_at,quantity_received,quantity_remaining,
       unit_cost,warehouse_id,movement_id,source_type,source_id,created_at,company_id)
     VALUES(v_output.item_id,v_output.variant_id,CURRENT_DATE,v_qty,v_qty,v_unit,v_wh,
-      currval(pg_get_serial_sequence('public.stock_movements','id')),
-      'production_receipt',v_order.id,now(),p_company_id);
+      v_movement,'production_receipt',v_order.id,now(),p_company_id);
   END LOOP;
 
   IF v_order.material_cost>0 THEN
