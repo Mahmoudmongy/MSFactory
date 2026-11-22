@@ -93,9 +93,9 @@
     </div>
 
     <form id="auth-form" class="auth-form" novalidate>
-      <label for="auth-email">البريد الإلكتروني أو اسم المستخدم</label>
-      <input id="auth-email" name="username" type="text" dir="ltr"
-             autocomplete="username" autocapitalize="off" spellcheck="false"
+      <label for="auth-email">البريد الإلكتروني</label>
+      <input id="auth-email" name="email" type="email" dir="ltr"
+             autocomplete="email" autocapitalize="off" spellcheck="false"
              placeholder="name@company.com">
 
       <label for="auth-password">كلمة المرور</label>
@@ -108,6 +108,7 @@
       </label>
 
       <button type="button" id="auth-login">تسجيل الدخول</button>
+      <button type="button" id="auth-forgot" class="g" style="margin-top:8px">نسيت كلمة المرور؟</button>
     </form>
   </section>
 </main>
