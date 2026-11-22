@@ -79,8 +79,8 @@ BEGIN
   ) THEN RAISE EXCEPTION 'Default warehouse is invalid or belongs to another company' USING ERRCODE='23503'; END IF;
 
   IF EXISTS(
-    SELECT 1 FROM jsonb_array_elements(v_variants) a
-    JOIN jsonb_array_elements(v_variants) b
+    SELECT 1 FROM jsonb_array_elements(v_variants) WITH ORDINALITY AS a(value,ordinality)
+    JOIN jsonb_array_elements(v_variants) WITH ORDINALITY AS b(value,ordinality)
       ON a.ordinality < b.ordinality
     WHERE NULLIF(a.value->>'code','') IS NOT NULL
       AND a.value->>'code'=b.value->>'code'
@@ -96,8 +96,8 @@ BEGIN
     RAISE EXCEPTION 'Barcode is already assigned to another variant in this company' USING ERRCODE='23505';
   END IF;
   IF EXISTS(
-    SELECT 1 FROM jsonb_array_elements(v_variants) a
-    JOIN jsonb_array_elements(v_variants) b ON a.ordinality < b.ordinality
+    SELECT 1 FROM jsonb_array_elements(v_variants) WITH ORDINALITY AS a(value,ordinality)
+    JOIN jsonb_array_elements(v_variants) WITH ORDINALITY AS b(value,ordinality) ON a.ordinality < b.ordinality
     WHERE COALESCE(a.value->>'barcode','')<>'' AND a.value->>'barcode'=b.value->>'barcode'
   ) THEN
     RAISE EXCEPTION 'Variant barcodes must be unique within the item' USING ERRCODE='23505';
