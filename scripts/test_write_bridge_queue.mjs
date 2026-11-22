@@ -255,3 +255,29 @@ test('customer and supplier location and trade type survive Supabase reload', as
   assert.match(reader, /type: c\.trade_type === 'w' \? 'w' : 'r'/);
   assert.match(migration, /ck_contacts_trade_type/);
 });
+
+test('employee profiles and custom permissions use Auth, RLS and private document storage', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220020_employee_profiles_permissions.sql', import.meta.url), 'utf8');
+  const edge = await readFile(new URL('../supabase/functions/create-employee-account/index.ts', import.meta.url), 'utf8');
+  assert.match(client, /membership_permissions/);
+  assert.match(client, /employee_profiles/);
+  assert.match(client, /rpc\('create_employee_profile'/);
+  assert.match(client, /rpc\('update_employee_profile'/);
+  assert.match(client, /rpc\('update_employee_permissions'/);
+  assert.match(reader, /employee\.permissions\?\.selected/);
+  assert.match(app, /id=\"e-email\" type=\"email\"/);
+  assert.match(app, /create-employee-account/);
+  assert.match(app, /employee-documents/);
+  assert.match(migration, /CREATE TABLE public\.employee_profiles/);
+  assert.match(migration, /CREATE TABLE public\.membership_permissions/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION private\.has_permission/);
+  assert.match(migration, /document:delete/);
+  assert.match(migration, /employee-documents/);
+  assert.match(edge, /auth\.admin\.createUser/);
+  assert.match(edge, /Only a company owner or administrator/);
+  assert.match(edge, /update_employee_permissions/);
+});
