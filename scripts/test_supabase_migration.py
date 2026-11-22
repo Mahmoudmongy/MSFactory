@@ -2040,7 +2040,13 @@ def main() -> None:
                 (company_a,json.dumps({"name":"عميل بصلاحية مخصصة","kind":"customer","phone":"01012223334"}))
             ).fetchone()[0])
             assert new_customer["kind"]=="customer"
-            conn.execute("SELECT public.delete_contact(%s,%s)",(company_a,new_customer["id"]))
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.delete_contact(%s,%s)",(company_a,new_customer["id"]))
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="42501"
+            else:
+                raise AssertionError("Customer editor without delete permission deleted a contact")
             try:
                 with conn.transaction():
                     conn.execute(
@@ -2051,6 +2057,11 @@ def main() -> None:
                 pass
             else:
                 raise AssertionError("Custom employee without user:manage changed permissions")
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute("SELECT public.delete_contact(%s,%s)",(company_a,new_customer["id"]))
 
         rls_rows = conn.execute("""
             SELECT c.relname,c.relrowsecurity
