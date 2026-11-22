@@ -485,7 +485,7 @@ def main() -> None:
             conn.execute(
                 "SELECT public.create_warehouse(%s,%s::jsonb)",
                 (company_b,json.dumps({
-                    "code":"MAIN","name":"مخزن باء","name_ar":"مخزن باء","is_group":False
+                    "code":"B-LOC","name":"مخزن فرعي باء","name_ar":"مخزن فرعي باء","parent_id":conn.execute("SELECT id FROM public.warehouses WHERE company_id=%s AND code='MAIN'",(company_b,)).fetchone()[0],"is_group":False
                 }))
             )
 
