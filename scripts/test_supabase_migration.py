@@ -544,6 +544,18 @@ def main() -> None:
                 }))
             ).fetchone()[0])
             assert created_wh["parent_id"]==main_wh
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_warehouse(%s,%s::jsonb)",
+                        (company_a,json.dumps({
+                            "code":"WH-TEST-DUP","name":"Test sub warehouse","parent_id":main_wh
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Duplicate warehouse name under one parent was accepted")
             deleted_wh = unpack_json(conn.execute(
                 "SELECT public.delete_warehouse(%s,%s)",(company_a,created_wh["id"])
             ).fetchone()[0])
@@ -569,18 +581,6 @@ def main() -> None:
                     pass
                 else:
                     raise AssertionError("Warehouse creation accepted a leaf or foreign-company parent")
-            try:
-                with conn.transaction():
-                    conn.execute(
-                        "SELECT public.create_warehouse(%s,%s::jsonb)",
-                        (company_a,json.dumps({
-                            "code":"WH-TEST-DUP","name":"Test sub warehouse","parent_id":main_wh
-                        }))
-                    )
-            except psycopg.Error:
-                pass
-            else:
-                raise AssertionError("Duplicate warehouse name under one parent was accepted")
 
         # Warehouse lifecycle edits enforce the tree in PostgreSQL, not only
         # in the browser. Deactivation remains reversible; cycles and foreign
