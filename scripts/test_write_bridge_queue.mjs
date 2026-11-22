@@ -26,7 +26,7 @@ test('failed save refreshes persisted state before the next queued write', async
 
 test('failed refresh blocks later writes until a successful reconciliation', async () => {
   const events = [];
-  let refreshResults = [false, true];
+  let refreshResults = [false, false, true];
   const queue = createWriteQueue({
     refresh: async () => { events.push('refresh'); return refreshResults.shift(); },
     notify: () => events.push('notify'),
@@ -43,6 +43,6 @@ test('failed refresh blocks later writes until a successful reconciliation', asy
   await assert.rejects(first, /offline/);
   await assert.rejects(second, /إيقاف الحفظ/);
   await third;
-  assert.deepEqual(events, ['first', 'refresh', 'notify', 'refresh', 'third']);
+  assert.deepEqual(events, ['first', 'refresh', 'notify', 'refresh', 'refresh', 'third']);
   assert.equal(queue.needsReconciliation, false);
 });
