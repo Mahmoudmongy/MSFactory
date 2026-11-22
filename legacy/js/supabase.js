@@ -323,7 +323,7 @@ export async function apiJson(path, options = {}) {
       if(error) throw error;
       return result(data);
     }
-    if ((match = path.match(/^\\/inventory\\/units\\/(\\d+)$/)) && method === 'PATCH') {
+    if ((match = path.match(/^\/inventory\/units\/(\d+)$/)) && method === 'PATCH') {
       const {data,error}=await supabase.rpc('update_unit',{p_company_id:companyId,p_unit_id:Number(match[1]),p_payload:body});
       if(error) throw error;
       return result(data);
@@ -336,7 +336,7 @@ export async function apiJson(path, options = {}) {
       if(error) throw error;
       return result(data);
     }
-    if ((match = path.match(/^\\/inventory\\/groups\\/(\\d+)$/)) && method === 'PATCH') {
+    if ((match = path.match(/^\/inventory\/groups\/(\d+)$/)) && method === 'DELETE') {
       const {data,error}=await supabase.rpc('update_item_group',{p_company_id:companyId,p_group_id:Number(match[1]),p_payload:body});
       if(error) throw error;
       return result(data);
@@ -346,7 +346,7 @@ export async function apiJson(path, options = {}) {
       if(error) throw error;
       return result(data);
     }
-    if ((match = path.match(/^\\/inventory\\/items\\/(\\d+)\\/variants\\/(\\d+)$/)) && method === 'PATCH') {
+    if ((match = path.match(/^\/inventory\/items\/(\d+)\/variants\/(\d+)$/)) && method === 'PATCH') {
       const {data,error}=await supabase.rpc('update_item_variant',{
         p_company_id:companyId,p_item_id:Number(match[1]),p_variant_id:Number(match[2]),p_payload:body,
       });
