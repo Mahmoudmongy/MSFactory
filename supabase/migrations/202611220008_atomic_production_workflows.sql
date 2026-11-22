@@ -143,7 +143,7 @@ BEGIN
 
   INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
   VALUES('work_order.create','work_order',v_order_id,'إنشاء أمر إنتاج '||v_number,
-    jsonb_build_object('item_id',v_item.id,'planned_quantity',v_total)::text,v_profile,p_company_id,now());
+    jsonb_build_object('item_id',(SELECT item_id FROM public.work_orders WHERE id=v_order_id),'planned_quantity',v_total)::text,v_profile,p_company_id,now());
   v_response:=jsonb_build_object('id',v_order_id,'number',v_number,'status','draft','quantity',v_total);
   UPDATE public.idempotency_keys SET response_status=201,response_body=v_response::text
   WHERE company_id=p_company_id AND key=v_key;
