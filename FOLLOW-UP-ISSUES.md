@@ -38,3 +38,9 @@ Issues found during the Supabase Auth / Cloudflare Pages migration. This log is 
 - **Impact:** Creating employee logins and changing their permissions will fail after switching to the new project. The current screen also collects employee phone/address/image details that are not part of the membership row.
 - **Reproduction:** Open إدارة الموظفين, create an employee account, and observe the old function invocation against the new project.
 - **Status:** Open — replace with Auth invitation/registration tokens, membership role RPCs, and a company-scoped employee profile table; retain the employee contact fields.
+
+## FU-007 — Manager.io import needs a protected server-side HTTP boundary
+- **Evidence:** The existing integration in `app/services/manager_client.py` fetches an external Manager.io API using a user-supplied base URL and API key. PR #4 contains an unmerged hardening change for HTTPS-only production URLs, hostname allowlisting, private/reserved-IP rejection, DNS validation, redirect rejection, response-size limits, and secret-safe errors.
+- **Impact:** A static browser client must not expose the Manager API key or make arbitrary server-side URL fetches. The import feature cannot be moved to browser-only code without exposing credentials and creating an SSRF/CORS problem.
+- **Reproduction:** Trace the Manager.io import action from the UI to `ManagerClient`; it requires server-side HTTP behavior and the current new Supabase project has no corresponding Edge Function.
+- **Status:** Open — implement a narrowly scoped Supabase Edge Function (or another explicitly approved free serverless boundary), port the relevant PR #4 safeguards, and test allowlisted and rejected destinations. PR #4 remains unmerged and its final CI status is not green/verified.
