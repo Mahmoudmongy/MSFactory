@@ -174,7 +174,6 @@ DECLARE
   v_total numeric(18,4):=0;
   v_journal jsonb;
   v_lines jsonb;
-  v_movement integer;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
   v_profile:=private.current_profile_id();
@@ -291,6 +290,7 @@ DECLARE
   v_wh integer;
   v_journal jsonb;
   v_lines jsonb;
+  v_movement integer;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
   v_profile:=private.current_profile_id();
@@ -303,6 +303,20 @@ BEGIN
     RETURN jsonb_build_object('id',v_order.id,'status','completed','produced_quantity',v_order.produced_quantity,'already_completed',true);
   END IF;
   IF v_order.status<>'in_progress' THEN RAISE EXCEPTION 'Work order must be started before completion' USING ERRCODE='55000'; END IF;
+
+  IF p_payload ? 'outputs' AND jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Actual production outputs must be an array' USING ERRCODE='22023';
+  END IF;
+  IF EXISTS(
+    SELECT (elem.value->>'variant_id') FROM jsonb_array_elements(COALESCE(p_payload->'outputs','[]'::jsonb)) AS elem(value)
+    GROUP BY elem.value->>'variant_id' HAVING count(*)>1
+  ) THEN RAISE EXCEPTION 'Duplicate actual output variant' USING ERRCODE='22023'; END IF;
+  IF EXISTS(
+    SELECT 1 FROM jsonb_array_elements(COALESCE(p_payload->'outputs','[]'::jsonb)) AS elem(value)
+    WHERE NOT EXISTS(SELECT 1 FROM public.work_order_outputs o
+      WHERE o.work_order_id=p_work_order_id AND o.company_id=p_company_id
+        AND o.variant_id=(elem.value->>'variant_id')::integer)
+  ) THEN RAISE EXCEPTION 'Actual output variant is not planned for this order' USING ERRCODE='22023'; END IF;
 
   FOR v_output IN
     SELECT o.*,COALESCE(NULLIF(p.value->>'quantity','')::numeric,o.planned_quantity) AS actual_quantity
@@ -318,15 +332,6 @@ BEGIN
     IF v_qty<0 THEN RAISE EXCEPTION 'Produced quantity cannot be negative' USING ERRCODE='22023'; END IF;
     v_total_qty:=v_total_qty+v_qty;
   END LOOP;
-  IF p_payload ? 'outputs' AND jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array' THEN
-    RAISE EXCEPTION 'Actual production outputs must be an array' USING ERRCODE='22023';
-  END IF;
-  IF EXISTS(
-    SELECT 1 FROM jsonb_array_elements(COALESCE(p_payload->'outputs','[]'::jsonb)) AS elem(value)
-    WHERE NOT EXISTS(SELECT 1 FROM public.work_order_outputs o
-      WHERE o.work_order_id=p_work_order_id AND o.company_id=p_company_id
-        AND o.variant_id=(elem.value->>'variant_id')::integer)
-  ) THEN RAISE EXCEPTION 'Actual output variant is not planned for this order' USING ERRCODE='22023'; END IF;
   IF v_total_qty<=0 THEN RAISE EXCEPTION 'At least one positive finished quantity is required' USING ERRCODE='22023'; END IF;
   v_unit:=CASE WHEN v_total_qty>0 THEN v_order.material_cost/v_total_qty ELSE 0 END;
 
