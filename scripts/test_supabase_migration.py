@@ -985,6 +985,7 @@ def main() -> None:
             # keeping the company-wide quantity unchanged. A void must reject
             # this: stock in another warehouse cannot satisfy the source
             # invoice's warehouse reversal.
+            conn.execute("RESET ROLE")
             conn.execute("""
                 INSERT INTO public.stock_movements
                   (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
@@ -997,6 +998,7 @@ def main() -> None:
                    NULL,NULL,%s,now(),%s)
             """,(purchase_item_id,purchase_variant_id,raw_wh,profile_a,company_a,
                   purchase_item_id,purchase_variant_id,fg_wh,profile_a,company_a))
+            conn.execute("SET LOCAL ROLE authenticated")
             try:
                 with conn.transaction():
                     conn.execute(
@@ -1017,6 +1019,7 @@ def main() -> None:
 
             # Return the quantity to its source warehouse; the same invoice
             # can now be voided safely, and the reversal remains one atomic fact.
+            conn.execute("RESET ROLE")
             conn.execute("""
                 INSERT INTO public.stock_movements
                   (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
@@ -1029,6 +1032,7 @@ def main() -> None:
                    NULL,NULL,%s,now(),%s)
             """,(purchase_item_id,purchase_variant_id,fg_wh,profile_a,company_a,
                   purchase_item_id,purchase_variant_id,raw_wh,profile_a,company_a))
+            conn.execute("SET LOCAL ROLE authenticated")
             purchase_voided = unpack_json(conn.execute(
                 "SELECT public.void_invoice(%s,%s,%s::jsonb)",
                 (company_a,purchase_draft["id"],json.dumps({"reason":"اختبار عكس فاتورة شراء"}))
