@@ -187,7 +187,12 @@ function parseBody(options) {
 }
 
 function result(data, error = null) { return { data: data ?? null, error }; }
-function fail(error) { return result(null, error instanceof Error ? error : new Error(String(error))); }
+function fail(error) {
+  const wrapped = error instanceof Error ? error : new Error(String(error?.message || error));
+  if (!wrapped.status && ['23503','23505'].includes(error?.code)) wrapped.status = 409;
+  if (!wrapped.status && error?.code === '42501') wrapped.status = 403;
+  return result(null, wrapped);
+}
 
 async function insertOne(table, payload, companyId) {
   const row = { ...payload, company_id: companyId };
@@ -203,6 +208,13 @@ async function updateOne(table, id, payload, companyId) {
   return data;
 }
 
+async function deleteOne(table, id, companyId) {
+  const { data, error } = await supabase.from(table).delete()
+    .eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('السجل غير موجود أو لا تملك صلاحية حذفه.');
+  return { id: data.id, deleted: true };
+}
 /**
  * Compatibility surface for the legacy save handlers. All writes go through
  * Supabase PostgREST or a PostgreSQL RPC; no HTTP request reaches FastAPI.
@@ -226,6 +238,9 @@ export async function apiJson(path, options = {}) {
     if ((match = path.match(/^\/contacts\/(\d+)$/)) && method === 'PATCH') {
       return result(await updateOne('contacts', match[1], body, companyId));
     }
+    if ((match = path.match(/^\/contacts\/(\d+)$/)) && method === 'DELETE') {
+      return result(await deleteOne('contacts', match[1], companyId));
+    }
     if (path === '/inventory/warehouses' && method === 'POST') {
       const code = body.code || ('WH-' + crypto.randomUUID().slice(0, 8).toUpperCase());
       return result(await insertOne('warehouses', {
@@ -234,6 +249,12 @@ export async function apiJson(path, options = {}) {
         address: body.address || '', notes: body.notes || '', is_active: body.is_active !== false,
         kind: body.kind || '',
       }, companyId));
+    }
+    if ((match = path.match(/^\/inventory\/warehouses\/(\d+)$/)) && method === 'PATCH') {
+      return result(await updateOne('warehouses', match[1], body, companyId));
+    }
+    if ((match = path.match(/^\/inventory\/warehouses\/(\d+)$/)) && method === 'DELETE') {
+      return result(await deleteOne('warehouses', match[1], companyId));
     }
     if (path === '/inventory/items' && method === 'POST') {
       const { data, error } = await supabase.rpc('create_item_with_variants', {
@@ -309,6 +330,9 @@ export async function apiJson(path, options = {}) {
     }
     if ((match = path.match(/^\/accounts\/(\d+)$/)) && method === 'PATCH') {
       return result(await updateOne('accounts', match[1], body, companyId));
+    }
+    if ((match = path.match(/^\/accounts\/(\d+)$/)) && method === 'DELETE') {
+      return result(await deleteOne('accounts', match[1], companyId));
     }
     if (path === '/invoice-returns' && method === 'POST') {
       const { data, error } = await supabase.rpc('create_invoice_return', {
