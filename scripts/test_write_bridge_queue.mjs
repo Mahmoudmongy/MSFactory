@@ -190,3 +190,18 @@ test('item edits and variant additions use tenant-checked atomic RPCs', async ()
   assert.match(migration, /Barcode is already assigned to another variant in this company/);
   assert.match(migration, /audit_logs/);
 });
+
+test('master-record lifecycle supports warehouse rename, deactivate and safe delete fallback', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const lifecycle = await readFile(new URL('../legacy/js/lifecycle.js', import.meta.url), 'utf8');
+  assert.match(bridge, /wrapSave\('saveWh'/);
+  assert.match(bridge, /inventory\/warehouses\/.*PATCH/);
+  assert.match(client, /path\.match\(\/\^\\\/inventory\\\/warehouses\\\/(\\d\+)\$\//);
+  assert.match(client, /deleteOne\('warehouses'/);
+  assert.match(client, /deleteOne\('contacts'/);
+  assert.match(client, /deleteOne\('accounts'/);
+  assert.match(client, /\['23503','23505'\]\.includes\(error\?\.code\)\) wrapped\.status = 409/);
+  assert.match(lifecycle, /error\.status === 409/);
+});
