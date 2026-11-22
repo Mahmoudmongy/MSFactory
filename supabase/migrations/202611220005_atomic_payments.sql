@@ -308,3 +308,125 @@ $$;
 
 REVOKE ALL ON FUNCTION public.create_payment_batch(integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_payment_batch(integer,jsonb) TO authenticated;
+
+
+-- Reverse a payment and release its invoice allocations atomically. A payment
+-- is considered reversed when its original journal entry has reversed_by set;
+-- no destructive delete or mutable payment status is needed.
+CREATE OR REPLACE FUNCTION public.reverse_payment(
+  p_company_id integer,
+  p_payment_id integer,
+  p_reversal_date date,
+  p_reason text,
+  p_idempotency_key text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_profile_id integer;
+  v_payment public.payments;
+  v_original public.journal_entries;
+  v_lines jsonb;
+  v_result jsonb;
+  v_status integer;
+  v_body text;
+  v_alloc record;
+  v_paid numeric(18,4);
+  v_total numeric(18,4);
+  v_invoice_status text;
+BEGIN
+  IF auth.uid() IS NULL OR NOT private.has_permission(p_company_id,'payment:manage') THEN
+    RAISE EXCEPTION 'Payment management permission required' USING ERRCODE='42501';
+  END IF;
+  v_profile_id := private.current_profile_id();
+  IF v_profile_id IS NULL THEN
+    RAISE EXCEPTION 'Active profile required' USING ERRCODE='42501';
+  END IF;
+  IF p_reversal_date IS NULL OR length(COALESCE(p_idempotency_key,''))<8
+     OR length(p_idempotency_key)>128 THEN
+    RAISE EXCEPTION 'Reversal date and stable idempotency key are required' USING ERRCODE='22023';
+  END IF;
+
+  INSERT INTO public.idempotency_keys(key,endpoint,response_status,response_body,created_at,company_id)
+  VALUES(p_idempotency_key,'payment.reverse',0,'',now(),p_company_id)
+  ON CONFLICT(company_id,key) DO NOTHING;
+  SELECT response_status,response_body INTO v_status,v_body
+  FROM public.idempotency_keys
+  WHERE company_id=p_company_id AND key=p_idempotency_key
+  FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM public.idempotency_keys
+    WHERE company_id=p_company_id AND key=p_idempotency_key AND endpoint<>'payment.reverse') THEN
+    RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
+  END IF;
+  IF v_status>0 THEN RETURN v_body::jsonb; END IF;
+
+  SELECT * INTO v_payment FROM public.payments
+  WHERE id=p_payment_id AND company_id=p_company_id FOR UPDATE;
+  IF NOT FOUND OR v_payment.journal_entry_id IS NULL THEN
+    RAISE EXCEPTION 'Payment is unavailable or has no journal entry' USING ERRCODE='P0002';
+  END IF;
+  SELECT * INTO v_original FROM public.journal_entries
+  WHERE id=v_payment.journal_entry_id AND company_id=p_company_id FOR UPDATE;
+  IF NOT FOUND OR v_original.reversed_by_entry_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Payment has already been reversed' USING ERRCODE='55000';
+  END IF;
+
+  SELECT jsonb_agg(jsonb_build_object(
+    'account_id',l.account_id,'debit',l.credit,'credit',l.debit,
+    'contact_id',l.contact_id,'description','عكس سند: '||l.description
+  ) ORDER BY l.id)
+  INTO v_lines
+  FROM public.journal_lines l
+  WHERE l.entry_id=v_original.id AND l.company_id=p_company_id;
+
+  v_result := private.post_journal_entry_core(
+    p_company_id,p_reversal_date,
+    'عكس سند '||v_payment.number||': '||COALESCE(p_reason,''),
+    v_lines,'payment-reverse:'||p_idempotency_key,
+    'reversal',v_payment.id,v_original.id,NULL
+  );
+
+  FOR v_alloc IN
+    SELECT invoice_id,amount FROM public.payment_allocations
+    WHERE payment_id=v_payment.id AND company_id=p_company_id
+    ORDER BY invoice_id FOR UPDATE
+  LOOP
+    SELECT amount_paid,total INTO v_paid,v_total
+    FROM public.invoices
+    WHERE id=v_alloc.invoice_id AND company_id=p_company_id
+    FOR UPDATE;
+    IF NOT FOUND OR v_paid < v_alloc.amount THEN
+      RAISE EXCEPTION 'Payment allocation is inconsistent with invoice balance' USING ERRCODE='23514';
+    END IF;
+    v_paid := round(v_paid-v_alloc.amount,4);
+    v_invoice_status := CASE
+      WHEN v_paid >= v_total AND v_total>0 THEN 'paid'
+      WHEN v_paid>0 THEN 'partially_paid'
+      ELSE 'issued'
+    END;
+    UPDATE public.invoices
+    SET amount_paid=v_paid,status=v_invoice_status,updated_at=now()
+    WHERE id=v_alloc.invoice_id AND company_id=p_company_id;
+  END LOOP;
+
+  DELETE FROM public.payment_allocations
+  WHERE payment_id=v_payment.id AND company_id=p_company_id;
+
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('payment.reverse','payment',v_payment.id,
+    'عكس السند '||v_payment.number||': '||COALESCE(p_reason,''),
+    jsonb_build_object('journal_reversal_id',v_result->>'id')::text,
+    v_profile_id,p_company_id,now());
+
+  v_result := jsonb_build_object('payment_id',v_payment.id,
+    'journal_reversal_id',v_result->>'id','reversed',true);
+  UPDATE public.idempotency_keys SET response_status=201,response_body=v_result::text
+  WHERE company_id=p_company_id AND key=p_idempotency_key;
+  RETURN v_result;
+END
+$$;
+REVOKE ALL ON FUNCTION public.reverse_payment(integer,integer,date,text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.reverse_payment(integer,integer,date,text,text) TO authenticated;
