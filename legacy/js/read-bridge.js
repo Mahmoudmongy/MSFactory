@@ -182,7 +182,7 @@ function mapPartners(rows) {
 }
 
 /** Build ``S.docs`` from ``/invoices``, flattening lines into the legacy shape. */
-function mapInvoices(rows, items) {
+function mapInvoices(rows, items, codes) {
   const itemById = new Map(items.map((i) => [i.id, i]));
   return rows.map((inv) => {
     const isReturn = !!inv.return_of_id;
@@ -207,10 +207,16 @@ function mapInvoices(rows, items) {
       originalId: inv.return_of_id ?? 0,
       lines: (inv.lines || []).map((l) => {
         const item = l.item_id ? itemById.get(l.item_id) : null;
+        const variant = (codes || []).find((code) =>
+          String(code.iid) === String(l.item_id) && String(code.vid) === String(l.variant_id)
+        );
         return {
+          cloudLineId: l.id,
           iid: l.item_id ?? 0,
           name: txt(item?.name || l.description || ''),
-          v: '-',
+          v: variant?.v || '-',
+          variantId: l.variant_id ?? null,
+          sourceLineId: l.source_line_id ?? null,
           wh: l.warehouse_id ?? inv.warehouse_id ?? 0,
           qty: num(l.quantity),
           price: num(l.unit_price),
@@ -427,7 +433,7 @@ export async function hydrateLegacyState({ fresh = false } = {}) {
   const items = mapItems(data.items || [], data.stock || [], data.units || []);
   const codes = mapCodes(data.stock || []);
   const partners = mapPartners(data.contacts || []);
-  const docs = mapInvoices(data.invoices || [], items);
+  const docs = mapInvoices(data.invoices || [], items, codes);
   const vch = mapPayments(data.payments || []);
   const { je, L } = mapJournal(data.journal || []);
   const mv = mapMovements(data.movements || []);
