@@ -311,8 +311,8 @@ test('bootstrap reads paginate every tenant table beyond the PostgREST row cap',
   const { readFile } = await import('node:fs/promises');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   assert.match(client, /const BOOTSTRAP_PAGE_SIZE = 1000/);
-  assert.match(client, /for \\(let from = 0; ; from \\+= BOOTSTRAP_PAGE_SIZE\\)/);
-  assert.match(client, /\\.range\\(from, from \\+ BOOTSTRAP_PAGE_SIZE - 1\\)/);
-  assert.match(client, /query\\.order\\('variant_id'/);
-  assert.match(client, /query\\.order\\('warehouse_id'/);
+  assert.match(client, /for \(let from = 0; ; from \+= BOOTSTRAP_PAGE_SIZE\)/);
+  assert.match(client, /\.range\(from, from \+ BOOTSTRAP_PAGE_SIZE - 1\)/);
+  assert.match(client, /query\.order\('variant_id'/);
+  assert.match(client, /query\.order\('warehouse_id'/);
 });
