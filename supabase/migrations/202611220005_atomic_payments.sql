@@ -214,3 +214,89 @@ $$;
 
 REVOKE ALL ON FUNCTION public.create_payment(integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_payment(integer,jsonb) TO authenticated;
+
+
+-- A voucher may split its value over more than one cash/bank account. Keep all
+-- resulting payment rows, allocations and journals in one outer transaction.
+CREATE OR REPLACE FUNCTION public.create_payment_batch(
+  p_company_id integer,
+  p_payload jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_profile_id integer;
+  v_key text;
+  v_status integer;
+  v_body text;
+  v_entry jsonb;
+  v_child jsonb;
+  v_child_result jsonb;
+  v_results jsonb := '[]'::jsonb;
+  v_index integer := 0;
+  v_response jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
+  END IF;
+  v_profile_id := private.current_profile_id();
+  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'payment:manage') THEN
+    RAISE EXCEPTION 'Payment management permission required' USING ERRCODE='42501';
+  END IF;
+
+  v_key := COALESCE(p_payload->>'idempotency_key','');
+  IF length(v_key)<8 OR length(v_key)>80 THEN
+    RAISE EXCEPTION 'A stable batch idempotency key of 8 to 80 characters is required' USING ERRCODE='22023';
+  END IF;
+  IF jsonb_typeof(p_payload->'accounts') IS DISTINCT FROM 'array'
+     OR jsonb_array_length(p_payload->'accounts')=0
+     OR jsonb_array_length(p_payload->'accounts')>20 THEN
+    RAISE EXCEPTION 'A voucher must contain between 1 and 20 cash-account allocations' USING ERRCODE='22023';
+  END IF;
+
+  INSERT INTO public.idempotency_keys(key,endpoint,response_status,response_body,created_at,company_id)
+  VALUES(v_key,'payment.batch',0,'',now(),p_company_id)
+  ON CONFLICT(company_id,key) DO NOTHING;
+  SELECT response_status,response_body INTO v_status,v_body
+  FROM public.idempotency_keys
+  WHERE company_id=p_company_id AND key=v_key
+  FOR UPDATE;
+  IF EXISTS (
+    SELECT 1 FROM public.idempotency_keys
+    WHERE company_id=p_company_id AND key=v_key AND endpoint<>'payment.batch'
+  ) THEN
+    RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
+  END IF;
+  IF v_status>0 THEN
+    RETURN v_body::jsonb;
+  END IF;
+
+  FOR v_entry IN
+    SELECT value FROM jsonb_array_elements(p_payload->'accounts')
+  LOOP
+    IF jsonb_typeof(v_entry) IS DISTINCT FROM 'object' THEN
+      RAISE EXCEPTION 'Each cash-account allocation must be an object' USING ERRCODE='22023';
+    END IF;
+    v_child := (p_payload-'accounts'-'idempotency_key') || jsonb_build_object(
+      'bank_account_id',v_entry->'bank_account_id',
+      'amount',v_entry->'amount',
+      'idempotency_key','payment-batch:'||md5(v_key||':'||v_index::text)
+    );
+    v_child_result := public.create_payment(p_company_id,v_child);
+    v_results := v_results || jsonb_build_array(v_child_result);
+    v_index := v_index+1;
+  END LOOP;
+
+  v_response := jsonb_build_object('count',v_index,'payments',v_results);
+  UPDATE public.idempotency_keys
+  SET response_status=201,response_body=v_response::text
+  WHERE company_id=p_company_id AND key=v_key;
+  RETURN v_response;
+END
+$$;
+
+REVOKE ALL ON FUNCTION public.create_payment_batch(integer,jsonb) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.create_payment_batch(integer,jsonb) TO authenticated;
