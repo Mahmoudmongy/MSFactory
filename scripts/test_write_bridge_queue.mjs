@@ -144,6 +144,8 @@ test('split receipts remain one voucher and reverse atomically through the payme
   assert.match(client, /rpc\('reverse_payment'/);
   assert.match(reader, /p\.batch_key \? 'batch:' \+ p\.batch_key/);
   assert.match(reader, /filter\(\(row\) => !row\.reversed_at\)/);
+  assert.match(reader, /allocations \|\| \[\]\)\.filter\(\(row\) => !row\.reversed_at\)/);
+  assert.match(migration, /payment_allocations[\s\S]*?ADD COLUMN reversed_at timestamptz/);
   assert.match(bridge, /if \(source === 'vch'\)/);
   assert.match(bridge, /payments\/\$\{serverRef\(voucher\)\}\/reverse/);
   assert.match(app, /src!=="vch"&&cp\.permissions\?\.inventory!==true/);
