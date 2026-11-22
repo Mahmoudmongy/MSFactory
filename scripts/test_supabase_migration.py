@@ -450,7 +450,7 @@ def main() -> None:
             ).fetchone()[0])
             assert damaged["id"] == damaged_replay["id"]
             assert float(damaged["quantity"]) == 1
-            assert float(damaged["cost"]) == 10
+            assert float(damaged["total_cost"]) == 10
             assert conn.execute(
                 "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND source_type='damage' AND source_id=%s",
                 (company_a,damaged["id"])
