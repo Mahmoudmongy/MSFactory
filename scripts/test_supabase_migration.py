@@ -793,6 +793,16 @@ def main() -> None:
             try:
                 with conn.transaction():
                     conn.execute(
+                        "SELECT public.delete_contact(%s,%s)",
+                        (company_a,contact_id)
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without contact:manage deleted a contact")
+            try:
+                with conn.transaction():
+                    conn.execute(
                         "SELECT public.update_account(%s,%s,%s::jsonb)",
                         (company_a,account_leaf["id"],json.dumps({"name":"Viewer account edit denied"}))
                     )
