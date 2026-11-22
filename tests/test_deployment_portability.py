@@ -291,6 +291,10 @@ def test_auth_page_resumes_existing_session_and_disables_public_signup():
     assert "supabase.auth.signUp(" not in source
     assert "create_company" not in source
     assert "جاهز لتسجيل الدخول" not in source
+    assert 'input[type="email"]' in page
+    assert "#auth-login" in page
+    assert "#auth-forgot" in page
+    assert '""    ' not in source
 
 
 def test_stock_damage_bootstrap_does_not_embed_ambiguous_warehouse_relation():
