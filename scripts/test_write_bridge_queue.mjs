@@ -46,3 +46,11 @@ test('failed refresh blocks later writes until a successful reconciliation', asy
   assert.deepEqual(events, ['first', 'refresh', 'notify', 'refresh', 'refresh', 'third']);
   assert.equal(queue.needsReconciliation, false);
 });
+
+test('legacy save handlers including company settings use the reconciled queue', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  assert.match(source, /writeQueue\.enqueue\(name, work, runWork\)/);
+  assert.match(source, /writeQueue\.enqueue\('saveBiz', work, runWork\)/);
+  assert.doesNotMatch(source, /pending\s*=\s*pending/);
+});
