@@ -333,6 +333,15 @@ export async function apiJson(path, options = {}) {
       if (error) throw error;
       return result(data);
     }
+    if ((match = path.match(/^\/invoices\/(\d+)\/void$/)) && method === 'POST') {
+      const { data, error } = await supabase.rpc('void_invoice', {
+        p_company_id: companyId,
+        p_invoice_id: Number(match[1]),
+        p_payload: body || {},
+      });
+      if (error) throw error;
+      return result(data);
+    }
     if ((match = path.match(/^\/invoices\/(\d+)\/issue$/)) && method === 'POST') {
       const { data, error } = await supabase.rpc('issue_invoice', {
         p_company_id: companyId, p_invoice_id: Number(match[1]),
