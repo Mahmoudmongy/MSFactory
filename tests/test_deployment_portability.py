@@ -334,3 +334,18 @@ def test_invoice_bootstrap_maps_variant_labels_in_linear_time():
     assert "variantLabelByKey" in mapper
     assert "variantLabelByKey.get(" in mapper
     assert "(codes || []).find(" not in mapper
+
+
+def test_sign_out_uses_accessible_branded_confirmation_instead_of_native_confirm():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "legacy" / "js" / "app.js").read_text()
+    styles = (root / "legacy" / "css" / "style.css").read_text()
+
+    assert "function factoryConfirmSignOut()" in source
+    assert 'role="dialog"' in source
+    assert 'aria-modal="true"' in source
+    assert "async function signOutNow(skipConfirm=false)" in source
+    assert "await factoryConfirmSignOut()" in source
+    assert "factory-confirm-overlay" in styles
+    assert "factory-confirm-actions" in styles
+    assert 'confirm(LANGEN?"Sign out?"' not in source
