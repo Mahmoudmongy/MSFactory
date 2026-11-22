@@ -251,7 +251,11 @@ export async function apiJson(path, options = {}) {
       }, companyId));
     }
     if ((match = path.match(/^\/inventory\/warehouses\/(\d+)$/)) && method === 'PATCH') {
-      return result(await updateOne('warehouses', match[1], body, companyId));
+      const {data,error}=await supabase.rpc('update_warehouse',{
+        p_company_id:companyId,p_warehouse_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
     }
     if ((match = path.match(/^\/inventory\/warehouses\/(\d+)$/)) && method === 'DELETE') {
       return result(await deleteOne('warehouses', match[1], companyId));
