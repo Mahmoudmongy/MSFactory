@@ -430,6 +430,85 @@ def main() -> None:
             assert float(by_wh[fg_wh][1]) == 4 and float(by_wh[fg_wh][2]) == 40
             assert float(by_wh[raw_wh][3]) == 10 and float(by_wh[fg_wh][3]) == 10
 
+        # Invoice issue must be atomic across FIFO layers, stock movements,
+        # line cost snapshots and the balanced general-ledger entry.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            issue_payload = {
+                "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),
+                "idempotency_key":"invoice-issue-test-create-01",
+                "lines":[{
+                    "description":"منتج مخزني","quantity":2,"unit_price":20,
+                    "discount_rate":0,"tax_rate":0,"item_id":item_id,
+                    "variant_id":variant_id,"warehouse_id":fg_wh
+                }]
+            }
+            issue_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                (company_a,json.dumps(issue_payload))
+            ).fetchone()[0])
+            issued = unpack_json(conn.execute(
+                "SELECT public.issue_invoice(%s,%s)",
+                (company_a,issue_draft["id"])
+            ).fetchone()[0])
+            issued_replay = unpack_json(conn.execute(
+                "SELECT public.issue_invoice(%s,%s)",
+                (company_a,issue_draft["id"])
+            ).fetchone()[0])
+            assert issued["status"]=="issued" and issued["journal_entry_id"]
+            assert issued_replay["already_issued"] is True
+            line_cost = conn.execute(
+                "SELECT cost_amount,quantity_purchased,quantity_manufactured FROM public.invoice_lines WHERE invoice_id=%s",
+                (issue_draft["id"],)
+            ).fetchone()
+            assert float(line_cost[0])==20 and float(line_cost[1])==2 and float(line_cost[2])==0, line_cost
+            movement = conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements WHERE source_type='invoice' AND source_id=%s",
+                (issue_draft["id"],)
+            ).fetchone()
+            assert float(movement[0])==-2 and float(movement[1])==20, movement
+            consumption = conn.execute(
+                "SELECT sum(quantity),sum(total_cost) FROM public.stock_consumptions WHERE movement_id=("
+                "SELECT id FROM public.stock_movements WHERE source_type='invoice' AND source_id=%s)",
+                (issue_draft["id"],)
+            ).fetchone()
+            assert float(consumption[0])==2 and float(consumption[1])==20, consumption
+            journal_total = conn.execute(
+                "SELECT sum(debit),sum(credit) FROM public.journal_lines WHERE entry_id=%s",
+                (issued["journal_entry_id"],)
+            ).fetchone()
+            assert float(journal_total[0])==60 and float(journal_total[1])==60, journal_total
+
+            # A stock shortage must leave the invoice draft and all stock/journal
+            # tables untouched (the stock movement inserted earlier in the RPC
+            # is part of the same transaction and therefore rolls back).
+            shortage_payload = dict(issue_payload)
+            shortage_payload["idempotency_key"]="invoice-issue-shortage-01"
+            shortage_payload["lines"]=[dict(issue_payload["lines"][0],quantity=99)]
+            shortage_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                (company_a,json.dumps(shortage_payload))
+            ).fetchone()[0])
+            before_movements = conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE source_type='invoice' AND source_id=%s",
+                (shortage_draft["id"],)
+            ).fetchone()[0]
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.issue_invoice(%s,%s)",(company_a,shortage_draft["id"]))
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Invoice issue accepted a quantity greater than warehouse stock")
+            assert conn.execute(
+                "SELECT status FROM public.invoices WHERE id=%s",(shortage_draft["id"],)
+            ).fetchone()[0]=="draft"
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE source_type='invoice' AND source_id=%s",
+                (shortage_draft["id"],)
+            ).fetchone()[0]==before_movements
+
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
