@@ -356,17 +356,6 @@ def main() -> None:
             try:
                 with conn.transaction():
                     conn.execute(
-                        "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
-                        (company_a,payment["id"],json.dumps({"reason":"رفض صلاحية المشاهدة"}))
-                    )
-            except psycopg.Error:
-                pass
-            else:
-                raise AssertionError("Viewer without payment:manage reversed a payment")
-
-            try:
-                with conn.transaction():
-                    conn.execute(
                         "SELECT public.create_payment(%s,%s::jsonb)",
                         (company_a, json.dumps(bad_payment))
                     )
@@ -387,6 +376,16 @@ def main() -> None:
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                        (company_a,payment["id"],json.dumps({"reason":"رفض صلاحية المشاهدة"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without payment:manage reversed a payment")
             try:
                 with conn.transaction():
                     conn.execute(
