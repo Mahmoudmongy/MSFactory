@@ -110,7 +110,7 @@ AS $$
           WHEN 'owner' THEN TRUE
           WHEN 'admin' THEN TRUE
           WHEN 'accountant' THEN p_permission = ANY(ARRAY[
-            'document:delete','account:manage','contact:view','contact:manage',
+            'document:delete','account:manage','settings:manage','contact:view','contact:manage',
             'customer:view','supplier:view','customer:manage','supplier:manage',
             'item:view','item:manage','warehouse:manage','stock:view','stock:manage',
             'production:view','production:manage','invoice:view','invoice:manage',
@@ -307,7 +307,7 @@ BEGIN
   IF v_production THEN v_permissions:=array_append(v_permissions,'production:view'); END IF;
   IF v_production AND v_edit THEN v_permissions:=array_append(v_permissions,'production:manage'); END IF;
   IF v_reports THEN v_permissions:=array_cat(v_permissions,ARRAY['report:view','audit:view']); END IF;
-  IF v_settings AND v_edit THEN v_permissions:=array_cat(v_permissions,ARRAY['account:manage','journal:manage','period:manage']); END IF;
+  IF v_settings AND v_edit THEN v_permissions:=array_cat(v_permissions,ARRAY['account:manage','settings:manage','journal:manage','period:manage']); END IF;
   IF v_delete AND v_edit THEN v_permissions:=array_append(v_permissions,'document:delete'); END IF;
 
   DELETE FROM public.membership_permissions WHERE membership_id=v_membership_id;
