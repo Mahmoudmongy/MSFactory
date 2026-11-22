@@ -1,115 +1,87 @@
-# إعادة الهيكلة المعتمدة — Supabase Auth + Cloudflare Free
+# إعادة الهيكلة المعتمدة — Supabase Auth + Cloudflare Workers Static Assets
 
 ## الهدف
 
-تشغيل MSFactory دون اشتراكات مدفوعة، مع:
-- المصدر الوحيد للكود: GitHub.
+تشغيل MSFactory بأقل تكلفة ممكنة، مع:
+- المصدر الوحيد للكود والتعديلات: GitHub.
 - قاعدة البيانات وتسجيل الدخول: Supabase.
-- استضافة الواجهة: Cloudflare Workers Static Assets على الحساب الثاني.
-- الحفاظ على واجهة ووظائف MSFactory الحالية قدر الإمكان، مع إزالة اعتماد التشغيل على خادم Python دائم.
+- استضافة الواجهة: Cloudflare Workers Static Assets.
+- الحفاظ على واجهة MSFactory العربية RTL وسلوكها الحالي قدر الإمكان، مع إزالة الاعتماد التشغيلي على خادم Python دائم.
 
 ## البنية المستهدفة
 
 ```
 المتصفح / PWA
    |
-   | تحميل ملفات الواجهة
+   | ملفات الواجهة الثابتة
    v
-Cloudflare Workers Static Assets (Free)
+Cloudflare Workers Static Assets
    |
    | supabase-js عبر HTTPS
    v
-Supabase Auth  ---> إدارة الجلسات وكلمات المرور واستعادة الحساب
+Supabase Auth
    |
-   | JWT المستخدم + anon/publishable key
+   | JWT المستخدم + publishable key
    v
 Supabase Postgres + PostgREST
    |
-   +-- RLS policies: عزل كل شركة ومستخدم
-   +-- SQL functions/RPC: العمليات المحاسبية والعمليات التي يجب أن تكون ذرّية
-   +-- Storage (عند الحاجة، ضمن حصة الخطة المجانية)
+   +-- RLS: عزل بيانات كل شركة وصلاحيات المستخدمين
+   +-- SQL functions/RPC: العمليات المحاسبية والمخزنية الذرّية
+   +-- Storage: مستندات الموظفين الخاصة عند الحاجة
 ```
 
-لا يوجد خادم FastAPI مستقل في مسار التشغيل، ولا Cloudflare Container أو Durable Object أو Redis أو Hyperdrive. لا نحتاج Worker API مخصصاً في الإصدار المجاني؛ ملفات الواجهة الثابتة تُخدم مباشرة من Cloudflare.
+لا يعتمد مسار التشغيل المستهدف على FastAPI أو Cloudflare Containers أو Durable Objects أو Redis أو Hyperdrive. تُخدم ملفات الواجهة من Workers Static Assets، وتتصل الواجهة مباشرة بمشروع Supabase عبر المفتاح العام فقط.
 
-## تغييرات إلزامية في المشروع
+## قواعد التنفيذ والأمان
 
-### إزالة الاعتماد التشغيلي على Python
-- نقل مخطط البيانات من Alembic إلى SQL migrations تحت `supabase/migrations/`.
-- استبدال FastAPI endpoints باستدعاءات Supabase JS المباشرة حيث تكون CRUD آمنة.
-- نقل العمليات متعددة الخطوات (إصدار فاتورة، ترحيل قيد، حركة مخزون، قبض/صرف، إقفال/تراجع) إلى PostgreSQL functions/RPC بمعاملات ذرّية.
-- إزالة SQLAlchemy وpsycopg وPyJWT وArgon2 وRedis وDocker/Container من مسار النشر النهائي. يمكن الاحتفاظ مؤقتاً بالكود القديم خلال الانتقال، لكن لا يجوز أن يعتمد عليه إصدار Cloudflare النهائي.
+- نقل مخطط البيانات إلى SQL migrations محفوظة تحت `supabase/migrations/`.
+- استبدال FastAPI endpoints باستدعاءات Supabase آمنة أو RPCs.
+- العمليات متعددة الجداول (الفواتير، القيود، السندات، المخزون، الإنتاج والعكس) تنفذ داخل PostgreSQL transactions عبر RPC.
+- يمنع وضع `service_role` أو مفاتيح إدارية في الواجهة أو ملفات GitHub.
+- كل جدول مكشوف عبر API يجب أن يفعّل RLS مع سياسات صريحة.
+- لا يُعتمد على إخفاء عناصر الواجهة كوسيلة صلاحيات؛ التحقق يتم في RLS وداخل الدوال.
+- يجب أن تكون عمليات الكتابة المالية والمخزنية idempotent وتكتب audit events.
+- لا يُزال كود Python القديم قبل إثبات عدم وجود اعتماد تشغيلي عليه واكتمال تكافؤ الوظائف.
 
-### تسجيل الدخول والصلاحيات
-- استخدام `@supabase/supabase-js` وSupabase Auth فعلياً، وليس محاكاة عميل Supabase فوق API محلي.
-- استبدال كلمات مرور وجلسات JWT المخصصة بـ `signInWithPassword`, `signOut`, `getSession`, `onAuthStateChange`, واستعادة كلمة المرور من Supabase Auth.
-- المفتاح المسموح في المتصفح هو Publishable/anon key فقط. يمنع تماماً وضع `service_role` أو مفاتيح الإدارة في الواجهة أو GitHub.
-- كل جدول أعمال يحتوي على `company_id` عند الحاجة، مع سياسات RLS تمنع الوصول عبر الشركات.
-- التحقق من العضوية والدور والصلاحية داخل سياسات RLS ودوال SQL؛ إخفاء عناصر القائمة في الواجهة ليس وسيلة حماية.
-- إنشاء ملف تعريف المستخدم والعضوية الأولى بشكل آمن عند التسجيل، ومنع المستخدم الجديد من منح نفسه دور المالك في شركة قائمة.
+## موارد المشروع المعتمدة
 
-### قواعد البيانات والعمليات
-- SQL migrations محفوظة في GitHub، ومراجعتها واختبارها تسبق تطبيقها على Supabase.
-- تفعيل RLS على كل جدول مكشوف عبر API، وكتابة سياسات SELECT/INSERT/UPDATE/DELETE صريحة.
-- العمليات المالية تستخدم دوال RPC مع قفل/تحقق من المستند، وتوازن المدين والدائن، ومنع التكرار (idempotency)، وتحديث المخزون داخل معاملة واحدة.
-- لا يتم الاعتماد على كتابة عدة جداول من المتصفح كأنها معاملة واحدة.
-- مفاتيح التسلسل، قيود UNIQUE/FK/CHECK، والفهارس تُعرّف في migrations.
+- GitHub: `Mahmoudmongy/MSFactory`.
+- فرع التنفيذ: `refactor/supabase-auth-cloudflare-free`.
+- Pull Request: `#5` مقابل `main`.
+- Supabase project: `MSFactory` — ref `wgdldjvmjrvpzqivauii`.
+- Cloudflare account المستهدف للنشر: `d6d9e923e57e3b039156162fc231617e`.
+- حساب Cloudflare أعلاه هو الحساب الذي أكدته جلسة الاتصال الحالية. لا تستخدم أي Account ID قديم وارد في تقارير سابقة.
+- Workers subdomain الذي أعادته واجهة الحساب: `msfactory`. أسماء Workers الموجودة وقت المراجعة: `garment-factory-system` و`ms-factory` و`ms-factory-pr-107-preview`. لم يُنشر MSFactory من هذا الفرع بعد، ولا يُفترض أن أي Worker من هذه القائمة هو النسخة الجديدة دون فحص محتواه.
 
-## مسار النشر
+## إعدادات البناء والنشر
 
-1. التعديل والاختبارات على فرع مستقل في GitHub.
-2. GitHub Actions يشغّل فحوصات JavaScript، وفحوصات SQL/migration، واختبارات قواعد الصلاحيات.
-3. بعد نجاح CI ومراجعة التغييرات، تُنشر ملفات الواجهة إلى حساب Cloudflare الثاني كـ Static Assets.
-4. تُطبّق SQL migrations على مشروع Supabase المقصود فقط بعد مراجعة مستقلة وقرار نشر.
-5. إعدادات الواجهة العامة (Supabase URL وPublishable key) تُحقن وقت البناء أو في ملف إعداد عام. لا أسرار إدارية في الواجهة.
-6. التحقق من تسجيل الدخول، عزل الشركات، CRUD، العمليات المالية، PWA، واستعادة كلمة المرور.
+- البناء: `npm run build`.
+- ناتج الواجهة: `dist/`.
+- إعداد Wrangler: `cloudflare/wrangler.jsonc`.
+- نوع النشر: Workers Static Assets، وليس Cloudflare Containers أو Pages Functions.
+- يجب أن يستخدم GitHub Actions صلاحية Cloudflare API Token محدودة بالحساب الصحيح، وألا تُحفظ قيمة التوكن داخل المستودع.
+- يجب فصل Preview عن Production وعدم استبدال Worker قائم قبل التحقق من اسمه ومحتواه.
+- لا تُطبق SQL migrations على Supabase ولا تُنشر نسخة Production إلا بعد اكتمال المراجعة والاختبارات وقبول فحص Preview.
 
-## موارد الحسابات المستهدفة
+## حالة التحقق المعروفة وقت تحديث هذه الوثيقة
 
-- GitHub repository: `Mahmoudmongy/MSFactory`.
-- Supabase project: `MSFactory` — ref `wgdldjvmjrvpzqivauii` (قاعدة `public` فارغة وقت بدء الخطة؛ لم تُطبّق migrations).
-- Cloudflare: الحساب الثاني الذي لا يحتوي Worker حالياً. سيتم إنشاء نشر Static Assets فقط، دون Containers أو Durable Objects.
+- GitHub Actions على PR head `1b8ff084a8241797df77b30cd488b2577cabea59` نجح: بناء الواجهة، فحص JavaScript، اختبار write queue، فحص Deno، lint، migrations/RLS على PostgreSQL مؤقت، ومجموعة الاختبارات.
+- نتيجة المجموعة: 403 اختبار ناجح وتغطية 88.44%.
+- مشروع Supabase متاح وحالته `ACTIVE_HEALTHY`، لكن قائمة migrations البعيدة فارغة وجدول public لم يُرجع أي جداول عند المراجعة؛ أي أن اختبارات CI لا تعني أن قاعدة Supabase الحقيقية قد أُنشئت.
+- لا يوجد حتى الآن تحقق من تسجيل الدخول الحقيقي أو استعادة كلمة المرور أو صلاحيات الأدوار على Preview.
+- لم يُنفذ نشر Cloudflare من هذا الفرع.
 
-## حدود التكلفة المجانية
+## المتبقي قبل اعتبار المشروع جاهزاً
 
-التصميم يستهدف 0 دولار شهرياً باستخدام الخطط المجانية فقط، لكنه لا يضمن توافراً تجارياً بلا انقطاع:
-- Cloudflare Workers Free: حد الطلبات البرمجية 100,000 يومياً؛ طلبات Static Assets مجانية وغير محدودة وفق وثائق Cloudflare.
-- Supabase Free: قاعدة بيانات 500 MB، و5 GB egress، و1 GB Storage، و50,000 MAU، و500,000 Edge Function invocations (لن نعتمد على Edge Functions في المسار الأساسي).
-- Supabase Free قد يوقف المشروع بعد أسبوع من انخفاض النشاط. لا يوجد ضمان نسخ احتياطي تلقائي على الخطة المجانية.
-- الدومين المخصص، مزود SMTP خارجي، النسخ الاحتياطي المستقل، وتجاوز الحصص قد يضيف تكلفة. لن يتم تفعيل أي خدمة مدفوعة.
-
-## مراحل التنفيذ
-
-### المرحلة A — الأساس
-- تثبيت البنية الجديدة والمفاتيح العامة وإعداد عميل Supabase الحقيقي.
-- توحيد واجهة التطبيق على نسخة واحدة من ملفات الواجهة.
-- استبدال تسجيل الدخول المخصص بـ Supabase Auth.
-
-### المرحلة B — قاعدة البيانات والأمان
-- تصميم SQL schema مطابق فعلياً لوظائف التطبيق الحالية.
-- إضافة company membership, roles, RLS, constraints, indexes.
-- اختبارات سلبية تثبت أن مستخدم شركة لا يستطيع قراءة/تعديل بيانات شركة أخرى أو ترقية صلاحياته.
-
-### المرحلة C — نقل منطق الأعمال
-- نقل الوحدات تباعاً: الإعدادات والحسابات، العملاء والموردون، الأصناف والمخازن، فواتير البيع والشراء والمرتجعات، السندات، القيود، الإنتاج، التقارير، الاستيراد.
-- العمليات التي تؤثر على أكثر من جدول تنفذ عبر RPC ذرّي.
-
-### المرحلة D — إزالة البنية القديمة
-- إيقاف الاعتماد على FastAPI وAlembic وSQLAlchemy وpsycopg وArgon2/JWT المخصص.
-- إزالة Docker/Cloudflare Containers/DO من إعدادات النشر.
-- تحديث README وأدلة التشغيل والنشر.
-
-### المرحلة E — التحقق والنشر
-- CI أخضر على commit النهائي.
-- مراجعة RLS وSQL functions واختبارات الصلاحيات.
-- نشر Static Assets إلى حساب Cloudflare الثاني.
-- تطبيق migrations بعد موافقة النشر، ثم smoke tests كاملة.
+1. إكمال الفجوات الوظيفية المسجلة في `docs/FEATURE-MIGRATION-MATRIX.md` و`FOLLOW-UP-ISSUES.md`، خصوصاً حركات المخزون اليدوية، مجموعات الأصناف والوحدات، تعديل/إيقاف المتغيرات، تقارير SQL، واستيراد Manager.io.
+2. حل توافق لوحة Manager.io التاريخية مع المخطط الجديد دون حذف الوظيفة بصمت.
+3. إعداد Auth URL/redirect/SMTP على Supabase والتحقق من دورة الدعوات واستعادة كلمة المرور.
+4. نشر نسخة Preview على Worker منفصل داخل حساب Cloudflare الصحيح، ثم اختبار Auth/RLS والعمليات من المتصفح.
+5. بعد قبول Preview فقط: مراجعة وتطبيق migrations ونشر Production والتحقق من التطبيق.
 
 ## قيود السلامة
 
-- لا تُستخدم أي بيانات اعتماد أو Project IDs قديمة.
-- لا تُطبّق migrations على Supabase قبل اكتمال المراجعة ونجاح الاختبارات.
-- لا تُنشر نسخة واجهة توحي بأن العمليات الخلفية تعمل إذا لم تكن قد نُقلت فعلياً.
-- لا يُنشأ أي مورد مدفوع، ولا يُفعّل Workers Paid أو Containers.
-- لا دمج إلى main ولا تغيير إعدادات الإنتاج دون موافقة مستقلة.
-- لا يُنشأ حساب مدير أو كلمة مرور مؤقتة قبل اكتمال Auth/RLS واختبار التسجيل والدخول.
+- لا تُستخدم أي Project IDs أو Account IDs قديمة.
+- لا يُنشأ مورد مدفوع أو يُفعّل Workers Paid أو Containers.
+- لا تُنشر Production ولا تُدمج PR قبل نجاح Preview والاختبارات المطلوبة.
+- لا يُنشأ حساب مدير بكلمة مرور مؤقتة قبل اكتمال Auth/RLS والتحقق من التسجيل والدخول.
