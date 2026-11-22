@@ -57,7 +57,7 @@ BEGIN
   IF length(COALESCE(p_idempotency_key,'')) < 8 OR length(p_idempotency_key) > 128 THEN
     RAISE EXCEPTION 'A stable idempotency key is required' USING ERRCODE='22023';
   END IF;
-  IF p_source_type NOT IN ('manual','invoice','payment','payment_reversal','production','opening','return','reversal') THEN
+  IF p_source_type NOT IN ('manual','invoice','payment','production','opening','return','reversal') THEN
     RAISE EXCEPTION 'Unsupported journal source type' USING ERRCODE='22023';
   END IF;
   IF jsonb_typeof(p_lines) <> 'array' OR jsonb_array_length(p_lines) < 2 THEN
