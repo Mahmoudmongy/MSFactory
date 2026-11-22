@@ -682,6 +682,43 @@ def main() -> None:
             ).fetchone()
             assert float(cancel_move[0])==1 and float(cancel_move[1])==10
 
+            damage_payload = {
+                "item_id":item_id,"variant_id":variant_id,"warehouse_id":fg_wh,
+                "quantity":1,"movement_date":date.today().isoformat(),"reason":"בדיקת נזק",
+                "idempotency_key":"stock-damage-test-0001"
+            }
+            damage = unpack_json(conn.execute(
+                "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                (company_a,json.dumps(damage_payload))
+            ).fetchone()[0])
+            damage_replay = unpack_json(conn.execute(
+                "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                (company_a,json.dumps(damage_payload))
+            ).fetchone()[0])
+            assert damage["id"]==damage_replay["id"]
+            assert float(damage["total_cost"])==10
+            damage_moves = conn.execute(
+                "SELECT kind,quantity,total_cost,warehouse_id FROM public.stock_movements "
+                "WHERE source_type='damage' AND source_id=%s ORDER BY id",
+                (damage["id"],)
+            ).fetchall()
+            assert len(damage_moves)==2
+            assert damage_moves[0][0]=='damage' and float(damage_moves[0][1])==-1
+            assert damage_moves[1][0]=='adjustment_in' and float(damage_moves[1][1])==1
+            assert float(damage_moves[0][2])==10 and float(damage_moves[1][2])==10
+            damaged_wh = conn.execute(
+                "SELECT id FROM public.warehouses WHERE company_id=%s AND code='DMG'",
+                (company_a,)
+            ).fetchone()[0]
+            assert damage_moves[1][3]==damaged_wh
+            damage_journal = conn.execute(
+                "SELECT sum(jl.debit),sum(jl.credit) FROM public.journal_lines jl "
+                "JOIN public.journal_entries je ON je.id=jl.entry_id "
+                "WHERE je.source_type='stock_damage' AND je.source_id=%s",
+                (damage["id"],)
+            ).fetchone()
+            assert float(damage_journal[0])==10 and float(damage_journal[1])==10
+
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
