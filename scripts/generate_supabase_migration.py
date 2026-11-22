@@ -88,6 +88,9 @@ CREATE UNIQUE INDEX ix_profiles_email ON profiles (email);
 
 
 def main() -> None:
+    if OUTPUT.exists() and "PLACEHOLDER" not in OUTPUT.read_text(encoding="utf-8"):
+        print("Supabase baseline already exists; Alembic conversion is a one-time bootstrap and will not overwrite it.")
+        return
     rendered = convert(render_alembic_sql())
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(rendered, encoding="utf-8")

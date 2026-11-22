@@ -50,3 +50,9 @@ Issues found during the Supabase Auth / Cloudflare Pages migration. This log is 
 - **Impact:** The initial `stock_on_hand` SQL view in the new RLS template groups remaining layers by warehouse, which would misstate per-warehouse quantity/value after transfers and diverge from existing reports.
 - **Reproduction:** Transfer stock between two warehouses, then compare per-warehouse stock quantity/value from the Python repository with the SQL view.
 - **Status:** Open — replace the view with movement-based warehouse quantities and company-wide layer valuation prorated by warehouse share; add FIFO and weighted-average regression tests.
+
+## FU-009 — PostgreSQL CI healthcheck probed a non-existent default database
+- **Evidence:** The service is initialized with `POSTGRES_DB=msfactory_test`, but the health command was `pg_isready -U msfactory`, which probes database `msfactory` by default. PostgreSQL logs repeated `FATAL: database "msfactory" does not exist` even though the service became ready.
+- **Impact:** No test failure was caused, but the healthcheck was probing the wrong database and emitted misleading errors.
+- **Reproduction:** Read the PostgreSQL service container logs from CI run `44969009968`.
+- **Status:** Fix committed — healthcheck now explicitly probes `msfactory_test`; verify on the next CI run.

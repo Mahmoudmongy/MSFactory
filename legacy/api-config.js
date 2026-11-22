@@ -1,6 +1,6 @@
 /**
  * إعداد الاتصال العام بمشروع Supabase الجديد.
- * المفتاح هنا Publishable key مخصص للمتصفح، وليس service_role.
+ * المفتاح هنا مفتاح عام مخصص للمتصفح فقط.
  * لا تضع أي مفتاح إداري أو كلمة مرور في هذا الملف.
  */
 window.MSFACTORY_SUPABASE_URL = 'https://wgdldjvmjrvpzqivauii.supabase.co';
