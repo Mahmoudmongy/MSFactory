@@ -326,14 +326,22 @@ export async function apiJson(path, options = {}) {
       return result(data);
     }
     if (path === '/accounts' && method === 'POST') {
-      return result(await insertOne('accounts', {
-        ...body, name: body.name || '', name_ar: body.name_ar || body.name || '',
-        is_group: Boolean(body.is_group), is_active: body.is_active !== false,
-        currency: body.currency || ctx.company.base_currency || 'EGP', description: body.description || '',
-      }, companyId));
+      const {data,error}=await supabase.rpc('create_account',{
+        p_company_id:companyId,p_payload:{
+          ...body,name:body.name || '',name_ar:body.name_ar || body.name || '',
+          is_group:Boolean(body.is_group),is_active:body.is_active !== false,
+          currency:body.currency || ctx.company.base_currency || 'EGP',description:body.description || '',
+        },
+      });
+      if(error) throw error;
+      return result(data);
     }
     if ((match = path.match(/^\/accounts\/(\d+)$/)) && method === 'PATCH') {
-      return result(await updateOne('accounts', match[1], body, companyId));
+      const {data,error}=await supabase.rpc('update_account',{
+        p_company_id:companyId,p_account_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
     }
     if ((match = path.match(/^\/accounts\/(\d+)$/)) && method === 'DELETE') {
       return result(await deleteOne('accounts', match[1], companyId));
