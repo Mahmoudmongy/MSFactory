@@ -752,9 +752,13 @@ def main() -> None:
             ).fetchone()
             assert float(unpaid_state[0])==0 and unpaid_state[1]=="issued"
             assert conn.execute(
-                "SELECT count(*) FROM public.payment_allocations WHERE payment_id=%s",
+                "SELECT count(*) FROM public.payment_allocations WHERE payment_id=%s AND reversed_at IS NULL",
                 (allocation_payment["id"],)
             ).fetchone()[0] == 0
+            assert conn.execute(
+                "SELECT count(*) FROM public.payment_allocations WHERE payment_id=%s AND reversed_at IS NOT NULL AND reversal_journal_id IS NOT NULL",
+                (allocation_payment["id"],)
+            ).fetchone()[0] == 1, "Reversal deleted the original invoice allocation instead of preserving its audit record"
             assert conn.execute(
                 "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='payment_reversal' AND source_id=%s",
                 (company_a,allocation_payment["id"])
