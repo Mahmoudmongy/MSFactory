@@ -438,18 +438,20 @@ export function installWriteBridge() {
           if (!item) return { data: null, error: new Error('الصنف النهائي غير موجود') };
 
           const outputLabels = order.subs || [];
+          const itemCode = String(item.sku || item.code ||
+            ('WOI-' + String(item.id || order.id).slice(-24)));
           if (createdItems.has(item)) {
             const variants = outputLabels.map((output, index) => {
               const [colour, size] = String(output.v || '-').split(' / ');
               return {
-                code: item.sku + '-' + String(index + 1),
-                barcode: item.sku + '-' + String(index + 1),
+                code: itemCode + '-' + String(index + 1),
+                barcode: itemCode + '-' + String(index + 1),
                 colour: output.v === '-' ? '' : (colour || ''),
                 size: output.v === '-' ? '' : (size || ''),
               };
             });
             const createdItem = await json('/inventory/items', 'POST', {
-              code: item.sku || '',
+              code: itemCode,
               name: item.name,
               name_ar: item.name,
               item_type: 'manufactured',
@@ -472,8 +474,8 @@ export function installWriteBridge() {
             if (!variantId) {
               const [colour, size] = String(output.v || '-').split(' / ');
               const createdVariant = await json(`/inventory/items/${serverRef(item)}/variants`, 'POST', {
-                code: item.sku + '-' + String((item.variants || []).length + 1),
-                barcode: item.sku + '-' + String((item.variants || []).length + 1),
+                code: itemCode + '-' + String((item.variants || []).length + 1),
+                barcode: itemCode + '-' + String((item.variants || []).length + 1),
                 colour: output.v === '-' ? '' : (colour || ''),
                 size: output.v === '-' ? '' : (size || ''),
               });
