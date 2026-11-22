@@ -54,3 +54,14 @@ test('legacy save handlers including company settings use the reconciled queue',
   assert.match(source, /writeQueue\.enqueue\('saveBiz', work, runWork\)/);
   assert.doesNotMatch(source, /pending\s*=\s*pending/);
 });
+
+test('invoice draft deletion uses the protected RPC and issued invoices are not erased locally', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  assert.match(bridge, /function wrapDocumentDelete\(\)/);
+  assert.match(bridge, /String\(invoice\.st \|\| invoice\.status \|\| ''\).*draft/);
+  assert.match(bridge, /لا يمكن حذف فاتورة مُصدَرة/);
+  assert.match(client, /rpc\('delete_invoice_draft'/);
+  assert.match(client, /method === 'DELETE'/);
+});
