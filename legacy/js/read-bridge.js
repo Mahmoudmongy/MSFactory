@@ -375,17 +375,20 @@ function mapWorkOrders(rows) {
 
 /** Build ``S.emp`` from ``/team``. */
 function mapTeam(rows) {
-  return rows.map((m) => ({
-    id: m.id,
-    name: txt(m.full_name || m.email),
-    p1: m.email,
-    p2: '',
-    gov: '',
-    city: '',
-    adr: '',
-    img: '',
-    perm: [],
-    role: m.role,
+  return rows.map((employee) => ({
+    id: employee.id,
+    name: txt(employee.full_name || employee.email),
+    p1: employee.phone1 || '',
+    p2: employee.phone2 || '',
+    gov: employee.governorate || '',
+    city: employee.city || '',
+    adr: employee.address || '',
+    img: employee.id_image_url || '',
+    idImagePath: employee.id_image_path || '',
+    perm: Array.isArray(employee.permissions?.selected) ? employee.permissions.selected : [],
+    authUserId: employee.auth_user_id || null,
+    username: employee.username || '',
+    role: employee.role,
   }));
 }
 
