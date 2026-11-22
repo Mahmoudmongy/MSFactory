@@ -44,7 +44,7 @@ CREATE POLICY membership_permissions_read ON public.membership_permissions
 FOR SELECT TO authenticated USING (
   EXISTS (
     SELECT 1 FROM public.memberships m
-    WHERE m.id=membership_id AND m.company_id=company_id
+    WHERE m.id=membership_id AND m.company_id=public.membership_permissions.company_id
       AND (m.user_id=private.current_profile_id()
         OR private.has_permission(public.membership_permissions.company_id,'user:manage'))
   )
