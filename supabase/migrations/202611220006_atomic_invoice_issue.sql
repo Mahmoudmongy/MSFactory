@@ -83,9 +83,10 @@ BEGIN
   SELECT id INTO v_control_id FROM public.accounts
   WHERE company_id=p_company_id AND code=CASE WHEN v_invoice.kind='sales' THEN '1100' ELSE '2100' END
     AND is_active AND NOT is_group;
+  -- The legacy accounting service intentionally nets input/output VAT
+  -- through one control account, so purchases debit the same 2200 account.
   SELECT id INTO v_vat_id FROM public.accounts
-  WHERE company_id=p_company_id AND code=CASE WHEN v_invoice.kind='sales' THEN '2200' ELSE '1300' END
-    AND is_active AND NOT is_group;
+  WHERE company_id=p_company_id AND code='2200' AND is_active AND NOT is_group;
   SELECT id INTO v_sales_id FROM public.accounts
   WHERE company_id=p_company_id AND code=CASE WHEN v_invoice.kind='sales' THEN '4100' ELSE '5100' END
     AND is_active AND NOT is_group;
