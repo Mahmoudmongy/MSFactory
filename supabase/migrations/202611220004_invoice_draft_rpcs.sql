@@ -203,6 +203,12 @@ BEGIN
   ON CONFLICT(company_id,key) DO NOTHING;
   SELECT response_status,response_body INTO v_status,v_body
   FROM public.idempotency_keys WHERE company_id=p_company_id AND key=v_key FOR UPDATE;
+  IF EXISTS (
+    SELECT 1 FROM public.idempotency_keys
+    WHERE company_id=p_company_id AND key=v_key AND endpoint <> 'invoice.create_draft'
+  ) THEN
+    RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
+  END IF;
   IF v_status>0 THEN RETURN v_body::jsonb; END IF;
   v_result := private.save_invoice_draft(p_company_id,NULL,p_payload);
   UPDATE public.idempotency_keys SET response_status=201,response_body=v_result::text
