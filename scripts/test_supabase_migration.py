@@ -80,6 +80,16 @@ def main() -> None:
             contact_id = conn.execute(
                 "SELECT id FROM public.contacts WHERE company_id=%s AND name='عميل ألف'", (company_a,)
             ).fetchone()[0]
+            conn.execute(
+                "UPDATE public.contacts SET governorate=%s,city=%s,trade_type=%s WHERE id=%s AND company_id=%s",
+                ("البحيرة","دمنهور","w",contact_id,company_a)
+            )
+            contact_location = conn.execute(
+                "SELECT governorate,city,trade_type FROM public.contacts WHERE id=%s AND company_id=%s",
+                (contact_id,company_a)
+            ).fetchone()
+            assert contact_location==("البحيرة","دمنهور","w")
+
             draft_payload = {
                 "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
                 "notes": "اختبار فاتورة مسودة", "currency": "EGP", "idempotency_key": "invoice-draft-test-0001",
