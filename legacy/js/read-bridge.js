@@ -455,7 +455,9 @@ async function fetchAll({ fresh = false } = {}) {
  * the write just made.
  */
 export async function hydrateLegacyState({ fresh = false } = {}) {
+  const mappingStartedAt = performance.now();
   const data = await fetchAll({ fresh });
+  const dataReceivedAt = performance.now();
 
   const accts = mapAccounts(data.accounts || []);
   const wh = mapWarehouses(data.warehouses || []);
@@ -477,5 +479,10 @@ export async function hydrateLegacyState({ fresh = false } = {}) {
     __meta: meta,
   });
 
+  window.__factoryMappingElapsedMs = Math.round(performance.now() - dataReceivedAt);
+  console.info('[MSFactory startup] legacy data mapping complete', {
+    mappingMs: window.__factoryMappingElapsedMs,
+    receivedAfterMs: Math.round(dataReceivedAt - mappingStartedAt),
+  });
   return { accts, wh, items, partners, docs, vch, je, L, mv, po, emp, codes, units:data.units||[], itemGroups:data.groups||[] };
 }
