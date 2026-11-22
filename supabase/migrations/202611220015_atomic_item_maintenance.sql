@@ -49,12 +49,12 @@ BEGIN
   v_unit_id:=CASE WHEN p_payload ? 'base_unit_id' THEN NULLIF(p_payload->>'base_unit_id','')::integer ELSE v_item.base_unit_id END;
   v_tax_id:=CASE WHEN p_payload ? 'tax_code_id' THEN NULLIF(p_payload->>'tax_code_id','')::integer ELSE v_item.tax_code_id END;
   v_warehouse_id:=CASE WHEN p_payload ? 'default_warehouse_id' THEN NULLIF(p_payload->>'default_warehouse_id','')::integer ELSE v_item.default_warehouse_id END;
-  v_purchase:=CASE WHEN p_payload ? 'purchase_price' THEN (p_payload->>'purchase_price')::numeric ELSE v_item.purchase_price END;
-  v_sale:=CASE WHEN p_payload ? 'sale_price' THEN (p_payload->>'sale_price')::numeric ELSE v_item.sale_price END;
-  v_reorder:=CASE WHEN p_payload ? 'reorder_level' THEN (p_payload->>'reorder_level')::numeric ELSE v_item.reorder_level END;
-  v_track:=CASE WHEN p_payload ? 'track_inventory' THEN (p_payload->>'track_inventory')::boolean ELSE v_item.track_inventory END;
-  v_active:=CASE WHEN p_payload ? 'is_active' THEN (p_payload->>'is_active')::boolean ELSE v_item.is_active END;
-  v_has_variants:=CASE WHEN p_payload ? 'has_variants' THEN (p_payload->>'has_variants')::boolean ELSE v_item.has_variants END;
+  v_purchase:=CASE WHEN p_payload ? 'purchase_price' THEN COALESCE((p_payload->>'purchase_price')::numeric,v_item.purchase_price) ELSE v_item.purchase_price END;
+  v_sale:=CASE WHEN p_payload ? 'sale_price' THEN COALESCE((p_payload->>'sale_price')::numeric,v_item.sale_price) ELSE v_item.sale_price END;
+  v_reorder:=CASE WHEN p_payload ? 'reorder_level' THEN COALESCE((p_payload->>'reorder_level')::numeric,v_item.reorder_level) ELSE v_item.reorder_level END;
+  v_track:=CASE WHEN p_payload ? 'track_inventory' THEN COALESCE((p_payload->>'track_inventory')::boolean,v_item.track_inventory) ELSE v_item.track_inventory END;
+  v_active:=CASE WHEN p_payload ? 'is_active' THEN COALESCE((p_payload->>'is_active')::boolean,v_item.is_active) ELSE v_item.is_active END;
+  v_has_variants:=CASE WHEN p_payload ? 'has_variants' THEN COALESCE((p_payload->>'has_variants')::boolean,v_item.has_variants) ELSE v_item.has_variants END;
 
   IF v_code='' OR length(v_code)>40 OR v_name='' OR length(v_name)>200 OR length(v_name_ar)>200 THEN
     RAISE EXCEPTION 'Valid item code and name are required' USING ERRCODE='22023';
