@@ -160,3 +160,35 @@ REVOKE ALL ON FUNCTION public.create_contact(integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_contact(integer,jsonb) TO authenticated;
 REVOKE ALL ON FUNCTION public.update_contact(integer,integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.update_contact(integer,integer,jsonb) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.delete_contact(
+  p_company_id integer,
+  p_contact_id integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_profile_id integer;
+  v_row public.contacts%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  v_profile_id:=private.current_profile_id();
+  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'contact:manage') THEN
+    RAISE EXCEPTION 'Contact management permission required' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_row FROM public.contacts
+  WHERE id=p_contact_id AND company_id=p_company_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Contact not found' USING ERRCODE='P0002'; END IF;
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('contact.delete','contact',p_contact_id,'حذف جهة الاتصال '||v_row.name,
+    jsonb_build_object('before',to_jsonb(v_row))::text,v_profile_id,p_company_id,now());
+  DELETE FROM public.contacts WHERE id=p_contact_id AND company_id=p_company_id;
+  RETURN jsonb_build_object('id',p_contact_id,'deleted',TRUE);
+END
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_contact(integer,integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.delete_contact(integer,integer) TO authenticated;
