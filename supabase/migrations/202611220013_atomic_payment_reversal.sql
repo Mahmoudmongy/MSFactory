@@ -37,7 +37,7 @@ BEGIN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
   END IF;
   v_profile_id := private.current_profile_id();
-  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'payment:manage') THEN
+  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'payment:manage') OR NOT private.has_permission(p_company_id,'document:delete') THEN
     RAISE EXCEPTION 'Payment management permission required' USING ERRCODE='42501';
   END IF;
 
