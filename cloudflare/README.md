@@ -24,3 +24,7 @@ The GitHub deployment workflow must obtain its Cloudflare API token from GitHub 
 The frontend talks directly to Supabase through the public publishable key. Authorization is enforced by Supabase RLS and PostgreSQL functions, never by a Cloudflare secret or a browser-supplied company ID.
 
 A successful local/disposable PostgreSQL CI migration test does not mean migrations have been applied to the remote Supabase project. Preview acceptance must use the actual target Supabase project and separate test users/companies with different permissions.
+
+## GitHub Preview deployment credential
+
+The Preview workflow uses the repository Actions secret `CLOUDFLARE_API_TOKEN` and explicitly targets account `d6d9e923e57e3b039156162fc231617e`. A recent Wrangler preflight showed that the current GitHub secret authenticates to the old account `b104119c82a95a362525a2c1467cf7e0`; the deploy was rejected with Cloudflare error 10000. This secret must be replaced with a token created/scoped in the intended account before Preview deployment can proceed. Never paste the token into a commit or chat.
