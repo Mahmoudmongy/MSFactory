@@ -448,6 +448,45 @@ def main() -> None:
             "SELECT id FROM public.warehouses WHERE company_id=%s AND code='MAIN'", (company_b,)
         ).fetchone()[0]
 
+        # Warehouse creation validates and audits the selected parent.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            created_wh = unpack_json(conn.execute(
+                "SELECT public.create_warehouse(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"WH-TEST-NEW","name":"Test sub warehouse","name_ar":"مخزن فرعي للاختبار",
+                    "parent_id":main_wh,"is_group":False
+                }))
+            ).fetchone()[0])
+            assert created_wh["parent_id"]==main_wh
+            for bad_parent in [fg_wh,other_main_wh]:
+                try:
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.create_warehouse(%s,%s::jsonb)",
+                            (company_a,json.dumps({
+                                "code":"WH-TEST-BAD-"+str(bad_parent),"name":"Bad parent "+str(bad_parent),
+                                "parent_id":bad_parent
+                            }))
+                        )
+                except psycopg.Error:
+                    pass
+                else:
+                    raise AssertionError("Warehouse creation accepted a leaf or foreign-company parent")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_warehouse(%s,%s::jsonb)",
+                        (company_a,json.dumps({
+                            "code":"WH-TEST-DUP","name":"Test sub warehouse","parent_id":main_wh
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Duplicate warehouse name under one parent was accepted")
+
         # Warehouse lifecycle edits enforce the tree in PostgreSQL, not only
         # in the browser. Deactivation remains reversible; cycles and foreign
         # company parents are rejected.
@@ -652,6 +691,16 @@ def main() -> None:
                 pass
             else:
                 raise AssertionError("Viewer without item:manage added an item variant")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_warehouse(%s,%s::jsonb)",
+                        (company_a,json.dumps({"code":"WH-VIEWER","name":"Viewer warehouse denied"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without warehouse:manage created a warehouse")
             try:
                 with conn.transaction():
                     conn.execute(
