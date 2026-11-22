@@ -746,6 +746,26 @@ def main() -> None:
             try:
                 with conn.transaction():
                     conn.execute(
+                        "SELECT public.create_contact(%s,%s::jsonb)",
+                        (company_a,json.dumps({"name":"Viewer contact denied","kind":"customer"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without contact:manage created a contact")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_contact(%s,%s,%s::jsonb)",
+                        (company_a,contact_id,json.dumps({"name":"Viewer contact edit denied"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without contact:manage updated a contact")
+            try:
+                with conn.transaction():
+                    conn.execute(
                         "SELECT public.update_account(%s,%s,%s::jsonb)",
                         (company_a,account_leaf["id"],json.dumps({"name":"Viewer account edit denied"}))
                     )
