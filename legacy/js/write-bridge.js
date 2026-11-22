@@ -371,12 +371,17 @@ export function installWriteBridge() {
   // --- warehouses -----------------------------------------------------------
   wrapSave('addWh', {
     watch: ['wh'],
-    plan: ({ created }) =>
+    plan: ({ state, created }) =>
       created
         .filter((c) => c.key === 'wh')
         .map(({ row }) => ({
           entity: row,
-          request: () => json('/inventory/warehouses', 'POST', { name: row.name, name_ar: row.name }),
+          request: () => json('/inventory/warehouses', 'POST', {
+            name: row.name,
+            name_ar: row.name,
+            parent_id: row.parentId ? serverIdOf(state.wh || [], row.parentId) : null,
+            is_group: false,
+          }),
         })),
   });
 
