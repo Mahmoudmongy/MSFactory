@@ -427,6 +427,10 @@ def main() -> None:
             VALUES (%s,'STOCK-TEST-V1','','','{}'::jsonb,'STOCK-TEST-V1',TRUE,%s)
             RETURNING id
         """, (item_id, company_a)).fetchone()[0]
+        other_warehouse = conn.execute(
+            "SELECT id FROM public.warehouses WHERE company_id=%s AND NOT is_group LIMIT 1",
+            (company_b,)
+        ).fetchone()[0]
 
         # Item edits and variant additions are permissioned, tenant-scoped
         # database transactions; a duplicate barcode or invalid reference
@@ -476,10 +480,6 @@ def main() -> None:
                 pass
             else:
                 raise AssertionError("Negative item purchase price was accepted")
-            other_warehouse = conn.execute(
-                "SELECT id FROM public.warehouses WHERE company_id=%s AND NOT is_group LIMIT 1",
-                (company_b,)
-            ).fetchone()[0]
             try:
                 with conn.transaction():
                     conn.execute(
