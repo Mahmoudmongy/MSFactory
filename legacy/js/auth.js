@@ -1,10 +1,12 @@
-import { supabase } from './supabase.js';
+import { supabase, getCurrentContext } from './supabase.js';
 
 const $ = (id) => document.getElementById(id);
 const status = $('auth-status');
 const msg = $('auth-msg');
 const form = $('auth-form');
 const rememberBox = $('auth-remember');
+const loginButton = $('auth-login');
+const forgotButton = $('auth-forgot');
 
 function applyFactoryBranding() {
   const nameNode = $('auth-brand-name');
@@ -32,84 +34,98 @@ function applyFactoryBranding() {
     }
   } catch (_) {}
 }
-
 applyFactoryBranding();
 window.addEventListener('storage', (event) => {
   if (event.key === 'factory-branding') applyFactoryBranding();
 });
+
 if (rememberBox) rememberBox.checked = localStorage.getItem('factory-remember') !== '0';
-try { $('auth-email').value = localStorage.getItem('factory-login-name') || ''; } catch (_) {}
+try { $('auth-email').value = localStorage.getItem('factory-login-email') || ''; } catch (_) {}
 
 function say(text, isError = true) {
-  if(!msg) return;
+  if (!msg) return;
   const title = msg.querySelector('.auth-note__title');
   const hint = msg.querySelector('.auth-note__hint');
-  const offline = navigator.onLine === false;
-  msg.className = 'auth-note' + (isError ? (offline ? ' is-warn' : ' is-error') : '');
+  msg.className = 'auth-note' + (isError ? (navigator.onLine ? ' is-error' : ' is-warn') : '');
   msg.hidden = false;
-  if(title) title.textContent = text; else msg.textContent = text;
-  if(hint) {
-    hint.textContent = offline ? 'لا يوجد اتصال بالإنترنت على هذا الجهاز. أعد الاتصال ثم حاول مرة أخرى.' : '';
+  if (title) title.textContent = text; else msg.textContent = text;
+  if (hint) {
+    hint.textContent = navigator.onLine ? '' : 'لا يوجد اتصال بالإنترنت. أعد الاتصال ثم حاول مرة أخرى.';
     hint.hidden = !hint.textContent;
   }
 }
-
 function setStatus(text) {
-  if(!status) return;
+  if (!status) return;
   status.hidden = !text;
-  if(!text) return;
-  const title = status.querySelector('.auth-note__title');
-  if(title) title.textContent = text; else status.textContent = text;
-}
-
-function credentials() {
-  const entered = $('auth-email').value.trim();
-  const email = entered.includes('@') || !entered ? entered : `${entered.toLowerCase()}@ms-factory.local`;
-  return {
-    email,
-    password: $('auth-password').value,
-  };
+  if (text) {
+    const title = status.querySelector('.auth-note__title');
+    if (title) title.textContent = text; else status.textContent = text;
+  }
 }
 
 if (!supabase) {
   setStatus('إعداد تسجيل الدخول غير متاح');
-  say('تعذر تهيئة خدمة تسجيل الدخول. أعد تحميل الصفحة أو تواصل مع المسؤول.');
+  say('تعذر تهيئة Supabase Auth. راجع إعدادات الاتصال.');
 } else {
-  setStatus(navigator.onLine === false ? 'لا يوجد اتصال بالإنترنت' : 'جاهز لتسجيل الدخول');
+  setStatus(navigator.onLine ? 'جاهز لتسجيل الدخول' : 'لا يوجد اتصال بالإنترنت');
 
-  const loginButton = $('auth-login');
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    say('اضغط على زر تسجيل الدخول لإكمال الدخول.', false);
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    loginButton?.click();
   });
-  loginButton.addEventListener('click', async (e) => {
-    e.preventDefault();
-    const { email, password } = credentials();
-    if (!email || !password) return say('أدخل اسم المستخدم أو البريد الإلكتروني وكلمة المرور');
-    const remember = $('auth-remember')?.checked !== false;
-    try { localStorage.setItem('factory-remember', remember ? '1' : '0'); if (remember) localStorage.setItem('factory-login-name', $('auth-email').value.trim()); else localStorage.removeItem('factory-login-name'); } catch (_) {}
-    say('جارٍ تسجيل الدخول...', false);
+
+  loginButton?.addEventListener('click', async (event) => {
+    event.preventDefault();
+    const email = String($('auth-email')?.value || '').trim().toLowerCase();
+    const password = String($('auth-password')?.value || '');
+    if (!email || !email.includes('@')) return say('أدخل البريد الإلكتروني المسجل في الحساب.');
+    if (!password) return say('أدخل كلمة المرور.');
+    if (!navigator.onLine) return say('تسجيل الدخول يحتاج اتصالًا بالإنترنت.');
+
+    const remember = rememberBox?.checked !== false;
+    try {
+      localStorage.setItem('factory-remember', remember ? '1' : '0');
+      if (remember) localStorage.setItem('factory-login-email', email);
+      else localStorage.removeItem('factory-login-email');
+    } catch (_) {}
+
+    say('جارٍ التحقق من الحساب...', false);
     loginButton.disabled = true;
     try {
-      const result = await Promise.race([
-        supabase.auth.signInWithPassword({ email, password }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('انتهت مهلة الاتصال. تحقق من الإنترنت وحاول مرة أخرى.')), 12000))
-      ]);
-      if (result.error) {
-        console.warn('Login failed:', result.error);
-        const detail = String(result.error.message || '').toLowerCase();
-        if (detail.includes('invalid login credentials')) return say('اسم المستخدم أو كلمة المرور غير صحيحة.');
-        if (detail.includes('email not confirmed')) return say('الحساب غير مؤكد. تواصل مع المسؤول.');
-        return say(navigator.onLine === false ? 'تعذر تسجيل الدخول' : 'تعذر تسجيل الدخول. تحقق من بياناتك ثم حاول مرة أخرى.');
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        const message = String(error.message || '').toLowerCase();
+        if (message.includes('email not confirmed')) return say('البريد الإلكتروني غير مؤكد. راجع رسالة التأكيد.');
+        return say('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
       }
-      say('تم الدخول بنجاح ✅', false);
+      await getCurrentContext({ fresh: true });
+      say('تم تسجيل الدخول بنجاح. جارٍ فتح البرنامج...', false);
       location.replace('index.html');
     } catch (error) {
-      console.warn('Login request failed:', error);
-      say(error?.message?.includes('انتهت مهلة الاتصال') ? error.message : 'تعذر الاتصال بخدمة تسجيل الدخول. تحقق من الإنترنت وحاول مرة أخرى.');
+      await supabase.auth.signOut();
+      console.error('Supabase sign-in failed:', error);
+      say(error?.message || 'تعذر إكمال تسجيل الدخول. تأكد من تفعيل عضويتك في الشركة.');
     } finally {
       loginButton.disabled = false;
     }
   });
 
+  forgotButton?.addEventListener('click', async () => {
+    const email = String($('auth-email')?.value || '').trim().toLowerCase();
+    if (!email || !email.includes('@')) return say('اكتب البريد الإلكتروني أولاً، ثم اضغط نسيت كلمة المرور.');
+    if (!navigator.onLine) return say('استعادة كلمة المرور تحتاج اتصالًا بالإنترنت.');
+    forgotButton.disabled = true;
+    say('جارٍ إرسال رابط استعادة كلمة المرور...', false);
+    try {
+      const redirectTo = new URL('change-password.html', window.location.href).toString();
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) throw error;
+      say('إذا كان البريد مسجلاً، ستصلك رسالة تحتوي على رابط آمن لتعيين كلمة مرور جديدة. افحص البريد الوارد والرسائل غير المرغوب فيها.', false);
+    } catch (error) {
+      console.error('Password recovery request failed:', error);
+      say(error?.message || 'تعذر إرسال رابط الاستعادة. راجع إعدادات البريد وروابط إعادة التوجيه في Supabase.');
+    } finally {
+      forgotButton.disabled = false;
+    }
+  });
 }
