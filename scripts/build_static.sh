@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assemble the static screens into ``dist/`` for a file host (Cloudflare Pages,
+# Assemble the static screens into ``dist/`` for Cloudflare Workers Static Assets (or a compatible file host such as
 # Netlify, GitHub Pages). The app is normally served by FastAPI, where absolute
 # ``/static/...`` paths resolve; a bare file host has no such prefix, so the
 # entry page is rewritten to relative paths and the API origin is read from
@@ -51,4 +51,4 @@ for icon in data.get("icons", []):
 json.dump(data, open(target, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 PYMANIFEST
 
-echo "dist/ ready — upload its contents, then set the API address in api-config.js"
+echo "dist/ ready — deploy with: npx wrangler deploy --config cloudflare/wrangler.jsonc"
