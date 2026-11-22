@@ -36,6 +36,7 @@ def main() -> None:
         conn.execute("CREATE ROLE anon NOLOGIN")
         conn.execute("CREATE ROLE authenticated NOLOGIN")
         conn.execute("CREATE SCHEMA auth")
+        conn.execute("GRANT USAGE ON SCHEMA auth TO authenticated")
         conn.execute("CREATE SCHEMA storage")
         conn.execute("""
             CREATE TABLE storage.buckets (
