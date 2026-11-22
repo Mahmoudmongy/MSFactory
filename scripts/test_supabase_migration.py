@@ -95,6 +95,9 @@ def main() -> None:
                 "SELECT id FROM public.memberships WHERE company_id=%s AND user_id=%s AND role='owner' AND is_active",
                 (company_a,profile_a),
             ).fetchone()[0]
+            # Direct membership DML is intentionally denied to authenticated
+            # users; exercise the trigger as the migration-test database owner.
+            conn.execute("RESET ROLE")
             for statement in (
                 "UPDATE public.memberships SET is_active=FALSE WHERE id=%s",
                 "DELETE FROM public.memberships WHERE id=%s",
@@ -110,6 +113,7 @@ def main() -> None:
                 "SELECT count(*) FROM public.memberships WHERE company_id=%s AND role='owner' AND is_active",
                 (company_a,),
             ).fetchone()[0] == 1
+            conn.execute("SET LOCAL ROLE authenticated")
 
             contact = unpack_json(conn.execute(
                 "SELECT public.create_contact(%s,%s::jsonb)",
