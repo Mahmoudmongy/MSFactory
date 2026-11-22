@@ -173,9 +173,11 @@ export function loadBootstrap({ fresh = false } = {}) {
   if (!bootstrapPromise) {
     bootstrapPromise = (async () => {
       const ctx = await getCurrentContext({ fresh });
+      const rpcStartedAt = performance.now();
       const { data: bootstrapData, error } = await supabase.rpc('factory_load_bootstrap', {
         p_company_id: ctx.company.id,
       });
+      window.__factoryBootstrapRpcMs = Math.round(performance.now() - rpcStartedAt);
       if (error) throw error;
       if (!bootstrapData || !Array.isArray(bootstrapData.accounts)) {
         throw new Error('استجابة تحميل بيانات الشركة من Supabase غير مكتملة.');
@@ -184,6 +186,7 @@ export function loadBootstrap({ fresh = false } = {}) {
       // Storage signing stays on the authenticated client. The RPC itself is
       // SECURITY INVOKER, so all relational data remains subject to existing RLS.
       const team = Array.isArray(bootstrapData.team) ? bootstrapData.team : [];
+      const signingStartedAt = performance.now();
       if (ctx.legacyProfile.is_admin) {
         await Promise.all(team.map(async (employee) => {
           if (!employee.id_image_path) return;
@@ -193,6 +196,20 @@ export function loadBootstrap({ fresh = false } = {}) {
           employee.id_image_url = signed?.signedUrl || '';
         }));
       }
+      window.__factoryStorageSigningMs = Math.round(performance.now() - signingStartedAt);
+      console.info('[MSFactory startup] bootstrap request complete', {
+        rpcMs: window.__factoryBootstrapRpcMs,
+        employeeDocumentSigningMs: window.__factoryStorageSigningMs,
+        records: {
+          accounts: bootstrapData.accounts.length,
+          contacts: bootstrapData.contacts?.length || 0,
+          invoices: bootstrapData.invoices?.length || 0,
+          items: bootstrapData.items?.length || 0,
+          stockMovements: bootstrapData.movements?.length || 0,
+          workOrders: bootstrapData.work_orders?.length || 0,
+          employees: team.length,
+        },
+      });
 
       return {
         ...bootstrapData,
