@@ -44,3 +44,9 @@ Issues found during the Supabase Auth / Cloudflare Pages migration. This log is 
 - **Impact:** A static browser client must not expose the Manager API key or make arbitrary server-side URL fetches. The import feature cannot be moved to browser-only code without exposing credentials and creating an SSRF/CORS problem.
 - **Reproduction:** Trace the Manager.io import action from the UI to `ManagerClient`; it requires server-side HTTP behavior and the current new Supabase project has no corresponding Edge Function.
 - **Status:** Open — implement a narrowly scoped Supabase Edge Function (or another explicitly approved free serverless boundary), port the relevant PR #4 safeguards, and test allowlisted and rejected destinations. PR #4 remains unmerged and its final CI status is not green/verified.
+
+## FU-008 — Stock valuation must follow the existing company-wide FIFO layer model
+- **Evidence:** `app/repositories/inventory.py::StockLayerRepository.on_hand_rows` calculates per-warehouse quantities from `stock_movements`, company-wide inventory value from `stock_layers`, then prorates that value across warehouses. `StockLayerRepository.consume` also consumes the company-wide item/variant layer pool (FIFO or weighted average), not layers filtered by warehouse.
+- **Impact:** The initial `stock_on_hand` SQL view in the new RLS template groups remaining layers by warehouse, which would misstate per-warehouse quantity/value after transfers and diverge from existing reports.
+- **Reproduction:** Transfer stock between two warehouses, then compare per-warehouse stock quantity/value from the Python repository with the SQL view.
+- **Status:** Open — replace the view with movement-based warehouse quantities and company-wide layer valuation prorated by warehouse share; add FIFO and weighted-average regression tests.
