@@ -769,6 +769,18 @@ def main() -> None:
                 pass
             else:
                 raise AssertionError("Viewer without production:manage created a work order")
+            viewer_damage = dict(damage_payload)
+            viewer_damage["idempotency_key"]="viewer-damage-test-0001"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                        (company_a,json.dumps(viewer_damage))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without inventory:manage recorded stock damage")
 
             try:
                 with conn.transaction():
