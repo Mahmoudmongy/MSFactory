@@ -470,8 +470,6 @@ def main() -> None:
         # Weighted-average costing revalues the remaining pool and charges
         # the average, rather than silently falling back to FIFO.
         with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
             extra_receipt = conn.execute("""
                 INSERT INTO public.stock_movements
                   (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
@@ -490,6 +488,10 @@ def main() -> None:
                 VALUES (%s,'costing_method','weighted_average')
                 ON CONFLICT(company_id,key) DO UPDATE SET value=EXCLUDED.value
             """,(company_a,))
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
             weighted_payload = {
                 **damage_payload,"quantity":1,
                 "reason":"اختبار متوسط التكلفة",
