@@ -591,6 +591,14 @@ def main() -> None:
             else:
                 raise AssertionError("Viewer without item:manage created an item")
 
+        # Restore FIFO for the independent invoice-issue regression below.
+        with conn.transaction():
+            conn.execute("""
+                INSERT INTO public.company_settings(company_id,key,value)
+                VALUES (%s,'costing_method','fifo')
+                ON CONFLICT(company_id,key) DO UPDATE SET value=EXCLUDED.value
+            """,(company_a,))
+
         # Invoice issue must be atomic across FIFO layers, stock movements,
         # line cost snapshots and the balanced general-ledger entry.
         with conn.transaction():
