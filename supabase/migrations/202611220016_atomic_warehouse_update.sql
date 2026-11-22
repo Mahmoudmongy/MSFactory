@@ -102,7 +102,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   v_profile_id integer;
   v_code text;
@@ -151,7 +151,7 @@ BEGIN
     jsonb_build_object('after',to_jsonb(v_row))::text,v_profile_id,p_company_id,now());
   RETURN to_jsonb(v_row);
 END
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.create_warehouse(integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_warehouse(integer,jsonb) TO authenticated;
