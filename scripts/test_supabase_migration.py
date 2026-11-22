@@ -36,6 +36,25 @@ def main() -> None:
         conn.execute("CREATE ROLE anon NOLOGIN")
         conn.execute("CREATE ROLE authenticated NOLOGIN")
         conn.execute("CREATE SCHEMA auth")
+        conn.execute("CREATE SCHEMA storage")
+        conn.execute("""
+            CREATE TABLE storage.buckets (
+              id text PRIMARY KEY,
+              name text NOT NULL,
+              public boolean NOT NULL DEFAULT FALSE,
+              file_size_limit bigint,
+              allowed_mime_types text[]
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE storage.objects (
+              id bigserial PRIMARY KEY,
+              bucket_id text NOT NULL REFERENCES storage.buckets(id),
+              name text NOT NULL,
+              owner_id uuid
+            )
+        """)
+        conn.execute("ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY")
         conn.execute("""
             CREATE TABLE auth.users (
               id uuid PRIMARY KEY,
