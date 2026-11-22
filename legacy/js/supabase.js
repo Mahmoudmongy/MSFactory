@@ -366,7 +366,7 @@ export async function apiJson(path, options = {}) {
       if (error) throw error;
       return result(data);
     }
-    if ((match = path.match(/^\\/payments\\/(\\d+)\\/reverse$/)) && method === 'POST') {
+    if ((match = path.match(/^\/payments\/(\d+)\/reverse$/)) && method === 'POST') {
       const { data, error } = await supabase.rpc('reverse_payment', {
         p_company_id: companyId,
         p_payment_id: Number(match[1]),
