@@ -456,6 +456,10 @@ def main() -> None:
             ).fetchone()[0])
             assert added_variant["code"]=="STOCK-TEST-V2"
             assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='item' AND entity_id=%s AND action IN ('item.update','item.variant.add')",
+                (company_a,item_id)
+            ).fetchone()[0] >= 2, "Item maintenance did not append audit events"
+            assert conn.execute(
                 "SELECT has_variants FROM public.items WHERE id=%s",(item_id,)
             ).fetchone()[0] is True
             invariant_item = unpack_json(conn.execute(
