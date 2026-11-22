@@ -314,6 +314,23 @@ def main() -> None:
                 (first_entry["id"],),
             ).fetchone()[0] == reversal["id"]
 
+            next_month = 1 if date.today().month == 12 else date.today().month + 1
+            next_year = date.today().year + (1 if date.today().month == 12 else 0)
+            created_period = unpack_json(conn.execute(
+                "SELECT public.set_fiscal_period_status(%s,%s,%s,'open')",
+                (company_a,next_year,next_month),
+            ).fetchone()[0])
+            assert created_period["status"]=="open"
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='fiscal_period' AND entity_id=%s AND action='fiscal_period.create'",
+                (company_a,created_period["id"]),
+            ).fetchone()[0] == 1, "Creating an open fiscal period did not write its audit event"
+            repeated_open = unpack_json(conn.execute(
+                "SELECT public.set_fiscal_period_status(%s,%s,%s,'open')",
+                (company_a,next_year,next_month),
+            ).fetchone()[0])
+            assert repeated_open["unchanged"] is True
+
             period_result = unpack_json(conn.execute(
                 "SELECT public.set_fiscal_period_status(%s,%s,%s,'closed')",
                 (company_a,date.today().year,date.today().month),
