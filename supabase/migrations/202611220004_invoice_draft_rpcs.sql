@@ -55,6 +55,14 @@ BEGIN
   v_notes := COALESCE(p_payload->>'notes','');
   v_currency := upper(COALESCE(NULLIF(p_payload->>'currency',''), 'EGP'));
 
+  IF (v_kind='sales' AND NOT (
+        private.has_permission(p_company_id,'contact:view')
+        OR private.has_permission(p_company_id,'customer:view')))
+     OR (v_kind='purchase' AND NOT (
+        private.has_permission(p_company_id,'contact:view')
+        OR private.has_permission(p_company_id,'supplier:view'))) THEN
+    RAISE EXCEPTION 'Permission to view this customer/supplier type is required' USING ERRCODE='42501';
+  END IF;
   IF v_contact_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.contacts c
     WHERE c.id=v_contact_id AND c.company_id=p_company_id AND c.is_active
