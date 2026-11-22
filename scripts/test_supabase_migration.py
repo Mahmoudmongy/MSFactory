@@ -1893,6 +1893,87 @@ def main() -> None:
             else:
                 raise AssertionError("Unauthenticated role read profiles")
 
+        # Employee profiles persist independently of Auth accounts, while
+        # linked accounts receive explicit permission overrides enforced by
+        # private.has_permission().
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            employee = unpack_json(conn.execute(
+                "SELECT public.create_employee_profile(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "full_name":"عامل اختبار","username":"worker001",
+                    "phone1":"01012345678","phone2":"01087654321",
+                    "governorate":"البحيرة","city":"دمنهور","address":"عنوان الاختبار",
+                    "permissions":{"selected":["stock","edit"],"inventory":True,"edit":True}
+                }))
+            ).fetchone()[0])
+            employee_updated = unpack_json(conn.execute(
+                "SELECT public.update_employee_profile(%s,%s,%s::jsonb)",
+                (company_a,employee["id"],json.dumps({"city":"كفر الدوار","phone2":"01099999999"}))
+            ).fetchone()[0])
+            assert employee_updated["city"]=="كفر الدوار"
+            assert employee_updated["phone2"]=="01099999999"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_employee_profile(%s,%s::jsonb)",
+                        (company_a,json.dumps({"full_name":"موظف مكرر","username":"worker001"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Duplicate employee username was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='employee' AND entity_id=%s AND action IN ('employee.create','employee.update')",
+                (company_a,employee["id"])
+            ).fetchone()[0]>=2
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            permission_result=unpack_json(conn.execute(
+                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                (company_a,user_c,json.dumps({
+                    "invoices":True,"inventory":False,"customers":False,"suppliers":False,
+                    "production":False,"reports":False,"settings":False,"edit":False,"delete":False
+                }))
+            ).fetchone()[0])
+            assert "invoice:view" in permission_result["permissions"]
+            assert "invoice:manage" not in permission_result["permissions"]
+            assert conn.execute(
+                "SELECT count(*) FROM public.membership_permissions mp JOIN public.memberships m ON m.id=mp.membership_id WHERE m.company_id=%s AND m.user_id=(SELECT id FROM public.profiles WHERE auth_user_id=%s)",
+                (company_a,user_c)
+            ).fetchone()[0]>=2
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_employee_profile(%s,%s::jsonb)",
+                        (company_a,json.dumps({"full_name":"مرفوض","username":"viewer-employee"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without user:manage created an employee")
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            assert conn.execute("SELECT private.has_permission(%s,'invoice:view')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'invoice:manage')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'document:delete')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'user:manage')",(company_a,)).fetchone()[0]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                        (company_a,user_c,json.dumps({"invoices":False}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Custom employee without user:manage changed permissions")
+
         rls_rows = conn.execute("""
             SELECT c.relname,c.relrowsecurity
             FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
