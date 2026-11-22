@@ -9,10 +9,10 @@ SET search_path = ''
 AS $$
 DECLARE v_prefix text; v_value bigint; v_padding integer;
 BEGIN
-  INSERT INTO public.sequences(name,prefix,next_value,padding,company_id)
+  INSERT INTO public.sequences AS s(name,prefix,next_value,padding,company_id)
   VALUES(p_name,p_prefix,2,p_padding,p_company_id)
   ON CONFLICT(company_id,name) DO UPDATE
-    SET next_value=public.sequences.next_value+1
+    SET next_value=s.next_value+1
   RETURNING prefix,next_value-1,padding INTO v_prefix,v_value,v_padding;
   RETURN v_prefix || '-' || lpad(v_value::text,v_padding,'0');
 END
@@ -111,10 +111,10 @@ BEGIN
   v_reference := private.next_number(p_company_id,'journal_manual','JE',5);
   INSERT INTO public.journal_entries(
     entry_date,reference,memo,source_type,source_id,period_id,created_by_id,
-    reverses_entry_id,company_id,created_at,posted_at
+    reverses_entry_id,company_id,created_at
   )
   VALUES(p_entry_date,v_reference,COALESCE(p_memo,''),p_source_type,p_source_id,
-    v_period_id,v_profile_id,p_reverses_entry_id,p_company_id,now(),now())
+    v_period_id,v_profile_id,p_reverses_entry_id,p_company_id,now())
   RETURNING id INTO v_entry_id;
 
   FOR v_line IN
@@ -122,10 +122,10 @@ BEGIN
       AS x(account_id integer,debit numeric,credit numeric,contact_id integer,description text)
   LOOP
     INSERT INTO public.journal_lines(
-      journal_entry_id,account_id,debit,credit,description,contact_id,company_id,created_at
+      entry_id,account_id,debit,credit,description,contact_id,company_id
     )
     VALUES(v_entry_id,v_line.account_id,round(COALESCE(v_line.debit,0),2),
-      round(COALESCE(v_line.credit,0),2),COALESCE(v_line.description,p_memo,''),v_line.contact_id,p_company_id,now());
+      round(COALESCE(v_line.credit,0),2),COALESCE(v_line.description,p_memo,''),v_line.contact_id,p_company_id);
   END LOOP;
 
   IF p_reverses_entry_id IS NOT NULL THEN
@@ -205,7 +205,7 @@ BEGIN
   ) ORDER BY l.id)
   INTO v_lines
   FROM public.journal_lines l
-  WHERE l.journal_entry_id=v_original.id AND l.company_id=p_company_id;
+  WHERE l.entry_id=v_original.id AND l.company_id=p_company_id;
   RETURN private.post_journal_entry_core(
     p_company_id,COALESCE(p_entry_date,CURRENT_DATE),
     'عكس القيد ' || v_original.reference,v_lines,p_idempotency_key,
