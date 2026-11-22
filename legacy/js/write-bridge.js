@@ -217,9 +217,30 @@ function wrapDocumentDelete() {
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
   const wrapped = function (source, id, ...args) {
+    const state = window.__factoryGetState?.() || {};
+    if (source === 'po') {
+      const order = (state.po || []).find((row) => String(row.id) === String(id));
+      if (!order) {
+        notify('أمر الإنتاج غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+        return;
+      }
+      if (Number(order.st) >= 2) {
+        notify('لا يمكن إلغاء أمر إنتاج مكتمل؛ يلزم مستند عكسي مستقل.');
+        return;
+      }
+      const result = original.call(this, source, id, ...args);
+      if (order.cloudId || Number(order.id)>0) {
+        const work = [{
+          entity: null,
+          request: () => json(`/production/work-orders/${serverRef(order)}/cancel`, 'POST', { reason: 'إلغاء من شاشة أوامر الإنتاج' }),
+        }];
+        void writeQueue.enqueue('cancelWorkOrder', work, runWork).catch(() => {});
+      }
+      return result;
+    }
     if (source !== 'doc') return original.call(this, source, id, ...args);
 
-    const state = window.__factoryGetState?.() || {};
+
     const invoice = (state.docs || []).find((row) => String(row.id) === String(id));
     if (!invoice) {
       notify('الفاتورة غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
