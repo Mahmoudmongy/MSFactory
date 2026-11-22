@@ -622,7 +622,7 @@ def main() -> None:
             work_journals = conn.execute(
                 "SELECT sum(jl.debit),sum(jl.credit) FROM public.journal_lines jl "
                 "JOIN public.journal_entries je ON je.id=jl.entry_id "
-                "WHERE je.source_type='work_order' AND je.source_id=%s",
+                "WHERE je.source_type='production' AND je.source_id=%s",
                 (production_order["id"],)
             ).fetchone()
             assert float(work_journals[0])==20 and float(work_journals[1])==20
