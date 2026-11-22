@@ -1958,6 +1958,54 @@ def main() -> None:
                 (company_a,employee["id"])
             ).fetchone()[0]>=2
 
+        # Simulate the Auth user created by the Edge Function, then provision
+        # its membership/profile/grants in one database transaction.
+        user_d=uuid.uuid4()
+        conn.execute(
+            "INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES (%s,%s,%s::jsonb)",
+            (user_d,"employee-d@example.test",'{"full_name":"Employee D"}')
+        )
+        profile_d=conn.execute(
+            "SELECT id FROM public.profiles WHERE auth_user_id=%s",(user_d,)
+        ).fetchone()[0]
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            provisioned=unpack_json(conn.execute(
+                "SELECT public.create_employee_membership(%s,%s,%s::jsonb,%s::jsonb)",
+                (company_a,user_d,json.dumps({
+                    "username":"employee-d","full_name":"Employee D",
+                    "phone1":"01011112222","governorate":"البحيرة","city":"دمنهور"
+                }),json.dumps({
+                    "invoices":True,"inventory":False,"customers":True,"suppliers":False,
+                    "production":False,"reports":True,"settings":False,"edit":True,"delete":False
+                }))
+            ).fetchone()[0])
+            assert provisioned["profile_id"]==profile_d
+            assert provisioned["username"]=="employee-d"
+            assert conn.execute(
+                "SELECT role FROM public.memberships WHERE company_id=%s AND user_id=%s",
+                (company_a,profile_d)
+            ).fetchone()[0]=="custom"
+            assert conn.execute(
+                "SELECT count(*) FROM public.membership_permissions mp JOIN public.memberships m ON m.id=mp.membership_id WHERE m.company_id=%s AND m.user_id=%s",
+                (company_a,profile_d)
+            ).fetchone()[0]>=6
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='employee' AND entity_id=%s AND action='employee.create'",
+                (company_a,provisioned["id"])
+            ).fetchone()[0]==1
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_d),))
+            assert conn.execute("SELECT private.has_permission(%s,'customer:view')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT private.has_permission(%s,'invoice:manage')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'document:delete')",(company_a,)).fetchone()[0]
+            assert conn.execute(
+                "SELECT count(*) FROM public.employee_profiles WHERE company_id=%s AND profile_id=%s",
+                (company_a,profile_d)
+            ).fetchone()[0]==1
+
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
