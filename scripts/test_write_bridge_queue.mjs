@@ -369,3 +369,30 @@ test('database-side reports are permission checked and reachable from the report
   assert.match(migration, /private\.has_permission\(p_company_id,'report:view'\)/);
   assert.match(migration, /SECURITY INVOKER/);
 });
+
+
+test('Manager.io is restricted to the Manager Cloud origin and staged per tenant', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  const edge = await readFile(new URL('../supabase/functions/manager-import/index.ts', import.meta.url), 'utf8');
+  const history = await readFile(new URL('../legacy/js/manager-history.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220026_manager_import_staging.sql', import.meta.url), 'utf8');
+  assert.match(app, /managerImportForm/);
+  assert.match(app, /runManagerImport/);
+  assert.match(edge, /https:\/\/cloud\.manager\.io/);
+  assert.match(edge, /MAX_PAGES = 50/);
+  assert.match(edge, /Only a company owner or administrator/);
+  assert.match(edge, /manager_import_staging/);
+  assert.match(history, /manager_import_staging/);
+  assert.match(history, /\.eq\("company_id",context\.company\.id\)/);
+  assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(migration, /settings:manage/);
+});
+
+test('static entrypoint routes to the Supabase Auth application, not the retired FastAPI SPA', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const build = await readFile(new URL('../scripts/build_static.sh', import.meta.url), 'utf8');
+  assert.match(build, /Workers Static Assets/);
+  assert.match(build, /app\/index\.html/);
+  assert.match(build, /The previous root/);
+});
