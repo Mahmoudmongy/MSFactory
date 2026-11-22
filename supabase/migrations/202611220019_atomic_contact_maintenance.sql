@@ -1,3 +1,24 @@
+CREATE OR REPLACE FUNCTION private.can_manage_contact(p_company_id integer,p_kind text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT CASE p_kind
+    WHEN 'customer' THEN private.has_permission(p_company_id,'contact:manage')
+      OR private.has_permission(p_company_id,'customer:manage')
+    WHEN 'supplier' THEN private.has_permission(p_company_id,'contact:manage')
+      OR private.has_permission(p_company_id,'supplier:manage')
+    WHEN 'both' THEN private.has_permission(p_company_id,'contact:manage')
+      OR (private.has_permission(p_company_id,'customer:manage')
+        AND private.has_permission(p_company_id,'supplier:manage'))
+    ELSE FALSE
+  END
+$$;
+REVOKE ALL ON FUNCTION private.can_manage_contact(integer,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION private.can_manage_contact(integer,text) TO authenticated;
+
 -- Contact CRUD through audited, tenant-scoped RPCs. This preserves the
 -- legacy customer/supplier form while preventing invalid contact identities.
 CREATE OR REPLACE FUNCTION public.create_contact(
@@ -28,7 +49,7 @@ DECLARE
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
   v_profile_id:=private.current_profile_id();
-  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'contact:manage') THEN
+  IF v_profile_id IS NULL THEN
     RAISE EXCEPTION 'Contact management permission required' USING ERRCODE='42501';
   END IF;
   v_name:=btrim(COALESCE(p_payload->>'name',''));
@@ -54,6 +75,9 @@ BEGIN
   END IF;
   IF v_trade NOT IN ('r','w') OR v_credit<0 OR v_terms<0 OR v_terms>3650 THEN
     RAISE EXCEPTION 'Invalid trade type, credit limit or payment terms' USING ERRCODE='22023';
+  END IF;
+  IF NOT private.can_manage_contact(p_company_id,v_kind) THEN
+    RAISE EXCEPTION 'Permission to manage this contact type is required' USING ERRCODE='42501';
   END IF;
   IF EXISTS(
     SELECT 1 FROM public.contacts
@@ -136,6 +160,10 @@ BEGIN
   IF v_trade NOT IN ('r','w') OR v_credit<0 OR v_terms<0 OR v_terms>3650 THEN
     RAISE EXCEPTION 'Invalid trade type, credit limit or payment terms' USING ERRCODE='22023';
   END IF;
+  IF NOT private.can_manage_contact(p_company_id,v_before.kind)
+     OR NOT private.can_manage_contact(p_company_id,v_kind) THEN
+    RAISE EXCEPTION 'Permission to edit this contact type is required' USING ERRCODE='42501';
+  END IF;
   IF EXISTS(
     SELECT 1 FROM public.contacts
     WHERE company_id=p_company_id AND id<>p_contact_id
@@ -182,6 +210,9 @@ BEGIN
   SELECT * INTO v_row FROM public.contacts
   WHERE id=p_contact_id AND company_id=p_company_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Contact not found' USING ERRCODE='P0002'; END IF;
+  IF NOT private.can_manage_contact(p_company_id,v_row.kind) THEN
+    RAISE EXCEPTION 'Permission to delete this contact type is required' USING ERRCODE='42501';
+  END IF;
   INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
   VALUES('contact.delete','contact',p_contact_id,'حذف جهة الاتصال '||v_row.name,
     jsonb_build_object('before',to_jsonb(v_row))::text,v_profile_id,p_company_id,now());
