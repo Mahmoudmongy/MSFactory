@@ -1,0 +1,348 @@
+
+CREATE TABLE public.work_order_costs (
+  id serial PRIMARY KEY,
+  work_order_id integer NOT NULL REFERENCES public.work_orders(id) ON DELETE CASCADE,
+  account_id integer NOT NULL REFERENCES public.accounts(id),
+  amount numeric(18,4) NOT NULL CHECK(amount>0),
+  notes text NOT NULL DEFAULT '',
+  company_id integer NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+  created_by_id integer REFERENCES public.profiles(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_work_order_costs_order ON public.work_order_costs(work_order_id);
+ALTER TABLE public.work_order_costs ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.work_order_costs TO authenticated;
+CREATE POLICY work_order_costs_read ON public.work_order_costs
+  FOR SELECT TO authenticated USING(private.has_permission(company_id,'production:view'));
+REVOKE ALL ON public.work_order_costs FROM anon,authenticated;
+GRANT SELECT ON public.work_order_costs TO authenticated;
+DROP TRIGGER IF EXISTS trg_work_order_costs_company_immutable ON public.work_order_costs;
+CREATE TRIGGER trg_work_order_costs_company_immutable
+  BEFORE UPDATE OF company_id ON public.work_order_costs
+  FOR EACH ROW EXECUTE FUNCTION private.prevent_company_id_change();
+
+CREATE OR REPLACE FUNCTION public.add_work_order_cost(p_company_id integer,p_work_order_id integer,p_payload jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+DECLARE
+  v_profile integer;
+  v_order public.work_orders%ROWTYPE;
+  v_account public.accounts%ROWTYPE;
+  v_key text;
+  v_status integer;
+  v_body text;
+  v_cost_id integer;
+  v_amount numeric(18,4);
+  v_journal jsonb;
+  v_lines jsonb;
+  v_response jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  v_profile:=private.current_profile_id();
+  IF v_profile IS NULL OR NOT private.has_permission(p_company_id,'production:manage') THEN
+    RAISE EXCEPTION 'Production management permission required' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_order FROM public.work_orders
+  WHERE id=p_work_order_id AND company_id=p_company_id FOR UPDATE;
+  IF NOT FOUND OR v_order.status NOT IN ('draft','in_progress') THEN
+    RAISE EXCEPTION 'Extra cost can only be added to a draft or in-progress order' USING ERRCODE='55000';
+  END IF;
+  v_key:=COALESCE(p_payload->>'idempotency_key','');
+  IF length(v_key)<8 OR length(v_key)>128 THEN RAISE EXCEPTION 'A stable idempotency key is required' USING ERRCODE='22023'; END IF;
+  INSERT INTO public.idempotency_keys(key,endpoint,response_status,response_body,created_at,company_id)
+  VALUES(v_key,'production.cost',0,'',now(),p_company_id)
+  ON CONFLICT(company_id,key) DO NOTHING;
+  SELECT response_status,response_body INTO v_status,v_body FROM public.idempotency_keys
+  WHERE company_id=p_company_id AND key=v_key FOR UPDATE;
+  IF EXISTS(SELECT 1 FROM public.idempotency_keys WHERE company_id=p_company_id AND key=v_key AND endpoint<>'production.cost') THEN
+    RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
+  END IF;
+  IF v_status>0 THEN RETURN v_body::jsonb; END IF;
+
+  SELECT * INTO v_account FROM public.accounts
+  WHERE id=NULLIF(p_payload->>'account_id','')::integer AND company_id=p_company_id
+    AND is_active AND NOT is_group AND type='expense';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Extra production cost must use an active expense account in this company' USING ERRCODE='23503'; END IF;
+  v_amount:=COALESCE(NULLIF(p_payload->>'amount','')::numeric,0);
+  IF v_amount<=0 THEN RAISE EXCEPTION 'Extra cost amount must be positive' USING ERRCODE='22023'; END IF;
+
+  INSERT INTO public.work_order_costs(work_order_id,account_id,amount,notes,company_id,created_by_id)
+  VALUES(v_order.id,v_account.id,v_amount,COALESCE(p_payload->>'notes',''),p_company_id,v_profile)
+  RETURNING id INTO v_cost_id;
+  IF v_order.status='in_progress' THEN
+    v_lines:=jsonb_build_array(
+      jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1220' AND is_active AND NOT is_group),'debit',v_amount,'credit',0,'description',COALESCE(p_payload->>'notes','تكلفة إضافية للإنتاج')),
+      jsonb_build_object('account_id',v_account.id,'debit',0,'credit',v_amount,'description',COALESCE(p_payload->>'notes','تكلفة إضافية للإنتاج'))
+    );
+    v_journal:=private.post_journal_entry_core(p_company_id,CURRENT_DATE,
+      'تكلفة إضافية لأمر إنتاج '||v_order.number,v_lines,
+      'work-order-cost:'||v_cost_id,'production',v_order.id,NULL,v_order.number);
+  END IF;
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('work_order.cost','work_order',v_order.id,'إضافة تكلفة لأمر إنتاج '||v_order.number,
+    jsonb_build_object('cost_id',v_cost_id,'account_id',v_account.id,'amount',v_amount)::text,
+    v_profile,p_company_id,now());
+  v_response:=jsonb_build_object('id',v_cost_id,'work_order_id',v_order.id,'account_id',v_account.id,'amount',v_amount);
+  UPDATE public.idempotency_keys SET response_status=201,response_body=v_response::text
+  WHERE company_id=p_company_id AND key=v_key;
+  RETURN v_response;
+END $$;
+REVOKE ALL ON FUNCTION public.add_work_order_cost(integer,integer,jsonb) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.add_work_order_cost(integer,integer,jsonb) TO authenticated;
+
+-- Starting an order capitalizes any non-stock manufacturing costs entered
+-- while the order was still a draft.
+CREATE OR REPLACE FUNCTION public.start_work_order(p_company_id integer,p_work_order_id integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+DECLARE
+  v_profile integer;
+  v_order public.work_orders%ROWTYPE;
+  v_material record;
+  v_item public.items%ROWTYPE;
+  v_variant integer;
+  v_wh integer;
+  v_available numeric(18,4);
+  v_left numeric(18,4);
+  v_take numeric(18,4);
+  v_cost numeric(18,4);
+  v_unit numeric(18,6);
+  v_avg numeric(18,6);
+  v_method text;
+  v_layer record;
+  v_movement integer;
+  v_total numeric(18,4):=0;
+  v_extra numeric(18,4):=0;
+  v_journal jsonb;
+  v_lines jsonb;
+  v_expense record;
+  v_entry_date date;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  v_profile:=private.current_profile_id();
+  IF v_profile IS NULL OR NOT private.has_permission(p_company_id,'production:manage') THEN
+    RAISE EXCEPTION 'Production management permission required' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_order FROM public.work_orders WHERE id=p_work_order_id AND company_id=p_company_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Work order not found' USING ERRCODE='P0002'; END IF;
+  IF v_order.status='in_progress' THEN
+    RETURN jsonb_build_object('id',v_order.id,'status',v_order.status,'material_cost',v_order.material_cost,'already_started',true);
+  END IF;
+  IF v_order.status<>'draft' THEN RAISE EXCEPTION 'Only draft work orders can start' USING ERRCODE='55000'; END IF;
+  SELECT value INTO v_method FROM public.company_settings WHERE company_id=p_company_id AND key='costing_method';
+  v_method:=COALESCE(v_method,'fifo');
+  IF v_method NOT IN ('fifo','weighted_average') THEN v_method:='fifo'; END IF;
+
+  FOR v_material IN
+    SELECT m.*,i.default_warehouse_id,i.code AS item_code
+    FROM public.work_order_materials m JOIN public.items i ON i.id=m.item_id AND i.company_id=m.company_id
+    WHERE m.work_order_id=p_work_order_id AND m.company_id=p_company_id ORDER BY m.id FOR UPDATE OF m,i
+  LOOP
+    v_variant:=v_material.variant_id;
+    IF v_variant IS NULL THEN
+      SELECT min(id),count(*) INTO v_variant,v_available FROM public.item_variants
+      WHERE item_id=v_material.item_id AND company_id=p_company_id AND is_active;
+      IF v_available<>1 THEN RAISE EXCEPTION 'Select a variant for material %',v_material.item_code USING ERRCODE='22023'; END IF;
+    END IF;
+    v_wh:=COALESCE(v_material.warehouse_id,v_material.default_warehouse_id);
+    IF v_wh IS NULL THEN
+      SELECT sm.warehouse_id INTO v_wh FROM public.stock_movements sm
+      WHERE sm.company_id=p_company_id AND sm.item_id=v_material.item_id AND sm.variant_id=v_variant
+      GROUP BY sm.warehouse_id HAVING sum(sm.quantity)>0
+      ORDER BY sm.warehouse_id LIMIT 1;
+    END IF;
+    IF v_wh IS NULL OR NOT EXISTS(SELECT 1 FROM public.warehouses WHERE id=v_wh AND company_id=p_company_id AND is_active AND NOT is_group) THEN
+      RAISE EXCEPTION 'No valid warehouse for material %',v_material.item_code USING ERRCODE='22023';
+    END IF;
+    SELECT COALESCE(sum(quantity),0) INTO v_available FROM public.stock_movements
+    WHERE company_id=p_company_id AND item_id=v_material.item_id AND variant_id=v_variant AND warehouse_id=v_wh;
+    IF v_available<v_material.quantity THEN
+      RAISE EXCEPTION 'Insufficient material % in selected warehouse',v_material.item_code USING ERRCODE='23514';
+    END IF;
+    SELECT COALESCE(sum(quantity_remaining),0) INTO v_available FROM public.stock_layers
+    WHERE company_id=p_company_id AND item_id=v_material.item_id AND variant_id=v_variant;
+    IF v_available<v_material.quantity THEN RAISE EXCEPTION 'Insufficient FIFO layers for material %',v_material.item_code USING ERRCODE='23514'; END IF;
+
+    INSERT INTO public.stock_movements(movement_date,kind,item_id,variant_id,warehouse_id,quantity,
+      unit_cost,total_cost,source_type,source_id,reference,notes,created_by_id,created_at,company_id)
+    VALUES(CASE WHEN v_order.start_date<CURRENT_DATE THEN v_order.start_date ELSE CURRENT_DATE END,'production_issue',v_material.item_id,v_variant,v_wh,-v_material.quantity,
+      0,0,'work_order',v_order.id,v_order.number,'',v_profile,now(),p_company_id)
+    RETURNING id INTO v_movement;
+
+    v_left:=v_material.quantity; v_cost:=0;
+    IF v_method='weighted_average' THEN
+      SELECT (sum(quantity_remaining*unit_cost)/NULLIF(sum(quantity_remaining),0))::numeric(18,6)
+      INTO v_avg FROM public.stock_layers
+      WHERE company_id=p_company_id AND item_id=v_material.item_id AND variant_id=v_variant AND quantity_remaining>0;
+    END IF;
+    FOR v_layer IN SELECT id,quantity_remaining,unit_cost FROM public.stock_layers
+      WHERE company_id=p_company_id AND item_id=v_material.item_id AND variant_id=v_variant AND quantity_remaining>0
+      ORDER BY received_at,id FOR UPDATE
+    LOOP
+      EXIT WHEN v_left<=0;
+      v_take:=LEAST(v_left,v_layer.quantity_remaining);
+      v_unit:=CASE WHEN v_method='weighted_average' THEN v_avg ELSE v_layer.unit_cost END;
+      UPDATE public.stock_layers SET quantity_remaining=quantity_remaining-v_take,
+        unit_cost=CASE WHEN v_method='weighted_average' AND quantity_remaining-v_take>0 THEN v_avg ELSE unit_cost END
+      WHERE id=v_layer.id AND company_id=p_company_id;
+      INSERT INTO public.stock_consumptions(movement_id,layer_id,quantity,unit_cost,total_cost,company_id)
+      VALUES(v_movement,v_layer.id,v_take,v_unit,round(v_take*v_unit,4),p_company_id);
+      v_cost:=v_cost+v_take*v_unit; v_left:=v_left-v_take;
+    END LOOP;
+    IF v_left>0 THEN RAISE EXCEPTION 'Stock changed while starting work order' USING ERRCODE='40001'; END IF;
+    IF v_method='weighted_average' THEN
+      UPDATE public.stock_layers SET unit_cost=v_avg
+      WHERE company_id=p_company_id AND item_id=v_material.item_id AND variant_id=v_variant AND quantity_remaining>0;
+    END IF;
+    v_cost:=round(v_cost,4);
+    UPDATE public.stock_movements SET total_cost=v_cost,unit_cost=v_cost/v_material.quantity
+    WHERE id=v_movement AND company_id=p_company_id;
+    UPDATE public.work_order_materials SET cost_amount=v_cost,variant_id=v_variant,warehouse_id=v_wh
+    WHERE id=v_material.id AND company_id=p_company_id;
+    v_total:=v_total+v_cost;
+  END LOOP;
+
+  SELECT COALESCE(sum(amount),0) INTO v_extra FROM public.work_order_costs
+  WHERE work_order_id=v_order.id AND company_id=p_company_id;
+  v_entry_date:=CASE WHEN v_order.start_date<CURRENT_DATE THEN v_order.start_date ELSE CURRENT_DATE END;
+  v_lines:=jsonb_build_array(
+    jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1220' AND is_active AND NOT is_group),'debit',v_total+v_extra,'credit',0,'description','صرف خامات وتكاليف للإنتاج'),
+    jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1200' AND is_active AND NOT is_group),'debit',0,'credit',v_total,'description','صرف خامات للإنتاج')
+  );
+  FOR v_expense IN SELECT account_id,sum(amount) AS amount FROM public.work_order_costs
+    WHERE work_order_id=v_order.id AND company_id=p_company_id GROUP BY account_id
+  LOOP
+    v_lines:=v_lines||jsonb_build_array(
+      jsonb_build_object('account_id',v_expense.account_id,'debit',0,'credit',v_expense.amount,'description','تكلفة تصنيع إضافية')
+    );
+  END LOOP;
+  IF v_total+v_extra>0 THEN
+    v_journal:=private.post_journal_entry_core(p_company_id,v_entry_date,'بدء أمر إنتاج '||v_order.number,
+      v_lines,'work-order-start:'||v_order.id,'production',v_order.id,NULL,v_order.number);
+  END IF;
+  UPDATE public.work_orders SET status='in_progress',material_cost=v_total,updated_at=now()
+  WHERE id=v_order.id AND company_id=p_company_id;
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('work_order.start','work_order',v_order.id,'بدء أمر إنتاج '||v_order.number,
+    jsonb_build_object('material_cost',v_total,'extra_cost',v_extra)::text,v_profile,p_company_id,now());
+  RETURN jsonb_build_object('id',v_order.id,'status','in_progress','material_cost',v_total,'extra_cost',v_extra);
+END $$;
+REVOKE ALL ON FUNCTION public.start_work_order(integer,integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.start_work_order(integer,integer) TO authenticated;
+
+-- Completion moves raw-material plus additional manufacturing cost into finished goods.
+CREATE OR REPLACE FUNCTION public.complete_work_order(p_company_id integer,p_work_order_id integer,p_payload jsonb DEFAULT '{}'::jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+DECLARE
+  v_profile integer;
+  v_order public.work_orders%ROWTYPE;
+  v_output record;
+  v_qty numeric(18,4);
+  v_total_qty numeric(18,4):=0;
+  v_unit numeric(18,6);
+  v_wh integer;
+  v_journal jsonb;
+  v_lines jsonb;
+  v_movement integer;
+  v_extra numeric(18,4):=0;
+  v_total_cost numeric(18,4):=0;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  v_profile:=private.current_profile_id();
+  IF v_profile IS NULL OR NOT private.has_permission(p_company_id,'production:manage') THEN
+    RAISE EXCEPTION 'Production management permission required' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_order FROM public.work_orders WHERE id=p_work_order_id AND company_id=p_company_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Work order not found' USING ERRCODE='P0002'; END IF;
+  IF v_order.status='completed' THEN
+    RETURN jsonb_build_object('id',v_order.id,'status','completed','produced_quantity',v_order.produced_quantity,'already_completed',true);
+  END IF;
+  IF v_order.status<>'in_progress' THEN RAISE EXCEPTION 'Work order must be started before completion' USING ERRCODE='55000'; END IF;
+
+  IF p_payload ? 'outputs' AND jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Actual production outputs must be an array' USING ERRCODE='22023';
+  END IF;
+  IF EXISTS(
+    SELECT (elem.value->>'variant_id') FROM jsonb_array_elements(COALESCE(p_payload->'outputs','[]'::jsonb)) AS elem(value)
+    GROUP BY elem.value->>'variant_id' HAVING count(*)>1
+  ) THEN RAISE EXCEPTION 'Duplicate actual output variant' USING ERRCODE='22023'; END IF;
+  IF EXISTS(
+    SELECT 1 FROM jsonb_array_elements(COALESCE(p_payload->'outputs','[]'::jsonb)) AS elem(value)
+    WHERE NOT EXISTS(SELECT 1 FROM public.work_order_outputs o
+      WHERE o.work_order_id=p_work_order_id AND o.company_id=p_company_id
+        AND o.variant_id=(elem.value->>'variant_id')::integer)
+  ) THEN RAISE EXCEPTION 'Actual output variant is not planned for this order' USING ERRCODE='22023'; END IF;
+
+  FOR v_output IN
+    SELECT o.*,COALESCE(NULLIF(p.value->>'quantity','')::numeric,o.planned_quantity) AS actual_quantity
+    FROM public.work_order_outputs o
+    LEFT JOIN LATERAL (
+      SELECT elem.value FROM jsonb_array_elements(COALESCE(p_payload->'outputs','[]'::jsonb)) AS elem(value)
+      WHERE (elem.value->>'variant_id')::integer=o.variant_id LIMIT 1
+    ) p ON TRUE
+    WHERE o.work_order_id=p_work_order_id AND o.company_id=p_company_id
+    ORDER BY o.id FOR UPDATE OF o
+  LOOP
+    v_qty:=v_output.actual_quantity;
+    IF v_qty<0 THEN RAISE EXCEPTION 'Produced quantity cannot be negative' USING ERRCODE='22023'; END IF;
+    v_total_qty:=v_total_qty+v_qty;
+  END LOOP;
+  IF v_total_qty<=0 THEN RAISE EXCEPTION 'At least one positive finished quantity is required' USING ERRCODE='22023'; END IF;
+  v_unit:=CASE WHEN v_total_qty>0 THEN v_order.material_cost/v_total_qty ELSE 0 END;
+
+  FOR v_output IN
+    SELECT o.*,COALESCE(NULLIF(p.value->>'quantity','')::numeric,o.planned_quantity) AS actual_quantity
+    FROM public.work_order_outputs o
+    LEFT JOIN LATERAL (
+      SELECT elem.value FROM jsonb_array_elements(COALESCE(p_payload->'outputs','[]'::jsonb)) AS elem(value)
+      WHERE (elem.value->>'variant_id')::integer=o.variant_id LIMIT 1
+    ) p ON TRUE
+    WHERE o.work_order_id=p_work_order_id AND o.company_id=p_company_id
+    ORDER BY o.id FOR UPDATE OF o
+  LOOP
+    v_qty:=v_output.actual_quantity;
+    UPDATE public.work_order_outputs SET produced_quantity=v_qty
+    WHERE id=v_output.id AND company_id=p_company_id;
+    IF v_qty<=0 THEN CONTINUE; END IF;
+    v_wh:=v_output.warehouse_id;
+    INSERT INTO public.stock_movements(movement_date,kind,item_id,variant_id,warehouse_id,quantity,
+      unit_cost,total_cost,source_type,source_id,reference,notes,created_by_id,created_at,company_id)
+    VALUES(CURRENT_DATE,'production_receipt',v_output.item_id,v_output.variant_id,v_wh,v_qty,
+      v_unit,round(v_qty*v_unit,4),'production_receipt',v_order.id,v_order.number,'',
+      v_profile,now(),p_company_id) RETURNING id INTO v_movement;
+    INSERT INTO public.stock_layers(item_id,variant_id,received_at,quantity_received,quantity_remaining,
+      unit_cost,warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+    VALUES(v_output.item_id,v_output.variant_id,CURRENT_DATE,v_qty,v_qty,v_unit,v_wh,
+      v_movement,'production_receipt',v_order.id,now(),p_company_id);
+  END LOOP;
+
+  SELECT COALESCE(sum(amount),0) INTO v_extra FROM public.work_order_costs
+  WHERE work_order_id=v_order.id AND company_id=p_company_id;
+  v_total_cost:=v_order.material_cost+v_extra;
+  v_unit:=CASE WHEN v_total_qty>0 THEN v_total_cost/v_total_qty ELSE 0 END;
+  -- The output layers were created above; update their unit cost with the
+  -- complete cost base, including non-stock manufacturing costs.
+  UPDATE public.stock_layers SET unit_cost=v_unit,
+    quantity_remaining=quantity_remaining,
+    WHERE movement_id IN (SELECT id FROM public.stock_movements WHERE source_type='production_receipt' AND source_id=v_order.id AND company_id=p_company_id);
+  UPDATE public.stock_movements SET unit_cost=v_unit,total_cost=round(quantity*v_unit,4)
+  WHERE source_type='production_receipt' AND source_id=v_order.id AND company_id=p_company_id;
+  IF v_total_cost>0 THEN
+    v_lines:=jsonb_build_array(
+      jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1200' AND is_active AND NOT is_group),'debit',v_total_cost,'credit',0,'description','استلام إنتاج تام'),
+      jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1220' AND is_active AND NOT is_group),'debit',0,'credit',v_total_cost,'description','استلام إنتاج تام')
+    );
+    v_journal:=private.post_journal_entry_core(p_company_id,CURRENT_DATE,'استلام إنتاج تام '||v_order.number,
+      v_lines,'work-order-complete:'||v_order.id,'production',v_order.id,NULL,v_order.number);
+  END IF;
+  UPDATE public.work_orders SET status='completed',produced_quantity=v_total_qty,
+    unit_cost=v_unit,completed_at=now(),updated_at=now()
+  WHERE id=v_order.id AND company_id=p_company_id;
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('work_order.complete','work_order',v_order.id,'إتمام أمر إنتاج '||v_order.number,
+    jsonb_build_object('produced_quantity',v_total_qty,'unit_cost',v_unit,'total_cost',v_total_cost)::text,v_profile,p_company_id,now());
+  RETURN jsonb_build_object('id',v_order.id,'status','completed','produced_quantity',v_total_qty,'unit_cost',v_unit,'total_cost',v_total_cost);
+END $$;
+REVOKE ALL ON FUNCTION public.complete_work_order(integer,integer,jsonb) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.complete_work_order(integer,integer,jsonb) TO authenticated;
