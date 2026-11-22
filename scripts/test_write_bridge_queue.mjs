@@ -223,3 +223,19 @@ test('chart-of-accounts create and update use hierarchy-safe audited RPCs', asyn
   assert.match(migration, /cannot change after journal activity/);
   assert.match(migration, /audit_logs/);
 });
+
+test('customer and supplier location and trade type survive Supabase reload', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220018_contact_location_trade_fields.sql', import.meta.url), 'utf8');
+  assert.match(bridge, /governorate: row\.gov/);
+  assert.match(bridge, /city: row\.city/);
+  assert.match(bridge, /trade_type: row\.type === 'w' \? 'w' : 'r'/);
+  assert.match(client, /governorate: body\.governorate/);
+  assert.match(reader, /gov: c\.governorate/);
+  assert.match(reader, /adr: c\.address/);
+  assert.match(reader, /type: c\.trade_type === 'w' \? 'w' : 'r'/);
+  assert.match(migration, /ck_contacts_trade_type/);
+});
