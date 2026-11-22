@@ -163,7 +163,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 BEGIN
   IF NOT private.has_permission(p_company_id,'journal:manage') THEN
     RAISE EXCEPTION 'You do not have permission to post journal entries' USING ERRCODE='42501';
