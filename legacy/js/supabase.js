@@ -173,88 +173,39 @@ export function loadBootstrap({ fresh = false } = {}) {
   if (!bootstrapPromise) {
     bootstrapPromise = (async () => {
       const ctx = await getCurrentContext({ fresh });
-      const companyId = ctx.company.id;
-      const isManager = ctx.legacyProfile.is_admin;
+      const { data: bootstrapData, error } = await supabase.rpc('factory_load_bootstrap', {
+        p_company_id: ctx.company.id,
+      });
+      if (error) throw error;
+      if (!bootstrapData || !Array.isArray(bootstrapData.accounts)) {
+        throw new Error('استجابة تحميل بيانات الشركة من Supabase غير مكتملة.');
+      }
 
-      const [
-        accounts, contacts, invoices, payments, journal, items, units, itemGroups, stock,
-        movements, warehouses, workOrders, damageEvents, teamRows, settingRows, periods,
-      ] = await Promise.all([
-        rows('accounts', companyId, '*', 'code'),
-        rows('contacts', companyId, '*', 'name'),
-        rows('invoices', companyId, '*,lines:invoice_lines(*)', 'issue_date'),
-        rows('payments', companyId, '*,allocations:payment_allocations(*)', 'date'),
-        rows('journal_entries', companyId, '*,lines:journal_lines(*)', 'entry_date'),
-        rows('items', companyId, '*,variants:item_variants(*)', 'code'),
-        rows('units_of_measure', companyId, '*', 'code'),
-        rows('item_groups', companyId, '*', 'name'),
-        rows('stock_on_hand', companyId, '*', 'item_id'),
-        rows('stock_movements', companyId, '*', 'movement_date'),
-        rows('warehouses', companyId, '*', 'code'),
-        rows('work_orders', companyId, '*,materials:work_order_materials(*),outputs:work_order_outputs(*,variant:item_variants(*)),costs:work_order_costs(*)', 'start_date'),
-        rows('stock_damage_events', companyId, 'id,movement_date,total_cost,reason,reversed_at', 'movement_date'),
-        (async () => {
-          const employeeRows = await rows('employee_profiles', companyId, '*', 'id');
-          const profileIds = [...new Set(employeeRows.map((row) => row.profile_id).filter(Boolean))];
-          let profiles = [];
-          let membershipsForEmployees = [];
-          if (profileIds.length) {
-            const [{ data: profileRows, error: profileError }, { data: memberRows, error: memberError }] = await Promise.all([
-              supabase.from('profiles').select('id,auth_user_id,email').in('id', profileIds),
-              supabase.from('memberships').select('user_id,role,is_active')
-                .eq('company_id', companyId).in('user_id', profileIds),
-            ]);
-            if (profileError) throw profileError;
-            if (memberError) throw memberError;
-            profiles = profileRows || [];
-            membershipsForEmployees = memberRows || [];
-          }
-          if (isManager) {
-            await Promise.all(employeeRows.map(async (row) => {
-              if (!row.id_image_path) return;
-              const { data } = await supabase.storage.from('employee-documents')
-                .createSignedUrl(row.id_image_path, 3600);
-              row.id_image_url = data?.signedUrl || '';
-            }));
-          }
-          const profileById = new Map(profiles.map((row) => [row.id, row]));
-          const membershipByUser = new Map(membershipsForEmployees.map((row) => [row.user_id, row]));
-          return employeeRows.map((row) => ({
-            ...row,
-            profile: profileById.get(row.profile_id) || null,
-            membership: membershipByUser.get(row.profile_id) || null,
-          }));
-        })(),
-        rows('company_settings', companyId, 'key,value', 'key'),
-        rows('fiscal_periods', companyId, '*', 'year'),
-      ]);
-
-      const settings = Object.fromEntries((settingRows || []).map((row) => [row.key, row.value]));
-      const team = (teamRows || []).map((employee) => ({
-        id: employee.id,
-        user_id: employee.profile_id,
-        auth_user_id: employee.profile?.auth_user_id || null,
-        email: employee.profile?.email || '',
-        full_name: employee.full_name || employee.profile?.email || '',
-        username: employee.username || '',
-        phone1: employee.phone1 || '',
-        phone2: employee.phone2 || '',
-        governorate: employee.governorate || '',
-        city: employee.city || '',
-        address: employee.address || '',
-        id_image_path: employee.id_image_path || '',
-        id_image_url: employee.id_image_url || '',
-        permissions: employee.permissions || {},
-        is_active: employee.is_active !== false,
-        role: employee.membership?.role || (employee.profile_id ? 'custom' : 'employee'),
-      }));
+      // Storage signing stays on the authenticated client. The RPC itself is
+      // SECURITY INVOKER, so all relational data remains subject to existing RLS.
+      const team = Array.isArray(bootstrapData.team) ? bootstrapData.team : [];
+      if (ctx.legacyProfile.is_admin) {
+        await Promise.all(team.map(async (employee) => {
+          if (!employee.id_image_path) return;
+          const { data: signed } = await supabase.storage
+            .from('employee-documents')
+            .createSignedUrl(employee.id_image_path, 3600);
+          employee.id_image_url = signed?.signedUrl || '';
+        }));
+      }
 
       return {
-        accounts, contacts, invoices, payments, journal, items, units, item_groups:itemGroups, stock,
-        movements, warehouses, work_orders: workOrders, damage_events: damageEvents, team, settings, periods,
-        roles: Object.keys(ROLE_PERMISSIONS).filter((value) => value !== 'custom').map((value) => ({ value, label: value })),
+        ...bootstrapData,
+        team,
+        roles: Object.keys(ROLE_PERMISSIONS)
+          .filter((value) => value !== 'custom')
+          .map((value) => ({ value, label: value })),
         session: {
-          user: { id: ctx.profile.id, email: ctx.profile.email, full_name: ctx.profile.full_name },
+          user: {
+            id: ctx.profile.id,
+            email: ctx.profile.email,
+            full_name: ctx.profile.full_name,
+          },
           memberships: [{ company: ctx.company, role: ctx.membership.role }],
         },
       };
@@ -263,7 +214,10 @@ export function loadBootstrap({ fresh = false } = {}) {
       throw error;
     });
   }
-  return bootstrapPromise.then((data) => ({ data, error: null }), (error) => ({ data: null, error }));
+  return bootstrapPromise.then(
+    (data) => ({ data, error: null }),
+    (error) => ({ data: null, error }),
+  );
 }
 
 function parseBody(options) {
