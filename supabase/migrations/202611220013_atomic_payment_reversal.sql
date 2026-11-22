@@ -269,8 +269,10 @@ BEGIN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
   END IF;
   v_profile_id := private.current_profile_id();
-  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'payment:manage') THEN
-    RAISE EXCEPTION 'Payment management permission required' USING ERRCODE='42501';
+  IF v_profile_id IS NULL
+     OR NOT private.has_permission(p_company_id,'payment:manage')
+     OR NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Payment management and document deletion permissions are required to reverse a payment' USING ERRCODE='42501';
   END IF;
 
   SELECT * INTO v_first FROM public.payments
