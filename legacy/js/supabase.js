@@ -43,6 +43,13 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
     const grants = new Set((permissionRows || []).filter((row) => row.is_allowed).map((row) => row.permission));
     if (grants.has('invoice:view') || grants.has('payment:view')) allowed.add('invoices');
     if (grants.has('contact:view')) { allowed.add('customers'); allowed.add('suppliers'); }
+    const selectedSections = employeeProfile?.permissions?.selected;
+    if (Array.isArray(selectedSections)) {
+      allowed.delete('customers');
+      allowed.delete('suppliers');
+      if (selectedSections.includes('cust')) allowed.add('customers');
+      if (selectedSections.includes('supp')) allowed.add('suppliers');
+    }
     if (grants.has('item:view') || grants.has('stock:view')) allowed.add('inventory');
     if (grants.has('production:view')) allowed.add('production');
     if (grants.has('report:view')) allowed.add('reports');
@@ -104,7 +111,7 @@ export async function getCurrentContext({ fresh = false } = {}) {
 
     const [permissionResult, employeeResult] = await Promise.all([
       supabase.from('membership_permissions').select('permission,is_allowed').eq('membership_id', membership.id),
-      supabase.from('employee_profiles').select('username').eq('company_id', membership.company_id)
+      supabase.from('employee_profiles').select('username,permissions').eq('company_id', membership.company_id)
         .eq('profile_id', profile.id).maybeSingle(),
     ]);
     if (permissionResult.error) throw permissionResult.error;
