@@ -265,7 +265,7 @@ BEGIN
   );
   IF v_total>0 THEN
     v_journal:=private.post_journal_entry_core(p_company_id,CURRENT_DATE,'بدء أمر إنتاج '||v_order.number,
-      v_lines,'work-order-start:'||v_order.id,'work_order',v_order.id,NULL,v_order.number);
+      v_lines,'work-order-start:'||v_order.id,'production',v_order.id,NULL,v_order.number);
   END IF;
   UPDATE public.work_orders SET status='in_progress',material_cost=v_total,updated_at=now()
   WHERE id=v_order.id AND company_id=p_company_id;
@@ -367,7 +367,7 @@ BEGIN
       jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1220' AND is_active AND NOT is_group),'debit',0,'credit',v_order.material_cost,'description','استلام إنتاج تام')
     );
     v_journal:=private.post_journal_entry_core(p_company_id,CURRENT_DATE,'استلام إنتاج تام '||v_order.number,
-      v_lines,'work-order-complete:'||v_order.id,'work_order',v_order.id,NULL,v_order.number);
+      v_lines,'work-order-complete:'||v_order.id,'production',v_order.id,NULL,v_order.number);
   END IF;
   UPDATE public.work_orders SET status='completed',produced_quantity=v_total_qty,
     unit_cost=v_unit,completed_at=now(),updated_at=now()
@@ -433,7 +433,7 @@ BEGIN
         jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1220' AND is_active AND NOT is_group),'debit',0,'credit',v_total,'description','إلغاء أمر إنتاج')
       );
       v_journal:=private.post_journal_entry_core(p_company_id,CURRENT_DATE,'إلغاء أمر إنتاج '||v_order.number,
-        v_lines,'work-order-cancel:'||v_order.id,'work_order',v_order.id,NULL,v_order.number);
+        v_lines,'work-order-cancel:'||v_order.id,'production',v_order.id,NULL,v_order.number);
     END IF;
   END IF;
   UPDATE public.work_orders SET status='cancelled',updated_at=now() WHERE id=v_order.id AND company_id=p_company_id;
