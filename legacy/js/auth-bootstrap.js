@@ -12,7 +12,9 @@ window.__factorySetBootPhase = (message) => {
 async function bootstrapFactoryApp() {
   window.__factorySetBootPhase('جارٍ التحقق من حسابك...');
   if (!navigator.onLine) throw new Error('الاتصال بالإنترنت مطلوب للتحقق من الجلسة.');
+  const sessionStartedAt = performance.now();
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  window.__factorySessionRestoreMs = Math.round(performance.now() - sessionStartedAt);
   if (sessionError) throw sessionError;
   if (!session) {
     location.replace('auth.html');
