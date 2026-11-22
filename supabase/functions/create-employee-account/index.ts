@@ -113,6 +113,13 @@ Deno.serve(async (request: Request) => {
     if (employeeError || !employee) throw employeeError || new Error("Employee profile could not be saved");
     createdEmployeeId = Number(employee.id);
 
+    const { error: permissionError } = await caller.rpc("update_employee_permissions", {
+      p_company_id: companyId,
+      p_employee_id: createdUserId,
+      p_permissions: permissions,
+    });
+    if (permissionError) throw permissionError;
+
     const { error: auditError } = await admin.from("audit_logs").insert({
       action: "employee.create",
       entity_type: "employee",
@@ -123,13 +130,6 @@ Deno.serve(async (request: Request) => {
       company_id: companyId,
     });
     if (auditError) throw auditError;
-
-    const { error: permissionError } = await caller.rpc("update_employee_permissions", {
-      p_company_id: companyId,
-      p_employee_id: createdUserId,
-      p_permissions: permissions,
-    });
-    if (permissionError) throw permissionError;
 
     return reply(201, {
       success: true,
