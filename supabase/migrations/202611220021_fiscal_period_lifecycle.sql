@@ -26,7 +26,7 @@ BEGIN
   END IF;
   IF p_year IS NULL OR p_year < 2000 OR p_year > 2200
      OR p_month IS NULL OR p_month < 1 OR p_month > 12
-     OR p_status NOT IN ('open','closed') THEN
+     OR p_status IS NULL OR p_status NOT IN ('open','closed') THEN
     RAISE EXCEPTION 'A valid year, month and open/closed status are required' USING ERRCODE='22023';
   END IF;
 
@@ -40,6 +40,11 @@ BEGIN
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Fiscal period not found' USING ERRCODE='P0002'; END IF;
   v_before := to_jsonb(v_period);
+  IF v_period.status=p_status THEN
+    RETURN jsonb_build_object('id',v_period.id,'year',v_period.year,'month',v_period.month,
+      'status',v_period.status,'closed_at',v_period.closed_at,'closed_by_id',v_period.closed_by_id,
+      'unchanged',true);
+  END IF;
 
   UPDATE public.fiscal_periods
   SET status=p_status,
