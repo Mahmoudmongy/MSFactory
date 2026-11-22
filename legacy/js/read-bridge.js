@@ -424,7 +424,7 @@ async function fetchEach() {
     damageEvents: '/inventory/damage-events',
     warehouses: '/inventory/warehouses',
     workOrders: '/production/work-orders',
-    team: '/team',
+    team: '/employee-profiles',
     settings: '/settings',
   };
   const names = Object.keys(paths);
