@@ -698,10 +698,10 @@ function eForm(id){
  if(id&&!can("edit"))return;const e=id?S.emp.find(x=>x.id==id):null;if(id&&!e)return;idImg=e?e.img||"":"";
  const escE=v=>String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
  let h="<h3>"+(e?"تعديل بيانات موظف":"تعيين موظف")+"</h3><input id=\"e1\" placeholder=\"اسم الموظف\" value=\""+escE(e?.name)+"\"><input id=\"e2\" type=\"tel\" dir=\"ltr\" placeholder=\"رقم التليفون 1 (اختياري)\" value=\""+escE(e?.p1)+"\"><input id=\"e3\" type=\"tel\" dir=\"ltr\" placeholder=\"رقم التليفون 2 (اختياري)\" value=\""+escE(e?.p2)+"\">"+addrF(e||{})+"<label>صورة البطاقة (اختياري)</label><input type=\"file\" accept=\"image/*\" onchange=\"pick(this,v=>idImg=v)\">";
- if(!e)h+="<div class=\"card\"><label><input type=\"checkbox\" id=\"e-account\" onchange=\"toggleEmployeeAccount()\"> إنشاء حساب دخول للموظف</label><div id=\"e-account-fields\" hidden><label>اسم المستخدم (إجباري عند إنشاء الحساب)</label><input id=\"e-username\" dir=\"ltr\" placeholder=\"مطلوب\"><label>البريد الإلكتروني (لاستعادة كلمة المرور)</label><input id=\"e-email\" type=\"email\" dir=\"ltr\" placeholder=\"employee@example.com\"><p class=\"mu\">سيتم إرسال دعوة إلى البريد الإلكتروني، وسيختار الموظف كلمة المرور بنفسه عند قبول الدعوة.</p></div></div>";
+ if(!e)h+="<div class=\"card\"><label><input type=\"checkbox\" id=\"e-account\" onchange=\"toggleEmployeeAccount()\"> إنشاء حساب دخول للموظف</label><div id=\"e-account-fields\" hidden><label>اسم المستخدم</label><input id=\"e-username\" dir=\"ltr\" autocomplete=\"off\" placeholder=\"3 إلى 40 حرفًا\"><label>كلمة المرور الأولية</label><input id=\"e-password\" type=\"password\" dir=\"ltr\" autocomplete=\"new-password\" minlength=\"10\" maxlength=\"128\" placeholder=\"10 أحرف على الأقل\"><label>تأكيد كلمة المرور</label><input id=\"e-password-confirm\" type=\"password\" dir=\"ltr\" autocomplete=\"new-password\" minlength=\"10\" maxlength=\"128\"><p class=\"mu\">سيتم إنشاء الحساب فورًا. الموظف يدخل باسم المستخدم وكلمة المرور، ويمكنه تغيير كلمة المرور بعد الدخول.</p></div></div>";
  h+="<label>قالب جاهز للصلاحيات</label><select id=\"e-template\" onchange=\"applyEmployeePermissionTemplate(this.value)\"><option value=\"\">اختر قالبًا أو خصص يدويًا</option><option value=\"sales\">مبيعات</option><option value=\"purchasing\">مشتريات</option><option value=\"warehouse\">مخازن</option><option value=\"production\">إنتاج</option><option value=\"accountant\">محاسب</option><option value=\"viewer\">مشاهدة فقط</option><option value=\"operations\">إدارة تشغيل</option></select><div class=\"row\"><b>الصلاحيات</b><button type=\"button\" class=\"g\" onclick=\"toggleAllEmployeePermissions(this)\">تحديد الكل</button></div>"+U(T,t=>"<label style=\"display:block\"><input type=\"checkbox\" class=\"pm\" value=\""+t[0]+"\" "+(e&&e.perm.includes(t[0])?"checked":"")+"> "+t[2]+"</label>")+"<label><input type=\"checkbox\" class=\"pm\" value=\"edit\" "+(e&&e.perm.includes("edit")?"checked":"")+"> تعديل المستندات</label><label><input type=\"checkbox\" class=\"pm\" value=\"del\" "+(e&&e.perm.includes("del")?"checked":"")+"> حذف الحركات</label><p id=\"er\" class=\"mu\"></p><div class=\"row\"><button onclick=\"saveE("+(id||0)+")\">حفظ</button>"+bk+"</div>";sh(h);if(e)gvChg(e.city||"");
 }
-function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;const u=$g("#e-username"),email=$g("#e-email");for(const el of [u,email])if(el){el.required=enabled;el.setAttribute("aria-required",String(enabled));if(!enabled)el.value="";}}
+function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;for(const el of [$g("#e-username"),$g("#e-password"),$g("#e-password-confirm")])if(el){el.required=enabled;el.setAttribute("aria-required",String(enabled));if(!enabled)el.value="";}}
 function toggleAllEmployeePermissions(btn){const boxes=[...document.querySelectorAll(".pm")],all=boxes.length>0&&boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all);if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";}
 async function saveE(id){
  if(id&&!can("edit"))return;
@@ -725,16 +725,17 @@ async function saveE(id){
   };
   if(!id&&$("#e-account")?.checked){
    username=$("#e-username").value.trim().toLowerCase();
-   const email=$("#e-email").value.trim().toLowerCase();
+   const password=$("#e-password").value;
+   const passwordConfirm=$("#e-password-confirm").value;
    if(!username){$("#er").textContent="اسم المستخدم إجباري عند إنشاء حساب الدخول";return;}
    if(S.emp.some(x=>String(x.username||"").toLowerCase()===username)){$("#er").textContent="اسم المستخدم مستخدم بالفعل؛ اختر اسمًا آخر";return;}
    if(!/^[a-z0-9._-]{3,40}$/.test(username)){$("#er").textContent="اسم المستخدم من 3 إلى 40 حرفًا إنجليزيًا أو رقمًا أو . _ -";return;}
-   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$("#er").textContent="اكتب بريدًا إلكترونيًا صحيحًا لاستعادة كلمة المرور";return;}
+   if(password.length<10||password.length>128){$("#er").textContent="كلمة المرور يجب أن تكون من 10 إلى 128 حرفًا";return;}
+   if(password!==passwordConfirm){$("#er").textContent="كلمتا المرور غير متطابقتين";return;}
    const {data:created,error}=await supabase.functions.invoke("create-employee-account",{
-    body:{company_id:companyId,username,email,full_name:n,redirect_to:new URL("/app/change-password.html",location.origin).toString(),permissions,
+    body:{company_id:companyId,username,password,full_name:n,permissions,
      profile:{phone1:a,phone2:b,governorate:data.gov||"",city:data.city||"",address:data.adr||""}}
-   });
-   if(error||created?.success!==true)throw new Error(created?.error||error?.message||"تعذر إنشاء الحساب");
+   });   if(error||created?.success!==true)throw new Error(created?.error||error?.message||"تعذر إنشاء الحساب");
    authUserId=created.user_id;
    employeeProfileId=Number(created.employee_profile_id);
   }else if(old){
