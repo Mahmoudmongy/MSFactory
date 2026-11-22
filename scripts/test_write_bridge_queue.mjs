@@ -121,7 +121,7 @@ test('damaged-stock bridge maps the selected colour/size variant and calls the a
 test('item creation uses one RPC for the parent and all variants', async () => {
   const { readFile } = await import('node:fs/promises');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220011_atomic_item_variants.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220012_atomic_item_variants.sql', import.meta.url), 'utf8');
   assert.match(client, /rpc\('create_item_with_variants'/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.create_item_with_variants/);
   assert.match(migration, /uq_item_variants_company_barcode/);
