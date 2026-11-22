@@ -4,7 +4,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: msfactory-supabase-refactor-\${{ github.event.pull_request.number || github.ref }}
+  group: msfactory-supabase-refactor-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 on:
