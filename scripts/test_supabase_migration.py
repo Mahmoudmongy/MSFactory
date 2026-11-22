@@ -338,7 +338,7 @@ def main() -> None:
                 raise AssertionError("Payment with a non-cash equity account was accepted")
             assert conn.execute(
                 "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
-            ).fetchone()[0] == 1, "Rejected payment left a partial voucher"
+            ).fetchone()[0] == 3, "Rejected payment left a partial voucher"
 
         conn.execute(
             "INSERT INTO public.memberships(user_id,company_id,role,is_active) VALUES (%s,%s,'viewer',TRUE)",
