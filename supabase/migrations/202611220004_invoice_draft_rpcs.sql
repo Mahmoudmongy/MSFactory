@@ -66,8 +66,10 @@ BEGIN
   IF length(v_currency) <> 3 THEN
     RAISE EXCEPTION 'Currency must be a three-letter code' USING ERRCODE='22023';
   END IF;
-  IF jsonb_typeof(p_payload->'lines') <> 'array'
-     OR jsonb_array_length(p_payload->'lines') = 0 THEN
+  IF COALESCE(jsonb_typeof(p_payload->'lines'),'') <> 'array' THEN
+    RAISE EXCEPTION 'Invoice lines must be an array' USING ERRCODE='22023';
+  END IF;
+  IF jsonb_array_length(p_payload->'lines') = 0 THEN
     RAISE EXCEPTION 'At least one invoice line is required' USING ERRCODE='22023';
   END IF;
 
@@ -140,12 +142,11 @@ BEGIN
     ) THEN
       RAISE EXCEPTION 'Account is invalid or belongs to another company' USING ERRCODE='23503';
     END IF;
-    IF v_item_id IS NOT NULL AND (v_warehouse_id IS NULL OR NOT EXISTS (
-      SELECT 1 FROM public.items i WHERE i.id=v_item_id AND i.company_id=p_company_id AND i.track_inventory
-    )) THEN
-      IF v_warehouse_id IS NULL THEN
-        RAISE EXCEPTION 'Stocked invoice lines require a warehouse' USING ERRCODE='22023';
-      END IF;
+    IF v_item_id IS NOT NULL AND v_warehouse_id IS NULL AND EXISTS (
+      SELECT 1 FROM public.items i
+      WHERE i.id=v_item_id AND i.company_id=p_company_id AND i.track_inventory
+    ) THEN
+      RAISE EXCEPTION 'Stocked invoice lines require a warehouse' USING ERRCODE='22023';
     END IF;
 
     v_gross := round(v_qty*v_price,4);
