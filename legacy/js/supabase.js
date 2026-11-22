@@ -249,7 +249,11 @@ export async function apiJson(path, options = {}) {
       return result(data);
     }
     if ((match = path.match(/^\/contacts\/(\d+)$/)) && method === 'DELETE') {
-      return result(await deleteOne('contacts', match[1], companyId));
+      const {data,error}=await supabase.rpc('delete_contact',{
+        p_company_id:companyId,p_contact_id:Number(match[1]),
+      });
+      if(error) throw error;
+      return result(data);
     }
     if (path === '/inventory/warehouses' && method === 'POST') {
       const code = body.code || ('WH-' + crypto.randomUUID().slice(0, 8).toUpperCase());
