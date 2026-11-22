@@ -2042,7 +2042,7 @@ def main() -> None:
             assert conn.execute(
                 "SELECT count(*) FROM public.membership_permissions mp JOIN public.memberships m ON m.id=mp.membership_id WHERE m.company_id=%s AND m.user_id=(SELECT id FROM public.profiles WHERE auth_user_id=%s)",
                 (company_a,user_c)
-            ).fetchone()[0]==2
+            ).fetchone()[0]==6
             try:
                 with conn.transaction():
                     conn.execute(
