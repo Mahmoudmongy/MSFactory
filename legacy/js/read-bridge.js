@@ -289,6 +289,18 @@ function mapJournal(rows) {
 }
 
 /** Build ``S.mv`` from ``/inventory/movements``. */
+function mapDamageEvents(rows) {
+  return (rows || []).filter((event) => !event.reversed_at).map((event) => ({
+    id: event.id,
+    cloudId: String(event.id),
+    ts: event.movement_date ? new Date(event.movement_date).getTime() : Date.now(),
+    ref: 'DMG-' + event.id,
+    c: num(event.total_cost),
+    desc: event.reason || '',
+    po: 0,
+  }));
+}
+
 function mapMovements(rows) {
   return rows.map((m) => ({
     d: day(m.movement_date),
@@ -391,6 +403,7 @@ async function fetchEach() {
     units: '/inventory/units',
     stock: '/inventory/stock',
     movements: '/inventory/movements',
+    damageEvents: '/inventory/damage-events',
     warehouses: '/inventory/warehouses',
     workOrders: '/production/work-orders',
     team: '/team',
@@ -428,6 +441,7 @@ async function fetchAll({ fresh = false } = {}) {
       units: data.units || [],
       stock: data.stock || [],
       movements: data.movements || [],
+      damageEvents: data.damage_events || [],
       warehouses: data.warehouses || [],
       workOrders: data.work_orders || [],
       team: data.team || [],
@@ -463,7 +477,7 @@ export async function hydrateLegacyState({ fresh = false } = {}) {
 
   window.__factoryReplaceArrays?.({
     accts, wh, items, partners, docs, vch, je, L, mv, po, emp, codes,
-    wo: [],
+    wo: mapDamageEvents(data.damageEvents || []),
     __meta: meta,
   });
 
