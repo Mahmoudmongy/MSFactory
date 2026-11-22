@@ -4,11 +4,9 @@ const $ = (id) => document.getElementById(id);
 const status = $('auth-status');
 const msg = $('auth-msg');
 const loginForm = $('auth-form');
-const signupForm = $('auth-signup-form');
 const rememberBox = $('auth-remember');
 const loginButton = $('auth-login');
 const forgotButton = $('auth-forgot');
-const signupButton = $('auth-signup-submit');
 
 function applyFactoryBranding() {
   const nameNode = $('auth-brand-name');
@@ -53,38 +51,13 @@ function setStatus(text) {
     if (title) title.textContent = text; else status.textContent = text;
   }
 }
-function showLogin() {
-  if (loginForm) loginForm.hidden = false;
-  if (signupForm) signupForm.hidden = true;
-}
-function showSignup() {
-  if (loginForm) loginForm.hidden = true;
-  if (signupForm) signupForm.hidden = false;
-  $('signup-full-name')?.focus();
-}
-$('auth-signup-open')?.addEventListener('click', showSignup);
-$('auth-login-open')?.addEventListener('click', showLogin);
-
 async function ensureCompanyMembership() {
-  try {
-    const ctx = await getCurrentContext({ fresh: true });
-    try { localStorage.removeItem('msfactory.pending-company-name'); } catch (_) {}
-    return ctx;
-  } catch (error) {
-    const pendingName = localStorage.getItem('msfactory.pending-company-name') || '';
-    if (!pendingName || !String(error.message || '').includes('غير مرتبط بعضوية')) throw error;
-    const { error: createError } = await supabase.rpc('create_company', {
-      p_name: pendingName, p_country: 'EG', p_base_currency: 'EGP',
-    });
-    if (createError) throw createError;
-    localStorage.removeItem('msfactory.pending-company-name');
-    return getCurrentContext({ fresh: true });
-  }
+  // Login is restricted to users who already belong to a company.
+  // Company creation is intentionally not available from the login screen.
+  return getCurrentContext({ fresh: true });
 }
 
-// A confirmed or previously signed-in user should never remain on the
-// account/company creation screen. This also completes first-company setup
-// after the email-confirmation redirect when Supabase returns a session.
+// Resume a valid existing session after Supabase processes any auth callback.
 async function resumeExistingSession() {
   try {
     const { data, error } = await supabase.auth.getSession();
@@ -92,16 +65,12 @@ async function resumeExistingSession() {
     if (!data?.session) return;
 
     if (loginButton) loginButton.disabled = true;
-    const signupOpen = $('auth-signup-open');
-    if (signupOpen) signupOpen.hidden = true;
-    setStatus('تم العثور على جلسة دخول. جارٍ فتح البرنامج...');
+""    setStatus('تم العثور على جلسة دخول. جارٍ فتح البرنامج...');
     await ensureCompanyMembership();
     location.replace('index.html');
   } catch (error) {
     console.error('Existing Supabase session could not resume:', error);
-    const signupOpen = $('auth-signup-open');
-    if (signupOpen) signupOpen.hidden = false;
-    say(error?.message || 'تعذر استكمال جلسة الحساب. سجّل الدخول مرة أخرى.');
+""    say(error?.message || 'تعذر استكمال جلسة الحساب. سجّل الدخول مرة أخرى.');
   } finally {
     if (loginButton) loginButton.disabled = false;
   }
@@ -111,8 +80,6 @@ if (!supabase) {
   setStatus('إعداد تسجيل الدخول غير متاح');
   say('تعذر تهيئة Supabase Auth. راجع إعدادات الاتصال.');
 } else {
-  setStatus(navigator.onLine ? 'جاهز لتسجيل الدخول' : 'لا يوجد اتصال بالإنترنت');
-
   loginForm?.addEventListener('submit', (event) => { event.preventDefault(); loginButton?.click(); });
   loginButton?.addEventListener('click', async (event) => {
     event.preventDefault();
@@ -166,51 +133,6 @@ if (!supabase) {
       console.error('Password recovery request failed:', error);
       say(error?.message || 'تعذر إرسال رابط الاستعادة. راجع إعدادات البريد وروابط إعادة التوجيه في Supabase.');
     } finally { forgotButton.disabled = false; }
-  });
-
-  signupForm?.addEventListener('submit', (event) => { event.preventDefault(); signupButton?.click(); });
-  signupButton?.addEventListener('click', async (event) => {
-    event.preventDefault();
-    const fullName = String($('signup-full-name')?.value || '').trim();
-    const companyName = String($('signup-company-name')?.value || '').trim();
-    const email = String($('signup-email')?.value || '').trim().toLowerCase();
-    const password = String($('signup-password')?.value || '');
-    const confirm = String($('signup-confirm')?.value || '');
-    if (fullName.length < 2) return say('اكتب الاسم بالكامل.');
-    if (companyName.length < 2) return say('اكتب اسم الشركة أو المصنع.');
-    if (!email.includes('@')) return say('أدخل بريدًا إلكترونيًا صحيحًا.');
-    if (password.length < 10) return say('كلمة المرور يجب ألا تقل عن 10 أحرف.');
-    if (password !== confirm) return say('كلمتا المرور غير متطابقتين.');
-    if (!navigator.onLine) return say('إنشاء الحساب يحتاج اتصالًا بالإنترنت.');
-
-    signupButton.disabled = true;
-    say('جارٍ إنشاء الحساب...', false);
-    try {
-      localStorage.setItem('msfactory.pending-company-name', companyName);
-      const redirectTo = new URL('auth.html', window.location.href).toString();
-      const { data, error } = await supabase.auth.signUp({
-        email, password,
-        options: { data: { full_name: fullName }, emailRedirectTo: redirectTo },
-      });
-      if (error) throw error;
-      if (data.session) {
-        const { error: companyError } = await supabase.rpc('create_company', {
-          p_name: companyName, p_country: 'EG', p_base_currency: 'EGP',
-        });
-        if (companyError) throw companyError;
-        localStorage.removeItem('msfactory.pending-company-name');
-        await getCurrentContext({ fresh: true });
-        say('تم إنشاء الحساب والشركة بنجاح. جارٍ فتح البرنامج...', false);
-        location.replace('index.html');
-      } else {
-        say('تم إنشاء الحساب. افتح رسالة التأكيد التي أرسلناها إلى بريدك الإلكتروني، ثم ارجع إلى صفحة الدخول واستخدم كلمة المرور. سيتم إنشاء الشركة بعد تأكيد البريد.', false);
-        showLogin();
-        $('auth-email').value = email;
-      }
-    } catch (error) {
-      console.error('Supabase sign-up failed:', error);
-      say(error?.message || 'تعذر إنشاء الحساب. راجع إعدادات التسجيل والبريد في Supabase.');
-    } finally { signupButton.disabled = false; }
   });
 
   // Run after Supabase has processed any PKCE confirmation callback in the URL.
