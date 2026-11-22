@@ -93,5 +93,68 @@ BEGIN
 END
 $$;
 
+
+CREATE OR REPLACE FUNCTION public.create_warehouse(
+  p_company_id integer,
+  p_payload jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_profile_id integer;
+  v_code text;
+  v_name text;
+  v_name_ar text;
+  v_parent integer;
+  v_row public.warehouses%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  v_profile_id:=private.current_profile_id();
+  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'warehouse:manage') THEN
+    RAISE EXCEPTION 'Warehouse management permission required' USING ERRCODE='42501';
+  END IF;
+  v_code:=btrim(COALESCE(p_payload->>'code',''));
+  v_name:=btrim(COALESCE(p_payload->>'name',''));
+  v_name_ar:=btrim(COALESCE(p_payload->>'name_ar',v_name));
+  v_parent:=NULLIF(p_payload->>'parent_id','')::integer;
+  IF v_code='' OR length(v_code)>30 OR v_name='' OR length(v_name)>200 OR length(v_name_ar)>200 THEN
+    RAISE EXCEPTION 'Valid warehouse code and name are required' USING ERRCODE='22023';
+  END IF;
+  IF COALESCE((p_payload->>'is_group')::boolean,FALSE) THEN
+    RAISE EXCEPTION 'Create sub-warehouses as locations, not groups' USING ERRCODE='22023';
+  END IF;
+  IF v_parent IS NOT NULL AND NOT EXISTS(
+    SELECT 1 FROM public.warehouses
+    WHERE id=v_parent AND company_id=p_company_id AND is_group AND is_active
+  ) THEN
+    RAISE EXCEPTION 'Parent must be an active group in this company' USING ERRCODE='23503';
+  END IF;
+  IF EXISTS(
+    SELECT 1 FROM public.warehouses
+    WHERE company_id=p_company_id AND parent_id IS NOT DISTINCT FROM v_parent
+      AND lower(name)=lower(v_name)
+  ) THEN
+    RAISE EXCEPTION 'A warehouse with this name already exists under the selected parent' USING ERRCODE='23505';
+  END IF;
+  INSERT INTO public.warehouses(
+    code,name,name_ar,parent_id,is_group,address,notes,is_active,company_id,kind
+  ) VALUES(
+    v_code,v_name,v_name_ar,v_parent,FALSE,COALESCE(p_payload->>'address',''),
+    COALESCE(p_payload->>'notes',''),COALESCE((p_payload->>'is_active')::boolean,TRUE),
+    p_company_id,COALESCE(p_payload->>'kind','')
+  ) RETURNING * INTO v_row;
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('warehouse.create','warehouse',v_row.id,'إنشاء المخزن '||v_row.name,
+    jsonb_build_object('after',to_jsonb(v_row))::text,v_profile_id,p_company_id,now());
+  RETURN to_jsonb(v_row);
+END
+$;
+
+REVOKE ALL ON FUNCTION public.create_warehouse(integer,jsonb) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.create_warehouse(integer,jsonb) TO authenticated;
+
 REVOKE ALL ON FUNCTION public.update_warehouse(integer,integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.update_warehouse(integer,integer,jsonb) TO authenticated;
