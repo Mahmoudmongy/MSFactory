@@ -66,8 +66,13 @@ jobs:
       - name: Install frontend build dependencies
         run: npm ci
 
-      - name: Build Cloudflare Pages static bundle
+      - name: Build Cloudflare Workers Static Assets bundle
         run: npm run build
+
+      - name: Validate production Worker configuration
+        run: |
+          npm ci --prefix cloudflare
+          npx --prefix cloudflare wrangler deploy --dry-run --config cloudflare/wrangler.production.jsonc
 
       - name: Check frontend ES modules
         run: |
@@ -83,7 +88,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Supabase Edge Functions
-        run: deno check supabase/functions/create-employee-account/index.ts
+        run: deno check supabase/functions/create-employee-account/index.ts supabase/functions/manager-import/index.ts
 
       - name: Lint
         run: ruff check app tests
