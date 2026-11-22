@@ -254,6 +254,26 @@ function wrapDocumentDelete() {
       }
       return result;
     }
+    if (source === 'vch') {
+      const voucher = (state.vch || []).find((row) => String(row.id) === String(id));
+      if (!voucher) {
+        notify('السند غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+        return;
+      }
+      if (voucher.manager_read_only) {
+        notify('السجلات المستوردة من Manager.io محفوظة ولا يمكن عكسها من البرنامج.');
+        return;
+      }
+      if (!voucher.cloudId) return original.call(this, source, id, ...args);
+      const work = [{
+        entity: null,
+        request: () => json(`/payments/${serverRef(voucher)}/reverse`, 'POST', {
+          reason: 'عكس السند من شاشة السجل الزمني',
+        }),
+      }];
+      void writeQueue.enqueue('reversePayment', work, runWork).catch(() => {});
+      return;
+    }
     if (source !== 'doc') return original.call(this, source, id, ...args);
 
 
