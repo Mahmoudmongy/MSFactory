@@ -364,7 +364,7 @@ BEGIN
   v_reversal_date := COALESCE(NULLIF(p_payload->>'date','')::date,CURRENT_DATE);
   v_reason := COALESCE(p_payload->>'reason','');
   v_key := COALESCE(NULLIF(p_payload->>'idempotency_key',''),'payment-reverse:'||p_payment_id::text);
-  IF length(v_key)<8 OR length(v_key)>100 THEN
+  IF length(v_key)<8 OR length(v_key)>80 THEN
     RAISE EXCEPTION 'A stable idempotency key of 8 to 100 characters is required' USING ERRCODE='22023';
   END IF;
 
