@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Build output for Cloudflare Workers Static Assets.
 # Assemble the static screens into ``dist/`` for Cloudflare Workers Static Assets (or a compatible file host such as
 # Netlify, GitHub Pages). The app is normally served by FastAPI, where absolute
 # ``/static/...`` paths resolve; a bare file host has no such prefix, so the
