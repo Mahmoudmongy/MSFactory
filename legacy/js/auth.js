@@ -65,12 +65,12 @@ async function resumeExistingSession() {
     if (!data?.session) return;
 
     if (loginButton) loginButton.disabled = true;
-""    setStatus('تم العثور على جلسة دخول. جارٍ فتح البرنامج...');
+    setStatus('تم العثور على جلسة دخول. جارٍ فتح البرنامج...');
     await ensureCompanyMembership();
     location.replace('index.html');
   } catch (error) {
     console.error('Existing Supabase session could not resume:', error);
-""    say(error?.message || 'تعذر استكمال جلسة الحساب. سجّل الدخول مرة أخرى.');
+    say(error?.message || 'تعذر استكمال جلسة الحساب. سجّل الدخول مرة أخرى.');
   } finally {
     if (loginButton) loginButton.disabled = false;
   }
