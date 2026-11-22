@@ -1729,10 +1729,14 @@ def main() -> None:
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            viewer_context = conn.execute(
+                "SELECT auth.uid(),private.current_profile_id(),private.has_permission(%s,'contact:view')",
+                (company_a,)
+            ).fetchone()
             viewer_contacts = conn.execute(
                 "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_a,)
             ).fetchone()[0]
-            assert viewer_contacts == 1, "Viewer should retain read-only contact access"
+            assert viewer_contacts == 1, f"Viewer should retain read-only contact access; context={viewer_context}, count={viewer_contacts}"
             viewer_invoice_payload = {
                 "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
                 "idempotency_key": "viewer-invoice-create-0001",
