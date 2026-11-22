@@ -56,3 +56,9 @@ Issues found during the Supabase Auth / Cloudflare Pages migration. This log is 
 - **Impact:** No test failure was caused, but the healthcheck was probing the wrong database and emitted misleading errors.
 - **Reproduction:** Read the PostgreSQL service container logs from CI run `44969009968`.
 - **Status:** Resolved — CI run `44969463183` passed with `pg_isready -U msfactory -d msfactory_test` and no missing-database fatal log.
+
+## FU-010 — Legacy save bridge does not roll back optimistic UI mutations
+- **Evidence:** `legacy/js/write-bridge.js::wrapSave` calls the original screen handler synchronously, then queues the Supabase write. `runWork` reports an error and returns, but it does not restore the prior in-memory arrays or prevent later queued writes from running against the failed optimistic state.
+- **Impact:** A failed network/RLS/database write can leave the visible screen showing data that was never persisted. The user may believe an invoice/contact/item was saved when it was not.
+- **Reproduction:** Temporarily deny the relevant Supabase write permission or disconnect the network, save a new record, then inspect the screen state before a fresh reload.
+- **Status:** Open — replace optimistic fire-and-forget wrapping with awaitable save flows and state rollback/reload on failure; add browser regression coverage.
