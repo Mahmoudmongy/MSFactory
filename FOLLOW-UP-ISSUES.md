@@ -62,3 +62,9 @@ Issues found during the Supabase Auth / Cloudflare Pages migration. This log is 
 - **Impact:** A failed network/RLS/database write can leave the visible screen showing data that was never persisted. The user may believe an invoice/contact/item was saved when it was not.
 - **Reproduction:** Temporarily deny the relevant Supabase write permission or disconnect the network, save a new record, then inspect the screen state before a fresh reload.
 - **Status:** Partially fixed — `legacy/js/write-bridge-queue.mjs` now serializes writes, refreshes the persisted state after a failed save, and blocks queued writes while offline until reconciliation succeeds. Regression coverage is in `scripts/test_write_bridge_queue.mjs` and runs in CI. The legacy click handlers remain synchronous, and a real browser/Preview regression test is still required before this issue can be closed.
+
+## FU-011 — Legacy delete action removes operational rows only from browser state
+- **Evidence:** `legacy/js/app.js::delGo` queues a localStorage tombstone, reverses in-memory arrays, and calls `sv()`; it does not call Supabase. The write bridge previously wrapped save handlers only and had no delete wrapper.
+- **Impact:** Deleted records can reappear after the next Supabase hydration, while the UI can claim deletion succeeded without changing the database. For issued invoices, local deletion also bypasses the accounting and stock reversal requirements.
+- **Reproduction:** Delete an invoice from the timeline, reload the app, and compare the invoice list with the pre-reload state.
+- **Status:** Partially mitigated — draft invoice deletion now calls `delete_invoice_draft`; the UI refuses to locally erase issued invoices until an atomic void/reversal RPC is implemented. Deletes for vouchers, journal entries, production orders and write-offs remain unmigrated. CI static integration coverage added; Preview/browser acceptance pending.
