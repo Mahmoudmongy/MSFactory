@@ -303,6 +303,9 @@ BEGIN
       ) VALUES(v_item.id,v_variant_id,CURRENT_DATE,v_line.quantity,v_line.quantity,
         v_unit_cost,v_warehouse_id,v_movement_id,'invoice_void',p_invoice_id,now(),p_company_id);
     ELSE
+      -- The source invoice's warehouse must still hold the purchased
+      -- quantity. Company-wide stock is not sufficient: goods may have been
+      -- transferred to another warehouse after receipt.
       SELECT COALESCE(sum(quantity),0) INTO v_available
       FROM public.stock_movements
       WHERE company_id=p_company_id AND item_id=v_item.id
