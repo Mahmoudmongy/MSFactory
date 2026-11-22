@@ -410,36 +410,6 @@ function mapSettings(settings) {
   };
 }
 
-/** Fetch every endpoint the read bridge needs, one request per collection. */
-async function fetchEach() {
-  const paths = {
-    accounts: '/accounts',
-    contacts: '/contacts',
-    invoices: '/invoices',
-    payments: '/payments',
-    journal: '/journal',
-    items: '/inventory/items',
-    units: '/inventory/units',
-    groups: '/inventory/groups',
-    stock: '/inventory/stock',
-    movements: '/inventory/movements',
-    damageEvents: '/inventory/damage-events',
-    warehouses: '/inventory/warehouses',
-    workOrders: '/production/work-orders',
-    team: '/employee-profiles',
-    settings: '/settings',
-  };
-  const names = Object.keys(paths);
-  const results = await Promise.all(names.map((n) => apiJson(paths[n])));
-  const out = {};
-  names.forEach((name, index) => {
-    const { data, error } = results[index];
-    if (error) throw error;
-    out[name] = data;
-  });
-  return out;
-}
-
 /**
  * Fetch every collection the screens need.
  *
@@ -450,27 +420,29 @@ async function fetchEach() {
  */
 async function fetchAll({ fresh = false } = {}) {
   const { data, error } = await loadBootstrap({ fresh });
-  if (!error && data && Array.isArray(data.accounts)) {
-    return {
-      accounts: data.accounts,
-      contacts: data.contacts || [],
-      invoices: data.invoices || [],
-      payments: data.payments || [],
-      journal: data.journal || [],
-      items: data.items || [],
-      units: data.units || [],
-      groups: data.item_groups || [],
-      stock: data.stock || [],
-      movements: data.movements || [],
-      damageEvents: data.damage_events || [],
-      warehouses: data.warehouses || [],
-      workOrders: data.work_orders || [],
-      team: data.team || [],
-      settings: data.settings ? { settings: data.settings } : { settings: {} },
-    };
+  // This deployment is Supabase-only. Never hide a failed relational bootstrap
+  // by falling back to retired FastAPI-style GET routes such as /accounts.
+  if (error) throw error;
+  if (!data || !Array.isArray(data.accounts)) {
+    throw new Error('استجابة تحميل بيانات الشركة من Supabase غير مكتملة.');
   }
-  if (error && error.status && error.status !== 404 && error.status < 500) throw error;
-  return fetchEach();
+  return {
+    accounts: data.accounts,
+    contacts: data.contacts || [],
+    invoices: data.invoices || [],
+    payments: data.payments || [],
+    journal: data.journal || [],
+    items: data.items || [],
+    units: data.units || [],
+    groups: data.item_groups || [],
+    stock: data.stock || [],
+    movements: data.movements || [],
+    damageEvents: data.damage_events || [],
+    warehouses: data.warehouses || [],
+    workOrders: data.work_orders || [],
+    team: data.team || [],
+    settings: data.settings ? { settings: data.settings } : { settings: {} },
+  };
 }
 
 /**
