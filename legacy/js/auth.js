@@ -51,17 +51,13 @@ function setStatus(text) {
     if (title) title.textContent = text; else status.textContent = text;
   }
 }
-// Resume a valid existing session after Supabase processes any auth callback.
 async function resumeExistingSession() {
   try {
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
     if (!data?.session) return;
-
     if (loginButton) loginButton.disabled = true;
     setStatus('تم العثور على جلسة دخول. جارٍ فتح البرنامج...');
-    // The application bootstrap performs the authoritative membership check.
-    // Do not repeat its profile/membership/permissions queries on the login page.
     location.replace('index.html');
   } catch (error) {
     console.error('Existing Supabase session could not resume:', error);
@@ -91,7 +87,7 @@ if (!supabase) {
       else localStorage.removeItem('factory-login-email');
     } catch (_) {}
 
-    say('جارٍ التحقق من الحساب...', false);
+    say('جارٍ التحميل...', false);
     loginButton.disabled = true;
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -101,7 +97,6 @@ if (!supabase) {
         }
         return say('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
       }
-      // The application bootstrap validates company membership once after redirect.
       say('تم تسجيل الدخول بنجاح. جارٍ فتح البرنامج...', false);
       location.replace('index.html');
     } catch (error) {
@@ -130,6 +125,5 @@ if (!supabase) {
     } finally { forgotButton.disabled = false; }
   });
 
-  // Run after Supabase has processed any PKCE confirmation callback in the URL.
   void resumeExistingSession();
 }
