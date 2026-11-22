@@ -488,6 +488,9 @@ def main() -> None:
                 VALUES ('B-LOC','مخزن باء','مخزن باء',NULL,FALSE,'','',TRUE,%s,'')
                 RETURNING id
             """, (company_b,)).fetchone()[0]
+            other_main_wh = conn.execute(
+                "SELECT id FROM public.warehouses WHERE company_id=%s AND code='MAIN'", (company_b,)
+            ).fetchone()[0]
 
         # Regression: warehouse quantities come from movements; layer value is
         # company-wide and prorated across warehouses by quantity share.
@@ -527,9 +530,6 @@ def main() -> None:
                 raise AssertionError("Warehouse referenced by an item default was deleted")
         main_wh = conn.execute(
             "SELECT id FROM public.warehouses WHERE company_id=%s AND code='MAIN'", (company_a,)
-        ).fetchone()[0]
-        other_main_wh = conn.execute(
-            "SELECT id FROM public.warehouses WHERE company_id=%s AND code='MAIN'", (company_b,)
         ).fetchone()[0]
 
         # Warehouse creation validates and audits the selected parent.
