@@ -418,3 +418,69 @@ END
 $$;
 REVOKE ALL ON FUNCTION public.delete_invoice_draft(integer,integer) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.delete_invoice_draft(integer,integer) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.create_employee_membership(
+  p_company_id integer,
+  p_employee_id uuid,
+  p_payload jsonb,
+  p_permissions jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_actor integer;
+  v_profile_id integer;
+  v_employee public.employee_profiles%ROWTYPE;
+  v_username text;
+  v_name text;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  v_actor:=private.current_profile_id();
+  IF v_actor IS NULL OR NOT private.has_permission(p_company_id,'user:manage') THEN
+    RAISE EXCEPTION 'Employee account provisioning permission required' USING ERRCODE='42501';
+  END IF;
+  IF jsonb_typeof(p_permissions) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'Employee permissions must be an object' USING ERRCODE='22023';
+  END IF;
+  v_username:=lower(btrim(COALESCE(p_payload->>'username','')));
+  v_name:=btrim(COALESCE(p_payload->>'full_name',''));
+  IF v_name='' OR length(v_name)>160 OR v_username !~ '^[a-z0-9._-]{3,40}$' THEN
+    RAISE EXCEPTION 'Valid employee name and username are required' USING ERRCODE='22023';
+  END IF;
+  SELECT id INTO v_profile_id FROM public.profiles WHERE auth_user_id=p_employee_id;
+  IF v_profile_id IS NULL THEN RAISE EXCEPTION 'New Auth user profile was not found' USING ERRCODE='P0002'; END IF;
+  IF EXISTS(SELECT 1 FROM public.memberships WHERE company_id=p_company_id AND user_id=v_profile_id)
+     OR EXISTS(SELECT 1 FROM public.employee_profiles WHERE company_id=p_company_id AND profile_id=v_profile_id) THEN
+    RAISE EXCEPTION 'Employee already belongs to this company' USING ERRCODE='23505';
+  END IF;
+
+  INSERT INTO public.memberships(user_id,company_id,role,is_active)
+  VALUES(v_profile_id,p_company_id,'custom',TRUE);
+
+  INSERT INTO public.employee_profiles(
+    company_id,profile_id,username,full_name,phone1,phone2,governorate,city,
+    address,id_image_path,permissions,is_active
+  ) VALUES(
+    p_company_id,v_profile_id,v_username,v_name,
+    COALESCE(p_payload->>'phone1',''),COALESCE(p_payload->>'phone2',''),
+    COALESCE(p_payload->>'governorate',''),COALESCE(p_payload->>'city',''),
+    COALESCE(p_payload->>'address',''),'',p_permissions,TRUE
+  ) RETURNING * INTO v_employee;
+
+  PERFORM public.update_employee_permissions(p_company_id,p_employee_id,p_permissions);
+
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('employee.create','employee',v_employee.id,'إضافة الموظف '||v_employee.full_name,
+    jsonb_build_object('after',to_jsonb(v_employee))::text,v_actor,p_company_id,now());
+
+  RETURN jsonb_build_object(
+    'id',v_employee.id,'profile_id',v_profile_id,'user_id',p_employee_id,
+    'username',v_username
+  );
+END
+$$;
+REVOKE ALL ON FUNCTION public.create_employee_membership(integer,uuid,jsonb,jsonb) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.create_employee_membership(integer,uuid,jsonb,jsonb) TO authenticated;
