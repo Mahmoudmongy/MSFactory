@@ -731,6 +731,7 @@ export function installWriteBridge() {
             sale_price: Number(row.retail) || 0,
             default_warehouse_id: serverIdOf(wh, row.wh) || null,
             base_unit_id: await unitIdFor(row.unit),
+            item_group_id: Number(row.groupId) || null,
           };
           return existing
             ? json(`/inventory/items/${serverRef(row)}`, 'PATCH', payload)
