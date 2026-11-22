@@ -161,30 +161,64 @@ export function loadBootstrap({ fresh = false } = {}) {
         rows('work_orders', companyId, '*,materials:work_order_materials(*),outputs:work_order_outputs(*,variant:item_variants(*)),costs:work_order_costs(*)', 'start_date'),
         rows('stock_damage_events', companyId, '*,item:items(name),source_warehouse:warehouses(name)', 'movement_date'),
         (async () => {
-          let query = supabase.from('memberships')
-            .select('id,user_id,company_id,role,is_active,profile:profiles(id,email,full_name)')
-            .eq('company_id', companyId).eq('is_active', true);
-          if (!isManager) query = query.eq('user_id', ctx.profile.id);
-          const { data, error } = await query;
-          if (error) throw error;
-          return data || [];
+          const employeeRows = await rows('employee_profiles', companyId, '*', 'id');
+          const profileIds = [...new Set(employeeRows.map((row) => row.profile_id).filter(Boolean))];
+          let profiles = [];
+          let membershipsForEmployees = [];
+          if (profileIds.length) {
+            const [{ data: profileRows, error: profileError }, { data: memberRows, error: memberError }] = await Promise.all([
+              supabase.from('profiles').select('id,auth_user_id,email').in('id', profileIds),
+              supabase.from('memberships').select('user_id,role,is_active')
+                .eq('company_id', companyId).in('user_id', profileIds),
+            ]);
+            if (profileError) throw profileError;
+            if (memberError) throw memberError;
+            profiles = profileRows || [];
+            membershipsForEmployees = memberRows || [];
+          }
+          if (isManager) {
+            await Promise.all(employeeRows.map(async (row) => {
+              if (!row.id_image_path) return;
+              const { data } = await supabase.storage.from('employee-documents')
+                .createSignedUrl(row.id_image_path, 3600);
+              row.id_image_url = data?.signedUrl || '';
+            }));
+          }
+          const profileById = new Map(profiles.map((row) => [row.id, row]));
+          const membershipByUser = new Map(membershipsForEmployees.map((row) => [row.user_id, row]));
+          return employeeRows.map((row) => ({
+            ...row,
+            profile: profileById.get(row.profile_id) || null,
+            membership: membershipByUser.get(row.profile_id) || null,
+          }));
         })(),
         rows('company_settings', companyId, 'key,value', 'key'),
       ]);
 
       const settings = Object.fromEntries((settingRows || []).map((row) => [row.key, row.value]));
-      const team = (teamRows || []).map((m) => ({
-        id: m.id,
-        user_id: m.user_id,
-        email: m.profile?.email || '',
-        full_name: m.profile?.full_name || m.profile?.email || '',
-        role: m.role,
+      const team = (teamRows || []).map((employee) => ({
+        id: employee.id,
+        user_id: employee.profile_id,
+        auth_user_id: employee.profile?.auth_user_id || null,
+        email: employee.profile?.email || '',
+        full_name: employee.full_name || employee.profile?.email || '',
+        username: employee.username || '',
+        phone1: employee.phone1 || '',
+        phone2: employee.phone2 || '',
+        governorate: employee.governorate || '',
+        city: employee.city || '',
+        address: employee.address || '',
+        id_image_path: employee.id_image_path || '',
+        id_image_url: employee.id_image_url || '',
+        permissions: employee.permissions || {},
+        is_active: employee.is_active !== false,
+        role: employee.membership?.role || (employee.profile_id ? 'custom' : 'employee'),
       }));
 
       return {
         accounts, contacts, invoices, payments, journal, items, units, stock,
         movements, warehouses, work_orders: workOrders, damage_events: damageEvents, team, settings,
-        roles: Object.keys(ROLE_PERMISSIONS).map((value) => ({ value, label: value })),
+        roles: Object.keys(ROLE_PERMISSIONS).filter((value) => value !== 'custom').map((value) => ({ value, label: value })),
         session: {
           user: { id: ctx.profile.id, email: ctx.profile.email, full_name: ctx.profile.full_name },
           memberships: [{ company: ctx.company, role: ctx.membership.role }],
