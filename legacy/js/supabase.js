@@ -80,8 +80,13 @@ export async function getCurrentContext({ fresh = false } = {}) {
   if (contextPromise) return contextPromise;
 
   contextPromise = (async () => {
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
-    if (userError) throw userError;
+    // The browser already restored/validated the session before entering this
+    // path. Reading it from the Auth client is local; the following PostgREST
+    // requests are still authenticated by the JWT and protected by RLS.
+    // Avoid an additional Auth network round trip to call getUser() here.
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const user = session?.user;
     if (!user) throw new Error('جلسة الدخول غير موجودة أو انتهت. سجّل الدخول مرة أخرى.');
 
     const { data: profile, error: profileError } = await supabase
