@@ -151,6 +151,21 @@ test('split receipts remain one voucher and reverse atomically through the payme
   assert.match(app, /src!=="vch"&&cp\.permissions\?\.inventory!==true/);
 });
 
+test('issued invoice deletion is routed to atomic stock and journal reversal', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220014_atomic_invoice_void.sql', import.meta.url), 'utf8');
+  assert.match(client, /rpc\('void_invoice'/);
+  assert.match(bridge, /invoices\/\$\{serverRef\(invoice\)\}\/void/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.void_invoice/);
+  assert.match(migration, /source_type.*invoice_reversal/);
+  assert.match(migration, /'adjustment_in'/);
+  assert.match(migration, /'adjustment_out'/);
+  assert.match(migration, /Reverse allocated receipts\/payments before voiding this invoice/);
+  assert.match(migration, /active return/);
+});
+
 test('damage events are read, hidden from normal warehouse pickers, and reversed atomically', async () => {
   const { readFile } = await import('node:fs/promises');
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
