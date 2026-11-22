@@ -108,6 +108,22 @@ def main() -> None:
                 "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='contact' AND entity_id=%s AND action IN ('contact.create','contact.update')",
                 (company_a,contact_id)
             ).fetchone()[0] >= 2
+            temporary_contact = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a,json.dumps({"name":"جهة اتصال مؤقتة","kind":"supplier","phone":"01010000003"}))
+            ).fetchone()[0])
+            deleted_contact = unpack_json(conn.execute(
+                "SELECT public.delete_contact(%s,%s)",
+                (company_a,temporary_contact["id"])
+            ).fetchone()[0])
+            assert deleted_contact["deleted"] is True
+            assert conn.execute(
+                "SELECT count(*) FROM public.contacts WHERE id=%s",(temporary_contact["id"],)
+            ).fetchone()[0]==0
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='contact' AND entity_id=%s AND action='contact.delete'",
+                (company_a,temporary_contact["id"])
+            ).fetchone()[0]==1
 
             draft_payload = {
                 "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
@@ -125,6 +141,17 @@ def main() -> None:
                 "SELECT public.create_invoice_draft(%s,%s::jsonb)", draft_args
             ).fetchone()[0])
             assert draft["id"] == repeated_draft["id"], "Invoice draft idempotency created a duplicate"
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.delete_contact(%s,%s)",(company_a,contact_id))
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="23503"
+            else:
+                raise AssertionError("Contact referenced by an invoice was deleted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.contacts WHERE id=%s AND company_id=%s",
+                (contact_id,company_a)
+            ).fetchone()[0]==1
 
             # An idempotency key is scoped to one operation, not merely one
             # company. Reusing an invoice key for a journal must never return
