@@ -111,6 +111,11 @@ function mapItems(rows, stock, units) {
       st: {},
       val: 0,
       warehouses: {},
+      variants: (row.variants || []).map((variant) => ({
+        id: variant.id, code: variant.code, colour: variant.colour || '',
+        size: variant.size || '', barcode: variant.barcode || '',
+        v: [variant.colour, variant.size].filter(Boolean).join(' / ') || '-',
+      })),
     });
   }
 
