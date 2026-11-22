@@ -270,8 +270,7 @@ BEGIN
   END IF;
 
   SELECT * INTO v_first FROM public.payments
-  WHERE id=p_payment_id AND company_id=p_company_id
-  FOR UPDATE;
+  WHERE id=p_payment_id AND company_id=p_company_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Payment not found' USING ERRCODE='P0002'; END IF;
 
   v_batch_key := v_first.batch_key;
@@ -290,6 +289,13 @@ BEGIN
     RAISE EXCEPTION 'Payment reversal key is already reserved by another operation' USING ERRCODE='23505';
   END IF;
   IF v_status>0 THEN RETURN v_body::jsonb; END IF;
+
+  -- Serialize all reversals of this voucher before locking payment rows.
+  -- This avoids deadlocks when two clients target different rows of one batch.
+  SELECT * INTO v_first FROM public.payments
+  WHERE id=p_payment_id AND company_id=p_company_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Payment not found' USING ERRCODE='P0002'; END IF;
 
   IF v_batch_key IS NULL THEN
     v_all_count:=1;
