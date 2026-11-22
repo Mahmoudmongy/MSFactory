@@ -260,6 +260,13 @@ export async function apiJson(path, options = {}) {
     if ((match = path.match(/^\/accounts\/(\d+)$/)) && method === 'PATCH') {
       return result(await updateOne('accounts', match[1], body, companyId));
     }
+    if (path === '/invoice-returns' && method === 'POST') {
+      const { data, error } = await supabase.rpc('create_invoice_return', {
+        p_company_id: companyId, p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
     if (path === '/invoices' && method === 'POST') {
       const { data, error } = await supabase.rpc('create_invoice_draft', {
         p_company_id: companyId, p_payload: body,
