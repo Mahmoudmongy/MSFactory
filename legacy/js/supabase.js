@@ -336,12 +336,12 @@ export async function apiJson(path, options = {}) {
       if(error) throw error;
       return result(data);
     }
-    if ((match = path.match(/^\/inventory\/groups\/(\d+)$/)) && method === 'DELETE') {
+    if ((match = path.match(/^\/inventory\/groups\/(\d+)$/)) && method === 'PATCH') {
       const {data,error}=await supabase.rpc('update_item_group',{p_company_id:companyId,p_group_id:Number(match[1]),p_payload:body});
       if(error) throw error;
       return result(data);
     }
-    if ((match = path.match(/^\\/inventory\\/groups\\/(\\d+)$/)) && method === 'DELETE') {
+    if ((match = path.match(/^\/inventory\/groups\/(\d+)$/)) && method === 'DELETE') {
       const {data,error}=await supabase.rpc('delete_item_group',{p_company_id:companyId,p_group_id:Number(match[1])});
       if(error) throw error;
       return result(data);
