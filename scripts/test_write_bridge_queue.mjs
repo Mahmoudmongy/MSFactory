@@ -233,6 +233,13 @@ test('customer and supplier location and trade type survive Supabase reload', as
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../supabase/migrations/202611220018_contact_location_trade_fields.sql', import.meta.url), 'utf8');
+  const contactRpcMigration = await readFile(new URL('../supabase/migrations/202611220019_atomic_contact_maintenance.sql', import.meta.url), 'utf8');
+  assert.match(client, /rpc\('create_contact'/);
+  assert.match(client, /rpc\('update_contact'/);
+  assert.match(contactRpcMigration, /CREATE OR REPLACE FUNCTION public\.create_contact/);
+  assert.match(contactRpcMigration, /CREATE OR REPLACE FUNCTION public\.update_contact/);
+  assert.match(contactRpcMigration, /contact:manage/);
+  assert.match(contactRpcMigration, /audit_logs/);
   assert.match(bridge, /governorate: row\.gov/);
   assert.match(bridge, /city: row\.city/);
   assert.match(bridge, /trade_type: row\.type === 'w' \? 'w' : 'r'/);
