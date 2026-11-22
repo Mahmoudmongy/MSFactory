@@ -236,32 +236,11 @@ export async function apiJson(path, options = {}) {
       }, companyId));
     }
     if (path === '/inventory/items' && method === 'POST') {
-      const code = body.code || ('IT-' + crypto.randomUUID().slice(0, 8).toUpperCase());
-      const variants = Array.isArray(body.variants) ? body.variants : [];
-      const item = await insertOne('items', {
-        code, name: body.name || '', name_ar: body.name_ar || body.name || '',
-        description: body.description || '', item_type: body.item_type || 'purchased',
-        item_group_id: body.item_group_id || null, base_unit_id: body.base_unit_id || null,
-        track_inventory: body.track_inventory !== false, has_variants: variants.length>0 || Boolean(body.has_variants),
-        purchase_price: Number(body.purchase_price) || 0, sale_price: Number(body.sale_price) || 0,
-        tax_code_id: body.tax_code_id || null, reorder_level: Number(body.reorder_level) || 0,
-        default_warehouse_id: body.default_warehouse_id || null, image_url: body.image_url || '',
-        notes: body.notes || '', is_active: body.is_active !== false,
-      }, companyId);
-      let savedVariants=[];
-      if (variants.length) {
-        const rows=variants.map((variant,index)=>({
-          item_id:item.id, company_id:companyId,
-          code:variant.code || (code+'-'+String(index+1)),
-          colour:variant.colour || '', size:variant.size || '',
-          attributes:variant.attributes || '{}', barcode:variant.barcode || '',
-          is_active:true,
-        }));
-        const {data,error}=await supabase.from('item_variants').insert(rows).select('*');
-        if(error) throw error;
-        savedVariants=data||[];
-      }
-      return result({...item,variants:savedVariants});
+      const { data, error } = await supabase.rpc('create_item_with_variants', {
+        p_company_id: companyId, p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
     }
     if ((match = path.match(/^\/inventory\/items\/(\d+)\/variants$/)) && method === 'POST') {
       const itemId=Number(match[1]);
