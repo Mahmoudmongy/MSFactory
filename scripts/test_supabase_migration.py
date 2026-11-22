@@ -947,13 +947,28 @@ def main() -> None:
                 VALUES ('مورد اختبار','supplier','','','', '',NULL,0,30,TRUE,%s)
                 RETURNING id
             """,(company_a,)).fetchone()[0]
+            purchase_item_id = conn.execute("""
+                INSERT INTO public.items
+                  (code,name,name_ar,description,item_type,item_group_id,base_unit_id,track_inventory,
+                   has_variants,purchase_price,sale_price,tax_code_id,reorder_level,default_warehouse_id,
+                   image_url,notes,is_active,company_id)
+                VALUES ('PUR-VOID-TEST','Purchase void test','اختبار إلغاء شراء','', 'purchased',NULL,%s,TRUE,
+                        FALSE,12,15,NULL,0,%s,'','',TRUE,%s)
+                RETURNING id
+            """,(unit_id,raw_wh,company_a)).fetchone()[0]
+            purchase_variant_id = conn.execute("""
+                INSERT INTO public.item_variants
+                  (item_id,code,colour,size,attributes,barcode,is_active,company_id)
+                VALUES (%s,'PUR-VOID-TEST-V1','','','{}'::jsonb,'PUR-VOID-TEST-V1',TRUE,%s)
+                RETURNING id
+            """,(purchase_item_id,company_a)).fetchone()[0]
             purchase_payload = {
                 "kind":"purchase","contact_id":supplier_id,"issue_date":date.today().isoformat(),
                 "idempotency_key":"purchase-void-create-0001",
                 "lines":[{
                     "description":"شراء مخزون للاختبار","quantity":2,"unit_price":12,
-                    "discount_rate":0,"tax_rate":0,"item_id":item_id,
-                    "variant_id":variant_id,"warehouse_id":raw_wh
+                    "discount_rate":0,"tax_rate":0,"item_id":purchase_item_id,
+                    "variant_id":purchase_variant_id,"warehouse_id":raw_wh
                 }]
             }
             purchase_draft = unpack_json(conn.execute(
