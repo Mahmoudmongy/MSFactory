@@ -17,7 +17,7 @@ MIGRATION = ROOT / "supabase" / "migrations" / "202611220001_supabase_auth_schem
 
 
 def main() -> None:
-    base_url = os.environ["MSFACTORY_DATABASE_URL"]
+    base_url = os.environ["MSFACTORY_DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
     params = conninfo_to_dict(base_url)
     params["dbname"] = "postgres"
     admin_url = make_conninfo(**params)
