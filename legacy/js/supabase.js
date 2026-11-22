@@ -30,14 +30,26 @@ const ROLE_PERMISSIONS = {
   storekeeper: ['inventory','production','customers','reports','edit'],
   viewer: ['invoices','customers','suppliers','inventory','production','reports'],
   customer: [],
+  custom: [],
 };
 
 let contextPromise = null;
 let bootstrapPromise = null;
 
-function legacyProfile(profile, membership) {
+function legacyProfile(profile, membership, permissionRows = [], employeeProfile = null) {
   const role = membership.role || 'viewer';
   const allowed = new Set(ROLE_PERMISSIONS[role] || []);
+  if (role === 'custom') {
+    const grants = new Set((permissionRows || []).filter((row) => row.is_allowed).map((row) => row.permission));
+    if (grants.has('invoice:view') || grants.has('payment:view')) allowed.add('invoices');
+    if (grants.has('contact:view')) { allowed.add('customers'); allowed.add('suppliers'); }
+    if (grants.has('item:view') || grants.has('stock:view')) allowed.add('inventory');
+    if (grants.has('production:view')) allowed.add('production');
+    if (grants.has('report:view')) allowed.add('reports');
+    if (grants.has('account:manage') || grants.has('journal:manage') || grants.has('period:manage')) allowed.add('settings');
+    if ([...grants].some((permission) => permission.endsWith(':manage'))) allowed.add('edit');
+    if (grants.has('document:delete')) allowed.add('delete');
+  }
   return {
     id: profile.id,
     auth_user_id: profile.auth_user_id,
@@ -49,7 +61,7 @@ function legacyProfile(profile, membership) {
         .map((key) => [key, allowed.has(key)]),
     ),
     must_change_password: false,
-    username: profile.email,
+    username: employeeProfile?.username || profile.email,
     full_name: profile.full_name || profile.email,
   };
 }
@@ -90,13 +102,21 @@ export async function getCurrentContext({ fresh = false } = {}) {
     const membership = selected || active[0];
     try { localStorage.setItem('msfactory.active-company', String(membership.company_id)); } catch (_) {}
 
+    const [permissionResult, employeeResult] = await Promise.all([
+      supabase.from('membership_permissions').select('permission,is_allowed').eq('membership_id', membership.id),
+      supabase.from('employee_profiles').select('username').eq('company_id', membership.company_id)
+        .eq('profile_id', profile.id).maybeSingle(),
+    ]);
+    if (permissionResult.error) throw permissionResult.error;
+    if (employeeResult.error) throw employeeResult.error;
+
     return {
       user,
       profile,
       memberships: active,
       membership,
       company: membership.company,
-      legacyProfile: legacyProfile(profile, membership),
+      legacyProfile: legacyProfile(profile, membership, permissionResult.data || [], employeeResult.data || null),
     };
   })().catch((error) => {
     contextPromise = null;
