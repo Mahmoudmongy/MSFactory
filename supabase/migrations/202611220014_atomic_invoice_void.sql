@@ -322,7 +322,7 @@ BEGIN
       FROM public.stock_layers
       WHERE company_id=p_company_id AND item_id=v_item.id
         AND variant_id=v_variant_id AND warehouse_id=v_warehouse_id
-        AND source_type='invoice' AND source_id=p_invoice_id
+        AND source_type='purchase' AND source_id=p_invoice_id
         AND quantity_remaining>0;
       IF v_total_qty<v_line.quantity THEN
         RAISE EXCEPTION 'Cannot void purchase invoice: its original received stock has already been consumed or transferred' USING ERRCODE='23514';
@@ -354,7 +354,7 @@ BEGIN
         FROM public.stock_layers
         WHERE company_id=p_company_id AND item_id=v_item.id
           AND variant_id=v_variant_id AND warehouse_id=v_warehouse_id
-          AND source_type='invoice' AND source_id=p_invoice_id
+          AND source_type='purchase' AND source_id=p_invoice_id
           AND quantity_remaining>0
         ORDER BY received_at,id
         FOR UPDATE
