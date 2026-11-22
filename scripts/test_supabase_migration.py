@@ -72,23 +72,42 @@ def main() -> None:
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
             company_a = conn.execute("SELECT (public.create_company('مصنع ألف')).id").fetchone()[0]
-            conn.execute("""
-                INSERT INTO public.contacts
-                  (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
-                VALUES ('عميل ألف','customer','','','', '',NULL,0,30,TRUE,%s)
-            """, (company_a,))
-            contact_id = conn.execute(
-                "SELECT id FROM public.contacts WHERE company_id=%s AND name='عميل ألف'", (company_a,)
-            ).fetchone()[0]
-            conn.execute(
-                "UPDATE public.contacts SET governorate=%s,city=%s,trade_type=%s WHERE id=%s AND company_id=%s",
-                ("البحيرة","دمنهور","w",contact_id,company_a)
-            )
-            contact_location = conn.execute(
-                "SELECT governorate,city,trade_type FROM public.contacts WHERE id=%s AND company_id=%s",
-                (contact_id,company_a)
-            ).fetchone()
-            assert contact_location==("البحيرة","دمنهور","w")
+            contact = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "name":"عميل ألف","kind":"customer","phone":"01010000001",
+                    "address":"شارع الاختبار","governorate":"البحيرة","city":"دمنهور",
+                    "trade_type":"r","payment_terms_days":30
+                }))
+            ).fetchone()[0])
+            contact_id = contact["id"]
+            updated_contact = unpack_json(conn.execute(
+                "SELECT public.update_contact(%s,%s,%s::jsonb)",
+                (company_a,contact_id,json.dumps({
+                    "governorate":"البحيرة","city":"دمنهور","trade_type":"w",
+                    "address":"شارع المصنع","phone":"01010000001"
+                }))
+            ).fetchone()[0])
+            assert updated_contact["governorate"]=="البحيرة"
+            assert updated_contact["city"]=="دمنهور"
+            assert updated_contact["trade_type"]=="w"
+            assert updated_contact["address"]=="شارع المصنع"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_contact(%s,%s::jsonb)",
+                        (company_a,json.dumps({
+                            "name":"عميل مكرر","kind":"customer","phone":"01010000001"
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Duplicate contact phone was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='contact' AND entity_id=%s AND action IN ('contact.create','contact.update')",
+                (company_a,contact_id)
+            ).fetchone()[0] >= 2
 
             draft_payload = {
                 "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
