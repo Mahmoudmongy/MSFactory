@@ -77,6 +77,68 @@ def main() -> None:
                   (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
                 VALUES ('عميل ألف','customer','','','', '',NULL,0,30,TRUE,%s)
             """, (company_a,))
+            contact_id = conn.execute(
+                "SELECT id FROM public.contacts WHERE company_id=%s AND name='عميل ألف'", (company_a,)
+            ).fetchone()[0]
+            draft_payload = {
+                "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
+                "notes": "اختبار فاتورة مسودة", "currency": "EGP", "idempotency_key": "invoice-draft-test-0001",
+                "lines": [{
+                    "description": "بند اختبار", "quantity": 2, "unit_price": 10,
+                    "discount_rate": 10, "tax_rate": 14
+                }]
+            }
+            draft_args = (company_a, json.dumps(draft_payload))
+            draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)", draft_args
+            ).fetchone()[0])
+            repeated_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)", draft_args
+            ).fetchone()[0])
+            assert draft["id"] == repeated_draft["id"], "Invoice draft idempotency created a duplicate"
+            assert float(draft["subtotal"]) == 20 and float(draft["discount_total"]) == 2
+            assert float(draft["tax_total"]) == 2.52 and float(draft["total"]) == 20.52
+            assert conn.execute(
+                "SELECT count(*) FROM public.invoice_lines WHERE invoice_id=%s", (draft["id"],)
+            ).fetchone()[0] == 1
+
+            changed_payload = dict(draft_payload)
+            changed_payload["idempotency_key"] = "invoice-draft-update-0001"
+            changed_payload["lines"] = [{
+                "description": "بند معدل", "quantity": 3, "unit_price": 10,
+                "discount_rate": 0, "tax_rate": 0
+            }]
+            updated_draft = unpack_json(conn.execute(
+                "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                (company_a, draft["id"], json.dumps(changed_payload))
+            ).fetchone()[0])
+            assert float(updated_draft["total"]) == 30
+            assert conn.execute(
+                "SELECT count(*) FROM public.invoice_lines WHERE invoice_id=%s", (draft["id"],)
+            ).fetchone()[0] == 1
+
+            invalid_payload = dict(changed_payload)
+            invalid_payload["lines"] = [{
+                "description": "كمية غير صالحة", "quantity": -1, "unit_price": 10,
+                "discount_rate": 0, "tax_rate": 0
+            }]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                        (company_a, draft["id"], json.dumps(invalid_payload))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Invalid invoice draft update was accepted")
+            assert float(conn.execute(
+                "SELECT total FROM public.invoices WHERE id=%s", (draft["id"],)
+            ).fetchone()[0]) == 30, "Failed draft update did not roll back invoice totals"
+            assert conn.execute(
+                "SELECT count(*) FROM public.invoice_lines WHERE invoice_id=%s", (draft["id"],)
+            ).fetchone()[0] == 1, "Failed draft update did not roll back invoice lines"
+
             cash_account = conn.execute(
                 "SELECT id FROM public.accounts WHERE company_id=%s AND code='1010'", (company_a,)
             ).fetchone()[0]
