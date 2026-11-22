@@ -101,6 +101,7 @@ function mapItems(rows, stock, units) {
       id: row.id,
       name: txt(row.name_ar || row.name),
       sku: row.code,
+      groupId: row.item_group_id ?? null,
       unit: unitName.get(row.base_unit_id) || 'قطعة',
       wh: 0,
       buy: num(row.purchase_price),
@@ -419,6 +420,7 @@ async function fetchEach() {
     journal: '/journal',
     items: '/inventory/items',
     units: '/inventory/units',
+    groups: '/inventory/groups',
     stock: '/inventory/stock',
     movements: '/inventory/movements',
     damageEvents: '/inventory/damage-events',
@@ -457,6 +459,7 @@ async function fetchAll({ fresh = false } = {}) {
       journal: data.journal || [],
       items: data.items || [],
       units: data.units || [],
+      groups: data.item_groups || [],
       stock: data.stock || [],
       movements: data.movements || [],
       damageEvents: data.damage_events || [],
@@ -496,8 +499,9 @@ export async function hydrateLegacyState({ fresh = false } = {}) {
   window.__factoryReplaceArrays?.({
     accts, wh, items, partners, docs, vch, je, L, mv, po, emp, codes,
     wo: mapDamageEvents(data.damageEvents || []),
+    units: data.units || [], itemGroups: data.groups || [],
     __meta: meta,
   });
 
-  return { accts, wh, items, partners, docs, vch, je, L, mv, po, emp, codes };
+  return { accts, wh, items, partners, docs, vch, je, L, mv, po, emp, codes, units:data.units||[], itemGroups:data.groups||[] };
 }
