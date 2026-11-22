@@ -483,6 +483,16 @@ def main() -> None:
             VALUES (%s,'STOCK-TEST-V1','','','{}'::jsonb,'STOCK-TEST-V1',TRUE,%s)
             RETURNING id
         """, (item_id, company_a)).fetchone()[0]
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.delete_warehouse(%s,%s)",(company_a,raw_wh))
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="23503"
+            else:
+                raise AssertionError("Warehouse referenced by an item default was deleted")
         other_warehouse = conn.execute(
             "SELECT id FROM public.warehouses WHERE company_id=%s AND NOT is_group LIMIT 1",
             (company_b,)
@@ -506,6 +516,17 @@ def main() -> None:
                 }))
             ).fetchone()[0])
             assert created_wh["parent_id"]==main_wh
+            deleted_wh = unpack_json(conn.execute(
+                "SELECT public.delete_warehouse(%s,%s)",(company_a,created_wh["id"])
+            ).fetchone()[0])
+            assert deleted_wh["deleted"] is True
+            assert conn.execute(
+                "SELECT count(*) FROM public.warehouses WHERE id=%s",(created_wh["id"],)
+            ).fetchone()[0]==0
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='warehouse' AND entity_id=%s AND action='warehouse.delete'",
+                (company_a,created_wh["id"])
+            ).fetchone()[0]==1
             for bad_parent in [fg_wh,other_main_wh]:
                 try:
                     with conn.transaction():
@@ -645,6 +666,27 @@ def main() -> None:
                 "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='account' AND entity_id=%s AND action IN ('account.create','account.update')",
                 (company_a,account_leaf["id"])
             ).fetchone()[0] >= 2
+            disposable_account = unpack_json(conn.execute(
+                "SELECT public.create_account(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"9020-TEST","name":"Disposable account","type":"expense","is_group":False
+                }))
+            ).fetchone()[0])
+            deleted_account = unpack_json(conn.execute(
+                "SELECT public.delete_account(%s,%s)",(company_a,disposable_account["id"])
+            ).fetchone()[0])
+            assert deleted_account["deleted"] is True
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='account' AND entity_id=%s AND action='account.delete'",
+                (company_a,disposable_account["id"])
+            ).fetchone()[0]==1
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.delete_account(%s,%s)",(company_a,cash_account))
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="23503"
+            else:
+                raise AssertionError("Account referenced by journal lines was deleted")
 
         # Item edits and variant additions are permissioned, tenant-scoped
         # database transactions; a duplicate barcode or invalid reference
@@ -800,6 +842,26 @@ def main() -> None:
                 pass
             else:
                 raise AssertionError("Viewer without contact:manage deleted a contact")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.delete_warehouse(%s,%s)",
+                        (company_a,raw_wh)
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without warehouse:manage deleted a warehouse")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.delete_account(%s,%s)",
+                        (company_a,cash_account)
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without account:manage deleted an account")
             try:
                 with conn.transaction():
                     conn.execute(
