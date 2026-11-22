@@ -102,4 +102,7 @@ test('production work orders persist their multi-variant outputs and lifecycle t
   assert.match(client, /outputs:work_order_outputs/);
   assert.match(reader, /subs: \(o\.outputs \|\| \[\]\)/);
   assert.match(reader, /x: \(o\.costs \|\| \[\]\)/);
+  assert.match(reader, /filter\(\(w\) => w\.code !== 'DMG'\)/);
+  assert.match(bridge, /stock-damage:/);
+  assert.match(client, /rpc\('record_inventory_damage'/);
 });
