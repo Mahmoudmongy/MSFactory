@@ -286,6 +286,8 @@ export async function apiJson(path, options = {}) {
     const body = parseBody(options);
     const method = String(options.method || 'GET').toUpperCase();
     let match;
+    const routePath=String(path).split('?')[0];
+    const queryParams=new URLSearchParams(String(path).split('?')[1]||'');
 
     if (path === '/contacts' && method === 'POST') {
       const {data,error}=await supabase.rpc('create_contact',{
@@ -635,6 +637,37 @@ export async function apiJson(path, options = {}) {
         if (error) throw error;
       }
       return result({ success: true });
+    }
+    if (method === 'GET' && routePath === '/reports/trial-balance') {
+      const {data,error}=await supabase.rpc('get_trial_balance',{
+        p_company_id:companyId,p_start_date:queryParams.get('start')||null,
+        p_end_date:queryParams.get('end')||new Date().toISOString().slice(0,10),
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (method === 'GET' && routePath === '/reports/profit-loss') {
+      const {data,error}=await supabase.rpc('get_profit_loss',{
+        p_company_id:companyId,p_start_date:queryParams.get('start')||null,
+        p_end_date:queryParams.get('end')||new Date().toISOString().slice(0,10),
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (method === 'GET' && routePath === '/reports/balance-sheet') {
+      const {data,error}=await supabase.rpc('get_balance_sheet',{
+        p_company_id:companyId,p_as_of:queryParams.get('as_of')||new Date().toISOString().slice(0,10),
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (method === 'GET' && routePath === '/reports/stock-valuation') {
+      const {data,error}=await supabase.rpc('get_stock_valuation',{
+        p_company_id:companyId,p_warehouse_id:Number(queryParams.get('warehouse_id'))||null,
+        p_item_id:Number(queryParams.get('item_id'))||null,
+      });
+      if(error) throw error;
+      return result(data);
     }
     return fail(new Error('هذه العملية لم تُنقل بعد إلى Supabase: ' + method + ' ' + path));
   } catch (error) {
