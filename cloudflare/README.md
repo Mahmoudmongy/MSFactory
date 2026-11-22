@@ -11,9 +11,9 @@ MSFactory is built for **Cloudflare Workers Static Assets** (not Cloudflare Page
 
 ## Account selection
 
-The intended Cloudflare account is the currently connected account:
+The intended Cloudflare account is the connected non-primary account explicitly selected for MSFactory:
 
-`d6d9e923e57e3b039156162fc231617e`
+`b104119c82a95a362525a2c1467cf7e0`
 
 Its Workers subdomain was reported as `msfactory`. The account currently contains other Worker scripts, so Preview and Production must use explicitly chosen script names and must not overwrite an existing service by assumption. The old account ID in earlier reports is obsolete and must not be used.
 
@@ -27,4 +27,4 @@ A successful local/disposable PostgreSQL CI migration test does not mean migrati
 
 ## GitHub Preview deployment credential
 
-The Preview workflow uses the repository Actions secret `CLOUDFLARE_API_TOKEN` and explicitly targets account `d6d9e923e57e3b039156162fc231617e`. A recent Wrangler preflight showed that the current GitHub secret authenticates to the old account `b104119c82a95a362525a2c1467cf7e0`; the deploy was rejected with Cloudflare error 10000. This secret must be replaced with a token created/scoped in the intended account before Preview deployment can proceed. Never paste the token into a commit or chat.
+The Preview workflow uses the repository Actions secret `CLOUDFLARE_API_TOKEN` and explicitly targets account `b104119c82a95a362525a2c1467cf7e0`. The Preview and Production workflows explicitly verify account `b104119c82a95a362525a2c1467cf7e0` before deploying. The Preview Worker is `msfactory-static-preview`; the Production Worker is `msfactory`. Never paste the token into a commit or chat.
