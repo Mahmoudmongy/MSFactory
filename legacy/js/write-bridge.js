@@ -218,6 +218,22 @@ function wrapDocumentDelete() {
 
   const wrapped = function (source, id, ...args) {
     const state = window.__factoryGetState?.() || {};
+    if (source === 'wo') {
+      const damage = (state.wo || []).find((row) => String(row.id) === String(id));
+      if (!damage) {
+        notify('حركة الهالك غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+        return;
+      }
+      const result = original.call(this, source, id, ...args);
+      if (damage.cloudId) {
+        const work = [{
+          entity: null,
+          request: () => json(`/inventory/damage-events/${serverRef(damage)}/reverse`, 'POST', {}),
+        }];
+        void writeQueue.enqueue('reverseInventoryDamage', work, runWork).catch(() => {});
+      }
+      return result;
+    }
     if (source === 'po') {
       const order = (state.po || []).find((row) => String(row.id) === String(id));
       if (!order) {
