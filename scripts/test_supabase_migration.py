@@ -485,6 +485,72 @@ def main() -> None:
                 (company_a,raw_wh)
             ).fetchone()[0] >= 3
 
+        # Chart-of-accounts maintenance validates hierarchy, prevents
+        # cycles and protects accounts with posted journal history.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            account_group = unpack_json(conn.execute(
+                "SELECT public.create_account(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"9000-TEST","name":"Test account group","name_ar":"مجموعة اختبار",
+                    "type":"expense","is_group":True,"currency":"EGP"
+                }))
+            ).fetchone()[0])
+            account_subgroup = unpack_json(conn.execute(
+                "SELECT public.create_account(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"9001-TEST","name":"Test sub-group","name_ar":"مجموعة فرعية",
+                    "type":"expense","is_group":True,"parent_id":account_group["id"],"currency":"EGP"
+                }))
+            ).fetchone()[0])
+            account_leaf = unpack_json(conn.execute(
+                "SELECT public.create_account(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"9010-TEST","name":"Test expense","name_ar":"مصروف اختبار",
+                    "type":"expense","is_group":False,"parent_id":account_subgroup["id"],"currency":"EGP"
+                }))
+            ).fetchone()[0])
+            updated_account = unpack_json(conn.execute(
+                "SELECT public.update_account(%s,%s,%s::jsonb)",
+                (company_a,account_leaf["id"],json.dumps({"name":"Updated test expense","name_ar":"مصروف معدل"}))
+            ).fetchone()[0])
+            assert updated_account["name"]=="Updated test expense"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_account(%s,%s,%s::jsonb)",
+                        (company_a,account_group["id"],json.dumps({"parent_id":account_subgroup["id"]}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Account hierarchy accepted a descendant parent cycle")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_account(%s,%s,%s::jsonb)",
+                        (company_a,account_group["id"],json.dumps({"is_group":False}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Account with children was converted to a posting account")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_account(%s,%s,%s::jsonb)",
+                        (company_a,cash_account,json.dumps({"type":"income"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Account type changed after posted journal activity")
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='account' AND entity_id=%s AND action IN ('account.create','account.update')",
+                (company_a,account_leaf["id"])
+            ).fetchone()[0] >= 2
+
         # Item edits and variant additions are permissioned, tenant-scoped
         # database transactions; a duplicate barcode or invalid reference
         # cannot leave a partial catalogue update.
@@ -586,6 +652,29 @@ def main() -> None:
                 pass
             else:
                 raise AssertionError("Viewer without warehouse:manage updated a warehouse")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_account(%s,%s::jsonb)",
+                        (company_a,json.dumps({
+                            "code":"VIEWER-ACCOUNT","name":"Viewer account denied",
+                            "name_ar":"مرفوض","type":"expense","is_group":False
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without account:manage created an account")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_account(%s,%s,%s::jsonb)",
+                        (company_a,account_leaf["id"],json.dumps({"name":"Viewer account edit denied"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without account:manage updated an account")
 
         receipt_id = conn.execute("""
             INSERT INTO public.stock_movements
