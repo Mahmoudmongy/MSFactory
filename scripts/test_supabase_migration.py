@@ -64,6 +64,7 @@ def main() -> None:
         )
         profile_a = conn.execute("SELECT id FROM public.profiles WHERE auth_user_id=%s", (user_a,)).fetchone()[0]
         profile_b = conn.execute("SELECT id FROM public.profiles WHERE auth_user_id=%s", (user_b,)).fetchone()[0]
+        conn.commit()
 
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
