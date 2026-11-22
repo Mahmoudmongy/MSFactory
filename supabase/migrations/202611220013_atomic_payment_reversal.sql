@@ -4,6 +4,10 @@ ALTER TABLE public.payments
   ADD COLUMN reversed_at timestamptz,
   ADD COLUMN reversal_journal_id integer REFERENCES public.journal_entries(id);
 
+ALTER TABLE public.payment_allocations
+  ADD COLUMN reversed_at timestamptz,
+  ADD COLUMN reversal_journal_id integer REFERENCES public.journal_entries(id);
+
 CREATE INDEX ix_payments_company_batch_key
   ON public.payments(company_id,batch_key)
   WHERE batch_key IS NOT NULL;
@@ -353,7 +357,7 @@ BEGIN
 
     FOR v_alloc IN
       SELECT * FROM public.payment_allocations
-      WHERE payment_id=v_payment.id AND company_id=p_company_id
+      WHERE payment_id=v_payment.id AND company_id=p_company_id AND reversed_at IS NULL
       ORDER BY invoice_id,id
       FOR UPDATE
     LOOP
@@ -374,8 +378,9 @@ BEGIN
                       ELSE 'issued' END,
           updated_at=now()
       WHERE id=v_invoice.id AND company_id=p_company_id;
-      DELETE FROM public.payment_allocations
-      WHERE id=v_alloc.id AND company_id=p_company_id;
+      UPDATE public.payment_allocations
+      SET reversed_at=now(),reversal_journal_id=(v_journal->>'id')::integer
+      WHERE id=v_alloc.id AND company_id=p_company_id AND reversed_at IS NULL;
     END LOOP;
 
     UPDATE public.payments
