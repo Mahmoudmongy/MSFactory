@@ -43,6 +43,8 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
     const grants = new Set((permissionRows || []).filter((row) => row.is_allowed).map((row) => row.permission));
     if (grants.has('invoice:view') || grants.has('payment:view')) allowed.add('invoices');
     if (grants.has('contact:view')) { allowed.add('customers'); allowed.add('suppliers'); }
+    if (grants.has('customer:view')) allowed.add('customers');
+    if (grants.has('supplier:view')) allowed.add('suppliers');
     const selectedSections = employeeProfile?.permissions?.selected;
     if (Array.isArray(selectedSections)) {
       allowed.delete('customers');
