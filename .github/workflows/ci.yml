@@ -60,8 +60,11 @@ jobs:
       - name: Build Cloudflare Pages static bundle
         run: npm run build
 
-      - name: Check legacy frontend source
-        run: python scripts/check_legacy.py
+      - name: Check frontend ES modules
+        run: |
+          for file in legacy/js/supabase.js legacy/js/auth.js legacy/js/change-password.js legacy/js/auth-bootstrap.js legacy/js/read-bridge.js legacy/js/write-bridge.js; do
+            node --input-type=module --check < "$file"
+          done
 
       - name: Lint
         run: ruff check app tests
