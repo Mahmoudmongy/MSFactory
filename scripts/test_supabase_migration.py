@@ -467,6 +467,45 @@ def main() -> None:
             dmg_wh = damaged["damaged_warehouse_id"]
             assert damage_qty[raw_wh] == 5 and damage_qty[fg_wh] == 4 and damage_qty[dmg_wh] == 1
 
+        # Weighted-average costing revalues the remaining pool and charges
+        # the average, rather than silently falling back to FIFO.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            extra_receipt = conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,created_by_id,created_at,company_id)
+                VALUES (CURRENT_DATE,'receipt',%s,%s,%s,10,20,200,'purchase',NULL,
+                        'TEST-RECEIPT-WA','',%s,now(),%s) RETURNING id
+            """,(item_id,variant_id,raw_wh,profile_a,company_a)).fetchone()[0]
+            conn.execute("""
+                INSERT INTO public.stock_layers
+                  (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+                   warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+                VALUES (%s,%s,CURRENT_DATE,10,10,20,%s,%s,'purchase',NULL,now(),%s)
+            """,(item_id,variant_id,raw_wh,extra_receipt,company_a))
+            conn.execute("""
+                INSERT INTO public.company_settings(company_id,key,value)
+                VALUES (%s,'costing_method','weighted_average')
+                ON CONFLICT(company_id,key) DO UPDATE SET value=EXCLUDED.value
+            """,(company_a,))
+            weighted_payload = {
+                **damage_payload,"quantity":1,
+                "reason":"اختبار متوسط التكلفة",
+                "idempotency_key":"stock-damage-weighted-average-0001"
+            }
+            weighted_damage = unpack_json(conn.execute(
+                "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                (company_a,json.dumps(weighted_payload))
+            ).fetchone()[0])
+            assert abs(float(weighted_damage["total_cost"])-15.2632)<0.0001
+            remaining_layer_costs = conn.execute(
+                "SELECT DISTINCT unit_cost FROM public.stock_layers WHERE company_id=%s AND item_id=%s AND variant_id=%s AND quantity_remaining>0",
+                (company_a,item_id,variant_id)
+            ).fetchall()
+            assert len(remaining_layer_costs)==1 and abs(float(remaining_layer_costs[0][0])-15.263158)<0.000001
+
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
