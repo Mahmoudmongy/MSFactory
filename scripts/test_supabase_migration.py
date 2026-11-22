@@ -54,14 +54,18 @@ def main() -> None:
             conn.execute(migration_sql, prepare=False)
         conn.commit()
 
-        user_a, user_b = uuid.uuid4(), uuid.uuid4()
+        user_a, user_b, user_c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
         conn.execute(
-            "INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES (%s,%s,%s::jsonb),(%s,%s,%s::jsonb)",
+            "INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES (%s,%s,%s::jsonb),(%s,%s,%s::jsonb),(%s,%s,%s::jsonb)",
             (user_a, "owner-a@example.test", '{"full_name":"Owner A"}',
-             user_b, "owner-b@example.test", '{"full_name":"Owner B"}'),
+             user_b, "owner-b@example.test", '{"full_name":"Owner B"}',
+             user_c, "viewer-c@example.test", '{"full_name":"Viewer C"}'),
         )
         profile_a = conn.execute("SELECT id FROM public.profiles WHERE auth_user_id=%s", (user_a,)).fetchone()[0]
         profile_b = conn.execute("SELECT id FROM public.profiles WHERE auth_user_id=%s", (user_b,)).fetchone()[0]
+        profile_c = conn.execute("SELECT id FROM public.profiles WHERE auth_user_id=%s", (user_c,)).fetchone()[0]
+        conn.execute("UPDATE auth.users SET email='owner-a-updated@example.test' WHERE id=%s", (user_a,))
+        assert conn.execute("SELECT email FROM public.profiles WHERE id=%s", (profile_a,)).fetchone()[0] == "owner-a-updated@example.test"
         conn.commit()
 
         with conn.transaction():
@@ -122,6 +126,95 @@ def main() -> None:
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
                 (first_entry["id"],),
             ).fetchone()[0] == reversal["id"]
+
+        # Regression: warehouse quantities come from movements; layer value is
+        # company-wide and prorated across warehouses by quantity share.
+        conn.execute(
+            "INSERT INTO public.memberships(user_id,company_id,role,is_active) VALUES (%s,%s,'viewer',TRUE)",
+            (profile_c, company_a),
+        )
+        unit_id = conn.execute(
+            "SELECT id FROM public.units_of_measure WHERE company_id=%s AND code='PCS'", (company_a,)
+        ).fetchone()[0]
+        raw_wh = conn.execute(
+            "SELECT id FROM public.warehouses WHERE company_id=%s AND code='RAW'", (company_a,)
+        ).fetchone()[0]
+        fg_wh = conn.execute(
+            "SELECT id FROM public.warehouses WHERE company_id=%s AND code='FG'", (company_a,)
+        ).fetchone()[0]
+        item_id = conn.execute("""
+            INSERT INTO public.items
+              (code,name,name_ar,description,item_type,item_group_id,base_unit_id,track_inventory,
+               has_variants,purchase_price,sale_price,tax_code_id,reorder_level,default_warehouse_id,
+               image_url,notes,is_active,company_id)
+            VALUES ('STOCK-TEST','Stock test','اختبار مخزون','', 'purchased',NULL,%s,TRUE,
+                    FALSE,10,15,NULL,0,%s,'','',TRUE,%s)
+            RETURNING id
+        """, (unit_id, fg_wh, company_a)).fetchone()[0]
+        variant_id = conn.execute("""
+            INSERT INTO public.item_variants
+              (item_id,code,colour,size,attributes,barcode,is_active,company_id)
+            VALUES (%s,'STOCK-TEST-V1','','','{}'::jsonb,'STOCK-TEST-V1',TRUE,%s)
+            RETURNING id
+        """, (item_id, company_a)).fetchone()[0]
+        receipt_id = conn.execute("""
+            INSERT INTO public.stock_movements
+              (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+               source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+               created_by_id,created_at,company_id)
+            VALUES (CURRENT_DATE,'receipt',%s,%s,%s,10,10,100,'purchase',NULL,'TEST-RECEIPT','',
+                    NULL,NULL,%s,now(),%s) RETURNING id
+        """, (item_id, variant_id, raw_wh, profile_a, company_a)).fetchone()[0]
+        conn.execute("""
+            INSERT INTO public.stock_layers
+              (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+               warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+            VALUES (%s,%s,CURRENT_DATE,10,10,10,%s,%s,'purchase',NULL,now(),%s)
+        """, (item_id, variant_id, raw_wh, receipt_id, company_a))
+        conn.execute("""
+            INSERT INTO public.stock_movements
+              (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+               source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+               created_by_id,created_at,company_id)
+            VALUES (CURRENT_DATE,'transfer_out',%s,%s,%s,-4,0,0,'transfer',NULL,'TEST-TRANSFER','',
+                    NULL,NULL,%s,now(),%s),
+                   (CURRENT_DATE,'transfer_in',%s,%s,%s,4,0,0,'transfer',NULL,'TEST-TRANSFER','',
+                    NULL,NULL,%s,now(),%s)
+        """, (item_id, variant_id, raw_wh, profile_a, company_a,
+              item_id, variant_id, fg_wh, profile_a, company_a))
+        conn.commit()
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            rows = conn.execute(
+                "SELECT warehouse_id,quantity,value,unit_cost FROM public.stock_on_hand WHERE item_id=%s",
+                (item_id,),
+            ).fetchall()
+            by_wh = {row[0]: row for row in rows}
+            assert len(by_wh) == 2, f"Expected two warehouse stock rows, got {rows}"
+            assert float(by_wh[raw_wh][1]) == 6 and float(by_wh[raw_wh][2]) == 60
+            assert float(by_wh[fg_wh][1]) == 4 and float(by_wh[fg_wh][2]) == 40
+            assert float(by_wh[raw_wh][3]) == 10 and float(by_wh[fg_wh][3]) == 10
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            viewer_contacts = conn.execute(
+                "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_a,)
+            ).fetchone()[0]
+            assert viewer_contacts == 1, "Viewer should retain read-only contact access"
+            try:
+                with conn.transaction():
+                    conn.execute("""
+                        INSERT INTO public.contacts
+                          (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
+                        VALUES ('محاولة مشاهدة','customer','','','', '',NULL,0,30,TRUE,%s)
+                    """, (company_a,))
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("A viewer without contact:manage inserted a contact")
 
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
