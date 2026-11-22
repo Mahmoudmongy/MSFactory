@@ -138,7 +138,7 @@ export function loadBootstrap({ fresh = false } = {}) {
         rows('stock_on_hand', companyId, '*', 'item_id'),
         rows('stock_movements', companyId, '*', 'movement_date'),
         rows('warehouses', companyId, '*', 'code'),
-        rows('work_orders', companyId, '*,materials:work_order_materials(*)', 'start_date'),
+        rows('work_orders', companyId, '*,materials:work_order_materials(*),outputs:work_order_outputs(*,variant:item_variants(*))', 'start_date'),
         (async () => {
           let query = supabase.from('memberships')
             .select('id,user_id,company_id,role,is_active,profile:profiles(id,email,full_name)')
@@ -236,16 +236,61 @@ export async function apiJson(path, options = {}) {
     }
     if (path === '/inventory/items' && method === 'POST') {
       const code = body.code || ('IT-' + crypto.randomUUID().slice(0, 8).toUpperCase());
-      return result(await insertOne('items', {
-        ...body, code, name: body.name || '', name_ar: body.name_ar || body.name || '',
+      const variants = Array.isArray(body.variants) ? body.variants : [];
+      const item = await insertOne('items', {
+        code, name: body.name || '', name_ar: body.name_ar || body.name || '',
         description: body.description || '', item_type: body.item_type || 'purchased',
         item_group_id: body.item_group_id || null, base_unit_id: body.base_unit_id || null,
-        track_inventory: body.track_inventory !== false, has_variants: Boolean(body.has_variants),
+        track_inventory: body.track_inventory !== false, has_variants: variants.length>0 || Boolean(body.has_variants),
         purchase_price: Number(body.purchase_price) || 0, sale_price: Number(body.sale_price) || 0,
         tax_code_id: body.tax_code_id || null, reorder_level: Number(body.reorder_level) || 0,
         default_warehouse_id: body.default_warehouse_id || null, image_url: body.image_url || '',
         notes: body.notes || '', is_active: body.is_active !== false,
-      }, companyId));
+      }, companyId);
+      let savedVariants=[];
+      if (variants.length) {
+        const rows=variants.map((variant,index)=>({
+          item_id:item.id, company_id:companyId,
+          code:variant.code || (code+'-'+String(index+1)),
+          colour:variant.colour || '', size:variant.size || '',
+          attributes:variant.attributes || '{}', barcode:variant.barcode || '',
+          is_active:true,
+        }));
+        const {data,error}=await supabase.from('item_variants').insert(rows).select('*');
+        if(error) throw error;
+        savedVariants=data||[];
+      }
+      return result({...item,variants:savedVariants});
+    }
+    if ((match = path.match(/^\\/inventory\\/items\\/(\\d+)\\/variants$/)) && method === 'POST') {
+      const itemId=Number(match[1]);
+      if(!await existsInCompany('items',itemId,companyId)) throw new Error('Item is unavailable in this company');
+      const {data,error}=await supabase.from('item_variants').insert({
+        item_id:itemId,company_id:companyId,code:body.code || '',colour:body.colour || '',
+        size:body.size || '',attributes:body.attributes || '{}',barcode:body.barcode || '',is_active:true,
+      }).select('*').single();
+      if(error) throw error;
+      return result(data);
+    }
+    if (path === '/production/work-orders' && method === 'POST') {
+      const {data,error}=await supabase.rpc('create_work_order',{p_company_id:companyId,p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\\/production\\/work-orders\\/(\\d+)\\/start$/)) && method === 'POST') {
+      const {data,error}=await supabase.rpc('start_work_order',{p_company_id:companyId,p_work_order_id:Number(match[1])});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\\/production\\/work-orders\\/(\\d+)\\/complete$/)) && method === 'POST') {
+      const {data,error}=await supabase.rpc('complete_work_order',{p_company_id:companyId,p_work_order_id:Number(match[1]),p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\\/production\\/work-orders\\/(\\d+)\\/cancel$/)) && method === 'POST') {
+      const {data,error}=await supabase.rpc('cancel_work_order',{p_company_id:companyId,p_work_order_id:Number(match[1]),p_reason:body.reason || ''});
+      if(error) throw error;
+      return result(data);
     }
     if ((match = path.match(/^\/inventory\/items\/(\d+)$/)) && method === 'PATCH') {
       return result(await updateOne('items', match[1], body, companyId));
