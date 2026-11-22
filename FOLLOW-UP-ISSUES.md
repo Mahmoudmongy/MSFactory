@@ -1,6 +1,6 @@
 # FOLLOW-UP-ISSUES.md
 
-Issues found during the Supabase Auth / Cloudflare Pages migration. This log is not a reason to stop the migration; each item is revisited after the current migration slice is complete.
+Issues found during the Supabase Auth / Cloudflare Workers Static Assets migration. This log is not a reason to stop the migration; each item is revisited after the current migration slice is complete.
 
 ## FU-001 — Historical Manager.io panel targets a different schema
 - **Evidence:** `legacy/js/manager-history.js` queries `customers`, `suppliers`, `products`, `inventory_location_balances`, `manager_inventory_cost_history`, `manager_inventory_write_offs`, `manager_invoice_source_lines`, `manager_voucher_lines`, `manager_accounts`, `manager_ledger_transactions`, `manager_journal_entries`, and other tables using a `user_id` filter.
@@ -169,3 +169,17 @@ Issues found during the Supabase Auth / Cloudflare Pages migration. This log is 
 - **Impact:** Period status can now be managed from the application, while PostgreSQL blocks journal posting into closed periods.
 - **Verification:** The disposable PostgreSQL migration/RLS suite passed after adding close, reopen, repeated-close idempotency, closed-period posting rejection and missing period:manage permission coverage. The browser adapter regression test and classic-script syntax check are in the current CI run.
 - **Status:** Database, browser read/write adapter, Settings UI and regression tests passed full CI run `45015054843`; Cloudflare Preview acceptance remains pending.
+
+## Implementation update — 2026-11-22 (PR #5)
+
+The following follow-up work was committed to `refactor/supabase-auth-cloudflare-free`; these items are code changes, not claims of remote production acceptance.
+
+- **FU-001 — Partially addressed:** `legacy/js/manager-history.js` now reads company-scoped `import_jobs` and `manager_import_staging`, not the obsolete Manager-prefixed tables or `user_id` filters. It displays staged source rows and explicitly labels them as not posted. Normalized historical import and operational mapping are still open.
+- **FU-002 — Partially addressed:** migration `202611220023_manual_stock_movements.sql` and the stock UI add atomic receipt, issue, transfer and count-adjustment operations; migrations `202611220024` and `202611220025` add item master-data maintenance and SQL report RPCs. CI integration tests were added; Preview acceptance is still required.
+- **FU-003 — Deployment entrypoint corrected:** `scripts/build_static.sh` now makes the public root route to `/app/index.html`, which loads the Supabase Auth + RLS application. The previous `static/app.js` root SPA used the retired FastAPI API and is no longer the deployed entrypoint.
+- **FU-004 — Partially addressed:** `supabase/config.toml` now includes local and Workers/Pages redirect patterns for `/app/auth.html` and `/app/change-password.html`. These are repository settings only; remote Supabase Auth URL/SMTP settings have not been applied or verified.
+- **FU-006 — Code implemented, remote acceptance open:** employee provisioning now uses `inviteUserByEmail`, validates a same-origin `/app/change-password.html` redirect, creates the employee membership atomically, and rolls back the invited Auth user if membership creation fails. The Edge Function still needs deployment; SMTP, invitation acceptance, real sign-in, deactivation and private document upload/signed URL must be tested on Preview.
+- **FU-007 — Partially addressed:** new `manager-import` Edge Function only calls the fixed Manager Cloud origin, requires owner/admin membership, caps pagination, supports preview and private per-company staging, and does not persist the API key. This is not yet a normalized import into contacts, items, invoices, vouchers, inventory or journals. Mapping, deduplication, reconciliation, apply/rollback and real Manager API acceptance remain open.
+- **Cloudflare deployment blocker:** the new GitHub Preview workflow builds successfully but the repository secret `CLOUDFLARE_API_TOKEN` currently authenticates to old account `b104119c82a95a362525a2c1467cf7e0`, while the approved target is `d6d9e923e57e3b039156162fc231617e`. Wrangler preflight now rejects this mismatch before upload. The secret must be replaced with a token created/scoped in the approved account.
+
+The remote Supabase project remains uninitialized at the last successful inspection. No production migrations, Edge Functions, or Production Worker were deployed by this update. CI success on disposable PostgreSQL does not replace remote Auth/RLS or browser acceptance.
