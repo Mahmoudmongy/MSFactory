@@ -92,28 +92,30 @@ def main() -> None:
             assert hidden_memberships == 0, "A member can enumerate another company's membership"
 
             try:
-                conn.execute(
-                    """
-                    INSERT INTO public.contacts
-                      (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
-                    VALUES ('تزوير','customer','','','', '',NULL,0,30,TRUE,%s)
-                    """,
-                    (company_a,),
-                )
+                with conn.transaction():
+                    conn.execute(
+                        """
+                        INSERT INTO public.contacts
+                          (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
+                        VALUES ('تزوير','customer','','','', '',NULL,0,30,TRUE,%s)
+                        """,
+                        (company_a,),
+                    )
             except psycopg.Error:
                 pass
             else:
                 raise AssertionError("Cross-company INSERT was not rejected")
 
             try:
-                conn.execute(
-                    """
-                    INSERT INTO public.invoices
-                      (kind,number,contact_id,issue_date,status,notes,currency,subtotal,discount_total,tax_total,total,amount_paid,company_id)
-                    VALUES ('sales','FORGED',1,CURRENT_DATE,'issued','','EGP',0,0,0,0,0,%s)
-                    """,
-                    (company_b,),
-                )
+                with conn.transaction():
+                    conn.execute(
+                        """
+                        INSERT INTO public.invoices
+                          (kind,number,contact_id,issue_date,status,notes,currency,subtotal,discount_total,tax_total,total,amount_paid,company_id)
+                        VALUES ('sales','FORGED',1,CURRENT_DATE,'issued','','EGP',0,0,0,0,0,%s)
+                        """,
+                        (company_b,),
+                    )
             except psycopg.Error:
                 pass
             else:
