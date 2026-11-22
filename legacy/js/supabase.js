@@ -139,6 +139,7 @@ export function loadBootstrap({ fresh = false } = {}) {
         rows('stock_movements', companyId, '*', 'movement_date'),
         rows('warehouses', companyId, '*', 'code'),
         rows('work_orders', companyId, '*,materials:work_order_materials(*),outputs:work_order_outputs(*,variant:item_variants(*)),costs:work_order_costs(*)', 'start_date'),
+        rows('stock_damage_events', companyId, '*,item:items(name),source_warehouse:warehouses(name)', 'movement_date'),
         (async () => {
           let query = supabase.from('memberships')
             .select('id,user_id,company_id,role,is_active,profile:profiles(id,email,full_name)')
@@ -272,6 +273,13 @@ export async function apiJson(path, options = {}) {
         item_id:itemId,company_id:companyId,code:body.code || '',colour:body.colour || '',
         size:body.size || '',attributes:body.attributes || '{}',barcode:body.barcode || '',is_active:true,
       }).select('*').single();
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/inventory\/damage-events\/(\d+)\/reverse$/)) && method === 'POST') {
+      const {data,error}=await supabase.rpc('reverse_inventory_damage',{
+        p_company_id:companyId,p_event_id:Number(match[1]),
+      });
       if(error) throw error;
       return result(data);
     }
