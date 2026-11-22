@@ -1686,9 +1686,52 @@ function vSet(){
   {title:"الأدوات والتشغيل",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"],["margin","هامش الربح المقترح","pctForm()"]]}
  ];
  if(can("settings"))groups[1].items.push(["period","الفترات المحاسبية","periodForm()"]);
+ if(can("settings"))groups[2].items.push(["manager","استيراد Manager.io","managerImportForm()"]);
  if(canInstall()&&!isStandalone())groups[2].items.push(["install","تثبيت التطبيق","promptInstall()"]);
  const tile=t=>'<button type="button" class="tile" onclick="'+t[2]+'"><span class="tile-ico" style="--icon-color:'+icoColor(t[0])+'">'+ico(t[0])+'</span><span>'+t[1]+'</span></button>';
  return ph(N.set)+'<div class="factory-settings-groups">'+groups.map(group=>'<section class="factory-settings-group"><h3>'+group.title+'</h3><div class="tiles">'+U(group.items,tile)+'</div></section>').join('')+'</div>';
+}
+let managerImportState={businesses:[],selected:null,lastResult:null};
+function managerImportForm(){
+ if(!can("settings"))return;
+ sh('<h3>استيراد بيانات Manager.io</h3><p class="mu">الاتصال الحالي يدعم Manager Cloud فقط. مفتاح API يُستخدم أثناء الطلب ولا يُحفظ في قاعدة البيانات أو التخزين المحلي. المرحلة الحالية تجلب نسخة مصدر للمعاينة والسجل التاريخي، ولا ترحّل الأرصدة إلى دفاتر MSFactory التشغيلية.</p><label>مفتاح Manager API</label><input id="manager-api-key" type="password" dir="ltr" autocomplete="off" placeholder="Manager API Key"><div class="row"><button onclick="loadManagerBusinesses()">جلب الشركات المتاحة</button></div><label>الشركة المصدر</label><select id="manager-business"><option value="">جلب الشركات أولًا</option></select><div id="manager-import-status" class="mu" role="status"></div><div class="row"><button class="g" onclick="runManagerImport('preview')">معاينة الأعداد والعينات</button><button onclick="runManagerImport('stage')">تحميل نسخة للمراجعة</button></div><p class="mu">التحميل يحفظ بيانات المصدر الخام بصورة خاصة لكل شركة. لا ينشئ فواتير أو قيودًا أو أرصدة مخزون تشغيلية قبل استكمال قواعد التحويل والمطابقة.</p>'+bk);
+}
+async function loadManagerBusinesses(){
+ const status=$("#manager-import-status"),apiKey=$("#manager-api-key")?.value.trim();
+ if(!apiKey){if(status)status.textContent="أدخل مفتاح Manager API أولًا.";return}
+ if(status)status.textContent="جارٍ الاتصال بـ Manager Cloud...";
+ try{
+  const {supabase}=await import("./supabase.js");
+  const {data,error}=await supabase.functions.invoke("manager-import",{body:{action:"businesses",api_key:apiKey}});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.error||"تعذر جلب الشركات");
+  managerImportState.businesses=data.businesses||[];
+  const select=$("#manager-business");
+  if(select)select.innerHTML='<option value="">اختر الشركة المصدر</option>'+U(managerImportState.businesses,b=>'<option value="'+factoryEsc(b.key)+'">'+factoryEsc(b.name)+'</option>');
+  if(status)status.textContent="تم العثور على "+managerImportState.businesses.length+" شركة. اختر الشركة ثم نفّذ المعاينة.";
+ }catch(error){if(status)status.textContent=error?.message||"تعذر الاتصال بـ Manager Cloud";}
+}
+async function runManagerImport(action){
+ if(!can("settings"))return;
+ const status=$("#manager-import-status"),apiKey=$("#manager-api-key")?.value.trim(),business=$("#manager-business")?.value;
+ if(!apiKey||!business){if(status)status.textContent="أدخل المفتاح واختر الشركة المصدر.";return}
+ const selected=managerImportState.businesses.find(b=>b.key===business);
+ if(status)status.textContent=action==="stage"?"جارٍ جلب البيانات وحفظ نسخة المراجعة...":"جارٍ قراءة أعداد السجلات وعينات منها...";
+ try{
+  const {supabase,getCurrentContext}=await import("./supabase.js");
+  const ctx=await getCurrentContext({fresh:true});
+  const {data,error}=await supabase.functions.invoke("manager-import",{body:{
+   action,api_key:apiKey,business,business_name:selected?.name||"",
+   company_id:ctx.company.id,
+   entities:["customers","suppliers","accounts","profit_and_loss_accounts","bank_accounts","tax_codes","inventory_items","non_inventory_items","sales_invoices","purchase_invoices","receipts","payments"]
+  }});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.error||"تعذر تنفيذ الاستيراد");
+  managerImportState.lastResult=data;
+  const summary=Object.entries(data.counts||{}).map(([k,v])=>k+": "+v).join(" — ");
+  if(status)status.textContent=(data.message||"تمت المعالجة")+(summary?" | "+summary:"")+(data.job_id?" | رقم العملية: "+data.job_id:"");
+  if(action==="stage"){toast("تم تحميل نسخة Manager.io للمراجعة. لم تُرحّل الأرصدة التشغيلية.");window.dispatchEvent(new CustomEvent("factory-manager-history-refresh"));}
+ }catch(error){if(status)status.textContent=error?.message||"تعذر تنفيذ عملية Manager.io";}
 }
 function periodForm(){
  const rows=[...(S.periods||[])].sort((a,b)=>(Number(b.year)-Number(a.year))||(Number(b.month)-Number(a.month)));
