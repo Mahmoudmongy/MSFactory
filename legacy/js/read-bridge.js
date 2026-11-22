@@ -235,23 +235,38 @@ function mapInvoices(rows, items, codes) {
 
 /** Build ``S.vch`` from ``/payments``. */
 function mapPayments(rows) {
-  return rows.map((p) => ({
-    id: p.id,
-    no: p.number,
-    dir: p.kind === 'receive' ? 'in' : 'out',
-    title: p.kind === 'receive' ? 'سند قبض' : 'سند دفع',
-    pid: p.contact_id,
-    date: day(p.date),
-    ts: p.date ? new Date(p.date).getTime() : Date.now(),
-    total: num(p.amount),
-    who: '',
-    desc: p.reference || '',
-    ac: p.bank_account_id ? [{ a: p.bank_account_id, m: num(p.amount) }] : [],
-    ln: [],
-    alloc: Object.fromEntries(
-      (p.allocations || []).map((a) => [String(a.invoice_id), num(a.amount)]),
-    ),
-  }));
+  const groups = new Map();
+  for (const p of (rows || []).filter((row) => !row.reversed_at)) {
+    const key = p.batch_key ? 'batch:' + p.batch_key : 'payment:' + p.id;
+    let voucher = groups.get(key);
+    if (!voucher) {
+      voucher = {
+        id: p.id,
+        cloudId: String(p.id),
+        batchKey: p.batch_key || '',
+        no: p.reference || p.number,
+        dir: p.kind === 'receive' ? 'in' : 'out',
+        title: p.kind === 'receive' ? 'سند قبض' : 'سند دفع',
+        pid: p.contact_id,
+        date: day(p.date),
+        ts: p.date ? new Date(p.date).getTime() : Date.now(),
+        total: 0,
+        who: '',
+        desc: p.reference || '',
+        ac: [],
+        ln: [],
+        alloc: {},
+      };
+      groups.set(key, voucher);
+    }
+    voucher.total += num(p.amount);
+    if (p.bank_account_id) voucher.ac.push({ a: p.bank_account_id, m: num(p.amount) });
+    for (const allocation of (p.allocations || [])) {
+      const invoiceKey = String(allocation.invoice_id);
+      voucher.alloc[invoiceKey] = num(voucher.alloc[invoiceKey]) + num(allocation.amount);
+    }
+  }
+  return Array.from(groups.values());
 }
 
 /** Build ``S.je`` and ``S.L`` from ``/journal``. */
