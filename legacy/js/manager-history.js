@@ -9,7 +9,9 @@ function esc(value){
 function money(value){return Number(value||0).toLocaleString("en-US",{maximumFractionDigits:2});}
 function statusLabel(status){return ({staged:"نسخة محفوظة للمراجعة",completed:"مكتمل",running:"قيد التنفيذ",failed:"فشل",pending:"معلق"})[status]||status||"—";}
 async function readJobs(){
- context=await getCurrentContext({fresh:true});
+ // Reuse the authenticated context created by auth-bootstrap. Forcing a fresh
+ // context here repeated profile, membership and permission reads after startup.
+ context=await getCurrentContext();
  const {data,error}=await supabase.from("import_jobs").select("*")
   .eq("company_id",context.company.id).order("created_at",{ascending:false}).limit(100);
  if(error)throw error;
