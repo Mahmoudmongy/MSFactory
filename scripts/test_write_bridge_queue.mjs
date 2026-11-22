@@ -60,8 +60,10 @@ test('invoice draft deletion uses the protected RPC and issued invoices are not 
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   assert.match(bridge, /function wrapDocumentDelete\(\)/);
-  assert.match(bridge, /String\(invoice\.st \|\| invoice\.status \|\| ''\).*draft/);
-  assert.match(bridge, /لا يمكن حذف فاتورة مُصدَرة/);
+  assert.match(bridge, /const status = String\(invoice\.st \|\| invoice\.status \|\| ''\)\.toLowerCase\(\)/);
+  assert.match(bridge, /if \(status === 'draft'\)/);
+  assert.match(bridge, /\/invoices\/\$\{serverRef\(invoice\)\}\/void/);
+  assert.match(bridge, /amount_paid \|\| invoice\.paid_amount/);
   assert.match(client, /rpc\('delete_invoice_draft'/);
   assert.match(client, /method === 'DELETE'/);
 });
@@ -287,5 +289,5 @@ test('employee profiles and custom permissions use Auth, RLS and private documen
   assert.match(edge, /auth\.admin\.createUser/);
   assert.match(edge, /create_employee_membership/);
   assert.match(edge, /Only a company owner or administrator/);
-  assert.match(edge, /update_employee_permissions/);
+  assert.doesNotMatch(edge, /update_employee_permissions/);
 });
