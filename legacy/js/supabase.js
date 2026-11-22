@@ -275,6 +275,13 @@ export async function apiJson(path, options = {}) {
       if(error) throw error;
       return result(data);
     }
+    if (path === '/inventory/movements/damage' && method === 'POST') {
+      const { data, error } = await supabase.rpc('record_inventory_damage', {
+        p_company_id: companyId, p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
     if (path === '/production/work-orders' && method === 'POST') {
       const {data,error}=await supabase.rpc('create_work_order',{p_company_id:companyId,p_payload:body});
       if(error) throw error;
