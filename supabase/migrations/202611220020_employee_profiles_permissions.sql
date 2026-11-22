@@ -410,7 +410,7 @@ BEGIN
     RAISE EXCEPTION 'Invoice is not a deletable draft or is unavailable' USING ERRCODE='55000';
   END IF;
   INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
-  VALUES('invoice.draft.delete','invoice',p_invoice_id,'حذف مسودة الفاتورة '||v_row.invoice_no,
+  VALUES('invoice.draft.delete','invoice',p_invoice_id,'حذف مسودة الفاتورة '||v_row.number,
     jsonb_build_object('before',to_jsonb(v_row))::text,v_actor,p_company_id,now());
   DELETE FROM public.invoices WHERE id=p_invoice_id AND company_id=p_company_id;
   RETURN jsonb_build_object('success',true,'id',p_invoice_id);
