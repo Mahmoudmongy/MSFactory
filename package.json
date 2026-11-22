@@ -2,7 +2,7 @@
   "name": "msfactory-static",
   "private": true,
   "version": "1.0.0",
-  "description": "MSFactory static frontend build for Cloudflare Pages",
+  "description": "MSFactory static frontend build for Cloudflare Workers Static Assets",
   "scripts": {
     "build": "bash scripts/build_static.sh",
     "test:static": "python3 scripts/check_legacy.py"
