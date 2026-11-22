@@ -48,7 +48,7 @@ def main() -> None:
         """)
         conn.execute("""
             CREATE TABLE storage.objects (
-              id bigserial PRIMARY KEY,
+              id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
               bucket_id text NOT NULL REFERENCES storage.buckets(id),
               name text NOT NULL,
               owner_id uuid
