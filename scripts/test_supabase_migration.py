@@ -920,6 +920,10 @@ def main() -> None:
                 "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
                 (company_a,item_id,variant_id,fg_wh)
             ).fetchone()[0]
+            damaged_balance_before_reverse = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,damaged_wh)
+            ).fetchone()[0]
             reversed_damage = unpack_json(conn.execute(
                 "SELECT public.reverse_inventory_damage(%s,%s)",
                 (company_a,damage["id"])
@@ -938,7 +942,7 @@ def main() -> None:
                 (company_a,item_id,variant_id,damaged_wh)
             ).fetchone()[0]
             assert float(source_balance_after_reverse)==float(source_balance_before_reverse)+1
-            assert float(damaged_balance_after_reverse)==0
+            assert float(damaged_balance_after_reverse)==float(damaged_balance_before_reverse)-1
             reversal_journal = conn.execute(
                 "SELECT sum(jl.debit),sum(jl.credit) FROM public.journal_lines jl "
                 "JOIN public.journal_entries je ON je.id=jl.entry_id "
