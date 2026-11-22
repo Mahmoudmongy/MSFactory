@@ -106,3 +106,16 @@ test('production work orders persist their multi-variant outputs and lifecycle t
   assert.match(bridge, /stock-damage:/);
   assert.match(client, /rpc\('record_inventory_damage'/);
 });
+
+
+test('damage events are read, hidden from normal warehouse pickers, and reversed atomically', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
+  assert.match(bridge, /inventory\/damage-events\/\$\{serverRef\(damage\)\}\/reverse/);
+  assert.match(client, /rpc\('reverse_inventory_damage'/);
+  assert.match(client, /rows\('stock_damage_events'/);
+  assert.match(reader, /function mapDamageEvents/);
+  assert.match(reader, /wo: mapDamageEvents\(data\.damageEvents \|\| \[\]\)/);
+});
