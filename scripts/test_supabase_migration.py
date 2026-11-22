@@ -589,6 +589,23 @@ def main() -> None:
                 (company_a,json.dumps(production_payload))
             ).fetchone()[0])
             assert production_order["id"]==production_replay["id"]
+            expense_account = conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='5100'",
+                (company_a,)
+            ).fetchone()[0]
+            extra_cost_payload = {
+                "account_id":expense_account,"amount":5,"notes":"تطريز",
+                "idempotency_key":"production-cost-test-0001"
+            }
+            extra_cost = unpack_json(conn.execute(
+                "SELECT public.add_work_order_cost(%s,%s,%s::jsonb)",
+                (company_a,production_order["id"],json.dumps(extra_cost_payload))
+            ).fetchone()[0])
+            extra_cost_replay = unpack_json(conn.execute(
+                "SELECT public.add_work_order_cost(%s,%s,%s::jsonb)",
+                (company_a,production_order["id"],json.dumps(extra_cost_payload))
+            ).fetchone()[0])
+            assert extra_cost["id"]==extra_cost_replay["id"]
             started = unpack_json(conn.execute(
                 "SELECT public.start_work_order(%s,%s)",
                 (company_a,production_order["id"])
@@ -597,7 +614,7 @@ def main() -> None:
                 "SELECT public.start_work_order(%s,%s)",
                 (company_a,production_order["id"])
             ).fetchone()[0])
-            assert started["status"]=="in_progress" and started["material_cost"]==10
+            assert started["status"]=="in_progress" and started["material_cost"]==10 and started["extra_cost"]==5
             assert started_replay["already_started"] is True
             work_material = conn.execute(
                 "SELECT cost_amount,variant_id,warehouse_id FROM public.work_order_materials WHERE work_order_id=%s",
@@ -612,20 +629,20 @@ def main() -> None:
                 "SELECT public.complete_work_order(%s,%s,'{}'::jsonb)",
                 (company_a,production_order["id"])
             ).fetchone()[0])
-            assert completed["status"]=="completed" and float(completed["unit_cost"])==5
+            assert completed["status"]=="completed" and float(completed["unit_cost"])==7.5 and float(completed["total_cost"])==15
             assert completed_replay["already_completed"] is True
             output_move = conn.execute(
                 "SELECT quantity,total_cost FROM public.stock_movements WHERE source_type='production_receipt' AND source_id=%s",
                 (production_order["id"],)
             ).fetchone()
-            assert float(output_move[0])==2 and float(output_move[1])==10
+            assert float(output_move[0])==2 and float(output_move[1])==15
             work_journals = conn.execute(
                 "SELECT sum(jl.debit),sum(jl.credit) FROM public.journal_lines jl "
                 "JOIN public.journal_entries je ON je.id=jl.entry_id "
                 "WHERE je.source_type='production' AND je.source_id=%s",
                 (production_order["id"],)
             ).fetchone()
-            assert float(work_journals[0])==20 and float(work_journals[1])==20
+            assert float(work_journals[0])==30 and float(work_journals[1])==30
 
             cancel_payload = dict(production_payload)
             cancel_payload["idempotency_key"]="production-cancel-create-0001"
