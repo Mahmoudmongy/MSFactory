@@ -236,8 +236,10 @@ test('customer and supplier location and trade type survive Supabase reload', as
   const contactRpcMigration = await readFile(new URL('../supabase/migrations/202611220019_atomic_contact_maintenance.sql', import.meta.url), 'utf8');
   assert.match(client, /rpc\('create_contact'/);
   assert.match(client, /rpc\('update_contact'/);
+  assert.match(client, /rpc\('delete_contact'/);
   assert.match(contactRpcMigration, /CREATE OR REPLACE FUNCTION public\.create_contact/);
   assert.match(contactRpcMigration, /CREATE OR REPLACE FUNCTION public\.update_contact/);
+  assert.match(contactRpcMigration, /CREATE OR REPLACE FUNCTION public\.delete_contact/);
   assert.match(contactRpcMigration, /contact:manage/);
   assert.match(contactRpcMigration, /audit_logs/);
   assert.match(bridge, /governorate: row\.gov/);
