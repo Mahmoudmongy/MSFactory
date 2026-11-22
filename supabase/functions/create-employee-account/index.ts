@@ -84,57 +84,27 @@ Deno.serve(async (request: Request) => {
     if (createError || !created.user) throw createError || new Error("Auth user creation failed");
     createdUserId = created.user.id;
 
-    const { data: employeeProfile, error: profileError } = await admin
-      .from("profiles").select("id").eq("auth_user_id", createdUserId).single();
-    if (profileError || !employeeProfile) throw profileError || new Error("Employee profile trigger did not create a profile");
-
-    const { error: membershipError } = await admin.from("memberships").insert({
-      user_id: employeeProfile.id,
-      company_id: companyId,
-      role: "custom",
-      is_active: true,
-    });
-    if (membershipError) throw membershipError;
-
-    const { data: employee, error: employeeError } = await admin.from("employee_profiles").insert({
-      company_id: companyId,
-      profile_id: employeeProfile.id,
-      username,
-      full_name: fullName,
-      phone1: String(profile.phone1 || ""),
-      phone2: String(profile.phone2 || ""),
-      governorate: String(profile.governorate || ""),
-      city: String(profile.city || ""),
-      address: String(profile.address || ""),
-      id_image_path: "",
-      permissions,
-      is_active: true,
-    }).select("*").single();
-    if (employeeError || !employee) throw employeeError || new Error("Employee profile could not be saved");
-    createdEmployeeId = Number(employee.id);
-
-    const { error: permissionError } = await caller.rpc("update_employee_permissions", {
+    const { data: employeeResult, error: employeeError } = await caller.rpc("create_employee_membership", {
       p_company_id: companyId,
       p_employee_id: createdUserId,
+      p_payload: {
+        username,
+        full_name: fullName,
+        phone1: String(profile.phone1 || ""),
+        phone2: String(profile.phone2 || ""),
+        governorate: String(profile.governorate || ""),
+        city: String(profile.city || ""),
+        address: String(profile.address || ""),
+      },
       p_permissions: permissions,
     });
-    if (permissionError) throw permissionError;
-
-    const { error: auditError } = await admin.from("audit_logs").insert({
-      action: "employee.create",
-      entity_type: "employee",
-      entity_id: createdEmployeeId,
-      summary: "إضافة الموظف " + fullName,
-      payload: JSON.stringify({ after: employee }),
-      user_id: callerProfile.id,
-      company_id: companyId,
-    });
-    if (auditError) throw auditError;
+    if (employeeError || !employeeResult) throw employeeError || new Error("Employee membership could not be created");
+    createdEmployeeId = Number(employeeResult.id);
 
     return reply(201, {
       success: true,
       user_id: createdUserId,
-      profile_id: employeeProfile.id,
+      profile_id: employeeResult.profile_id,
       employee_profile_id: createdEmployeeId,
       username,
       email,
