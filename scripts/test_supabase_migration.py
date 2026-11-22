@@ -339,7 +339,7 @@ def main() -> None:
                 (company_a,batch_ids)
             ).fetchone()[0] == 2, "Split voucher reversal did not reverse every cash-account row"
             assert conn.execute(
-                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='reversal' AND source_id=ANY(%s)",
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='payment_reversal' AND source_id=ANY(%s)",
                 (company_a,batch_ids)
             ).fetchone()[0] == 2, "Split voucher reversal did not create one reversing journal per payment row"
             assert conn.execute(
