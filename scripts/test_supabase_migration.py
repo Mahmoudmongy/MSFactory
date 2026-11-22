@@ -862,6 +862,82 @@ def main() -> None:
                 (issue_draft["id"],)
             ).fetchone()[0]==1, "Rejected return left a partial credit note"
 
+            # Issued returns and source invoices with active returns cannot be voided.
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                        (company_a,returned["id"],json.dumps({"reason":"رفض إلغاء المرتجع"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Issued return invoice was voided")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                        (company_a,issue_draft["id"],json.dumps({"reason":"رفض إلغاء مصدر له مرتجع"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Source invoice with an active return was voided")
+
+            # A separate unreturned sales invoice can be voided: its stock layer
+            # is restored at the original issue cost and its journal is reversed.
+            void_payload = dict(issue_payload)
+            void_payload["idempotency_key"]="invoice-void-success-0001"
+            void_payload["lines"]=[dict(issue_payload["lines"][0],quantity=1)]
+            void_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                (company_a,json.dumps(void_payload))
+            ).fetchone()[0])
+            void_issued = unpack_json(conn.execute(
+                "SELECT public.issue_invoice(%s,%s)",
+                (company_a,void_draft["id"])
+            ).fetchone()[0])
+            stock_before_void = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,fg_wh)
+            ).fetchone()[0]
+            voided = unpack_json(conn.execute(
+                "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                (company_a,void_draft["id"],json.dumps({"reason":"اختبار عكس الفاتورة"}))
+            ).fetchone()[0])
+            voided_replay = unpack_json(conn.execute(
+                "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                (company_a,void_draft["id"],json.dumps({"reason":"إعادة إرسال"}))
+            ).fetchone()[0])
+            assert voided["status"]=="void" and voided_replay["status"]=="void"
+            assert conn.execute(
+                "SELECT status,reversal_journal_id,voided_at FROM public.invoices WHERE id=%s",
+                (void_draft["id"],)
+            ).fetchone()[0]=="void"
+            void_stock = conn.execute(
+                "SELECT sum(quantity),sum(total_cost),count(*) FROM public.stock_movements WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s AND warehouse_id=%s",
+                (company_a,void_draft["id"],fg_wh)
+            ).fetchone()
+            assert float(void_stock[0])==1 and float(void_stock[1])==10 and void_stock[2]==1
+            stock_after_void = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,fg_wh)
+            ).fetchone()[0]
+            assert float(stock_after_void)==float(stock_before_void)+1
+            original_void_journal = conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (void_issued["journal_entry_id"],)
+            ).fetchone()[0]
+            assert original_void_journal is not None
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='invoice_reversal' AND source_id=%s",
+                (company_a,void_issued["journal_entry_id"])
+            ).fetchone()[0] == 1
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s",
+                (company_a,void_draft["id"])
+            ).fetchone()[0] == 1, "Invoice void replay created duplicate stock movements"
+
             # Multi-variant production order: reserve/consume material, debit
             # WIP, receive finished goods, and reverse an in-progress order.
             alt_variant_id = conn.execute(
