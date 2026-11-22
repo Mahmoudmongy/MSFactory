@@ -109,9 +109,20 @@ Deno.serve(async (request: Request) => {
       id_image_path: "",
       permissions,
       is_active: true,
-    }).select("id").single();
+    }).select("*").single();
     if (employeeError || !employee) throw employeeError || new Error("Employee profile could not be saved");
     createdEmployeeId = Number(employee.id);
+
+    const { error: auditError } = await admin.from("audit_logs").insert({
+      action: "employee.create",
+      entity_type: "employee",
+      entity_id: createdEmployeeId,
+      summary: "إضافة الموظف " + fullName,
+      payload: JSON.stringify({ after: employee }),
+      user_id: callerProfile.id,
+      company_id: companyId,
+    });
+    if (auditError) throw auditError;
 
     const { error: permissionError } = await caller.rpc("update_employee_permissions", {
       p_company_id: companyId,
