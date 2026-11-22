@@ -522,6 +522,73 @@ def main() -> None:
             else:
                 raise AssertionError("Viewer without stock:manage created a damage movement")
 
+        # Item plus variants must be one transaction: a duplicate existing
+        # variant code cannot leave a parent item without its variants.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            invalid_item_payload = {
+                "code":"ATOMIC-ITEM-ROLLBACK","name":"Atomic rollback item",
+                "name_ar":"صنف اختبار التراجع","item_type":"purchased",
+                "track_inventory":True,"base_unit_id":unit_id,
+                "default_warehouse_id":fg_wh,
+                "variants":[{"code":"STOCK-TEST-V1","colour":"أحمر","size":"M","barcode":"ATOMIC-BAD-BARCODE"}]
+            }
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                        (company_a,json.dumps(invalid_item_payload))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Item with an existing variant code was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.items WHERE company_id=%s AND code='ATOMIC-ITEM-ROLLBACK'",
+                (company_a,)
+            ).fetchone()[0] == 0, "Failed variant insert left a partial item"
+
+            valid_item_payload = {
+                "code":"ATOMIC-ITEM-OK","name":"Atomic item",
+                "name_ar":"صنف ذري","item_type":"manufactured",
+                "track_inventory":True,"base_unit_id":unit_id,
+                "default_warehouse_id":fg_wh,
+                "variants":[
+                    {"code":"ATOMIC-ITEM-OK-RED-S","colour":"أحمر","size":"S","barcode":"ATOMIC-BARCODE-RED"},
+                    {"code":"ATOMIC-ITEM-OK-BLUE-M","colour":"أزرق","size":"M","barcode":"ATOMIC-BARCODE-BLUE"}
+                ]
+            }
+            atomic_item = unpack_json(conn.execute(
+                "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                (company_a,json.dumps(valid_item_payload))
+            ).fetchone()[0])
+            assert atomic_item["code"]=="ATOMIC-ITEM-OK"
+            assert len(atomic_item["variants"])==2
+            assert {v["barcode"] for v in atomic_item["variants"]}=={
+                "ATOMIC-BARCODE-RED","ATOMIC-BARCODE-BLUE"
+            }
+            assert conn.execute(
+                "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND indexname='uq_item_variants_company_barcode'"
+            ).fetchone()[0] == 1
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                        (company_a,json.dumps({
+                            **valid_item_payload,"code":"VIEWER-ITEM-DENIED",
+                            "variants":[],"idempotency_key":"viewer-item-create-0001"
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without item:manage created an item")
+
         # Invoice issue must be atomic across FIFO layers, stock movements,
         # line cost snapshots and the balanced general-ledger entry.
         with conn.transaction():
