@@ -17,6 +17,7 @@
  */
 import { apiJson } from './supabase.js';
 import { hydrateLegacyState } from './read-bridge.js';
+import { createWriteQueue } from './write-bridge-queue.mjs';
 
 /** The database id behind a legacy row (local ids live in ``cloudId``). */
 export function serverRef(entity) {
@@ -28,13 +29,18 @@ export function serverRef(entity) {
 async function refreshFromServer() {
   try {
     await hydrateLegacyState({ fresh: true });
+    return true;
   } catch (error) {
     console.error('Refresh after write failed:', error);
+    return false;
   }
 }
 
-/** Serialises writes: one API round-trip at a time, then one refresh. */
-let pending = Promise.resolve();
+const writeQueue = createWriteQueue({
+  refresh: refreshFromServer,
+  notify,
+  onError: (name, error) => console.error(`Write bridge (${name}):`, error),
+});
 
 /**
  * Wrap one legacy save function so its effect reaches the database.
@@ -64,9 +70,9 @@ function wrapSave(name, { watch, plan }) {
 
     const work = plan({ state, created, args, before });
     if (work && work.length) {
-      pending = pending
-        .then(() => runWork(name, work))
-        .catch((error) => console.error(`Write bridge (${name}):`, error));
+      // Keep the legacy handler synchronous for its current callers, but
+      // serialize persistence and restore the last committed state on failure.
+      void writeQueue.enqueue(name, work, runWork).catch(() => {});
     }
     return result;
   };
@@ -78,13 +84,13 @@ async function runWork(name, work) {
   for (const { entity, request } of work) {
     const { data, error } = await request();
     if (error) {
-      console.error(`Save failed (${name}):`, error);
-      notify(error.message || 'تعذر حفظ التغييرات في قاعدة البيانات');
-      return;
+      throw error instanceof Error ? error : new Error(error.message || 'تعذر حفظ التغييرات في قاعدة البيانات');
     }
     if (data && entity && data.id != null) entity.cloudId = String(data.id);
   }
-  await refreshFromServer();
+  if (!(await refreshFromServer())) {
+    throw new Error('تم الحفظ لكن تعذر تحديث الشاشة من قاعدة البيانات. أعد تحميل الصفحة قبل متابعة العمل.');
+  }
 }
 
 /**
