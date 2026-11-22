@@ -17,7 +17,7 @@ CREATE INDEX ix_stock_damage_events_item_date ON public.stock_damage_events(item
 ALTER TABLE public.stock_damage_events ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.stock_damage_events TO authenticated;
 CREATE POLICY stock_damage_events_read ON public.stock_damage_events
-  FOR SELECT TO authenticated USING(private.has_permission(company_id,'inventory:view'));
+  FOR SELECT TO authenticated USING(private.has_permission(company_id,'stock:view'));
 REVOKE ALL ON public.stock_damage_events FROM anon,authenticated;
 GRANT SELECT ON public.stock_damage_events TO authenticated;
 DROP TRIGGER IF EXISTS trg_stock_damage_events_company_immutable ON public.stock_damage_events;
@@ -49,6 +49,10 @@ DECLARE
   v_take numeric(18,4);
   v_cost numeric(18,4):=0;
   v_unit numeric(18,6);
+  v_method text := 'fifo';
+  v_total_qty numeric(18,4) := 0;
+  v_total_value numeric(18,4) := 0;
+  v_average numeric(18,6);
   v_layer record;
   v_inventory integer;
   v_damaged integer;
@@ -58,7 +62,7 @@ DECLARE
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
   v_profile:=private.current_profile_id();
-  IF v_profile IS NULL OR NOT private.has_permission(p_company_id,'inventory:manage') THEN
+  IF v_profile IS NULL OR NOT private.has_permission(p_company_id,'stock:manage') THEN
     RAISE EXCEPTION 'Inventory management permission required' USING ERRCODE='42501';
   END IF;
   v_key:=COALESCE(p_payload->>'idempotency_key','');
@@ -112,9 +116,18 @@ BEGIN
   IF v_available<v_qty THEN
     RAISE EXCEPTION 'Insufficient stock for damage write-off: available %, requested %',v_available,v_qty USING ERRCODE='23514';
   END IF;
-  SELECT COALESCE(sum(quantity_remaining),0) INTO v_available FROM public.stock_layers
+  SELECT COALESCE(sum(quantity_remaining),0),
+         COALESCE(sum(quantity_remaining*unit_cost),0)
+  INTO v_total_qty,v_total_value FROM public.stock_layers
   WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND quantity_remaining>0;
-  IF v_available<v_qty THEN RAISE EXCEPTION 'Insufficient FIFO layers for damage write-off' USING ERRCODE='23514'; END IF;
+  IF v_total_qty<v_qty THEN RAISE EXCEPTION 'Insufficient FIFO layers for damage write-off' USING ERRCODE='23514'; END IF;
+  SELECT value INTO v_method FROM public.company_settings
+  WHERE company_id=p_company_id AND key='costing_method';
+  v_method:=COALESCE(v_method,'fifo');
+  IF v_method NOT IN ('fifo','weighted_average') THEN v_method:='fifo'; END IF;
+  IF v_method='weighted_average' AND v_total_qty>0 THEN
+    v_average:=v_total_value/v_total_qty;
+  END IF;
 
   INSERT INTO public.stock_damage_events(item_id,variant_id,source_warehouse_id,damaged_warehouse_id,
     quantity,total_cost,movement_date,reason,created_by_id,company_id)
@@ -134,14 +147,20 @@ BEGIN
   LOOP
     EXIT WHEN v_left<=0;
     v_take:=LEAST(v_left,v_layer.quantity_remaining);
-    UPDATE public.stock_layers SET quantity_remaining=quantity_remaining-v_take
+    v_unit:=COALESCE(v_average,v_layer.unit_cost);
+    UPDATE public.stock_layers SET quantity_remaining=quantity_remaining-v_take,
+      unit_cost=CASE WHEN v_method='weighted_average' THEN v_average ELSE unit_cost END
     WHERE id=v_layer.id AND company_id=p_company_id;
     INSERT INTO public.stock_consumptions(movement_id,layer_id,quantity,unit_cost,total_cost,company_id)
-    VALUES(v_out_movement,v_layer.id,v_take,v_layer.unit_cost,round(v_take*v_layer.unit_cost,4),p_company_id);
-    v_cost:=v_cost+v_take*v_layer.unit_cost;
+    VALUES(v_out_movement,v_layer.id,v_take,v_unit,round(v_take*v_unit,4),p_company_id);
+    v_cost:=v_cost+v_take*v_unit;
     v_left:=v_left-v_take;
   END LOOP;
   IF v_left>0 THEN RAISE EXCEPTION 'Stock changed during damage write-off' USING ERRCODE='40001'; END IF;
+  IF v_method='weighted_average' THEN
+    UPDATE public.stock_layers SET unit_cost=v_average
+    WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND quantity_remaining>0;
+  END IF;
   v_cost:=round(v_cost,4);
   v_unit:=v_cost/v_qty;
   UPDATE public.stock_movements SET unit_cost=v_unit,total_cost=v_cost
