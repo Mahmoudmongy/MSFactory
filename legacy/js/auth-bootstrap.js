@@ -18,7 +18,9 @@ async function bootstrapFactoryApp() {
     location.replace('auth.html');
     return;
   }
+  const contextStartedAt = performance.now();
   const ctx = await getCurrentContext({ fresh: true });
+  window.__factoryAuthElapsedMs = Math.round(performance.now() - contextStartedAt);
   const profile = ctx.legacyProfile;
   const user = ctx.user;
 
