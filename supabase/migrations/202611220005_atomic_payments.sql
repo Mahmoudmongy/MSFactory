@@ -61,6 +61,14 @@ BEGIN
   IF v_payment_date IS NULL OR v_amount IS NULL OR v_amount<=0 OR v_amount>999999999999 THEN
     RAISE EXCEPTION 'A valid date and positive payment amount are required' USING ERRCODE='22023';
   END IF;
+  IF (v_kind='receive' AND NOT (
+        private.has_permission(p_company_id,'contact:view')
+        OR private.has_permission(p_company_id,'customer:view')))
+     OR (v_kind='spend' AND NOT (
+        private.has_permission(p_company_id,'contact:view')
+        OR private.has_permission(p_company_id,'supplier:view'))) THEN
+    RAISE EXCEPTION 'Permission to view this customer/supplier type is required' USING ERRCODE='42501';
+  END IF;
   IF v_contact_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.contacts c
     WHERE c.id=v_contact_id AND c.company_id=p_company_id AND c.is_active
