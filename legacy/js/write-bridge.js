@@ -271,6 +271,7 @@ export function installWriteBridge() {
           issue_date: day(doc.date),
           notes: doc.note || '',
           lines: invoiceLines(doc, items),
+          idempotency_key: 'invoice:' + String(doc.id),
         };
         return existingIds.has(String(doc.id))
           ? { entity: doc, request: () => json(`/invoices/${serverRef(doc)}`, 'PATCH', payload) }

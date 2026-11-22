@@ -39,8 +39,13 @@ async function bootstrapFactoryApp() {
   window.__factoryAuthPromise = Promise.resolve(true);
 }
 
-window.__factoryAuthPromise = bootstrapFactoryApp().catch((error) => {
+window.__factoryAuthPromise = bootstrapFactoryApp().catch(async (error) => {
   console.error('Authentication bootstrap failed:', error);
+  if (String(error?.message || '').includes('غير مرتبط بعضوية')) {
+    await supabase.auth.signOut();
+    location.replace('auth.html');
+    return;
+  }
   window.__showFactoryBootError?.('تعذر التحقق من حسابك على Supabase Auth', error?.message || String(error));
   throw error;
 });
