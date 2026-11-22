@@ -321,7 +321,11 @@ function mapWorkOrders(rows) {
     desc: o.notes || '',
     matCost: num(o.material_cost),
     wc: 0,
-    x: [],
+    x: (o.costs || []).map((cost) => ({
+      a: cost.account_id,
+      amt: num(cost.amount),
+      note: cost.notes || '',
+    })),
     mats: (o.materials || []).map((m) => ({
       iid: m.item_id,
       qty: num(m.quantity),
