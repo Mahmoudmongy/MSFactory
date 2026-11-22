@@ -75,7 +75,7 @@ export async function getCurrentContext({ fresh = false } = {}) {
 
     const { data: memberships, error: membershipError } = await supabase
       .from('memberships')
-      .select('id,user_id,company_id,role,is_active,company:companies(id,name,base_currency,country,tax_number)')
+      .select('id,user_id,company_id,role,is_active,company:companies(id,name,base_currency,country,tax_number,is_active)')
       .eq('user_id', profile.id)
       .eq('is_active', true);
     if (membershipError) throw membershipError;

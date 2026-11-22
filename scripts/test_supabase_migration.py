@@ -268,6 +268,58 @@ def main() -> None:
             else:
                 raise AssertionError("Direct invoice writes must be blocked; only atomic RPCs may write invoices")
 
+        # Tenant integrity: a row cannot be moved to another company, a
+        # cross-company item-group parent is rejected, and inactive companies
+        # become inaccessible even while their membership row remains active.
+        contact_a_id = conn.execute(
+            "SELECT id FROM public.contacts WHERE company_id=%s", (company_a,)
+        ).fetchone()[0]
+        conn.execute("""
+            INSERT INTO public.contacts
+              (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
+            VALUES ('عميل باء','customer','','','', '',NULL,0,30,TRUE,%s)
+        """, (company_b,))
+        group_b = conn.execute(
+            "INSERT INTO public.item_groups(name,parent_id,company_id) VALUES ('مجموعة باء',NULL,%s) RETURNING id",
+            (company_b,),
+        ).fetchone()[0]
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "INSERT INTO public.item_groups(name,parent_id,company_id) VALUES ('مجموعة ألف',%s,%s)",
+                    (group_b, company_a),
+                )
+        except psycopg.Error:
+            pass
+        else:
+            raise AssertionError("Cross-company item-group parent reference was accepted")
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "UPDATE public.contacts SET company_id=%s WHERE id=%s",
+                    (company_b, contact_a_id),
+                )
+        except psycopg.Error:
+            pass
+        else:
+            raise AssertionError("Tenant company_id was mutable")
+        conn.execute("UPDATE public.companies SET is_active=FALSE WHERE id=%s", (company_b,))
+        conn.commit()
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_b),))
+            inactive_rows = conn.execute(
+                "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_b,)
+            ).fetchone()[0]
+            assert inactive_rows == 0, "Inactive company data remained visible"
+            assert not conn.execute(
+                "SELECT private.is_company_member(%s)", (company_b,)
+            ).fetchone()[0]
+            assert not conn.execute(
+                "SELECT private.has_permission(%s,'contact:view')", (company_b,)
+            ).fetchone()[0]
+
         with conn.transaction():
             conn.execute("SET LOCAL ROLE anon")
             try:
