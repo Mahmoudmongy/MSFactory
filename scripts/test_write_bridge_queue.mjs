@@ -108,6 +108,26 @@ test('production work orders persist their multi-variant outputs and lifecycle t
 });
 
 
+test('damaged-stock bridge maps the selected colour/size variant and calls the atomic RPC', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  assert.match(bridge, /const selectedVariant = \$\('#wv'\)\?\.value/);
+  assert.match(bridge, /String\(variant\.v \|\| '-'\) === String\(selectedVariant \|\| '-'\)/);
+  assert.match(bridge, /idempotency_key: 'stock-damage:' \+ String\(row\.id\)/);
+  assert.match(client, /rpc\('record_inventory_damage'/);
+});
+
+test('item creation uses one RPC for the parent and all variants', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220011_atomic_item_variants.sql', import.meta.url), 'utf8');
+  assert.match(client, /rpc\('create_item_with_variants'/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.create_item_with_variants/);
+  assert.match(migration, /uq_item_variants_company_barcode/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.create_item_with_variants/);
+});
+
 test('damage events are read, hidden from normal warehouse pickers, and reversed atomically', async () => {
   const { readFile } = await import('node:fs/promises');
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
