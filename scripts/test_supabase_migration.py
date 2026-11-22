@@ -266,6 +266,21 @@ def main() -> None:
                 "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_a,)
             ).fetchone()[0]
             assert viewer_contacts == 1, "Viewer should retain read-only contact access"
+            viewer_invoice_payload = {
+                "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
+                "idempotency_key": "viewer-invoice-create-0001",
+                "lines": [{"description": "ممنوع", "quantity": 1, "unit_price": 1}]
+            }
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                        (company_a, json.dumps(viewer_invoice_payload))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without invoice:manage created an invoice draft")
             try:
                 with conn.transaction():
                     conn.execute("""
