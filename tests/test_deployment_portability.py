@@ -295,3 +295,4 @@ def test_stock_damage_bootstrap_does_not_embed_ambiguous_warehouse_relation():
     assert "rows('stock_damage_events', companyId, 'id,movement_date,total_cost,reason,reversed_at', 'movement_date')" in source
     assert "source_warehouse:warehouses(" not in source
     assert "damaged_warehouse:warehouses(" not in source
+    assert "source_warehouse:warehouses!stock_damage_events_source_warehouse_id_fkey(name)" in source
