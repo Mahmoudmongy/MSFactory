@@ -1818,20 +1818,23 @@ def main() -> None:
                    VALUES (%s,999999,'customers','external-customer-1','Test Customer',%s::jsonb)""",
                 (company_a,json.dumps({"name":"Test Customer"}))
             )
+        with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
             assert conn.execute(
                 "SELECT count(*) FROM public.manager_import_staging WHERE company_id=%s AND job_id=999999",
                 (company_a,)
             ).fetchone()[0]==1
-            conn.execute("SET LOCAL ROLE service_role")
-            conn.execute("DELETE FROM public.import_jobs WHERE id=999999")
+        with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
             assert conn.execute(
                 "SELECT count(*) FROM public.manager_import_staging WHERE company_id=%s AND job_id=999999",
                 (company_a,)
             ).fetchone()[0]==0, "Cross-company Manager staging data was visible"
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE service_role")
+            conn.execute("DELETE FROM public.import_jobs WHERE id=999999")
 
         # Manual stock movements and item-master maintenance use the
         # same authenticated RPC path as the browser. Verify atomicity,
