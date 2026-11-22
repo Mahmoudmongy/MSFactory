@@ -1,3 +1,8 @@
+ALTER TABLE public.invoices
+  ADD COLUMN reversal_journal_id integer REFERENCES public.journal_entries(id),
+  ADD COLUMN voided_at timestamptz,
+  ADD COLUMN void_reason text;
+
 CREATE OR REPLACE FUNCTION private.post_journal_entry_core(
   p_company_id integer,
   p_entry_date date,
@@ -212,7 +217,7 @@ BEGIN
   IF EXISTS(
     SELECT 1 FROM public.invoices r
     WHERE r.company_id=p_company_id AND r.return_of_id=p_invoice_id
-      AND r.status<>'void'
+      AND r.status='issued'
   ) THEN
     RAISE EXCEPTION 'This invoice has an active return; reverse/correct the return before voiding the source invoice' USING ERRCODE='55000';
   END IF;
