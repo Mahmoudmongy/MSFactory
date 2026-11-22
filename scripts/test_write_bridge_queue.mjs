@@ -131,6 +131,24 @@ test('item creation uses one RPC for the parent and all variants', async () => {
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.create_item_with_variants/);
 });
 
+test('split receipts remain one voucher and reverse atomically through the payment RPC', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220013_atomic_payment_reversal.sql', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  assert.match(migration, /UPDATE public\.payments SET batch_key=v_key/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.reverse_payment/);
+  assert.match(migration, /reversal_journal_id/);
+  assert.match(client, /rpc\('reverse_payment'/);
+  assert.match(reader, /p\.batch_key \? 'batch:' \+ p\.batch_key/);
+  assert.match(reader, /filter\(\(row\) => !row\.reversed_at\)/);
+  assert.match(bridge, /if \(source === 'vch'\)/);
+  assert.match(bridge, /payments\/\$\{serverRef\(voucher\)\}\/reverse/);
+  assert.match(app, /src!=="vch"&&cp\.permissions\?\.inventory!==true/);
+});
+
 test('damage events are read, hidden from normal warehouse pickers, and reversed atomically', async () => {
   const { readFile } = await import('node:fs/promises');
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
