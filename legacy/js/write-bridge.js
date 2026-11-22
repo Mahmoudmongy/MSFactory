@@ -343,6 +343,9 @@ export function installWriteBridge() {
                 kind: contactKind(row),
                 phone: row.phone || '',
                 address: row.adr || '',
+                governorate: row.gov || '',
+                city: row.city || '',
+                trade_type: row.type === 'w' ? 'w' : 'r',
               }),
           },
         ];
@@ -357,6 +360,9 @@ export function installWriteBridge() {
               kind: contactKind(row),
               phone: row.phone || '',
               address: row.adr || '',
+              governorate: row.gov || '',
+              city: row.city || '',
+              trade_type: row.type === 'w' ? 'w' : 'r',
             }),
         }));
     },
