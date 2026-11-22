@@ -474,8 +474,8 @@ export function installWriteBridge() {
   });
 
   // --- receipts and payments (سند قبض / سند دفع) -----------------------------
-  // The API records one bank account and one party per voucher, so a voucher
-  // split over several cash accounts is written as one payment per account.
+  // The database stores one payment per bank account; a batch RPC keeps a
+  // split voucher atomic across all of those payment rows.
   wrapSave('saveV', {
     watch: ['vch'],
     plan: ({ state, created }) => {
@@ -498,16 +498,16 @@ export function installWriteBridge() {
           return {
             entity: row,
             request: () => json('/payments/batch', 'POST', {
-            kind,
-            contact_id: contactId,
-            date: day(row.date),
-            accounts: cashAccounts.map((account) => ({
-              bank_account_id: account.id,
-              amount: account.amount,
-            })),
-            reference: row.no || '',
-            idempotency_key: 'payment-batch:' + String(row.id),
-          }),
+              kind,
+              contact_id: contactId,
+              date: day(row.date),
+              accounts: cashAccounts.map((account) => ({
+                bank_account_id: account.id,
+                amount: account.amount,
+              })),
+              reference: row.no || '',
+              idempotency_key: 'payment-batch:' + String(row.id),
+            }),
           };
         })
         .filter(Boolean);
