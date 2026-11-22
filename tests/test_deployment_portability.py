@@ -309,3 +309,28 @@ def test_stock_damage_bootstrap_does_not_embed_ambiguous_warehouse_relation():
     assert "source_warehouse:warehouses(" not in source
     assert "damaged_warehouse:warehouses(" not in source
     assert "source_warehouse:warehouses!stock_damage_events_source_warehouse_id_fkey(name)" in source
+
+
+
+def test_browser_context_uses_restored_session_without_extra_auth_network_lookup():
+    """RLS validates the JWT on data requests; startup must not call auth.getUser()."""
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "legacy" / "js" / "supabase.js").read_text()
+    context = source.split("export async function getCurrentContext", 1)[1].split(
+        "const BOOTSTRAP_PAGE_SIZE", 1
+    )[0]
+
+    assert "supabase.auth.getSession()" in context
+    assert "supabase.auth.getUser()" not in context
+    assert ".eq('auth_user_id', user.id)" in context
+
+
+def test_invoice_bootstrap_maps_variant_labels_in_linear_time():
+    """Invoice lines should not scan every stock barcode for each line."""
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "legacy" / "js" / "read-bridge.js").read_text()
+    mapper = source.split("function mapInvoices", 1)[1].split("/** Build", 1)[0]
+
+    assert "variantLabelByKey" in mapper
+    assert "variantLabelByKey.get(" in mapper
+    assert "(codes || []).find(" not in mapper
