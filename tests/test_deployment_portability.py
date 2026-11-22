@@ -300,15 +300,18 @@ def test_auth_page_resumes_existing_session_and_disables_public_signup():
     assert '""    ' not in source
 
 
-def test_stock_damage_bootstrap_does_not_embed_ambiguous_warehouse_relation():
-    """Damage events reference warehouses twice; the read only needs scalar fields."""
+def test_stock_damage_bootstrap_returns_only_required_scalar_fields():
+    """The consolidated RPC keeps damage rows lean and avoids ambiguous warehouse joins."""
     root = Path(__file__).resolve().parents[1]
-    source = (root / "legacy" / "js" / "supabase.js").read_text()
+    migration = (root / "supabase" / "migrations" / "202611220027_factory_load_bootstrap.sql").read_text()
 
-    assert "rows('stock_damage_events', companyId, 'id,movement_date,total_cost,reason,reversed_at', 'movement_date')" in source
-    assert "source_warehouse:warehouses(" not in source
-    assert "damaged_warehouse:warehouses(" not in source
-    assert "source_warehouse:warehouses!stock_damage_events_source_warehouse_id_fkey(name)" in source
+    assert "'damage_events'" in migration
+    assert "'movement_date', d.movement_date" in migration
+    assert "'total_cost', d.total_cost" in migration
+    assert "'reason', d.reason" in migration
+    assert "'reversed_at', d.reversed_at" in migration
+    assert "source_warehouse:warehouses(" not in migration
+    assert "damaged_warehouse:warehouses(" not in migration
 
 
 
