@@ -458,6 +458,11 @@ def main() -> None:
             assert conn.execute(
                 "SELECT has_variants FROM public.items WHERE id=%s",(item_id,)
             ).fetchone()[0] is True
+            invariant_item = unpack_json(conn.execute(
+                "SELECT public.update_item(%s,%s,%s::jsonb)",
+                (company_a,item_id,json.dumps({"has_variants":False}))
+            ).fetchone()[0])
+            assert invariant_item["has_variants"] is True, "Item edit hid existing variants"
             try:
                 with conn.transaction():
                     conn.execute(
