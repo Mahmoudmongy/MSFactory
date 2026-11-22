@@ -6,7 +6,6 @@ const msg = $('auth-msg');
 const loginForm = $('auth-form');
 const rememberBox = $('auth-remember');
 const loginButton = $('auth-login');
-const forgotButton = $('auth-forgot');
 
 function applyFactoryBranding() {
   const nameNode = $('auth-brand-name');
@@ -29,7 +28,7 @@ applyFactoryBranding();
 window.addEventListener('storage', (event) => { if (event.key === 'factory-branding') applyFactoryBranding(); });
 
 if (rememberBox) rememberBox.checked = localStorage.getItem('factory-remember') !== '0';
-try { $('auth-email').value = localStorage.getItem('factory-login-email') || ''; } catch (_) {}
+try { $('auth-username').value = localStorage.getItem('factory-login-username') || ''; } catch (_) {}
 
 function say(text, isError = true) {
   if (!msg) return;
@@ -51,17 +50,14 @@ function setStatus(text) {
     if (title) title.textContent = text; else status.textContent = text;
   }
 }
-// Resume a valid existing session after Supabase processes any auth callback.
+
 async function resumeExistingSession() {
   try {
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
     if (!data?.session) return;
-
     if (loginButton) loginButton.disabled = true;
     setStatus('تم العثور على جلسة دخول. جارٍ فتح البرنامج...');
-    // The application bootstrap performs the authoritative membership check.
-    // Do not repeat its profile/membership/permissions queries on the login page.
     location.replace('index.html');
   } catch (error) {
     console.error('Existing Supabase session could not resume:', error);
@@ -78,58 +74,43 @@ if (!supabase) {
   loginForm?.addEventListener('submit', (event) => { event.preventDefault(); loginButton?.click(); });
   loginButton?.addEventListener('click', async (event) => {
     event.preventDefault();
-    const email = String($('auth-email')?.value || '').trim().toLowerCase();
+    const username = String($('auth-username')?.value || '').trim().toLowerCase();
     const password = String($('auth-password')?.value || '');
-    if (!email || !email.includes('@')) return say('أدخل البريد الإلكتروني المسجل في الحساب.');
+    if (!/^[a-z0-9._-]{3,40}$/.test(username)) return say('اكتب اسم مستخدم صحيحًا (3 إلى 40 حرفًا).');
     if (!password) return say('أدخل كلمة المرور.');
     if (!navigator.onLine) return say('تسجيل الدخول يحتاج اتصالًا بالإنترنت.');
 
     const remember = rememberBox?.checked !== false;
     try {
       localStorage.setItem('factory-remember', remember ? '1' : '0');
-      if (remember) localStorage.setItem('factory-login-email', email);
-      else localStorage.removeItem('factory-login-email');
+      if (remember) localStorage.setItem('factory-login-username', username);
+      else localStorage.removeItem('factory-login-username');
+      localStorage.removeItem('factory-login-email');
     } catch (_) {}
 
     say('جارٍ التحقق من الحساب...', false);
     loginButton.disabled = true;
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) {
-        if (String(error.message || '').toLowerCase().includes('email not confirmed')) {
-          return say('البريد الإلكتروني غير مؤكد. افتح رسالة التأكيد أولاً.');
-        }
-        return say('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+      const { data, error } = await supabase.functions.invoke('username-login', {
+        body: { username, password },
+      });
+      if (error || data?.success !== true || !data?.session?.access_token || !data?.session?.refresh_token) {
+        return say(data?.error || error?.message || 'تعذر تسجيل الدخول. راجع اسم المستخدم وكلمة المرور.');
       }
-      // The application bootstrap validates company membership once after redirect.
-      say('تم تسجيل الدخول بنجاح. جارٍ فتح البرنامج...', false);
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+      });
+      if (sessionError) throw sessionError;
+      setStatus('تم تسجيل الدخول بنجاح. جارٍ فتح البرنامج...', false);
       location.replace('index.html');
     } catch (error) {
-      console.error('Supabase sign-in failed:', error);
+      console.error('Username sign-in failed:', error);
       await supabase.auth.signOut();
       say(error?.message || 'تعذر إكمال تسجيل الدخول. تأكد من تفعيل عضويتك في الشركة.');
     } finally {
       loginButton.disabled = false;
     }
   });
-
-  forgotButton?.addEventListener('click', async () => {
-    const email = String($('auth-email')?.value || '').trim().toLowerCase();
-    if (!email || !email.includes('@')) return say('اكتب البريد الإلكتروني أولاً، ثم اضغط نسيت كلمة المرور.');
-    if (!navigator.onLine) return say('استعادة كلمة المرور تحتاج اتصالًا بالإنترنت.');
-    forgotButton.disabled = true;
-    say('جارٍ إرسال رابط استعادة كلمة المرور...', false);
-    try {
-      const redirectTo = new URL('change-password.html', window.location.href).toString();
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-      if (error) throw error;
-      say('إذا كان البريد مسجلاً، ستصلك رسالة تحتوي على رابط آمن لتعيين كلمة مرور جديدة. افحص البريد الوارد والرسائل غير المرغوب فيها.', false);
-    } catch (error) {
-      console.error('Password recovery request failed:', error);
-      say(error?.message || 'تعذر إرسال رابط الاستعادة. راجع إعدادات البريد وروابط إعادة التوجيه في Supabase.');
-    } finally { forgotButton.disabled = false; }
-  });
-
-  // Run after Supabase has processed any PKCE confirmation callback in the URL.
   void resumeExistingSession();
 }
