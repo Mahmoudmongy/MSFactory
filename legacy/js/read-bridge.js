@@ -76,7 +76,7 @@ function mapAccounts(rows) {
 
 /** Build ``S.wh`` from ``/inventory/warehouses``. */
 function mapWarehouses(rows) {
-  return rows.map((w) => ({
+  return rows.filter((w) => w.code !== 'DMG').map((w) => ({
     id: w.id,
     name: txt(w.name_ar || w.name),
     code: w.code,
