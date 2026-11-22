@@ -406,7 +406,7 @@ export async function apiJson(path, options = {}) {
       return result(data);
     }
     if (path === '/inventory/damage-events' && method === 'GET') {
-      return result(await rows('stock_damage_events', companyId, '*,item:items(name),source_warehouse:warehouses(name)', 'movement_date'));
+      return result(await rows('stock_damage_events', companyId, '*,item:items(name),source_warehouse:warehouses!stock_damage_events_source_warehouse_id_fkey(name)', 'movement_date'));
     }
     if (path === '/inventory/movements/manual' && method === 'POST') {
       const {data,error}=await supabase.rpc('record_manual_stock_movement',{
