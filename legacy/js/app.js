@@ -470,7 +470,78 @@ function vStock(){
  const l=S.items.filter(i=>(!wids||qty(i)!==0||wids.includes(+i.wh))&&(!x.nm||i.name.toLowerCase().includes(x.nm.toLowerCase())||String(i.sku||"").toLowerCase().includes(x.nm.toLowerCase())||S.codes.some(c=>String(c.iid)===String(i.id)&&String(c.code||"").toLowerCase().includes(x.nm.toLowerCase())))&&(x.b1===""||i.buy>=+x.b1)&&(x.b2===""||i.buy<=+x.b2)&&(x.q1===""||qty(i)>=+x.q1)&&(x.q2===""||qty(i)<=+x.q2));
  const filters='<div class="card row"><select onchange="SF.wh=this.value;render()"><option value="">كل المخازن</option>'+U(S.wh,w=>'<option value="'+w.id+'" '+(SF.wh==w.id?'selected':'')+'>'+whPath(w.id)+'</option>')+'</select><input placeholder="اسم الصنف أو الكود" value="'+(x.nm||'')+'" onchange="SF.nm=this.value;render()"><input type="number" placeholder="سعر الشراء من" value="'+x.b1+'" onchange="SF.b1=this.value;render()"><input type="number" placeholder="سعر الشراء إلى" value="'+x.b2+'" onchange="SF.b2=this.value;render()"><input type="number" placeholder="الكمية من" value="'+x.q1+'" onchange="SF.q1=this.value;render()"><input type="number" placeholder="الكمية إلى" value="'+x.q2+'" onchange="SF.q2=this.value;render()"><button class="g" onclick="resetStockFilters()">مسح الفلاتر</button></div>';
  const rows=U(l,i=>'<tr><td>'+img(i.img)+'</td><td>'+whn(i.wh)+'</td><td>'+(i.sku||'')+'</td><td>'+i.name+'</td><td>'+(i.model||'')+'</td><td>'+i.unit+'</td><td>'+lk(f(i.buy),'drillItem('+i.id+')')+'</td><td>'+lk(qf(qty(i)),'drillItem('+i.id+')')+'</td><td><button class="g" onclick="showWarehouseBalances('+i.id+')">عرض الأرصدة</button></td><td>'+lk(f(i.retail),'drillItem('+i.id+')')+'</td><td>'+lk(f(i.wholesale),'drillItem('+i.id+')')+'</td><td>'+lk(f(sug(i,"r")),'drillItem('+i.id+')')+'</td><td>'+lk(f(sug(i,"w")),'drillItem('+i.id+')')+'</td><td>'+lk(f(x.wh?(qty(i)>0?value(i)/qty(i):i.buy):av(i)),'drillItem('+i.id+')')+'</td><td><b>'+lk(f(value(i)),'drillItem('+i.id+')')+'</b></td><td><button class="g" onclick="itemForm('+i.id+')">تحرير</button> <button class="g" onclick="drillItem('+i.id+')">عرض الحركات</button></td></tr>');
- return ph(N.stock,'<button class="g" onclick="recalc()">إعادة احتساب</button><button class="g" onclick="woForm()">هالك مخزون</button><button class="g" onclick="wForm()">إدارة المخازن</button><button class="new" onclick="itemForm(0)">+ صنف مخزون جديد</button><button type="button" class="g" onclick="printAllStockLabels()">طباعة ملصقات الباركود</button><button type="button" class="g" onclick="stockScanOpen()">مسح باركود</button><button type="button" class="g" onclick="stockMovementChooser()">عرض حركة الصنف</button>')+filters+'<table class="l factory-custom-filtered factory-stock-table"><tr><th>صورة</th><th>المخزن الافتراضي</th><th>الرمز</th><th>اسم الصنف</th><th>الموديل</th><th>الوحدة</th><th>سعر الشراء</th><th>الكمية في المخزن المحدد</th><th>توزيع المخزون</th><th>سعر القطاعي</th><th>سعر الجملة</th><th>مقترح قطاعي</th><th>مقترح جملة</th><th>متوسط التكلفة</th><th>إجمالي التكلفة</th><th></th></tr>'+rows+'<tr><th colspan="14">الإجمالي</th><th colspan="2">'+f(l.reduce((a,i)=>a+value(i),0))+'</th></tr></table>';
+ return ph(N.stock,'<button class="g" onclick="recalc()">إعادة احتساب</button><button class="g" onclick="manualStockMoveForm()">حركة مخزون يدوية</button><button class="g" onclick="woForm()">هالك مخزون</button><button class="g" onclick="wForm()">إدارة المخازن</button><button class="new" onclick="itemForm(0)">+ صنف مخزون جديد</button><button type="button" class="g" onclick="printAllStockLabels()">طباعة ملصقات الباركود</button><button type="button" class="g" onclick="stockScanOpen()">مسح باركود</button><button type="button" class="g" onclick="stockMovementChooser()">عرض حركة الصنف</button>')+filters+'<table class="l factory-custom-filtered factory-stock-table"><tr><th>صورة</th><th>المخزن الافتراضي</th><th>الرمز</th><th>اسم الصنف</th><th>الموديل</th><th>الوحدة</th><th>سعر الشراء</th><th>الكمية في المخزن المحدد</th><th>توزيع المخزون</th><th>سعر القطاعي</th><th>سعر الجملة</th><th>مقترح قطاعي</th><th>مقترح جملة</th><th>متوسط التكلفة</th><th>إجمالي التكلفة</th><th></th></tr>'+rows+'<tr><th colspan="14">الإجمالي</th><th colspan="2">'+f(l.reduce((a,i)=>a+value(i),0))+'</th></tr></table>';
+}
+function manualStockMoveForm(){
+ if(!can("edit"))return;
+ const itemOptions=U(S.items.filter(i=>i.active!==false),i=>'<option value="'+i.id+'">'+factoryEsc(i.name+' — '+(i.sku||''))+'</option>');
+ const warehouseOptions=U(S.wh.filter(w=>w.active!==false&&!w.isGroup),w=>'<option value="'+w.id+'">'+factoryEsc(whPath(w.id))+'</option>');
+ const accountOptions=U(S.accts.filter(a=>a.active!==false&&!a.isGroup),a=>'<option value="'+a.id+'">'+factoryEsc(a.code+' — '+a.name)+'</option>');
+ sh('<h3>حركة مخزون يدوية</h3><p class="mu">تُرحّل الحركة إلى قاعدة البيانات وتُحدّث تكلفة المخزون والقيود المحاسبية في معاملة واحدة.</p>'+
+ '<label>نوع الحركة</label><select id="sm-kind" onchange="stockMoveKindChanged()"><option value="receipt">إضافة رصيد / وارد</option><option value="issue">صرف مخزون</option><option value="transfer">تحويل بين مخزنين</option><option value="count">تسوية جرد فعلي</option></select>'+
+ '<label>الصنف</label><select id="sm-item" onchange="stockMoveFillVariants()">'+itemOptions+'</select>'+
+ '<label>اللون / المقاس</label><select id="sm-variant"></select>'+
+ '<label>المخزن المصدر</label><select id="sm-warehouse">'+warehouseOptions+'</select>'+
+ '<div id="sm-destination-wrap" hidden><label>المخزن المحول إليه</label><select id="sm-destination">'+warehouseOptions+'</select></div>'+
+ '<div id="sm-quantity-wrap"><label>الكمية</label><input id="sm-quantity" type="number" min="0.0001" step="0.0001" placeholder="الكمية"></div>'+
+ '<div id="sm-count-wrap" hidden><label>الكمية الفعلية بعد الجرد</label><input id="sm-counted" type="number" min="0" step="0.0001" placeholder="الكمية الموجودة فعليًا"></div>'+
+ '<div id="sm-cost-wrap"><label>تكلفة الوحدة</label><input id="sm-unit-cost" type="number" min="0" step="0.000001" placeholder="تكلفة الوحدة"></div>'+
+ '<div id="sm-contra-wrap"><label>الحساب المقابل (اختياري)</label><select id="sm-contra"><option value="">الحساب الافتراضي حسب نوع الحركة</option>'+accountOptions+'</select></div>'+
+ '<label>تاريخ الحركة</label><input id="sm-date" type="date" value="'+td()+'">'+
+ '<label>رقم مرجعي (اختياري)</label><input id="sm-reference" maxlength="60" placeholder="رقم إذن الإضافة أو الصرف">'+
+ '<label>ملاحظات</label><textarea id="sm-notes" rows="2"></textarea>'+
+ '<p id="sm-error" class="mu" role="status"></p><div class="row"><button onclick="saveManualStockMove()">حفظ الحركة</button>'+bk+'</div>');
+ stockMoveFillVariants();stockMoveKindChanged();
+}
+function stockMoveFillVariants(){
+ const item=it_(Number($("#sm-item")?.value)),select=$("#sm-variant");if(!select)return;
+ const variants=(item?.variants||[]).filter(v=>v.is_active!==false);
+ select.innerHTML=U(variants,v=>'<option value="'+v.id+'">'+factoryEsc([v.colour,v.size].filter(Boolean).join(' / ')||v.v||v.code||'افتراضي')+'</option>');
+ if(!variants.length)select.innerHTML='<option value="">لا توجد متغيرات نشطة — راجع بيانات الصنف</option>';
+}
+function stockMoveKindChanged(){
+ const kind=$("#sm-kind")?.value||"receipt";
+ const setHidden=(id,hidden)=>{const node=$("#"+id);if(node)node.hidden=hidden};
+ setHidden("sm-destination-wrap",kind!=="transfer");
+ setHidden("sm-count-wrap",kind!=="count");
+ setHidden("sm-quantity-wrap",kind==="count");
+ setHidden("sm-cost-wrap",kind!=="receipt");
+ setHidden("sm-contra-wrap",kind==="transfer");
+}
+async function saveManualStockMove(){
+ if(!can("edit"))return;
+ const errorNode=$("#sm-error"),kind=$("#sm-kind")?.value,item=it_(Number($("#sm-item")?.value));
+ const variantId=Number($("#sm-variant")?.value),warehouseId=Number($("#sm-warehouse")?.value);
+ const quantity=Number($("#sm-quantity")?.value),counted=Number($("#sm-counted")?.value);
+ const unitCost=Number($("#sm-unit-cost")?.value);
+ const date=$("#sm-date")?.value||td();
+ if(!item||!variantId||!warehouseId){if(errorNode)errorNode.textContent="اختر صنفًا ومتغيرًا ومخزنًا صحيحًا.";return}
+ if(kind==="count"&&(!Number.isFinite(counted)||counted<0)){if(errorNode)errorNode.textContent="أدخل الكمية الفعلية بعد الجرد.";return}
+ if(kind!=="count"&&(!Number.isFinite(quantity)||quantity<=0)){if(errorNode)errorNode.textContent="أدخل كمية أكبر من صفر.";return}
+ if(kind==="receipt"&&(!Number.isFinite(unitCost)||unitCost<0)){if(errorNode)errorNode.textContent="أدخل تكلفة وحدة صحيحة.";return}
+ const toWarehouseId=Number($("#sm-destination")?.value)||0;
+ if(kind==="transfer"&&(!toWarehouseId||toWarehouseId===warehouseId)){if(errorNode)errorNode.textContent="اختر مخزنًا مختلفًا للتحويل إليه.";return}
+ const button=(ACT||document).querySelector("#sm-error")?.parentElement?.querySelector("button");
+ if(button)button.disabled=true;
+ if(errorNode)errorNode.textContent="جارٍ ترحيل الحركة والتحقق من الرصيد...";
+ try{
+  const {apiJson}=await import("./supabase.js");
+  const {hydrateLegacyState}=await import("./read-bridge.js");
+  const payload={kind,item_id:Number(item.cloudId||item.id),variant_id:variantId,warehouse_id:warehouseId,
+   to_warehouse_id:kind==="transfer"?toWarehouseId:null,quantity:kind==="count"?null:quantity,
+   counted_quantity:kind==="count"?counted:null,unit_cost:kind==="receipt"?unitCost:null,
+   movement_date:date,reference:$("#sm-reference")?.value.trim()||"",notes:$("#sm-notes")?.value.trim()||"",
+   contra_account_id:Number($("#sm-contra")?.value)||null,idempotency_key:"stock-manual:"+crypto.randomUUID()};
+  const {data,error}=await apiJson("/inventory/movements/manual",{method:"POST",body:JSON.stringify(payload)});
+  if(error)throw error;
+  await hydrateLegacyState({fresh:true});
+  toast("تم حفظ حركة المخزون وتحديث الأرصدة. تكلفة الحركة: "+f(data?.total_cost||0)+" ج.م");
+  cl();render();
+ }catch(error){
+  console.error("Manual stock movement failed:",error);
+  if(errorNode)errorNode.textContent=error?.message||"تعذر حفظ الحركة. لم يتم اعتمادها.";
+  if(button)button.disabled=false;
+ }
 }
 function recalc(){S.items.forEach(i=>{i.st={};i.val=0});S.mv.forEach(m=>{const i=it_(m.iid);if(i){i.st[m.v]=(i.st[m.v]||0)+m.q;i.val+=m.val}});sv();toast("تمت إعادة احتساب الأصناف (لا تتأثر الفواتير المنتهية)");render()}
 function itemForm(id){if(id&&!can("edit"))return;const i=id?it_(id):null;IM=i?i.img:"";sh(`<h3>${i?"تحرير صنف":"صنف مخزون جديد"}</h3><input id="a1" placeholder="اسم الصنف: قماش جيرسي" value="${i?i.name:""}"><input id="a8" placeholder="الموديل: Tommy 2026" value="${i?i.model||"":""}"><div class="row"><input id="a2" dir="ltr" placeholder="الرمز: FB001" value="${i?i.sku:""}"><input id="a9" list="units" placeholder="الوحدة: متر" value="${i?i.unit:''}"></div><label>النوع (المخزن الفرعي)</label><select id="a0">${U(S.wh,w=>`<option value="${w.id}" ${i&&i.wh==w.id?"selected":""}>${whPath(w.id)}</option>`)}</select><div class="row"><input id="a3" type="number" placeholder="سعر الشراء: 90" value="${i?i.buy:""}"><input id="a4" type="number" placeholder="سعر القطاعي: 250" value="${i?i.retail:""}"><input id="a5" type="number" placeholder="سعر الجملة: 190" value="${i?i.wholesale:""}"></div><div class="row"><button class="g" onclick="$('#a4').value=Math.round(+$('#a3').value*(1+S.pct.r/100)*100)/100;$('#a5').value=Math.round(+$('#a3').value*(1+S.pct.w/100)*100)/100">اقتراح السعر (قطاعي ${S.pct.r}% / جملة ${S.pct.w}%)</button></div>${i?"":`<input id="a6" type="number" placeholder="رصيد افتتاحي بالوحدة: 100">`}<label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>IM=v)">${IM?`<img src="${IM}" width="60">`:""}<datalist id="units"><option>متر</option><option>كيلو</option><option>توب</option><option>قطعة</option></datalist><div class="row"><button onclick="saveItem(${id||0})">حفظ</button>${bk}</div>`)}
