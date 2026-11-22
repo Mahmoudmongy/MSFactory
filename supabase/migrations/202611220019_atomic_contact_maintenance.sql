@@ -213,6 +213,9 @@ BEGIN
   IF NOT private.can_manage_contact(p_company_id,v_row.kind) THEN
     RAISE EXCEPTION 'Permission to delete this contact type is required' USING ERRCODE='42501';
   END IF;
+  IF NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Document deletion permission required' USING ERRCODE='42501';
+  END IF;
   INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
   VALUES('contact.delete','contact',p_contact_id,'حذف جهة الاتصال '||v_row.name,
     jsonb_build_object('before',to_jsonb(v_row))::text,v_profile_id,p_company_id,now());
