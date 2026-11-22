@@ -27,7 +27,8 @@ CREATE OR REPLACE FUNCTION private.post_journal_entry_core(
   p_idempotency_key text,
   p_source_type text DEFAULT 'manual',
   p_source_id integer DEFAULT NULL,
-  p_reverses_entry_id integer DEFAULT NULL
+  p_reverses_entry_id integer DEFAULT NULL,
+  p_reference text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -108,7 +109,7 @@ BEGIN
     RAISE EXCEPTION 'The accounting period is closed' USING ERRCODE='55000';
   END IF;
 
-  v_reference := private.next_number(p_company_id,'journal_manual','JE',5);
+  v_reference := COALESCE(NULLIF(p_reference,''),private.next_number(p_company_id,'journal_manual','JE',5));
   INSERT INTO public.journal_entries(
     entry_date,reference,memo,source_type,source_id,period_id,created_by_id,
     reverses_entry_id,company_id,created_at
@@ -148,31 +149,32 @@ BEGIN
   RETURN v_response;
 END
 $$;
-REVOKE ALL ON FUNCTION private.post_journal_entry_core(integer,date,text,jsonb,text,text,integer,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.post_journal_entry_core(integer,date,text,jsonb,text,text,integer,integer,text) FROM PUBLIC,anon,authenticated;
 
 CREATE OR REPLACE FUNCTION public.post_journal_entry(
   p_company_id integer,
   p_entry_date date,
   p_memo text,
   p_lines jsonb,
-  p_idempotency_key text
+  p_idempotency_key text,
+  p_reference text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $
 BEGIN
   IF NOT private.has_permission(p_company_id,'journal:manage') THEN
     RAISE EXCEPTION 'You do not have permission to post journal entries' USING ERRCODE='42501';
   END IF;
   RETURN private.post_journal_entry_core(
-    p_company_id,p_entry_date,p_memo,p_lines,p_idempotency_key,'manual',NULL,NULL
+    p_company_id,p_entry_date,p_memo,p_lines,p_idempotency_key,'manual',NULL,NULL,p_reference
   );
 END
 $$;
-REVOKE ALL ON FUNCTION public.post_journal_entry(integer,date,text,jsonb,text) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.post_journal_entry(integer,date,text,jsonb,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.post_journal_entry(integer,date,text,jsonb,text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.post_journal_entry(integer,date,text,jsonb,text,text) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.reverse_journal_entry(
   p_company_id integer,
@@ -209,7 +211,7 @@ BEGIN
   RETURN private.post_journal_entry_core(
     p_company_id,COALESCE(p_entry_date,CURRENT_DATE),
     'عكس القيد ' || v_original.reference,v_lines,p_idempotency_key,
-    'reversal',v_original.id,v_original.id
+    'reversal',v_original.id,v_original.id,NULL
   );
 END
 $$;
