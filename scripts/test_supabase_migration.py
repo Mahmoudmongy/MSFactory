@@ -35,6 +35,7 @@ def main() -> None:
     with psycopg.connect(test_url) as conn:
         conn.execute("CREATE ROLE anon NOLOGIN")
         conn.execute("CREATE ROLE authenticated NOLOGIN")
+        conn.execute("CREATE ROLE service_role NOLOGIN")
         conn.execute("CREATE SCHEMA auth")
         conn.execute("GRANT USAGE ON SCHEMA auth TO authenticated")
         conn.execute("CREATE SCHEMA storage")
