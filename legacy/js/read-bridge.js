@@ -261,7 +261,7 @@ function mapPayments(rows) {
     }
     voucher.total += num(p.amount);
     if (p.bank_account_id) voucher.ac.push({ a: p.bank_account_id, m: num(p.amount) });
-    for (const allocation of (p.allocations || [])) {
+    for (const allocation of (p.allocations || []).filter((row) => !row.reversed_at)) {
       const invoiceKey = String(allocation.invoice_id);
       voucher.alloc[invoiceKey] = num(voucher.alloc[invoiceKey]) + num(allocation.amount);
     }
