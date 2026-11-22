@@ -689,6 +689,18 @@ def main() -> None:
                 pass
             else:
                 raise AssertionError("Viewer without invoice:manage created a return")
+            viewer_production = dict(production_payload)
+            viewer_production["idempotency_key"]="viewer-production-test-0001"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_work_order(%s,%s::jsonb)",
+                        (company_a,json.dumps(viewer_production))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without production:manage created a work order")
 
             try:
                 with conn.transaction():
