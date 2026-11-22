@@ -274,7 +274,7 @@ export async function apiJson(path, options = {}) {
       if (error) throw error;
       return result(data);
     }
-    if ((match = path.match(/^\\/invoices\\/(\\d+)$/)) && method === 'DELETE') {
+    if ((match = path.match(/^\/invoices\/(\d+)$/)) && method === 'DELETE') {
       const { data, error } = await supabase.rpc('delete_invoice_draft', {
         p_company_id: companyId, p_invoice_id: Number(match[1]),
       });
