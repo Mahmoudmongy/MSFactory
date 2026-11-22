@@ -295,6 +295,19 @@ def main() -> None:
                 (company_a,date.today().year,date.today().month),
             ).fetchone()[0])
             assert period_result["status"]=="closed" and period_result["closed_at"]
+            period_audit_count = conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND action='fiscal_period.close'",
+                (company_a,),
+            ).fetchone()[0]
+            repeated_close = unpack_json(conn.execute(
+                "SELECT public.set_fiscal_period_status(%s,%s,%s,'closed')",
+                (company_a,date.today().year,date.today().month),
+            ).fetchone()[0])
+            assert repeated_close["unchanged"] is True
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND action='fiscal_period.close'",
+                (company_a,),
+            ).fetchone()[0] == period_audit_count, "Repeated close wrote a duplicate audit event"
             try:
                 with conn.transaction():
                     conn.execute(
