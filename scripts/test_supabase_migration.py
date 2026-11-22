@@ -1935,16 +1935,18 @@ def main() -> None:
             permission_result=unpack_json(conn.execute(
                 "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
                 (company_a,user_c,json.dumps({
-                    "invoices":True,"inventory":False,"customers":False,"suppliers":False,
-                    "production":False,"reports":False,"settings":False,"edit":False,"delete":False
+                    "invoices":False,"inventory":False,"customers":True,"suppliers":False,
+                    "production":False,"reports":False,"settings":False,"edit":True,"delete":False
                 }))
             ).fetchone()[0])
-            assert "invoice:view" in permission_result["permissions"]
-            assert "invoice:manage" not in permission_result["permissions"]
+            assert "customer:view" in permission_result["permissions"]
+            assert "customer:manage" in permission_result["permissions"]
+            assert "supplier:view" not in permission_result["permissions"]
+            assert "supplier:manage" not in permission_result["permissions"]
             assert conn.execute(
                 "SELECT count(*) FROM public.membership_permissions mp JOIN public.memberships m ON m.id=mp.membership_id WHERE m.company_id=%s AND m.user_id=(SELECT id FROM public.profiles WHERE auth_user_id=%s)",
                 (company_a,user_c)
-            ).fetchone()[0]>=2
+            ).fetchone()[0]==2
             try:
                 with conn.transaction():
                     conn.execute(
@@ -1959,10 +1961,42 @@ def main() -> None:
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
-            assert conn.execute("SELECT private.has_permission(%s,'invoice:view')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT private.has_permission(%s,'customer:view')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT private.has_permission(%s,'customer:manage')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'supplier:view')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'supplier:manage')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'invoice:view')",(company_a,)).fetchone()[0]
             assert not conn.execute("SELECT private.has_permission(%s,'invoice:manage')",(company_a,)).fetchone()[0]
             assert not conn.execute("SELECT private.has_permission(%s,'document:delete')",(company_a,)).fetchone()[0]
             assert not conn.execute("SELECT private.has_permission(%s,'user:manage')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT count(*) FROM public.contacts WHERE company_id=%s",(company_a,)).fetchone()[0]==1
+            assert conn.execute("SELECT count(*) FROM public.contacts WHERE company_id=%s AND kind='supplier'",(company_a,)).fetchone()[0]==0
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_contact(%s,%s,%s::jsonb)",
+                        (company_a,supplier_id,json.dumps({"name":"محاولة تعديل مورد"}))
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="42501"
+            else:
+                raise AssertionError("Customer-only employee updated a supplier")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_contact(%s,%s::jsonb)",
+                        (company_a,json.dumps({"name":"مورد غير مسموح","kind":"supplier"}))
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="42501"
+            else:
+                raise AssertionError("Customer-only employee created a supplier")
+            new_customer = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a,json.dumps({"name":"عميل بصلاحية مخصصة","kind":"customer","phone":"01012223334"}))
+            ).fetchone()[0])
+            assert new_customer["kind"]=="customer"
+            conn.execute("SELECT public.delete_contact(%s,%s)",(company_a,new_customer["id"]))
             try:
                 with conn.transaction():
                     conn.execute(
