@@ -181,7 +181,7 @@ BEGIN
       );
       v_journal:=private.post_journal_entry_core(
         p_company_id,v_date,'إضافة مخزون: '||v_item.name_ar,v_lines,
-        'stock-journal:'||v_key,'manual',v_movement_id,NULL,v_reference
+        'stock-journal:'||md5(v_key),'manual',v_movement_id,NULL,v_reference
       );
     END IF;
   ELSE
@@ -265,7 +265,7 @@ BEGIN
         );
         v_journal:=private.post_journal_entry_core(
           p_company_id,v_date,'صرف مخزون: '||v_item.name_ar,v_lines,
-          'stock-journal:'||v_key,'manual',v_movement_id,NULL,v_reference
+          'stock-journal:'||md5(v_key),'manual',v_movement_id,NULL,v_reference
         );
       END IF;
     END IF;
