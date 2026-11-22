@@ -290,6 +290,27 @@ def main() -> None:
                 (first_entry["id"],),
             ).fetchone()[0] == reversal["id"]
 
+            period_result = unpack_json(conn.execute(
+                "SELECT public.set_fiscal_period_status(%s,%s,%s,'closed')",
+                (company_a,date.today().year,date.today().month),
+            ).fetchone()[0])
+            assert period_result["status"]=="closed" and period_result["closed_at"]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)",
+                        (company_a,date.today(),"محاولة قيد في فترة مغلقة",json.dumps(journal_lines),"journal-closed-period"),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="55000"
+            else:
+                raise AssertionError("Journal entry was posted into a closed fiscal period")
+            reopened = unpack_json(conn.execute(
+                "SELECT public.set_fiscal_period_status(%s,%s,%s,'open')",
+                (company_a,date.today().year,date.today().month),
+            ).fetchone()[0])
+            assert reopened["status"]=="open" and reopened["closed_at"] is None
+
         # Atomic receipt/payment RPC: FIFO allocation, overpayment, journal,
         # idempotency, permission denial and full rollback on invalid input.
         payment_invoice_old = conn.execute("""
@@ -2066,7 +2087,18 @@ def main() -> None:
             assert conn.execute("SELECT private.has_permission(%s,'invoice:manage')",(company_a,)).fetchone()[0]
             assert conn.execute("SELECT private.has_permission(%s,'payment:manage')",(company_a,)).fetchone()[0]
             assert not conn.execute("SELECT private.has_permission(%s,'document:delete')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'period:manage')",(company_a,)).fetchone()[0]
             assert not conn.execute("SELECT private.has_permission(%s,'user:manage')",(company_a,)).fetchone()[0]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.set_fiscal_period_status(%s,%s,%s,'closed')",
+                        (company_a,date.today().year,date.today().month),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="42501"
+            else:
+                raise AssertionError("Employee without period:manage closed a fiscal period")
             assert conn.execute("SELECT count(*) FROM storage.objects WHERE bucket_id='employee-documents'").fetchone()[0]==0
             try:
                 with conn.transaction():
