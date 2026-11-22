@@ -492,11 +492,26 @@ export async function apiJson(path, options = {}) {
       return result(data);
     }
     if (path === '/employee-profiles' && method === 'GET') {
-      const {data,error}=await supabase.from('employee_profiles')
-        .select('*,profile:profiles(id,auth_user_id,email),membership:memberships(role,is_active)')
-        .eq('company_id',companyId).order('id',{ascending:true});
-      if(error) throw error;
-      return result(data || []);
+      const employeeRows = await rows('employee_profiles',companyId,'*','id');
+      const profileIds = [...new Set(employeeRows.map((row) => row.profile_id).filter(Boolean))];
+      let profiles = [];
+      let membershipsForEmployees = [];
+      if(profileIds.length){
+        const [{data:profileRows,error:profileError},{data:memberRows,error:memberError}] = await Promise.all([
+          supabase.from('profiles').select('id,auth_user_id,email').in('id',profileIds),
+          supabase.from('memberships').select('user_id,role,is_active').eq('company_id',companyId).in('user_id',profileIds),
+        ]);
+        if(profileError) throw profileError;
+        if(memberError) throw memberError;
+        profiles=profileRows||[];
+        membershipsForEmployees=memberRows||[];
+      }
+      const profileById=new Map(profiles.map((row)=>[row.id,row]));
+      const membershipByUser=new Map(membershipsForEmployees.map((row)=>[row.user_id,row]));
+      return result(employeeRows.map((row)=>({
+        ...row,profile:profileById.get(row.profile_id)||null,
+        membership:membershipByUser.get(row.profile_id)||null,
+      })));
     }
     if (path === '/employee-profiles' && method === 'POST') {
       const {data,error}=await supabase.rpc('create_employee_profile',{
