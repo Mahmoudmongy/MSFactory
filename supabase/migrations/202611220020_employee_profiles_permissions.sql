@@ -392,20 +392,27 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_count integer;
+DECLARE
+  v_actor integer;
+  v_row public.invoices%ROWTYPE;
 BEGIN
   IF auth.uid() IS NULL
      OR NOT private.has_permission(p_company_id,'invoice:manage')
      OR NOT private.has_permission(p_company_id,'document:delete') THEN
     RAISE EXCEPTION 'Invoice deletion permission required' USING ERRCODE='42501';
   END IF;
-  DELETE FROM public.invoices
-  WHERE id=p_invoice_id AND company_id=p_company_id AND status='draft'
-    AND journal_entry_id IS NULL AND amount_paid=0;
-  GET DIAGNOSTICS v_count=ROW_COUNT;
-  IF v_count=0 THEN
+  v_actor:=private.current_profile_id();
+  SELECT * INTO v_row FROM public.invoices
+  WHERE id=p_invoice_id AND company_id=p_company_id
+    AND status='draft' AND journal_entry_id IS NULL AND amount_paid=0
+  FOR UPDATE;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'Invoice is not a deletable draft or is unavailable' USING ERRCODE='55000';
   END IF;
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('invoice.draft.delete','invoice',p_invoice_id,'حذف مسودة الفاتورة '||v_row.invoice_no,
+    jsonb_build_object('before',to_jsonb(v_row))::text,v_actor,p_company_id,now());
+  DELETE FROM public.invoices WHERE id=p_invoice_id AND company_id=p_company_id;
   RETURN jsonb_build_object('success',true,'id',p_invoice_id);
 END
 $$;
