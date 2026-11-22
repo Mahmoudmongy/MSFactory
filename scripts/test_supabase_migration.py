@@ -273,6 +273,56 @@ def main() -> None:
                 "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
             ).fetchone()[0] == 1
 
+            # A split voucher is all-or-nothing: a bad second account must
+            # roll back the first payment, its allocation and its journal.
+            batch_bad = {
+                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                "reference":"SPLIT-ROLLBACK","idempotency_key":"payment-batch-rollback-0001",
+                "accounts":[
+                    {"bank_account_id":cash_account,"amount":2},
+                    {"bank_account_id":capital_account,"amount":3}
+                ]
+            }
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                        (company_a,json.dumps(batch_bad))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Split voucher with an invalid second account was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
+            ).fetchone()[0] == 1, "Failed split voucher left its first payment committed"
+
+            bank_1020 = conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='1020'", (company_a,)
+            ).fetchone()
+            assert bank_1020 is not None, "Default chart is missing the second cash/bank account"
+            batch_payload = {
+                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                "reference":"SPLIT-OK","idempotency_key":"payment-batch-success-0001",
+                "accounts":[
+                    {"bank_account_id":cash_account,"amount":2},
+                    {"bank_account_id":bank_1020[0],"amount":3}
+                ]
+            }
+            batch = unpack_json(conn.execute(
+                "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                (company_a,json.dumps(batch_payload))
+            ).fetchone()[0])
+            batch_replay = unpack_json(conn.execute(
+                "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                (company_a,json.dumps(batch_payload))
+            ).fetchone()[0])
+            assert batch["count"] == 2 and len(batch["payments"]) == 2
+            assert [x["id"] for x in batch["payments"]] == [x["id"] for x in batch_replay["payments"]]
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
+            ).fetchone()[0] == 3, "Split voucher idempotency created duplicate payment rows"
+
             bad_payment = dict(payment_payload)
             bad_payment["idempotency_key"] = "payment-invalid-bank-0001"
             bad_payment["bank_account_id"] = capital_account
@@ -289,6 +339,12 @@ def main() -> None:
             assert conn.execute(
                 "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
             ).fetchone()[0] == 1, "Rejected payment left a partial voucher"
+
+        conn.execute(
+            "INSERT INTO public.memberships(user_id,company_id,role,is_active) VALUES (%s,%s,'viewer',TRUE)",
+            (profile_c,company_a),
+        )
+        conn.commit()
 
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
@@ -310,10 +366,6 @@ def main() -> None:
 
         # Regression: warehouse quantities come from movements; layer value is
         # company-wide and prorated across warehouses by quantity share.
-        conn.execute(
-            "INSERT INTO public.memberships(user_id,company_id,role,is_active) VALUES (%s,%s,'viewer',TRUE)",
-            (profile_c, company_a),
-        )
         unit_id = conn.execute(
             "SELECT id FROM public.units_of_measure WHERE company_id=%s AND code='PCS'", (company_a,)
         ).fetchone()[0]
