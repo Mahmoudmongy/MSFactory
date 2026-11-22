@@ -530,10 +530,11 @@ export function installWriteBridge() {
   );
   wrapProductionAction('confRcv', (order, state) => {
     if (Number(order.st) !== 2) return null;
-    const item = (state.items || []).find((candidate) => candidate.name === order.iname);
+    const item = (state.items || []).find((candidate) => String(candidate.id) === String(order.iid) || candidate.name === order.iname);
     const codes = state.codes || [];
     const variantId = (label) => {
-      const variant = (item?.variants || []).find((row) => String(row.v || '-') === String(label || '-'));
+      if (!item) return null;
+      const variant = (item.variants || []).find((row) => String(row.v || '-') === String(label || '-'));
       if (variant) return Number(variant.id) || null;
       return Number(codes.find((row) => String(row.iid) === String(serverRef(item)) &&
         String(row.v || '-') === String(label || '-'))?.vid) || null;
