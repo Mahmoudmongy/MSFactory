@@ -71,6 +71,12 @@ BEGIN
   FROM public.idempotency_keys
   WHERE company_id=p_company_id AND key=p_idempotency_key
   FOR UPDATE;
+  IF EXISTS (
+    SELECT 1 FROM public.idempotency_keys
+    WHERE company_id=p_company_id AND key=p_idempotency_key AND endpoint <> 'journal.post'
+  ) THEN
+    RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
+  END IF;
   IF v_response_status > 0 THEN RETURN v_body::jsonb; END IF;
 
   FOR v_line IN
