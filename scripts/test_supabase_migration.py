@@ -451,13 +451,12 @@ def main() -> None:
             assert damaged["id"] == damaged_replay["id"]
             assert float(damaged["quantity"]) == 1
             assert float(damaged["cost"]) == 10
-            assert damaged["journal_entry_id"]
             assert conn.execute(
-                "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND source_type='damage' AND reference=%s",
-                (company_a,damaged["reference"])
+                "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND source_type='damage' AND source_id=%s",
+                (company_a,damaged["id"])
             ).fetchone()[0] == 2, "Damage retry duplicated stock movements"
             assert conn.execute(
-                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='manual' AND source_id=%s",
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='stock_damage' AND source_id=%s",
                 (company_a,damaged["id"])
             ).fetchone()[0] == 1, "Damage retry duplicated the loss journal"
             damage_rows = conn.execute(
