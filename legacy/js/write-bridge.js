@@ -726,11 +726,16 @@ export function installWriteBridge() {
           const reason = $('#wd')?.value || '';
           const row = created.find((c) => c.key === 'wo')?.row;
           const variants = item?.variants || [];
-          const variantId = variants.length === 1 ? Number(variants[0].id) : null;
+          const selectedVariant = $('#wv')?.value || '';
+          const matchedVariant = variants.find((variant) =>
+            String(variant.v || '-') === String(selectedVariant || '-')
+          );
+          const variantId = Number(matchedVariant?.id) ||
+            (variants.length === 1 ? Number(variants[0].id) : null);
 
           if (!itemId || !warehouseId || quantity <= 0 || !variantId) {
             const message = !variantId
-              ? 'لا يمكن تسجيل الهالك لهذا الصنف قبل تحديد لون/مقاس واحد؛ شاشة الهالك الحالية لا توفر اختيار المتغير.'
+              ? 'تعذر مطابقة اللون/المقاس المحدد مع متغير محفوظ للصنف؛ حدّث بيانات المتغيرات أولًا.'
               : 'الهالك يحتاج صنفًا ومخزنًا وكمية محفوظين في قاعدة البيانات';
             notify(message);
             return {
