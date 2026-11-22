@@ -701,7 +701,7 @@ function eForm(id){
  if(!e)h+="<div class=\"card\"><label><input type=\"checkbox\" id=\"e-account\" onchange=\"toggleEmployeeAccount()\"> إنشاء حساب دخول للموظف</label><div id=\"e-account-fields\" hidden><label>اسم المستخدم (إجباري عند إنشاء الحساب)</label><input id=\"e-username\" dir=\"ltr\" placeholder=\"مطلوب\"><label>البريد الإلكتروني (لاستعادة كلمة المرور)</label><input id=\"e-email\" type=\"email\" dir=\"ltr\" placeholder=\"employee@example.com\"><label>كلمة المرور المؤقتة</label><input id=\"e-default-password\" type=\"password\" dir=\"ltr\" autocomplete=\"new-password\"><small class=\"mu\">سيستخدم الموظف البريد الإلكتروني لتسجيل الدخول واستعادة كلمة المرور.</small></div></div>";
  h+="<label>قالب جاهز للصلاحيات</label><select id=\"e-template\" onchange=\"applyEmployeePermissionTemplate(this.value)\"><option value=\"\">اختر قالبًا أو خصص يدويًا</option><option value=\"sales\">مبيعات</option><option value=\"purchasing\">مشتريات</option><option value=\"warehouse\">مخازن</option><option value=\"production\">إنتاج</option><option value=\"accountant\">محاسب</option><option value=\"viewer\">مشاهدة فقط</option><option value=\"operations\">إدارة تشغيل</option></select><div class=\"row\"><b>الصلاحيات</b><button type=\"button\" class=\"g\" onclick=\"toggleAllEmployeePermissions(this)\">تحديد الكل</button></div>"+U(T,t=>"<label style=\"display:block\"><input type=\"checkbox\" class=\"pm\" value=\""+t[0]+"\" "+(e&&e.perm.includes(t[0])?"checked":"")+"> "+t[2]+"</label>")+"<label><input type=\"checkbox\" class=\"pm\" value=\"edit\" "+(e&&e.perm.includes("edit")?"checked":"")+"> تعديل المستندات</label><label><input type=\"checkbox\" class=\"pm\" value=\"del\" "+(e&&e.perm.includes("del")?"checked":"")+"> حذف الحركات</label><p id=\"er\" class=\"mu\"></p><div class=\"row\"><button onclick=\"saveE("+(id||0)+")\">حفظ</button>"+bk+"</div>";sh(h);if(e)gvChg(e.city||"");
 }
-function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;const u=$g("#e-username"),email=$g("#e-email"),password=$g("#e-default-password");for(const el of [u,email,password])if(el){el.required=enabled;el.setAttribute("aria-required",String(enabled));if(!enabled)el.value="";}}
+function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;const u=$g("#e-username"),email=$g("#e-email");for(const el of [u,email])if(el){el.required=enabled;el.setAttribute("aria-required",String(enabled));if(!enabled)el.value="";}}
 function toggleAllEmployeePermissions(btn){const boxes=[...document.querySelectorAll(".pm")],all=boxes.length>0&&boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all);if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";}
 async function saveE(id){
  if(id&&!can("edit"))return;
@@ -726,14 +726,12 @@ async function saveE(id){
   if(!id&&$("#e-account")?.checked){
    username=$("#e-username").value.trim().toLowerCase();
    const email=$("#e-email").value.trim().toLowerCase();
-   const password=$("#e-default-password").value;
    if(!username){$("#er").textContent="اسم المستخدم إجباري عند إنشاء حساب الدخول";return;}
    if(S.emp.some(x=>String(x.username||"").toLowerCase()===username)){$("#er").textContent="اسم المستخدم مستخدم بالفعل؛ اختر اسمًا آخر";return;}
    if(!/^[a-z0-9._-]{3,40}$/.test(username)){$("#er").textContent="اسم المستخدم من 3 إلى 40 حرفًا إنجليزيًا أو رقمًا أو . _ -";return;}
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$("#er").textContent="اكتب بريدًا إلكترونيًا صحيحًا لاستعادة كلمة المرور";return;}
-   if(password.length<8){$("#er").textContent="كلمة المرور لا تقل عن 8 أحرف";return;}
    const {data:created,error}=await supabase.functions.invoke("create-employee-account",{
-    body:{company_id:companyId,username,email,full_name:n,password,permissions,
+    body:{company_id:companyId,username,email,full_name:n,redirect_to:new URL("change-password.html",location.href).toString(),permissions,
      profile:{phone1:a,phone2:b,governorate:data.gov||"",city:data.city||"",address:data.adr||""}}
    });
    if(error||created?.success!==true)throw new Error(created?.error||error?.message||"تعذر إنشاء الحساب");
