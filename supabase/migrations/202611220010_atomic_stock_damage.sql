@@ -66,7 +66,7 @@ BEGIN
     RAISE EXCEPTION 'Inventory management permission required' USING ERRCODE='42501';
   END IF;
   v_key:=COALESCE(p_payload->>'idempotency_key','');
-  IF length(v_key)<8 OR length(v_key)>128 THEN RAISE EXCEPTION 'A stable damage idempotency key is required' USING ERRCODE='22023'; END IF;
+  IF length(v_key)<8 OR length(v_key)>80 THEN RAISE EXCEPTION 'A stable damage idempotency key of 8 to 80 characters is required' USING ERRCODE='22023'; END IF;
   INSERT INTO public.idempotency_keys(key,endpoint,response_status,response_body,created_at,company_id)
   VALUES(v_key,'inventory.damage',0,'',now(),p_company_id)
   ON CONFLICT(company_id,key) DO NOTHING;
