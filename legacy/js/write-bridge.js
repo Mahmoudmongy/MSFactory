@@ -497,22 +497,17 @@ export function installWriteBridge() {
           }
           return {
             entity: row,
-            request: async () => {
-              let last = { data: null, error: null };
-              for (const account of cashAccounts) {
-                last = await json('/payments', 'POST', {
-                  kind,
-                  contact_id: contactId,
-                  date: day(row.date),
-                  amount: account.amount,
-                  bank_account_id: account.id,
-                  reference: row.no || '',
-                  idempotency_key: 'payment:' + String(row.id) + ':' + String(account.id),
-                });
-                if (last.error) return last;
-              }
-              return last;
-            },
+            request: () => json('/payments/batch', 'POST', {
+            kind,
+            contact_id: contactId,
+            date: day(row.date),
+            accounts: cashAccounts.map((account) => ({
+              bank_account_id: account.id,
+              amount: account.amount,
+            })),
+            reference: row.no || '',
+            idempotency_key: 'payment-batch:' + String(row.id),
+          }),
           };
         })
         .filter(Boolean);
