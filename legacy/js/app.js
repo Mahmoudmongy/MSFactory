@@ -731,7 +731,7 @@ async function saveE(id){
    if(!/^[a-z0-9._-]{3,40}$/.test(username)){$("#er").textContent="اسم المستخدم من 3 إلى 40 حرفًا إنجليزيًا أو رقمًا أو . _ -";return;}
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$("#er").textContent="اكتب بريدًا إلكترونيًا صحيحًا لاستعادة كلمة المرور";return;}
    const {data:created,error}=await supabase.functions.invoke("create-employee-account",{
-    body:{company_id:companyId,username,email,full_name:n,redirect_to:new URL("change-password.html",location.href).toString(),permissions,
+    body:{company_id:companyId,username,email,full_name:n,redirect_to:new URL("/app/change-password.html",location.origin).toString(),permissions,
      profile:{phone1:a,phone2:b,governorate:data.gov||"",city:data.city||"",address:data.adr||""}}
    });
    if(error||created?.success!==true)throw new Error(created?.error||error?.message||"تعذر إنشاء الحساب");
