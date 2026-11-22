@@ -325,10 +325,20 @@ function mapWorkOrders(rows) {
     mats: (o.materials || []).map((m) => ({
       iid: m.item_id,
       qty: num(m.quantity),
-      wh: o.warehouse_id,
+      wh: m.warehouse_id || o.warehouse_id,
+      variantId: m.variant_id ?? null,
+      cost: num(m.cost_amount),
     })),
-    subs: [],
-    rec: [],
+    subs: (o.outputs || []).map((output) => ({
+      v: [output.variant?.colour, output.variant?.size].filter(Boolean).join(' / ') || '-',
+      variantId: output.variant_id,
+      qty: num(output.planned_quantity),
+    })),
+    rec: (o.outputs || []).map((output) => ({
+      v: [output.variant?.colour, output.variant?.size].filter(Boolean).join(' / ') || '-',
+      variantId: output.variant_id,
+      qty: num(output.produced_quantity),
+    })),
   }));
 }
 
