@@ -187,7 +187,7 @@ export function loadBootstrap({ fresh = false } = {}) {
         rows('stock_movements', companyId, '*', 'movement_date'),
         rows('warehouses', companyId, '*', 'code'),
         rows('work_orders', companyId, '*,materials:work_order_materials(*),outputs:work_order_outputs(*,variant:item_variants(*)),costs:work_order_costs(*)', 'start_date'),
-        rows('stock_damage_events', companyId, '*,item:items(name),source_warehouse:warehouses(name)', 'movement_date'),
+        rows('stock_damage_events', companyId, 'id,movement_date,total_cost,reason,reversed_at', 'movement_date'),
         (async () => {
           const employeeRows = await rows('employee_profiles', companyId, '*', 'id');
           const profileIds = [...new Set(employeeRows.map((row) => row.profile_id).filter(Boolean))];
