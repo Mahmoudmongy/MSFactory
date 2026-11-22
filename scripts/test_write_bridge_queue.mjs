@@ -201,7 +201,9 @@ test('master-record lifecycle supports warehouse rename, deactivate and safe del
   assert.match(bridge, /parent_id: row\.parentId \? serverIdOf\(state\.wh \|\| \[\], row\.parentId\) : null/);
   assert.match(bridge, /inventory\/warehouses\/.*PATCH/);
   assert.ok(client.includes("path.match(/^\\/inventory\\/warehouses\\/(\\d+)$/)"));
+  assert.match(client, /rpc\('create_warehouse'/);
   assert.match(client, /rpc\('update_warehouse'/);
+  assert.match(warehouseMigration, /CREATE OR REPLACE FUNCTION public\.create_warehouse/);
   assert.match(warehouseMigration, /CREATE OR REPLACE FUNCTION public\.update_warehouse/);
   assert.match(warehouseMigration, /Moving this warehouse would create a parent cycle/);
   assert.match(warehouseMigration, /warehouse:manage/);
