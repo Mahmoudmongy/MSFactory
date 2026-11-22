@@ -5,7 +5,7 @@
  * refresh-token table, or API-server proxy. Supabase Auth owns the session and
  * PostgREST + RLS own data access.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.2?bundle';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
 
 const config = window.MSFACTORY_CONFIG || {};
 if (!config.supabaseUrl || !config.supabasePublishableKey) {
