@@ -938,6 +938,55 @@ def main() -> None:
                 (company_a,void_draft["id"])
             ).fetchone()[0] == 1, "Invoice void replay created duplicate stock movements"
 
+            # Purchase invoice void must remove the original receipt from its
+            # source warehouse, consume valuation layers, reverse the journal,
+            # and retain the original invoice date in stock history.
+            supplier_id = conn.execute("""
+                INSERT INTO public.contacts
+                  (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
+                VALUES ('مورد اختبار','supplier','','','', '',NULL,0,30,TRUE,%s)
+                RETURNING id
+            """,(company_a,)).fetchone()[0]
+            purchase_payload = {
+                "kind":"purchase","contact_id":supplier_id,"issue_date":date.today().isoformat(),
+                "idempotency_key":"purchase-void-create-0001",
+                "lines":[{
+                    "description":"شراء مخزون للاختبار","quantity":2,"unit_price":12,
+                    "discount_rate":0,"tax_rate":0,"item_id":item_id,
+                    "variant_id":variant_id,"warehouse_id":raw_wh
+                }]
+            }
+            purchase_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                (company_a,json.dumps(purchase_payload))
+            ).fetchone()[0])
+            purchase_issued = unpack_json(conn.execute(
+                "SELECT public.issue_invoice(%s,%s)",
+                (company_a,purchase_draft["id"])
+            ).fetchone()[0])
+            purchase_voided = unpack_json(conn.execute(
+                "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                (company_a,purchase_draft["id"],json.dumps({"reason":"اختبار عكس فاتورة شراء"}))
+            ).fetchone()[0])
+            assert purchase_voided["status"]=="void"
+            purchase_void_stock = conn.execute(
+                "SELECT quantity,total_cost,movement_date FROM public.stock_movements "
+                "WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s",
+                (company_a,purchase_draft["id"])
+            ).fetchone()
+            assert float(purchase_void_stock[0])==-2 and float(purchase_void_stock[1])==24
+            assert str(purchase_void_stock[2])==date.today().isoformat()
+            purchase_original_journal = conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (purchase_issued["journal_entry_id"],)
+            ).fetchone()[0]
+            assert purchase_original_journal is not None
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s "
+                "AND source_type='invoice_reversal' AND source_id=%s",
+                (company_a,purchase_issued["journal_entry_id"])
+            ).fetchone()[0]==1
+
             # Multi-variant production order: reserve/consume material, debit
             # WIP, receive finished goods, and reverse an in-progress order.
             alt_variant_id = conn.execute(
