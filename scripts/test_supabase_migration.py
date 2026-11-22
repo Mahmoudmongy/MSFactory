@@ -883,7 +883,7 @@ def main() -> None:
             damage_payload = {
                 "item_id":item_id,"variant_id":variant_id,"warehouse_id":fg_wh,
                 "quantity":1,"movement_date":date.today().isoformat(),"reason":"בדיקת נזק",
-                "idempotency_key":"stock-damage-test-0001"
+                "idempotency_key":"stock-damage-reversal-test-0001"
             }
             damage = unpack_json(conn.execute(
                 "SELECT public.record_inventory_damage(%s,%s::jsonb)",
