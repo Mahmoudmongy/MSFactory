@@ -46,7 +46,7 @@ FOR SELECT TO authenticated USING (
     SELECT 1 FROM public.memberships m
     WHERE m.id=membership_id AND m.company_id=company_id
       AND (m.user_id=private.current_profile_id()
-        OR private.has_permission(company_id,'user:manage'))
+        OR private.has_permission(public.membership_permissions.company_id,'user:manage'))
   )
 );
 CREATE POLICY employee_profiles_read ON public.employee_profiles
@@ -83,7 +83,7 @@ AS $$
           WHEN 'owner' THEN TRUE
           WHEN 'admin' THEN TRUE
           WHEN 'accountant' THEN p_permission = ANY(ARRAY[
-            'account:manage','contact:view','contact:manage','item:view','item:manage',
+            'document:delete','account:manage','contact:view','contact:manage','item:view','item:manage',
             'warehouse:manage','stock:view','stock:manage','production:view','production:manage',
             'invoice:view','invoice:manage','payment:view','payment:manage','journal:manage',
             'report:view','period:manage','audit:view'])
@@ -273,7 +273,7 @@ BEGIN
   DELETE FROM public.membership_permissions WHERE membership_id=v_membership_id;
   UPDATE public.memberships SET role='custom' WHERE id=v_membership_id;
   INSERT INTO public.membership_permissions(membership_id,company_id,permission,is_allowed)
-  SELECT v_membership_id,p_company_id,permission,TRUE FROM unnest(v_permissions) AS permission
+  SELECT v_membership_id,p_company_id,p.permission,TRUE FROM unnest(v_permissions) AS p(permission)
   ON CONFLICT(membership_id,permission) DO UPDATE SET is_allowed=TRUE;
   UPDATE public.employee_profiles SET permissions=p_permissions,updated_at=now()
   WHERE company_id=p_company_id AND profile_id=v_target_profile;
