@@ -120,7 +120,7 @@ BEGIN
   v_name:=btrim(COALESCE(p_payload->>'name',''));
   v_name_ar:=btrim(COALESCE(p_payload->>'name_ar',v_name));
   v_parent:=NULLIF(p_payload->>'parent_id','')::integer;
-  IF v_code='' OR length(v_code)>30 OR v_name='' OR length(v_name)>200 OR length(v_name_ar)>200 THEN
+  IF v_code='' OR length(v_code)>20 OR v_name='' OR length(v_name)>120 OR length(v_name_ar)>120 THEN
     RAISE EXCEPTION 'Valid warehouse code and name are required' USING ERRCODE='22023';
   END IF;
   IF COALESCE((p_payload->>'is_group')::boolean,FALSE) THEN
