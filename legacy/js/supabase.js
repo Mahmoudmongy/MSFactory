@@ -153,7 +153,7 @@ export function loadBootstrap({ fresh = false } = {}) {
 
       const settings = Object.fromEntries((settingRows || []).map((row) => [row.key, row.value]));
       const team = (teamRows || []).map((m) => ({
-        id: m.user_id,
+        id: m.id,
         user_id: m.user_id,
         email: m.profile?.email || '',
         full_name: m.profile?.full_name || m.profile?.email || '',
@@ -215,24 +215,47 @@ export async function apiJson(path, options = {}) {
     let match;
 
     if (path === '/contacts' && method === 'POST') {
-      return result(await insertOne('contacts', body, companyId));
+      return result(await insertOne('contacts', {
+        kind: body.kind || 'customer', name: body.name || '', email: body.email || '',
+        phone: body.phone || '', address: body.address || '', tax_number: body.tax_number || '',
+        portal_user_id: body.portal_user_id || null, credit_limit: Number(body.credit_limit) || 0,
+        payment_terms_days: Number(body.payment_terms_days) || 30, is_active: body.is_active !== false,
+      }, companyId));
     }
     if ((match = path.match(/^\/contacts\/(\d+)$/)) && method === 'PATCH') {
       return result(await updateOne('contacts', match[1], body, companyId));
     }
     if (path === '/inventory/warehouses' && method === 'POST') {
       const code = body.code || ('WH-' + crypto.randomUUID().slice(0, 8).toUpperCase());
-      return result(await insertOne('warehouses', { ...body, code }, companyId));
+      return result(await insertOne('warehouses', {
+        ...body, code, name: body.name || '', name_ar: body.name_ar || body.name || '',
+        parent_id: body.parent_id || null, is_group: Boolean(body.is_group),
+        address: body.address || '', notes: body.notes || '', is_active: body.is_active !== false,
+        kind: body.kind || '',
+      }, companyId));
     }
     if (path === '/inventory/items' && method === 'POST') {
       const code = body.code || ('IT-' + crypto.randomUUID().slice(0, 8).toUpperCase());
-      return result(await insertOne('items', { ...body, code }, companyId));
+      return result(await insertOne('items', {
+        ...body, code, name: body.name || '', name_ar: body.name_ar || body.name || '',
+        description: body.description || '', item_type: body.item_type || 'goods',
+        item_group_id: body.item_group_id || null, base_unit_id: body.base_unit_id || null,
+        track_inventory: body.track_inventory !== false, has_variants: Boolean(body.has_variants),
+        purchase_price: Number(body.purchase_price) || 0, sale_price: Number(body.sale_price) || 0,
+        tax_code_id: body.tax_code_id || null, reorder_level: Number(body.reorder_level) || 0,
+        default_warehouse_id: body.default_warehouse_id || null, image_url: body.image_url || '',
+        notes: body.notes || '', is_active: body.is_active !== false,
+      }, companyId));
     }
     if ((match = path.match(/^\/inventory\/items\/(\d+)$/)) && method === 'PATCH') {
       return result(await updateOne('items', match[1], body, companyId));
     }
     if (path === '/accounts' && method === 'POST') {
-      return result(await insertOne('accounts', body, companyId));
+      return result(await insertOne('accounts', {
+        ...body, name: body.name || '', name_ar: body.name_ar || body.name || '',
+        is_group: Boolean(body.is_group), is_active: body.is_active !== false,
+        currency: body.currency || ctx.company.base_currency || 'EGP', description: body.description || '',
+      }, companyId));
     }
     if ((match = path.match(/^\/accounts\/(\d+)$/)) && method === 'PATCH') {
       return result(await updateOne('accounts', match[1], body, companyId));
