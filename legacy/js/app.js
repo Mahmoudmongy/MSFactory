@@ -1540,9 +1540,37 @@ function vSet(){
   {title:"إدارة الحسابات والموارد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"],["customize","شاشات القائمة الجانبية","go('screens')"],["layout","ترتيب العرض","layoutForm()"]]},
   {title:"الأدوات والتشغيل",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"],["margin","هامش الربح المقترح","pctForm()"]]}
  ];
+ if(can("settings"))groups[1].items.push(["period","الفترات المحاسبية","periodForm()"]);
  if(canInstall()&&!isStandalone())groups[2].items.push(["install","تثبيت التطبيق","promptInstall()"]);
  const tile=t=>'<button type="button" class="tile" onclick="'+t[2]+'"><span class="tile-ico" style="--icon-color:'+icoColor(t[0])+'">'+ico(t[0])+'</span><span>'+t[1]+'</span></button>';
  return ph(N.set)+'<div class="factory-settings-groups">'+groups.map(group=>'<section class="factory-settings-group"><h3>'+group.title+'</h3><div class="tiles">'+U(group.items,tile)+'</div></section>').join('')+'</div>';
+}
+function periodForm(){
+ const rows=[...(S.periods||[])].sort((a,b)=>(Number(b.year)-Number(a.year))||(Number(b.month)-Number(a.month)));
+ const fmt=(y,m)=>new Date(Number(y),Number(m)-1,1).toLocaleDateString("ar-EG",{month:"long",year:"numeric"});
+ const body=rows.length?rows.map(p=>`<tr><td>${fmt(p.year,p.month)}</td><td><b>${p.status==="closed"?"مغلقة":"مفتوحة"}</b></td><td>${p.closed_at?dfm(String(p.closed_at).slice(0,10)):"—"}</td><td><button class="g" onclick="setFiscalPeriodStatus(${p.year},${p.month},'${p.status==="closed"?"open":"closed"}')">${p.status==="closed"?"إعادة فتح":"إغلاق الفترة"}</button></td></tr>`).join(""):"<tr><td colspan='4'>لا توجد فترات مسجلة بعد.</td></tr>";
+ const months=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+ sh(`<h3>الفترات المحاسبية</h3><p class="mu">إغلاق الفترة يمنع ترحيل أي قيد بتاريخ داخلها. إعادة الفتح تسمح بالترحيل مرة أخرى. كل تغيير يُسجل في سجل التدقيق.</p><div class="row"><input id="period-year" type="number" min="2000" max="2200" value="${new Date().getFullYear()}" aria-label="السنة"><select id="period-month">${months.map((m,i)=>`<option value="${i+1}" ${i+1===new Date().getMonth()+1?"selected":""}>${m}</option>`).join("")}</select><button class="g" onclick="setFiscalPeriodFromForm('open')">إنشاء / فتح فترة</button></div><table class="l"><tr><th>الفترة</th><th>الحالة</th><th>تاريخ الإغلاق</th><th>الإجراء</th></tr>${body}</table><div class="row"><button type="button" onclick="cl()">رجوع</button></div>`);
+}
+async function setFiscalPeriodFromForm(status){
+ const year=Number($("#period-year")?.value),month=Number($("#period-month")?.value);
+ if(!Number.isInteger(year)||year<2000||year>2200||!Number.isInteger(month)||month<1||month>12){toast("اختر سنة وشهرًا صحيحين");return}
+ await setFiscalPeriodStatus(year,month,status);
+}
+async function setFiscalPeriodStatus(year,month,status){
+ if(!["open","closed"].includes(status))return;
+ try{
+  const {apiJson}=await import("./supabase.js");
+  const {data,error}=await apiJson(`/fiscal-periods/${year}/${month}`,{method:"POST",body:{status}});
+  if(error)throw error;
+  const row=data||{};
+  S.periods=S.periods||[];
+  const index=S.periods.findIndex(p=>Number(p.year)===Number(year)&&Number(p.month)===Number(month));
+  if(index>=0)S.periods[index]={...S.periods[index],...row};
+  else S.periods.push(row);
+  toast(status==="closed"?"تم إغلاق الفترة المحاسبية":"تم فتح الفترة المحاسبية");
+  periodForm();
+ }catch(error){console.error("Fiscal period update failed:",error);toast(error?.message||"تعذر تحديث الفترة المحاسبية")}
 }
 function resetAsk(){sh(`<h3>تأكيد إعادة الضبط</h3><p>سيتم حذف كل البيانات المسجلة في هذا الـ Demo والعودة للبيانات الافتراضية.</p><div class="row"><button class="rd" onclick="resetAll()">نعم، أعد الضبط</button>${bk}</div>`)}
 function resetAll(){try{localStorage.removeItem("mgr6")}catch(e){}S=seed();for(const k of ["accts","wh","items","partners","docs","po","vch","wo","codes","je","emp","mv","L"])S[k]=[];migrate();TB.filter(t=>t.kind=="page").forEach(t=>closeTab(t,1));go("home")}
