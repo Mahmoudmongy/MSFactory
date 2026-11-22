@@ -196,9 +196,14 @@ test('master-record lifecycle supports warehouse rename, deactivate and safe del
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const lifecycle = await readFile(new URL('../legacy/js/lifecycle.js', import.meta.url), 'utf8');
+  const warehouseMigration = await readFile(new URL('../supabase/migrations/202611220016_atomic_warehouse_update.sql', import.meta.url), 'utf8');
   assert.match(bridge, /wrapSave\('saveWh'/);
   assert.match(bridge, /inventory\/warehouses\/.*PATCH/);
   assert.ok(client.includes("path.match(/^\\/inventory\\/warehouses\\/(\\d+)$/)"));
+  assert.match(client, /rpc\('update_warehouse'/);
+  assert.match(warehouseMigration, /CREATE OR REPLACE FUNCTION public\.update_warehouse/);
+  assert.match(warehouseMigration, /Moving this warehouse would create a parent cycle/);
+  assert.match(warehouseMigration, /warehouse:manage/);
   assert.match(client, /deleteOne\('warehouses'/);
   assert.match(client, /deleteOne\('contacts'/);
   assert.match(client, /deleteOne\('accounts'/);
