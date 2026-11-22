@@ -570,11 +570,16 @@ def main() -> None:
 
             # Multi-variant production order: reserve/consume material, debit
             # WIP, receive finished goods, and reverse an in-progress order.
+            alt_variant_id = conn.execute(
+                "INSERT INTO public.item_variants(item_id,code,colour,size,attributes,barcode,is_active,company_id) "
+                "VALUES (%s,'TEST-ALT','أزرق','L','{}','TEST-ALT',TRUE,%s) RETURNING id",
+                (item_id,company_a)
+            ).fetchone()[0]
             production_payload = {
                 "item_id":item_id,"warehouse_id":fg_wh,
                 "start_date":date.today().isoformat(),"notes":"أمر إنتاج تجريبي",
                 "idempotency_key":"production-create-test-0001",
-                "outputs":[{"variant_id":variant_id,"quantity":2}],
+                "outputs":[{"variant_id":variant_id,"quantity":2},{"variant_id":alt_variant_id,"quantity":1}],
                 "materials":[{
                     "item_id":item_id,"variant_id":variant_id,
                     "warehouse_id":fg_wh,"quantity":1,"notes":"خامة اختبار"
@@ -623,19 +628,19 @@ def main() -> None:
             assert float(work_material[0])==10 and work_material[1]==variant_id and work_material[2]==fg_wh
             completed = unpack_json(conn.execute(
                 "SELECT public.complete_work_order(%s,%s,%s::jsonb)",
-                (company_a,production_order["id"],json.dumps({"outputs":[{"variant_id":variant_id,"quantity":2}]}))
+                (company_a,production_order["id"],json.dumps({"outputs":[{"variant_id":variant_id,"quantity":2},{"variant_id":alt_variant_id,"quantity":1}]}))
             ).fetchone()[0])
             completed_replay = unpack_json(conn.execute(
                 "SELECT public.complete_work_order(%s,%s,'{}'::jsonb)",
                 (company_a,production_order["id"])
             ).fetchone()[0])
-            assert completed["status"]=="completed" and float(completed["unit_cost"])==7.5 and float(completed["total_cost"])==15
+            assert completed["status"]=="completed" and float(completed["unit_cost"])==5 and float(completed["total_cost"])==15
             assert completed_replay["already_completed"] is True
             output_move = conn.execute(
-                "SELECT quantity,total_cost FROM public.stock_movements WHERE source_type='production_receipt' AND source_id=%s",
+                "SELECT sum(quantity),sum(total_cost) FROM public.stock_movements WHERE source_type='production_receipt' AND source_id=%s",
                 (production_order["id"],)
             ).fetchone()
-            assert float(output_move[0])==2 and float(output_move[1])==15
+            assert float(output_move[0])==3 and float(output_move[1])==15
             work_journals = conn.execute(
                 "SELECT sum(jl.debit),sum(jl.credit) FROM public.journal_lines jl "
                 "JOIN public.journal_entries je ON je.id=jl.entry_id "
