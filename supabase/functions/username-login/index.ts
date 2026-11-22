@@ -1,5 +1,4 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
-import { isValidUsername, normalizeUsername } from "../_shared/username.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,9 +29,9 @@ Deno.serve(async (request: Request) => {
     status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
   }); }
 
-  const username = normalizeUsername(body.username);
+  const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
-  if (!isValidUsername(username) || !password || password.length > 128) return genericFailure();
+  if (!/^[a-z0-9._-]{3,40}$/.test(username) || !password || password.length > 128) return genericFailure();
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
