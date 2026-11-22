@@ -177,3 +177,16 @@ test('damage events are read, hidden from normal warehouse pickers, and reversed
   assert.match(reader, /function mapDamageEvents/);
   assert.match(reader, /wo: mapDamageEvents\(data\.damageEvents \|\| \[\]\)/);
 });
+
+test('item edits and variant additions use tenant-checked atomic RPCs', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220015_atomic_item_maintenance.sql', import.meta.url), 'utf8');
+  assert.match(client, /rpc\('update_item'/);
+  assert.match(client, /rpc\('add_item_variant'/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_item/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.add_item_variant/);
+  assert.match(migration, /private\.has_permission\(p_company_id,'item:manage'\)/);
+  assert.match(migration, /Barcode is already assigned to another variant in this company/);
+  assert.match(migration, /audit_logs/);
+});
