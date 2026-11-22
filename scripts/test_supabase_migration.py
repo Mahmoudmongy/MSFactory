@@ -96,6 +96,32 @@ def main() -> None:
                 "SELECT public.create_invoice_draft(%s,%s::jsonb)", draft_args
             ).fetchone()[0])
             assert draft["id"] == repeated_draft["id"], "Invoice draft idempotency created a duplicate"
+
+            # An idempotency key is scoped to one operation, not merely one
+            # company. Reusing an invoice key for a journal must never return
+            # an invoice JSON body as if it were a journal entry.
+            cross_endpoint_cash = conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='1010'", (company_a,)
+            ).fetchone()[0]
+            cross_endpoint_capital = conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='3100'", (company_a,)
+            ).fetchone()[0]
+            cross_endpoint_lines = [
+                {"account_id": cross_endpoint_cash, "debit": 1, "credit": 0},
+                {"account_id": cross_endpoint_capital, "debit": 0, "credit": 1},
+            ]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)",
+                        (company_a, date.today(), "تصادم مفتاح", json.dumps(cross_endpoint_lines),
+                         "invoice-draft-test-0001"),
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("An invoice idempotency key was reused for a journal operation")
+
             assert float(draft["subtotal"]) == 20 and float(draft["discount_total"]) == 2
             assert float(draft["tax_total"]) == 2.52 and float(draft["total"]) == 20.52
             assert conn.execute(
