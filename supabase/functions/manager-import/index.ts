@@ -93,6 +93,7 @@ Deno.serve(async(request:Request)=>{
       .eq("company_id",companyId).eq("user_id",profile.id).eq("is_active",true).maybeSingle();
     if(membershipError||!membership||!["owner","admin"].includes(membership.role))return reply(403,{success:false,error:"Only a company owner or administrator can import Manager data"});
   }
+  let jobId:number|null=null;
   try{
     if(action==="businesses"){
       const rows=unwrap(await managerGet("business-batch",apiKey));
@@ -101,7 +102,6 @@ Deno.serve(async(request:Request)=>{
     const requested=Array.isArray(body.entities)?body.entities.map(String):Object.keys(ENTITY_ENDPOINTS);
     const entities=[...new Set(requested)].filter(name=>name in ENTITY_ENDPOINTS);
     if(!entities.length)return reply(400,{success:false,error:"Select at least one supported data group"});
-    let jobId:number|null=null;
     if(action==="stage"){
       const {data:job,error:jobError}=await admin.from("import_jobs").insert({
         company_id:companyId,source:"manager",business_key:business,business_name:String(body.business_name||""),
@@ -135,6 +135,9 @@ Deno.serve(async(request:Request)=>{
     return reply(200,{success:true,preview:true,counts,samples,message:"هذه معاينة للأعداد والعينات فقط؛ لم يتم حفظ أو ترحيل أي بيانات."});
   }catch(error){
     const message=error instanceof Error?error.message:"Manager import failed";
+    if(jobId!==null){
+      await admin.from("import_jobs").update({status:"failed",finished_at:new Date().toISOString(),error:message,report:{phase:"failed",error:message}}).eq("id",jobId).eq("company_id",companyId);
+    }
     return reply(400,{success:false,error:message});
   }
 });
