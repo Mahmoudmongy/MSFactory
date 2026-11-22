@@ -81,3 +81,21 @@ test('invoice issue and return paths preserve source line identity and use atomi
   assert.match(reader, /cloudLineId:\s*l\.id/);
   assert.match(reader, /sourceLineId:\s*l\.source_line_id/);
 });
+
+
+test('production work orders persist their multi-variant outputs and lifecycle through RPCs', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
+  assert.match(bridge, /wrapSave\('savePO'/);
+  assert.match(bridge, /wrapProductionAction\('adv'/);
+  assert.match(bridge, /wrapProductionAction\('confRcv'/);
+  assert.match(bridge, /production\/work-orders/);
+  assert.match(client, /rpc\('create_work_order'/);
+  assert.match(client, /rpc\('start_work_order'/);
+  assert.match(client, /rpc\('complete_work_order'/);
+  assert.match(client, /rpc\('cancel_work_order'/);
+  assert.match(client, /outputs:work_order_outputs/);
+  assert.match(reader, /outputs: \(o\.outputs \|\| \[\]\)/);
+});
