@@ -103,8 +103,9 @@ test('production work orders persist their multi-variant outputs and lifecycle t
   assert.match(client, /rpc\('complete_work_order'/);
   assert.match(client, /rpc\('cancel_work_order'/);
   assert.match(client, /rpc\('add_work_order_cost'/);
-  assert.match(client, /costs:work_order_costs/);
-  assert.match(client, /outputs:work_order_outputs/);
+  const bootstrapMigration = await readFile(new URL('../supabase/migrations/202611220027_factory_load_bootstrap.sql', import.meta.url), 'utf8');
+  assert.match(bootstrapMigration, /'costs', COALESCE\([\s\S]*?FROM public\.work_order_costs AS wc/);
+  assert.match(bootstrapMigration, /'outputs', COALESCE\([\s\S]*?FROM public\.work_order_outputs AS oo/);
   assert.match(reader, /subs: \(o\.outputs \|\| \[\]\)/);
   assert.match(reader, /x: \(o\.costs \|\| \[\]\)/);
   assert.match(reader, /filter\(\(w\) => w\.code !== 'DMG'\)/);
@@ -300,7 +301,6 @@ test('fiscal period lifecycle is loaded and managed through the permission-check
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../supabase/migrations/202611220021_fiscal_period_lifecycle.sql', import.meta.url), 'utf8');
-  assert.match(client, /rows\('fiscal_periods', companyId/);
   assert.match(client, /path\.match\(\/\^\\\/fiscal-periods/);
   assert.match(client, /set_fiscal_period_status/);
   assert.match(app, /function periodForm\(\)/);
@@ -309,6 +309,8 @@ test('fiscal period lifecycle is loaded and managed through the permission-check
   assert.match(migration, /fiscal_period\.create/);
   assert.match(migration, /fiscal_period\.close/);
   assert.match(migration, /fiscal_period\.reopen/);
+  const bootstrapMigration = await readFile(new URL('../supabase/migrations/202611220027_factory_load_bootstrap.sql', import.meta.url), 'utf8');
+  assert.match(bootstrapMigration, /'periods', COALESCE\([\s\S]*?FROM public\.fiscal_periods AS fp/);
 });
 
 test('bootstrap reads paginate every tenant table beyond the PostgREST row cap', async () => {
