@@ -49,6 +49,20 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install frontend build dependencies
+        run: npm ci
+
+      - name: Build Cloudflare Pages static bundle
+        run: npm run build
+
+      - name: Check legacy frontend source
+        run: python scripts/check_legacy.py
+
       - name: Lint
         run: ruff check app tests
 
