@@ -291,3 +291,73 @@ REVOKE ALL ON FUNCTION public.update_employee_profile(integer,bigint,jsonb) FROM
 GRANT EXECUTE ON FUNCTION public.update_employee_profile(integer,bigint,jsonb) TO authenticated;
 REVOKE ALL ON FUNCTION public.update_employee_permissions(integer,uuid,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.update_employee_permissions(integer,uuid,jsonb) TO authenticated;
+
+-- Private ID-document storage. Object names are company_id/employee_id/file.
+INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+VALUES(
+  'employee-documents','employee-documents',FALSE,5242880,
+  ARRAY['image/jpeg','image/png','image/webp']
+)
+ON CONFLICT(id) DO UPDATE SET
+  public=FALSE,file_size_limit=5242880,
+  allowed_mime_types=EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS employee_documents_read ON storage.objects;
+CREATE POLICY employee_documents_read ON storage.objects
+FOR SELECT TO authenticated USING (
+  bucket_id='employee-documents'
+  AND name ~ '^[0-9]+/[0-9]+/'
+  AND private.has_permission(split_part(name,'/',1)::integer,'user:manage')
+);
+DROP POLICY IF EXISTS employee_documents_insert ON storage.objects;
+CREATE POLICY employee_documents_insert ON storage.objects
+FOR INSERT TO authenticated WITH CHECK (
+  bucket_id='employee-documents'
+  AND name ~ '^[0-9]+/[0-9]+/'
+  AND private.has_permission(split_part(name,'/',1)::integer,'user:manage')
+);
+DROP POLICY IF EXISTS employee_documents_update ON storage.objects;
+CREATE POLICY employee_documents_update ON storage.objects
+FOR UPDATE TO authenticated USING (
+  bucket_id='employee-documents'
+  AND name ~ '^[0-9]+/[0-9]+/'
+  AND private.has_permission(split_part(name,'/',1)::integer,'user:manage')
+) WITH CHECK (
+  bucket_id='employee-documents'
+  AND name ~ '^[0-9]+/[0-9]+/'
+  AND private.has_permission(split_part(name,'/',1)::integer,'user:manage')
+);
+DROP POLICY IF EXISTS employee_documents_delete ON storage.objects;
+CREATE POLICY employee_documents_delete ON storage.objects
+FOR DELETE TO authenticated USING (
+  bucket_id='employee-documents'
+  AND name ~ '^[0-9]+/[0-9]+/'
+  AND private.has_permission(split_part(name,'/',1)::integer,'user:manage')
+);
+
+-- Deleting a draft is a distinct permission from editing/issuing documents.
+CREATE OR REPLACE FUNCTION public.delete_invoice_draft(p_company_id integer,p_invoice_id integer)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE v_count integer;
+BEGIN
+  IF auth.uid() IS NULL
+     OR NOT private.has_permission(p_company_id,'invoice:manage')
+     OR NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Invoice deletion permission required' USING ERRCODE='42501';
+  END IF;
+  DELETE FROM public.invoices
+  WHERE id=p_invoice_id AND company_id=p_company_id AND status='draft'
+    AND journal_entry_id IS NULL AND amount_paid=0;
+  GET DIAGNOSTICS v_count=ROW_COUNT;
+  IF v_count=0 THEN
+    RAISE EXCEPTION 'Invoice is not a deletable draft or is unavailable' USING ERRCODE='55000';
+  END IF;
+  RETURN jsonb_build_object('success',true,'id',p_invoice_id);
+END
+$$;
+REVOKE ALL ON FUNCTION public.delete_invoice_draft(integer,integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.delete_invoice_draft(integer,integer) TO authenticated;
