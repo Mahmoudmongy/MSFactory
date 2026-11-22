@@ -55,7 +55,7 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
     if (grants.has('item:view') || grants.has('stock:view')) allowed.add('inventory');
     if (grants.has('production:view')) allowed.add('production');
     if (grants.has('report:view')) allowed.add('reports');
-    if (grants.has('account:manage') || grants.has('journal:manage') || grants.has('period:manage')) allowed.add('settings');
+    if (grants.has('account:manage') || grants.has('settings:manage') || grants.has('journal:manage') || grants.has('period:manage')) allowed.add('settings');
     if ([...grants].some((permission) => permission.endsWith(':manage'))) allowed.add('edit');
     if (grants.has('document:delete')) allowed.add('delete');
   }
