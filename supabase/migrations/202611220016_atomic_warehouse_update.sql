@@ -44,7 +44,7 @@ BEGIN
   v_notes:=CASE WHEN p_payload ? 'notes' THEN COALESCE(p_payload->>'notes','') ELSE v_row.notes END;
   v_kind:=CASE WHEN p_payload ? 'kind' THEN COALESCE(p_payload->>'kind','') ELSE v_row.kind END;
 
-  IF v_name='' OR length(v_name)>200 OR length(v_name_ar)>200 THEN
+  IF v_name='' OR length(v_name)>120 OR length(v_name_ar)>120 THEN
     RAISE EXCEPTION 'A valid warehouse name is required' USING ERRCODE='22023';
   END IF;
   IF v_parent=p_warehouse_id THEN
