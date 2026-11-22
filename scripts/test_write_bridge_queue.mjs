@@ -210,3 +210,16 @@ test('master-record lifecycle supports warehouse rename, deactivate and safe del
   assert.match(client, /\['23503','23505'\]\.includes\(error\?\.code\)\) wrapped\.status = 409/);
   assert.match(lifecycle, /error\.status === 409/);
 });
+
+test('chart-of-accounts create and update use hierarchy-safe audited RPCs', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220017_atomic_account_maintenance.sql', import.meta.url), 'utf8');
+  assert.match(client, /rpc\('create_account'/);
+  assert.match(client, /rpc\('update_account'/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.create_account/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_account/);
+  assert.match(migration, /Moving this account would create a parent cycle/);
+  assert.match(migration, /cannot change after journal activity/);
+  assert.match(migration, /audit_logs/);
+});
