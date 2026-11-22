@@ -35,7 +35,7 @@ def main() -> None:
     with psycopg.connect(test_url) as conn:
         conn.execute("CREATE ROLE anon NOLOGIN")
         conn.execute("CREATE ROLE authenticated NOLOGIN")
-        conn.execute("CREATE ROLE service_role NOLOGIN")
+        conn.execute("CREATE ROLE service_role NOLOGIN BYPASSRLS")
         conn.execute("CREATE SCHEMA auth")
         conn.execute("GRANT USAGE ON SCHEMA auth TO authenticated")
         conn.execute("CREATE SCHEMA storage")
@@ -1802,6 +1802,36 @@ def main() -> None:
                 (damage["id"],)
             ).fetchone()
             assert original_damage_journal[0] is not None
+
+        # Manager source snapshots are private to the owning company.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE service_role")
+            conn.execute(
+                """INSERT INTO public.import_jobs
+                   (id,company_id,source,business_key,business_name,status,dry_run,started_at,finished_at,created_by_id,report,error)
+                   VALUES (999999,%s,'manager','test-business','Test Business','staged',false,now(),now(),%s,%s::jsonb,'')""",
+                (company_a,profile_a,json.dumps({"phase":"staged","counts":{"customers":1}}))
+            )
+            conn.execute(
+                """INSERT INTO public.manager_import_staging
+                   (company_id,job_id,entity,external_key,label,payload)
+                   VALUES (%s,999999,'customers','external-customer-1','Test Customer',%s::jsonb)""",
+                (company_a,json.dumps({"name":"Test Customer"}))
+            )
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            assert conn.execute(
+                "SELECT count(*) FROM public.manager_import_staging WHERE company_id=%s AND job_id=999999",
+                (company_a,)
+            ).fetchone()[0]==1
+            conn.execute("SET LOCAL ROLE service_role")
+            conn.execute("DELETE FROM public.import_jobs WHERE id=999999")
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            assert conn.execute(
+                "SELECT count(*) FROM public.manager_import_staging WHERE company_id=%s AND job_id=999999",
+                (company_a,)
+            ).fetchone()[0]==0, "Cross-company Manager staging data was visible"
 
         # Manual stock movements and item-master maintenance use the
         # same authenticated RPC path as the browser. Verify atomicity,
