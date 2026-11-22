@@ -189,7 +189,11 @@ function mapPartners(rows) {
 
 /** Build ``S.docs`` from ``/invoices``, flattening lines into the legacy shape. */
 function mapInvoices(rows, items, codes) {
-  const itemById = new Map(items.map((i) => [i.id, i]));
+  const itemById = new Map(items.map((i) => [String(i.id), i]));
+  const variantLabelByKey = new Map((codes || []).map((code) => [
+    `${code.iid}:${code.vid}`,
+    code.v,
+  ]));
   return rows.map((inv) => {
     const isReturn = !!inv.return_of_id;
     const legacyType = isReturn
@@ -213,14 +217,12 @@ function mapInvoices(rows, items, codes) {
       originalId: inv.return_of_id ?? 0,
       lines: (inv.lines || []).map((l) => {
         const item = l.item_id ? itemById.get(l.item_id) : null;
-        const variant = (codes || []).find((code) =>
-          String(code.iid) === String(l.item_id) && String(code.vid) === String(l.variant_id)
-        );
+        const variantLabel = variantLabelByKey.get(`${l.item_id}:${l.variant_id}`);
         return {
           cloudLineId: l.id,
           iid: l.item_id ?? 0,
           name: txt(item?.name || l.description || ''),
-          v: variant?.v || '-',
+          v: variantLabel || '-',
           variantId: l.variant_id ?? null,
           sourceLineId: l.source_line_id ?? null,
           wh: l.warehouse_id ?? inv.warehouse_id ?? 0,
