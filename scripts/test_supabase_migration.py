@@ -1730,7 +1730,7 @@ def main() -> None:
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
             viewer_context = conn.execute(
-                "SELECT auth.uid(),private.current_profile_id(),private.has_permission(%s,'contact:view')",
+                "SELECT private.current_profile_id(),private.has_permission(%s,'contact:view')",
                 (company_a,)
             ).fetchone()
             viewer_contacts = conn.execute(
