@@ -286,10 +286,10 @@ test('employee profiles and custom permissions use Auth, RLS and private documen
   assert.match(contactMigration, /private\.can_manage_contact/);
   assert.match(contactMigration, /customer:manage/);
   assert.match(contactMigration, /supplier:manage/);
-  assert.match(edge, /auth\\.admin\\.inviteUserByEmail/);
+  assert.match(edge, /auth\.admin\.inviteUserByEmail/);
   assert.match(edge, /validatedInviteRedirect/);
   assert.match(edge, /invitation_sent: true/);
-  assert.doesNotMatch(edge, /auth\\.admin\\.createUser/);
+  assert.doesNotMatch(edge, /auth\.admin\.createUser/);
   assert.match(edge, /create_employee_membership/);
   assert.match(edge, /Only a company owner or administrator/);
   assert.doesNotMatch(edge, /update_employee_permissions/);
@@ -367,5 +367,5 @@ test('database-side reports are permission checked and reachable from the report
   assert.match(client, /rpc\('get_balance_sheet'/);
   assert.match(client, /rpc\('get_stock_valuation'/);
   assert.match(migration, /private\.has_permission\(p_company_id,'report:view'\)/);
-  assert.match(migration, /security_invoker/);
+  assert.match(migration, /SECURITY INVOKER/);
 });
