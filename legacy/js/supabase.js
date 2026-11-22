@@ -517,10 +517,24 @@ export async function apiJson(path, options = {}) {
       }
       const profileById=new Map(profiles.map((row)=>[row.id,row]));
       const membershipByUser=new Map(membershipsForEmployees.map((row)=>[row.user_id,row]));
-      return result(employeeRows.map((row)=>({
-        ...row,profile:profileById.get(row.profile_id)||null,
-        membership:membershipByUser.get(row.profile_id)||null,
-      })));
+      const joined=employeeRows.map((row)=>{
+        const profile=profileById.get(row.profile_id)||null;
+        const membership=membershipByUser.get(row.profile_id)||null;
+        return {
+          ...row,profile,membership,
+          auth_user_id:profile?.auth_user_id||null,
+          email:profile?.email||'',
+          role:membership?.role||(row.profile_id?'custom':'employee'),
+        };
+      });
+      if(ctx.legacyProfile?.is_admin){
+        await Promise.all(joined.map(async(row)=>{
+          if(!row.id_image_path)return;
+          const {data}=await supabase.storage.from('employee-documents').createSignedUrl(row.id_image_path,3600);
+          row.id_image_url=data?.signedUrl||'';
+        }));
+      }
+      return result(joined);
     }
     if (path === '/employee-profiles' && method === 'POST') {
       const {data,error}=await supabase.rpc('create_employee_profile',{
