@@ -342,7 +342,6 @@ GRANT EXECUTE ON FUNCTION public.update_employee_permissions(integer,uuid,jsonb)
 -- Private ID-document storage. Object names are company_id/employee_id/file.
 GRANT USAGE ON SCHEMA storage TO authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO authenticated;
-GRANT USAGE,SELECT ON SEQUENCE storage.objects_id_seq TO authenticated;
 
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 VALUES(
