@@ -653,6 +653,14 @@ def main() -> None:
                 (company_a,json.dumps(cancel_payload))
             ).fetchone()[0])
             conn.execute("SELECT public.start_work_order(%s,%s)",(company_a,cancel_order["id"]))
+            in_progress_cost = unpack_json(conn.execute(
+                "SELECT public.add_work_order_cost(%s,%s,%s::jsonb)",
+                (company_a,cancel_order["id"],json.dumps({
+                    "account_id":expense_account,"amount":3,"notes":"تكلفة بعد البدء",
+                    "idempotency_key":"production-cost-after-start-01"
+                }))
+            ).fetchone()[0])
+            assert float(in_progress_cost["amount"])==3
             cancelled = unpack_json(conn.execute(
                 "SELECT public.cancel_work_order(%s,%s,'اختبار الإلغاء')",
                 (company_a,cancel_order["id"])
@@ -662,6 +670,7 @@ def main() -> None:
                 (company_a,cancel_order["id"])
             ).fetchone()[0])
             assert cancelled["status"]=="cancelled" and cancelled_replay["already_cancelled"] is True
+            assert float(cancelled["reversed_extra_cost"])==3
             cancel_move = conn.execute(
                 "SELECT quantity,total_cost FROM public.stock_movements WHERE source_type='work_order_cancel' AND source_id=%s",
                 (cancel_order["id"],)
