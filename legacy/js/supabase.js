@@ -170,7 +170,7 @@ export function loadBootstrap({ fresh = false } = {}) {
       const isManager = ctx.legacyProfile.is_admin;
 
       const [
-        accounts, contacts, invoices, payments, journal, items, units, stock,
+        accounts, contacts, invoices, payments, journal, items, units, itemGroups, stock,
         movements, warehouses, workOrders, damageEvents, teamRows, settingRows, periods,
       ] = await Promise.all([
         rows('accounts', companyId, '*', 'code'),
@@ -180,6 +180,7 @@ export function loadBootstrap({ fresh = false } = {}) {
         rows('journal_entries', companyId, '*,lines:journal_lines(*)', 'entry_date'),
         rows('items', companyId, '*,variants:item_variants(*)', 'code'),
         rows('units_of_measure', companyId, '*', 'code'),
+        rows('item_groups', companyId, '*', 'name'),
         rows('stock_on_hand', companyId, '*', 'item_id'),
         rows('stock_movements', companyId, '*', 'movement_date'),
         rows('warehouses', companyId, '*', 'code'),
@@ -242,7 +243,7 @@ export function loadBootstrap({ fresh = false } = {}) {
       }));
 
       return {
-        accounts, contacts, invoices, payments, journal, items, units, stock,
+        accounts, contacts, invoices, payments, journal, items, units, item_groups:itemGroups, stock,
         movements, warehouses, work_orders: workOrders, damage_events: damageEvents, team, settings, periods,
         roles: Object.keys(ROLE_PERMISSIONS).filter((value) => value !== 'custom').map((value) => ({ value, label: value })),
         session: {
@@ -310,6 +311,44 @@ export async function apiJson(path, options = {}) {
     if ((match = path.match(/^\/contacts\/(\d+)$/)) && method === 'DELETE') {
       const {data,error}=await supabase.rpc('delete_contact',{
         p_company_id:companyId,p_contact_id:Number(match[1]),
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (path === '/inventory/units' && method === 'GET') {
+      return result(await rows('units_of_measure',companyId,'*','code'));
+    }
+    if (path === '/inventory/units' && method === 'POST') {
+      const {data,error}=await supabase.rpc('create_unit',{p_company_id:companyId,p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\\/inventory\\/units\\/(\\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_unit',{p_company_id:companyId,p_unit_id:Number(match[1]),p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if (path === '/inventory/groups' && method === 'GET') {
+      return result(await rows('item_groups',companyId,'*','name'));
+    }
+    if (path === '/inventory/groups' && method === 'POST') {
+      const {data,error}=await supabase.rpc('create_item_group',{p_company_id:companyId,p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\\/inventory\\/groups\\/(\\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_item_group',{p_company_id:companyId,p_group_id:Number(match[1]),p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\\/inventory\\/groups\\/(\\d+)$/)) && method === 'DELETE') {
+      const {data,error}=await supabase.rpc('delete_item_group',{p_company_id:companyId,p_group_id:Number(match[1])});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\\/inventory\\/items\\/(\\d+)\\/variants\\/(\\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_item_variant',{
+        p_company_id:companyId,p_item_id:Number(match[1]),p_variant_id:Number(match[2]),p_payload:body,
       });
       if(error) throw error;
       return result(data);
