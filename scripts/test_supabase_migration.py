@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import psycopg
@@ -962,8 +962,9 @@ def main() -> None:
                 VALUES (%s,'PUR-VOID-TEST-V1','','','{}'::jsonb,'PUR-VOID-TEST-V1',TRUE,%s)
                 RETURNING id
             """,(purchase_item_id,company_a)).fetchone()[0]
+            purchase_date = date.today() - timedelta(days=3)
             purchase_payload = {
-                "kind":"purchase","contact_id":supplier_id,"issue_date":date.today().isoformat(),
+                "kind":"purchase","contact_id":supplier_id,"issue_date":purchase_date.isoformat(),
                 "idempotency_key":"purchase-void-create-0001",
                 "lines":[{
                     "description":"شراء مخزون للاختبار","quantity":2,"unit_price":12,
@@ -1039,7 +1040,7 @@ def main() -> None:
                 (company_a,purchase_draft["id"])
             ).fetchone()
             assert float(purchase_void_stock[0])==-2 and float(purchase_void_stock[1])==24
-            assert str(purchase_void_stock[2])==date.today().isoformat()
+            assert str(purchase_void_stock[2])==purchase_date.isoformat()
             purchase_original_journal = conn.execute(
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
                 (purchase_issued["journal_entry_id"],)
