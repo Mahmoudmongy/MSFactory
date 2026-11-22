@@ -291,3 +291,18 @@ test('employee profiles and custom permissions use Auth, RLS and private documen
   assert.match(edge, /Only a company owner or administrator/);
   assert.doesNotMatch(edge, /update_employee_permissions/);
 });
+
+test('fiscal period lifecycle is loaded and managed through the permission-checked RPC', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220021_fiscal_period_lifecycle.sql', import.meta.url), 'utf8');
+  assert.match(client, /rows\('fiscal_periods', companyId/);
+  assert.match(client, /path\.match\(\/\^\\\/fiscal-periods/);
+  assert.match(client, /set_fiscal_period_status/);
+  assert.match(app, /function periodForm\(\)/);
+  assert.match(app, /setFiscalPeriodStatus/);
+  assert.match(migration, /private\.has_permission\(p_company_id,'period:manage'\)/);
+  assert.match(migration, /fiscal_period\.close/);
+  assert.match(migration, /fiscal_period\.reopen/);
+});
