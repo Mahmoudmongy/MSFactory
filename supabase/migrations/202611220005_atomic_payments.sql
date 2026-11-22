@@ -316,9 +316,7 @@ GRANT EXECUTE ON FUNCTION public.create_payment_batch(integer,jsonb) TO authenti
 CREATE OR REPLACE FUNCTION public.reverse_payment(
   p_company_id integer,
   p_payment_id integer,
-  p_reversal_date date,
-  p_reason text,
-  p_idempotency_key text
+  p_payload jsonb
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -337,6 +335,9 @@ DECLARE
   v_paid numeric(18,4);
   v_total numeric(18,4);
   v_invoice_status text;
+  v_reversal_date date;
+  v_reason text;
+  v_idempotency_key text;
 BEGIN
   IF auth.uid() IS NULL OR NOT private.has_permission(p_company_id,'payment:manage') THEN
     RAISE EXCEPTION 'Payment management permission required' USING ERRCODE='42501';
@@ -345,20 +346,23 @@ BEGIN
   IF v_profile_id IS NULL THEN
     RAISE EXCEPTION 'Active profile required' USING ERRCODE='42501';
   END IF;
-  IF p_reversal_date IS NULL OR length(COALESCE(p_idempotency_key,''))<8
-     OR length(p_idempotency_key)>128 THEN
-    RAISE EXCEPTION 'Reversal date and stable idempotency key are required' USING ERRCODE='22023';
+  v_reversal_date := COALESCE(NULLIF(p_payload->>'date','')::date,CURRENT_DATE);
+  v_reason := COALESCE(p_payload->>'reason','');
+  v_idempotency_key := COALESCE(NULLIF(p_payload->>'idempotency_key',''),
+    'payment-reverse:'||p_payment_id::text);
+  IF length(v_idempotency_key)<8 OR length(v_idempotency_key)>100 THEN
+    RAISE EXCEPTION 'A stable idempotency key of 8 to 100 characters is required' USING ERRCODE='22023';
   END IF;
 
   INSERT INTO public.idempotency_keys(key,endpoint,response_status,response_body,created_at,company_id)
-  VALUES(p_idempotency_key,'payment.reverse',0,'',now(),p_company_id)
+  VALUES(v_idempotency_key,'payment.reverse',0,'',now(),p_company_id)
   ON CONFLICT(company_id,key) DO NOTHING;
   SELECT response_status,response_body INTO v_status,v_body
   FROM public.idempotency_keys
-  WHERE company_id=p_company_id AND key=p_idempotency_key
+  WHERE company_id=p_company_id AND key=v_idempotency_key
   FOR UPDATE;
   IF EXISTS (SELECT 1 FROM public.idempotency_keys
-    WHERE company_id=p_company_id AND key=p_idempotency_key AND endpoint<>'payment.reverse') THEN
+    WHERE company_id=p_company_id AND key=v_idempotency_key AND endpoint<>'payment.reverse') THEN
     RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
   END IF;
   IF v_status>0 THEN RETURN v_body::jsonb; END IF;
@@ -383,9 +387,9 @@ BEGIN
   WHERE l.entry_id=v_original.id AND l.company_id=p_company_id;
 
   v_result := private.post_journal_entry_core(
-    p_company_id,p_reversal_date,
-    'عكس سند '||v_payment.number||': '||COALESCE(p_reason,''),
-    v_lines,'payment-reverse:'||p_idempotency_key,
+    p_company_id,v_reversal_date,
+    'عكس سند '||v_payment.number||': '||COALESCE(v_reason,''),
+    v_lines,'payment-reverse:'||v_idempotency_key,
     'reversal',v_payment.id,v_original.id,NULL
   );
 
@@ -417,16 +421,16 @@ BEGIN
 
   INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
   VALUES('payment.reverse','payment',v_payment.id,
-    'عكس السند '||v_payment.number||': '||COALESCE(p_reason,''),
+    'عكس السند '||v_payment.number||': '||COALESCE(v_reason,''),
     jsonb_build_object('journal_reversal_id',v_result->>'id')::text,
     v_profile_id,p_company_id,now());
 
   v_result := jsonb_build_object('payment_id',v_payment.id,
     'journal_reversal_id',v_result->>'id','reversed',true);
   UPDATE public.idempotency_keys SET response_status=201,response_body=v_result::text
-  WHERE company_id=p_company_id AND key=p_idempotency_key;
+  WHERE company_id=p_company_id AND key=v_idempotency_key;
   RETURN v_result;
 END
 $$;
-REVOKE ALL ON FUNCTION public.reverse_payment(integer,integer,date,text,text) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.reverse_payment(integer,integer,date,text,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.reverse_payment(integer,integer,jsonb) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.reverse_payment(integer,integer,jsonb) TO authenticated;
