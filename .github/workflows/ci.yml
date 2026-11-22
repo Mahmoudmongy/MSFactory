@@ -77,6 +77,12 @@ jobs:
 
       - name: Test Supabase write-bridge reconciliation
         run: node --test scripts/test_write_bridge_queue.mjs
+      - name: Set up Deno for Supabase Edge Functions
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: deno check supabase/functions/create-employee-account/index.ts
 
       - name: Lint
         run: ruff check app tests
