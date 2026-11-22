@@ -219,10 +219,10 @@
     </div>
 
     <form id="auth-form" class="auth-form" novalidate>
-      <label for="auth-email">البريد الإلكتروني</label>
-      <input id="auth-email" name="email" type="email" dir="ltr"
-             autocomplete="email" autocapitalize="off" spellcheck="false"
-             placeholder="name@company.com">
+      <label for="auth-username">اسم المستخدم</label>
+      <input id="auth-username" name="username" type="text" dir="ltr"
+             autocomplete="username" autocapitalize="off" spellcheck="false"
+             placeholder="اسم المستخدم" minlength="3" maxlength="40">
 
       <label for="auth-password">كلمة المرور</label>
       <input id="auth-password" name="password" type="password" dir="ltr"
@@ -234,7 +234,7 @@
       </label>
 
       <button type="button" id="auth-login">تسجيل الدخول</button>
-      <button type="button" id="auth-forgot" class="g">نسيت كلمة المرور؟</button>
+      <p class="auth-note" style="margin-top:12px">في حالة نسيان كلمة المرور، تواصل مع مدير النظام لإعادة تعيينها.</p>
     </form>
   </section>
 </main>
