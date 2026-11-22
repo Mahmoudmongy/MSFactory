@@ -1,5 +1,12 @@
 name: CI
 
+permissions:
+  contents: write
+
+concurrency:
+  group: msfactory-supabase-refactor-\${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, master]
@@ -75,6 +82,19 @@ jobs:
       - name: Export complete Alembic schema for Supabase migration conversion
         run: python -m alembic upgrade head --sql > alembic-schema.sql
 
+      - name: Generate Supabase schema and RLS migration from the verified Alembic head
+        run: python scripts/generate_supabase_migration.py
+
+      - name: Test Supabase migration and tenant RLS on disposable PostgreSQL
+        run: python scripts/test_supabase_migration.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supabase-migration-preview
+          path: supabase/migrations/202611220001_supabase_auth_schema_rls.sql
+          if-no-files-found: error
+          retention-days: 7
+
       - uses: actions/upload-artifact@v4
         with:
           name: alembic-schema-reference
@@ -84,3 +104,14 @@ jobs:
 
       - name: Run tests with coverage
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80
+
+      - name: Commit generated Supabase migration to the PR branch
+        if: success() && github.event_name == 'pull_request' && github.head_ref == 'refactor/supabase-auth-cloudflare-free'
+        run: |
+          if ! git diff --quiet -- supabase/migrations/202611220001_supabase_auth_schema_rls.sql; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add supabase/migrations/202611220001_supabase_auth_schema_rls.sql
+            git commit -m "db: generate Supabase baseline migration"
+            git push origin "HEAD:${GITHUB_HEAD_REF}"
+          fi
