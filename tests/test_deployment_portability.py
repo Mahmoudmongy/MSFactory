@@ -283,7 +283,8 @@ def test_auth_page_resumes_existing_session_and_disables_public_signup():
 
     assert "async function resumeExistingSession()" in source
     assert "supabase.auth.getSession()" in source
-    assert "await ensureCompanyMembership()" in source
+    assert "getCurrentContext" not in source
+    assert "ensureCompanyMembership" not in source
     assert "location.replace('index.html')" in source
     assert "void resumeExistingSession()" in source
     assert "auth-signup" not in page
@@ -292,6 +293,8 @@ def test_auth_page_resumes_existing_session_and_disables_public_signup():
     assert "create_company" not in source
     assert "جاهز لتسجيل الدخول" not in source
     assert 'input[type="email"]' in page
+    assert 'rel="preconnect" href="https://cdn.jsdelivr.net"' in page
+    assert 'rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm"' in page
     assert "#auth-login" in page
     assert "#auth-forgot" in page
     assert '""    ' not in source
