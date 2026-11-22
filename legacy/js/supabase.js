@@ -155,7 +155,7 @@ export function loadBootstrap({ fresh = false } = {}) {
 
       const [
         accounts, contacts, invoices, payments, journal, items, units, stock,
-        movements, warehouses, workOrders, damageEvents, teamRows, settingRows,
+        movements, warehouses, workOrders, damageEvents, teamRows, settingRows, periods,
       ] = await Promise.all([
         rows('accounts', companyId, '*', 'code'),
         rows('contacts', companyId, '*', 'name'),
@@ -202,6 +202,7 @@ export function loadBootstrap({ fresh = false } = {}) {
           }));
         })(),
         rows('company_settings', companyId, 'key,value', 'key'),
+        rows('fiscal_periods', companyId, '*', 'year'),
       ]);
 
       const settings = Object.fromEntries((settingRows || []).map((row) => [row.key, row.value]));
@@ -226,7 +227,7 @@ export function loadBootstrap({ fresh = false } = {}) {
 
       return {
         accounts, contacts, invoices, payments, journal, items, units, stock,
-        movements, warehouses, work_orders: workOrders, damage_events: damageEvents, team, settings,
+        movements, warehouses, work_orders: workOrders, damage_events: damageEvents, team, settings, periods,
         roles: Object.keys(ROLE_PERMISSIONS).filter((value) => value !== 'custom').map((value) => ({ value, label: value })),
         session: {
           user: { id: ctx.profile.id, email: ctx.profile.email, full_name: ctx.profile.full_name },
