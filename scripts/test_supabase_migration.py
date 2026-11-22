@@ -1268,12 +1268,14 @@ def main() -> None:
             # Purchase invoice void must remove the original receipt from its
             # source warehouse, consume valuation layers, reverse the journal,
             # and retain the original invoice date in stock history.
-            supplier_id = conn.execute("""
-                INSERT INTO public.contacts
-                  (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
-                VALUES ('مورد اختبار','supplier','','','', '',NULL,0,30,TRUE,%s)
-                RETURNING id
-            """,(company_a,)).fetchone()[0]
+            supplier = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "name":"مورد اختبار","kind":"supplier","phone":"01010000002",
+                    "address":"مخزن المورد","governorate":"البحيرة","city":"دمنهور"
+                }))
+            ).fetchone()[0])
+            supplier_id = supplier["id"]
             purchase_item_id = conn.execute("""
                 INSERT INTO public.items
                   (code,name,name_ar,description,item_type,item_group_id,base_unit_id,track_inventory,
