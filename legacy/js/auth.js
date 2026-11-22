@@ -3,41 +3,32 @@ import { supabase, getCurrentContext } from './supabase.js';
 const $ = (id) => document.getElementById(id);
 const status = $('auth-status');
 const msg = $('auth-msg');
-const form = $('auth-form');
+const loginForm = $('auth-form');
+const signupForm = $('auth-signup-form');
 const rememberBox = $('auth-remember');
 const loginButton = $('auth-login');
 const forgotButton = $('auth-forgot');
+const signupButton = $('auth-signup-submit');
 
 function applyFactoryBranding() {
   const nameNode = $('auth-brand-name');
   const logoNode = $('auth-brand-logo');
-  if (nameNode) {
-    nameNode.textContent = 'مدير الشركة';
-    document.title = 'مدير الشركة - تسجيل الدخول';
-  }
-  if (logoNode) {
-    logoNode.src = './assets/icon.svg';
-    logoNode.hidden = false;
-  }
+  if (nameNode) nameNode.textContent = 'مدير الشركة';
+  document.title = 'مدير الشركة - تسجيل الدخول';
+  if (logoNode) { logoNode.src = './assets/icon.svg'; logoNode.hidden = false; }
   try {
     const brand = JSON.parse(localStorage.getItem('factory-branding') || '{}');
     const name = typeof brand.name === 'string' ? brand.name.trim().slice(0, 120) : '';
-    if (name && nameNode) {
-      nameNode.textContent = name;
-      document.title = name + ' - تسجيل الدخول';
-    }
+    if (name && nameNode) { nameNode.textContent = name; document.title = name + ' - تسجيل الدخول'; }
     const logo = typeof brand.logo === 'string' ? brand.logo : '';
     if (logoNode && /^data:image\//i.test(logo)) {
-      logoNode.src = logo;
-      logoNode.hidden = false;
+      logoNode.src = logo; logoNode.hidden = false;
       logoNode.onerror = () => { logoNode.src = './assets/icon.svg'; };
     }
   } catch (_) {}
 }
 applyFactoryBranding();
-window.addEventListener('storage', (event) => {
-  if (event.key === 'factory-branding') applyFactoryBranding();
-});
+window.addEventListener('storage', (event) => { if (event.key === 'factory-branding') applyFactoryBranding(); });
 
 if (rememberBox) rememberBox.checked = localStorage.getItem('factory-remember') !== '0';
 try { $('auth-email').value = localStorage.getItem('factory-login-email') || ''; } catch (_) {}
@@ -62,6 +53,34 @@ function setStatus(text) {
     if (title) title.textContent = text; else status.textContent = text;
   }
 }
+function showLogin() {
+  if (loginForm) loginForm.hidden = false;
+  if (signupForm) signupForm.hidden = true;
+}
+function showSignup() {
+  if (loginForm) loginForm.hidden = true;
+  if (signupForm) signupForm.hidden = false;
+  $('signup-full-name')?.focus();
+}
+$('auth-signup-open')?.addEventListener('click', showSignup);
+$('auth-login-open')?.addEventListener('click', showLogin);
+
+async function ensureCompanyMembership() {
+  try {
+    const ctx = await getCurrentContext({ fresh: true });
+    try { localStorage.removeItem('msfactory.pending-company-name'); } catch (_) {}
+    return ctx;
+  } catch (error) {
+    const pendingName = localStorage.getItem('msfactory.pending-company-name') || '';
+    if (!pendingName || !String(error.message || '').includes('غير مرتبط بعضوية')) throw error;
+    const { error: createError } = await supabase.rpc('create_company', {
+      p_name: pendingName, p_country: 'EG', p_base_currency: 'EGP',
+    });
+    if (createError) throw createError;
+    localStorage.removeItem('msfactory.pending-company-name');
+    return getCurrentContext({ fresh: true });
+  }
+}
 
 if (!supabase) {
   setStatus('إعداد تسجيل الدخول غير متاح');
@@ -69,11 +88,7 @@ if (!supabase) {
 } else {
   setStatus(navigator.onLine ? 'جاهز لتسجيل الدخول' : 'لا يوجد اتصال بالإنترنت');
 
-  form?.addEventListener('submit', (event) => {
-    event.preventDefault();
-    loginButton?.click();
-  });
-
+  loginForm?.addEventListener('submit', (event) => { event.preventDefault(); loginButton?.click(); });
   loginButton?.addEventListener('click', async (event) => {
     event.preventDefault();
     const email = String($('auth-email')?.value || '').trim().toLowerCase();
@@ -94,16 +109,17 @@ if (!supabase) {
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        const message = String(error.message || '').toLowerCase();
-        if (message.includes('email not confirmed')) return say('البريد الإلكتروني غير مؤكد. راجع رسالة التأكيد.');
+        if (String(error.message || '').toLowerCase().includes('email not confirmed')) {
+          return say('البريد الإلكتروني غير مؤكد. افتح رسالة التأكيد أولاً.');
+        }
         return say('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
       }
-      await getCurrentContext({ fresh: true });
+      await ensureCompanyMembership();
       say('تم تسجيل الدخول بنجاح. جارٍ فتح البرنامج...', false);
       location.replace('index.html');
     } catch (error) {
-      await supabase.auth.signOut();
       console.error('Supabase sign-in failed:', error);
+      await supabase.auth.signOut();
       say(error?.message || 'تعذر إكمال تسجيل الدخول. تأكد من تفعيل عضويتك في الشركة.');
     } finally {
       loginButton.disabled = false;
@@ -124,8 +140,51 @@ if (!supabase) {
     } catch (error) {
       console.error('Password recovery request failed:', error);
       say(error?.message || 'تعذر إرسال رابط الاستعادة. راجع إعدادات البريد وروابط إعادة التوجيه في Supabase.');
-    } finally {
-      forgotButton.disabled = false;
-    }
+    } finally { forgotButton.disabled = false; }
+  });
+
+  signupForm?.addEventListener('submit', (event) => { event.preventDefault(); signupButton?.click(); });
+  signupButton?.addEventListener('click', async (event) => {
+    event.preventDefault();
+    const fullName = String($('signup-full-name')?.value || '').trim();
+    const companyName = String($('signup-company-name')?.value || '').trim();
+    const email = String($('signup-email')?.value || '').trim().toLowerCase();
+    const password = String($('signup-password')?.value || '');
+    const confirm = String($('signup-confirm')?.value || '');
+    if (fullName.length < 2) return say('اكتب الاسم بالكامل.');
+    if (companyName.length < 2) return say('اكتب اسم الشركة أو المصنع.');
+    if (!email.includes('@')) return say('أدخل بريدًا إلكترونيًا صحيحًا.');
+    if (password.length < 10) return say('كلمة المرور يجب ألا تقل عن 10 أحرف.');
+    if (password !== confirm) return say('كلمتا المرور غير متطابقتين.');
+    if (!navigator.onLine) return say('إنشاء الحساب يحتاج اتصالًا بالإنترنت.');
+
+    signupButton.disabled = true;
+    say('جارٍ إنشاء الحساب...', false);
+    try {
+      localStorage.setItem('msfactory.pending-company-name', companyName);
+      const redirectTo = new URL('auth.html', window.location.href).toString();
+      const { data, error } = await supabase.auth.signUp({
+        email, password,
+        options: { data: { full_name: fullName }, emailRedirectTo: redirectTo },
+      });
+      if (error) throw error;
+      if (data.session) {
+        const { error: companyError } = await supabase.rpc('create_company', {
+          p_name: companyName, p_country: 'EG', p_base_currency: 'EGP',
+        });
+        if (companyError) throw companyError;
+        localStorage.removeItem('msfactory.pending-company-name');
+        await getCurrentContext({ fresh: true });
+        say('تم إنشاء الحساب والشركة بنجاح. جارٍ فتح البرنامج...', false);
+        location.replace('index.html');
+      } else {
+        say('تم إنشاء الحساب. افتح رسالة التأكيد التي أرسلناها إلى بريدك الإلكتروني، ثم ارجع إلى صفحة الدخول واستخدم كلمة المرور. سيتم إنشاء الشركة بعد تأكيد البريد.', false);
+        showLogin();
+        $('auth-email').value = email;
+      }
+    } catch (error) {
+      console.error('Supabase sign-up failed:', error);
+      say(error?.message || 'تعذر إنشاء الحساب. راجع إعدادات التسجيل والبريد في Supabase.');
+    } finally { signupButton.disabled = false; }
   });
 }
