@@ -143,6 +143,8 @@ async function rows(table, companyId, select = '*', orderBy = 'id') {
     // Give each page a deterministic tie-breaker. The stock view has no id;
     // its natural key is item + variant + warehouse.
     if (table === 'stock_on_hand') {
+      // This is a view with no synthetic id column. Its natural key is
+      // item + variant + warehouse, so do not append the generic id sort.
       query = query.order('variant_id', { ascending: true })
         .order('warehouse_id', { ascending: true });
     } else if (orderBy !== 'id') {
