@@ -146,7 +146,13 @@ BEGIN
   IF v_qty<=0 THEN RAISE EXCEPTION 'Quantity must be greater than zero' USING ERRCODE='22023'; END IF;
 
   IF v_kind IN ('receipt') THEN
-    v_unit:=COALESCE(NULLIF(p_payload->>'unit_cost','')::numeric,v_item.purchase_price);
+    v_unit:=COALESCE(
+      NULLIF(p_payload->>'unit_cost','')::numeric,
+      (SELECT sl.unit_cost FROM public.stock_layers sl
+       WHERE sl.company_id=p_company_id AND sl.item_id=v_item.id AND sl.variant_id=v_variant
+       ORDER BY sl.received_at DESC,sl.id DESC LIMIT 1),
+      v_item.purchase_price
+    );
     IF v_unit<0 THEN RAISE EXCEPTION 'Unit cost cannot be negative' USING ERRCODE='22023'; END IF;
     v_cost:=round(v_qty*v_unit,4);
     v_in_kind:=CASE WHEN p_payload->>'kind'='count' THEN 'adjustment_in' ELSE 'receipt' END;
