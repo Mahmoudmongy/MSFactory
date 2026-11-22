@@ -32,3 +32,9 @@ Issues found during the Supabase Auth / Cloudflare Pages migration. This log is 
 - **Impact:** They are not required by the new static deployment, but deleting them before all feature parity checks would destroy useful migration references.
 - **Reproduction:** Inspect Cloudflare Pages build command and `scripts/build_static.sh`; neither starts FastAPI nor builds a Container.
 - **Status:** Open — archive/remove from active packaging only after all legacy API dependencies have been replaced and tests prove no references remain.
+
+## FU-006 — Employee management still calls legacy Supabase functions
+- **Evidence:** `legacy/js/app.js` function `saveE` calls Edge Function `create-employee-account` and RPC `update_employee_permissions`. The new Supabase project has no deployed Edge Functions, and the current backend's authoritative team model is `memberships.role` with the roles in `app/core/permissions.py`.
+- **Impact:** Creating employee logins and changing their permissions will fail after switching to the new project. The current screen also collects employee phone/address/image details that are not part of the membership row.
+- **Reproduction:** Open إدارة الموظفين, create an employee account, and observe the old function invocation against the new project.
+- **Status:** Open — replace with Auth invitation/registration tokens, membership role RPCs, and a company-scoped employee profile table; retain the employee contact fields.
