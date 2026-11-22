@@ -13,6 +13,21 @@ function reply(status: number, body: Record<string, unknown>) {
   });
 }
 
+function validatedInviteRedirect(value: unknown, originHeader: string | null): string {
+  if (typeof value !== "string" || value.length > 512 || !originHeader) {
+    throw new Error("A same-origin invitation redirect to auth.html is required");
+  }
+  const origin = new URL(originHeader);
+  const target = new URL(value);
+  const local = origin.hostname === "localhost" || origin.hostname === "127.0.0.1";
+  if (target.origin !== origin.origin || (!local && target.protocol !== "https:")
+      || !target.pathname.endsWith("/auth.html") || target.username || target.password
+      || target.search || target.hash) {
+    throw new Error("Invitation redirect must be the same-origin auth.html page");
+  }
+  return target.toString();
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return reply(405, { success: false, error: "Method not allowed" });
@@ -47,19 +62,23 @@ Deno.serve(async (request: Request) => {
   const username = String(body.username || "").trim().toLowerCase();
   const email = String(body.email || "").trim().toLowerCase();
   const fullName = String(body.full_name || "").trim();
-  const password = String(body.password || "");
   const permissions = body.permissions && typeof body.permissions === "object"
     ? body.permissions as Record<string, unknown>
     : {};
   const profile = body.profile && typeof body.profile === "object"
     ? body.profile as Record<string, unknown>
     : {};
+  let redirectTo: string;
+  try {
+    redirectTo = validatedInviteRedirect(body.redirect_to, request.headers.get("Origin"));
+  } catch (error) {
+    return reply(400, { success: false, error: error instanceof Error ? error.message : "Invalid invitation redirect" });
+  }
 
   if (!Number.isInteger(companyId) || companyId <= 0) return reply(400, { success: false, error: "Company is required" });
   if (!/^[a-z0-9._-]{3,40}$/.test(username)) return reply(400, { success: false, error: "Username must be 3–40 lowercase letters, numbers, dots, underscores or hyphens" });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { success: false, error: "A valid employee email is required for login and password recovery" });
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return reply(400, { success: false, error: "A valid employee email is required for login and password recovery" });
   if (!fullName || fullName.length > 160) return reply(400, { success: false, error: "Employee name is required" });
-  if (password.length < 8) return reply(400, { success: false, error: "Password must contain at least 8 characters" });
 
   const { data: callerProfile, error: callerProfileError } = await admin
     .from("profiles").select("id").eq("auth_user_id", authData.user.id).maybeSingle();
@@ -69,20 +88,18 @@ Deno.serve(async (request: Request) => {
     .from("memberships").select("id,role").eq("company_id", companyId)
     .eq("user_id", callerProfile.id).eq("is_active", true).maybeSingle();
   if (managerMembershipError || !managerMembership || !["owner", "admin"].includes(managerMembership.role)) {
-    return reply(403, { success: false, error: "Only a company owner or administrator can create employee accounts" });
+    return reply(403, { success: false, error: "Only a company owner or administrator can invite employee accounts" });
   }
 
   let createdUserId: string | null = null;
   let createdEmployeeId: number | null = null;
   try {
-    const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: { full_name: fullName, username },
+    const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+      data: { full_name: fullName, username },
+      redirectTo,
     });
-    if (createError || !created.user) throw createError || new Error("Auth user creation failed");
-    createdUserId = created.user.id;
+    if (inviteError || !invited.user) throw inviteError || new Error("Employee invitation could not be created");
+    createdUserId = invited.user.id;
 
     const { data: employeeResult, error: employeeError } = await caller.rpc("create_employee_membership", {
       p_company_id: companyId,
@@ -103,6 +120,7 @@ Deno.serve(async (request: Request) => {
 
     return reply(201, {
       success: true,
+      invitation_sent: true,
       user_id: createdUserId,
       profile_id: employeeResult.profile_id,
       employee_profile_id: createdEmployeeId,
@@ -114,7 +132,7 @@ Deno.serve(async (request: Request) => {
       await admin.from("employee_profiles").delete().eq("id", createdEmployeeId).eq("company_id", companyId);
     }
     if (createdUserId) await admin.auth.admin.deleteUser(createdUserId);
-    const message = error instanceof Error ? error.message : "Employee account creation failed";
+    const message = error instanceof Error ? error.message : "Employee invitation failed";
     return reply(400, { success: false, error: message });
   }
 });
