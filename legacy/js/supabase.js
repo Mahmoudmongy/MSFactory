@@ -552,7 +552,7 @@ export async function apiJson(path, options = {}) {
       return result(data);
     }
 
-    if ((match = path.match(/^\\/fiscal-periods\\/(\\d{4})\\/(\\d{1,2})$/)) && method === 'POST') {
+    if ((match = path.match(/^\/fiscal-periods\/(\d{4})\/(\d{1,2})$/)) && method === 'POST') {
       const { data, error } = await supabase.rpc('set_fiscal_period_status', {
         p_company_id: companyId,
         p_year: Number(match[1]),
