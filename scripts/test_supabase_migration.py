@@ -430,6 +430,60 @@ def main() -> None:
             assert float(by_wh[fg_wh][1]) == 4 and float(by_wh[fg_wh][2]) == 40
             assert float(by_wh[raw_wh][3]) == 10 and float(by_wh[fg_wh][3]) == 10
 
+        # Damaged stock is moved atomically to the dedicated warehouse,
+        # valued from the same company-wide costing pool, and journaled once.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            damage_payload = {
+                "item_id":item_id,"variant_id":variant_id,"warehouse_id":raw_wh,
+                "quantity":1,"movement_date":date.today().isoformat(),
+                "reason":"عيب تصنيع","idempotency_key":"stock-damage-test-0001"
+            }
+            damaged = unpack_json(conn.execute(
+                "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                (company_a,json.dumps(damage_payload))
+            ).fetchone()[0])
+            damaged_replay = unpack_json(conn.execute(
+                "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                (company_a,json.dumps(damage_payload))
+            ).fetchone()[0])
+            assert damaged["id"] == damaged_replay["id"]
+            assert float(damaged["quantity"]) == 1
+            assert float(damaged["cost"]) == 10
+            assert damaged["journal_entry_id"]
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND source_type='damage' AND reference=%s",
+                (company_a,damaged["reference"])
+            ).fetchone()[0] == 2, "Damage retry duplicated stock movements"
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='manual' AND source_id=%s",
+                (company_a,damaged["id"])
+            ).fetchone()[0] == 1, "Damage retry duplicated the loss journal"
+            damage_rows = conn.execute(
+                "SELECT warehouse_id,quantity FROM public.stock_on_hand WHERE item_id=%s",
+                (item_id,)
+            ).fetchall()
+            damage_qty = {row[0]:float(row[1]) for row in damage_rows}
+            dmg_wh = damaged["damaged_warehouse_id"]
+            assert damage_qty[raw_wh] == 5 and damage_qty[fg_wh] == 4 and damage_qty[dmg_wh] == 1
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                        (company_a,json.dumps({
+                            **damage_payload,"idempotency_key":"viewer-damage-test-0001"
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without stock:manage created a damage movement")
+
         # Invoice issue must be atomic across FIFO layers, stock movements,
         # line cost snapshots and the balanced general-ledger entry.
         with conn.transaction():
