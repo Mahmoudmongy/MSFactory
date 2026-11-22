@@ -183,3 +183,8 @@ The following follow-up work was committed to `refactor/supabase-auth-cloudflare
 - **Cloudflare deployment blocker:** the new GitHub Preview workflow builds successfully but the repository secret `CLOUDFLARE_API_TOKEN` currently authenticates to old account `b104119c82a95a362525a2c1467cf7e0`, while the approved target is `d6d9e923e57e3b039156162fc231617e`. Wrangler preflight now rejects this mismatch before upload. The secret must be replaced with a token created/scoped in the approved account.
 
 The remote Supabase project remains uninitialized at the last successful inspection. No production migrations, Edge Functions, or Production Worker were deployed by this update. CI success on disposable PostgreSQL does not replace remote Auth/RLS or browser acceptance.
+
+### CI verification update
+
+- Commit `fe1d82a7f0d146ae39046ce6cb1f3290484bdc76` passed GitHub Actions CI run [45022467166](https://github.com/Mahmoudmongy/MSFactory/actions/runs/45022467166): 403 tests passed, 88.44% coverage; frontend build, module checks, write-bridge tests, Deno type-check, lint, all SQL migrations, 35 RLS-protected tables, and disposable PostgreSQL inventory/report/Manager staging integration checks passed.
+- This is automated CI evidence only. It does not establish live Supabase Auth/SMTP, live Storage, Manager Cloud credentials, Cloudflare Preview deployment, or browser acceptance.
