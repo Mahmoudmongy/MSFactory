@@ -21,9 +21,9 @@ function validatedInviteRedirect(value: unknown, originHeader: string | null): s
   const target = new URL(value);
   const local = origin.hostname === "localhost" || origin.hostname === "127.0.0.1";
   if (target.origin !== origin.origin || (!local && target.protocol !== "https:")
-      || !target.pathname.endsWith("/auth.html") || target.username || target.password
+      || !target.pathname.endsWith("/change-password.html") || target.username || target.password
       || target.search || target.hash) {
-    throw new Error("Invitation redirect must be the same-origin auth.html page");
+    throw new Error("Invitation redirect must be the same-origin change-password.html page");
   }
   return target.toString();
 }
