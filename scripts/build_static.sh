@@ -28,12 +28,26 @@ rm -f "$dist/app/api-config.js"
 # A file host has no server to substitute the cache-buster, so stamp it here.
 version="$(date -u +%Y%m%d%H%M%S)"
 
-# The entry page is served at the host root, so its absolute asset paths become
-# relative to that root.
-sed -e 's#"/static/#"./static/#g' \
-    -e 's#"/api-config.js"#"./api-config.js"#g' \
-    -e "s#__ASSET_VERSION__#$version#g" \
-    "$root/static/index.html" > "$dist/index.html"
+# The Supabase Auth + RLS application lives under /app. The previous root
+# shell loaded the retired FastAPI SPA from /static/app.js, which cannot work on
+# Workers Static Assets. Route the public entry point to the Supabase app.
+cat > "$dist/index.html" <<'HTML'
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <meta http-equiv="refresh" content="0;url=./app/index.html">
+  <title>MS Factory</title>
+</head>
+<body>
+  <p>جارٍ فتح MS Factory...</p>
+  <a href="./app/index.html">فتح البرنامج</a>
+  <script>location.replace(new URL("./app/index.html", location.href).href);</script>
+</body>
+</html>
+HTML
 
 sed -e 's#"/static/#"./static/#g' \
     -e 's#"/api-config.js"#"./api-config.js"#g' \
