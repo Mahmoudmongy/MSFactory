@@ -275,16 +275,22 @@ def test_supabase_read_bridge_does_not_fallback_to_retired_api_routes():
     assert "async function fetchEach()" not in source
 
 
-def test_auth_page_resumes_existing_session_instead_of_showing_company_signup():
-    """An already authenticated user is redirected into the app."""
+def test_auth_page_resumes_existing_session_and_disables_public_signup():
+    """Login only serves existing company members; public signup is absent."""
     root = Path(__file__).resolve().parents[1]
     source = (root / "legacy" / "js" / "auth.js").read_text()
+    page = (root / "legacy" / "auth.html").read_text()
 
     assert "async function resumeExistingSession()" in source
     assert "supabase.auth.getSession()" in source
     assert "await ensureCompanyMembership()" in source
     assert "location.replace('index.html')" in source
     assert "void resumeExistingSession()" in source
+    assert "auth-signup" not in page
+    assert "auth-signup" not in source
+    assert "supabase.auth.signUp(" not in source
+    assert "create_company" not in source
+    assert "جاهز لتسجيل الدخول" not in source
 
 
 def test_stock_damage_bootstrap_does_not_embed_ambiguous_warehouse_relation():
