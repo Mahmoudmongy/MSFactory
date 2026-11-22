@@ -206,9 +206,13 @@ BEGIN
   WHERE work_order_id=v_order.id AND company_id=p_company_id;
   v_entry_date:=CASE WHEN v_order.start_date<CURRENT_DATE THEN v_order.start_date ELSE CURRENT_DATE END;
   v_lines:=jsonb_build_array(
-    jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1220' AND is_active AND NOT is_group),'debit',v_total+v_extra,'credit',0,'description','صرف خامات وتكاليف للإنتاج'),
-    jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1200' AND is_active AND NOT is_group),'debit',0,'credit',v_total,'description','صرف خامات للإنتاج')
+    jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1220' AND is_active AND NOT is_group),'debit',v_total+v_extra,'credit',0,'description','صرف خامات وتكاليف للإنتاج')
   );
+  IF v_total>0 THEN
+    v_lines:=v_lines||jsonb_build_array(
+      jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1200' AND is_active AND NOT is_group),'debit',0,'credit',v_total,'description','صرف خامات للإنتاج')
+    );
+  END IF;
   FOR v_expense IN SELECT account_id,sum(amount) AS amount FROM public.work_order_costs
     WHERE work_order_id=v_order.id AND company_id=p_company_id GROUP BY account_id
   LOOP
@@ -289,7 +293,10 @@ BEGIN
     v_total_qty:=v_total_qty+v_qty;
   END LOOP;
   IF v_total_qty<=0 THEN RAISE EXCEPTION 'At least one positive finished quantity is required' USING ERRCODE='22023'; END IF;
-  v_unit:=CASE WHEN v_total_qty>0 THEN v_order.material_cost/v_total_qty ELSE 0 END;
+  SELECT COALESCE(sum(amount),0) INTO v_extra FROM public.work_order_costs
+  WHERE work_order_id=v_order.id AND company_id=p_company_id;
+  v_total_cost:=v_order.material_cost+v_extra;
+  v_unit:=CASE WHEN v_total_qty>0 THEN v_total_cost/v_total_qty ELSE 0 END;
 
   FOR v_output IN
     SELECT o.*,COALESCE(NULLIF(p.value->>'quantity','')::numeric,o.planned_quantity) AS actual_quantity
@@ -317,17 +324,7 @@ BEGIN
       v_movement,'production_receipt',v_order.id,now(),p_company_id);
   END LOOP;
 
-  SELECT COALESCE(sum(amount),0) INTO v_extra FROM public.work_order_costs
-  WHERE work_order_id=v_order.id AND company_id=p_company_id;
-  v_total_cost:=v_order.material_cost+v_extra;
-  v_unit:=CASE WHEN v_total_qty>0 THEN v_total_cost/v_total_qty ELSE 0 END;
-  -- The output layers were created above; update their unit cost with the
-  -- complete cost base, including non-stock manufacturing costs.
-  UPDATE public.stock_layers SET unit_cost=v_unit,
-    quantity_remaining=quantity_remaining,
-    WHERE movement_id IN (SELECT id FROM public.stock_movements WHERE source_type='production_receipt' AND source_id=v_order.id AND company_id=p_company_id);
-  UPDATE public.stock_movements SET unit_cost=v_unit,total_cost=round(quantity*v_unit,4)
-  WHERE source_type='production_receipt' AND source_id=v_order.id AND company_id=p_company_id;
+
   IF v_total_cost>0 THEN
     v_lines:=jsonb_build_array(
       jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1200' AND is_active AND NOT is_group),'debit',v_total_cost,'credit',0,'description','استلام إنتاج تام'),
