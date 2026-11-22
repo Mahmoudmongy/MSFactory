@@ -286,7 +286,10 @@ test('employee profiles and custom permissions use Auth, RLS and private documen
   assert.match(contactMigration, /private\.can_manage_contact/);
   assert.match(contactMigration, /customer:manage/);
   assert.match(contactMigration, /supplier:manage/);
-  assert.match(edge, /auth\.admin\.createUser/);
+  assert.match(edge, /auth\\.admin\\.inviteUserByEmail/);
+  assert.match(edge, /validatedInviteRedirect/);
+  assert.match(edge, /invitation_sent: true/);
+  assert.doesNotMatch(edge, /auth\\.admin\\.createUser/);
   assert.match(edge, /create_employee_membership/);
   assert.match(edge, /Only a company owner or administrator/);
   assert.doesNotMatch(edge, /update_employee_permissions/);
@@ -316,4 +319,53 @@ test('bootstrap reads paginate every tenant table beyond the PostgREST row cap',
   assert.match(client, /\.range\(from, from \+ BOOTSTRAP_PAGE_SIZE - 1\)/);
   assert.match(client, /\.order\('variant_id'/);
   assert.match(client, /\.order\('warehouse_id'/);
+});
+
+
+test('manual stock movement UI and API use the atomic company-scoped RPC', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220023_manual_stock_movements.sql', import.meta.url), 'utf8');
+  assert.match(app, /function manualStockMoveForm/);
+  assert.match(app, /function saveManualStockMove/);
+  assert.match(client, /rpc\('record_manual_stock_movement'/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.record_manual_stock_movement/);
+  assert.match(migration, /private\.post_journal_entry_core/);
+  assert.match(migration, /stock_consumptions/);
+  assert.match(migration, /transfer_out/);
+  assert.match(migration, /adjustment_out/);
+  assert.match(migration, /idempotency_keys/);
+});
+
+test('item groups, units and variants are maintained through audited tenant-scoped RPCs', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220024_item_groups_units_variants_maintenance.sql', import.meta.url), 'utf8');
+  assert.match(app, /inventoryMastersForm/);
+  assert.match(app, /editItemVariant/);
+  assert.match(client, /rpc\('create_item_group'/);
+  assert.match(client, /rpc\('create_unit'/);
+  assert.match(client, /rpc\('update_item_variant'/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.create_item_group/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_item_group/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.create_unit/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_unit/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_item_variant/);
+  assert.match(migration, /Cannot deactivate a variant with stock on hand/);
+});
+
+test('database-side reports are permission checked and reachable from the report UI', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/202611220025_sql_reporting_rpcs.sql', import.meta.url), 'utf8');
+  assert.match(app, /loadSqlReport/);
+  assert.match(client, /rpc\('get_trial_balance'/);
+  assert.match(client, /rpc\('get_profit_loss'/);
+  assert.match(client, /rpc\('get_balance_sheet'/);
+  assert.match(client, /rpc\('get_stock_valuation'/);
+  assert.match(migration, /private\.has_permission\(p_company_id,'report:view'\)/);
+  assert.match(migration, /security_invoker/);
 });
