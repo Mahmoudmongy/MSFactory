@@ -307,7 +307,7 @@ function mapMovements(rows) {
 /** Build ``S.po`` from ``/production/work-orders``. */
 function mapWorkOrders(rows) {
   const STATUS = { draft: 0, in_progress: 1, completed: 2, cancelled: 0 };
-  return rows.map((o) => ({
+  return rows.filter((o) => o.status !== 'cancelled').map((o) => ({
     id: o.id,
     cloudId: String(o.id),
     no: o.number,
