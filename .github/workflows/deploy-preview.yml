@@ -1,0 +1,39 @@
+name: Deploy MSFactory Preview
+
+on:
+  push:
+    branches:
+      - refactor/supabase-auth-cloudflare-free
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout current PR branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Wrangler
+        run: npm ci --prefix cloudflare
+
+      - name: Build Supabase-backed static application
+        run: npm run build
+
+      - name: Deploy isolated Preview Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: d6d9e923e57e3b039156162fc231617e
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN is not configured; Preview deployment was skipped."
+            exit 0
+          fi
+          npx --prefix cloudflare wrangler deploy --config cloudflare/wrangler.jsonc
