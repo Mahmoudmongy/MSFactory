@@ -250,3 +250,38 @@ def test_wrangler_is_static_assets_only():
     assert "containers" not in config
     assert "durable_objects" not in config
     assert "hyperdrive" not in config
+
+
+def test_supabase_stock_view_uses_its_natural_key_not_a_missing_id():
+    """stock_on_hand is a view; ordering it by id breaks the whole bootstrap."""
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "legacy" / "js" / "supabase.js").read_text()
+    stock_branch = source.split("if (table === 'stock_on_hand') {", 1)[1].split(
+        "} else if (orderBy !== 'id')", 1
+    )[0]
+
+    assert "order('variant_id'" in stock_branch
+    assert "order('warehouse_id'" in stock_branch
+    assert "order('id'" not in stock_branch
+
+
+def test_supabase_read_bridge_does_not_fallback_to_retired_api_routes():
+    """A PostgREST failure must be shown directly, not disguised as GET /accounts."""
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "legacy" / "js" / "read-bridge.js").read_text()
+
+    assert "if (error) throw error;" in source
+    assert "return fetchEach()" not in source
+    assert "async function fetchEach()" not in source
+
+
+def test_auth_page_resumes_existing_session_instead_of_showing_company_signup():
+    """An already authenticated user is redirected into the app."""
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "legacy" / "js" / "auth.js").read_text()
+
+    assert "async function resumeExistingSession()" in source
+    assert "supabase.auth.getSession()" in source
+    assert "await ensureCompanyMembership()" in source
+    assert "location.replace('index.html')" in source
+    assert "void resumeExistingSession()" in source
