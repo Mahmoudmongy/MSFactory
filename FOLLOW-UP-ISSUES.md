@@ -68,3 +68,9 @@ Issues found during the Supabase Auth / Cloudflare Pages migration. This log is 
 - **Impact:** Deleted records can reappear after the next Supabase hydration, while the UI can claim deletion succeeded without changing the database. For issued invoices, local deletion also bypasses the accounting and stock reversal requirements.
 - **Reproduction:** Delete an invoice from the timeline, reload the app, and compare the invoice list with the pre-reload state.
 - **Status:** Partially mitigated — draft invoice deletion now calls `delete_invoice_draft`; the UI refuses to locally erase issued invoices until an atomic void/reversal RPC is implemented. Deletes for vouchers, journal entries, production orders and write-offs remain unmigrated. CI static integration coverage added; Preview/browser acceptance pending.
+
+## FU-012 — Receipt/payment write path had no database RPC
+- **Evidence:** `legacy/js/supabase.js::apiJson` routes `POST /payments` to `public.create_payment`, but the migration chain did not define that function. The receipt/payment screen could therefore load but failed on its first save.
+- **Impact:** Receipts and payments could not persist; invoice allocations, contact balances and the journal could diverge if implemented as separate browser writes.
+- **Fix in progress:** Migration `202611220005_atomic_payments.sql` adds one transactional RPC for voucher creation, oldest-first invoice allocation, invoice paid/partially-paid status, balanced journal posting, idempotency and audit logging. `scripts/test_supabase_migration.py` now covers FIFO, overpayment, replay, invalid bank account rollback and viewer denial.
+- **Status:** Awaiting CI execution on the updated branch and browser Preview acceptance. Payment reversal and editing/deletion remain out of scope for this RPC and must use reversal entries rather than row deletion.
