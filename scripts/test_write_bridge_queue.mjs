@@ -267,7 +267,7 @@ test('employee profiles and custom permissions use Auth, RLS and private documen
   assert.match(client, /employee_profiles/);
   assert.match(client, /rpc\('create_employee_profile'/);
   assert.match(client, /rpc\('update_employee_profile'/);
-  assert.match(client, /rpc\('update_employee_permissions'/);
+  assert.match(app, /rpc\("update_employee_permissions"/);
   assert.match(reader, /employee\.permissions\?\.selected/);
   assert.match(app, /e-email/);
   assert.match(app, /create-employee-account/);
