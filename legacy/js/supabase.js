@@ -264,7 +264,10 @@ export async function apiJson(path, options = {}) {
     }
     if ((match = path.match(/^\\/inventory\\/items\\/(\\d+)\\/variants$/)) && method === 'POST') {
       const itemId=Number(match[1]);
-      if(!await existsInCompany('items',itemId,companyId)) throw new Error('Item is unavailable in this company');
+      const {data:itemRow,error:itemError}=await supabase.from('items').select('id')
+        .eq('id',itemId).eq('company_id',companyId).maybeSingle();
+      if(itemError) throw itemError;
+      if(!itemRow) throw new Error('Item is unavailable in this company');
       const {data,error}=await supabase.from('item_variants').insert({
         item_id:itemId,company_id:companyId,code:body.code || '',colour:body.colour || '',
         size:body.size || '',attributes:body.attributes || '{}',barcode:body.barcode || '',is_active:true,
