@@ -104,7 +104,7 @@ BEGIN
   v_parent:=CASE WHEN p_payload ? 'parent_id' THEN NULLIF(p_payload->>'parent_id','')::integer ELSE v_row.parent_id END;
   v_group:=CASE WHEN p_payload ? 'is_group' THEN COALESCE((p_payload->>'is_group')::boolean,v_row.is_group) ELSE v_row.is_group END;
   v_active:=CASE WHEN p_payload ? 'is_active' THEN COALESCE((p_payload->>'is_active')::boolean,v_row.is_active) ELSE v_row.is_active END;
-  v_currency:=CASE WHEN p_payload ? 'currency' THEN upper(COALESCE(p_payload->>'currency','')) ELSE v_row.currency END;
+  v_currency:=CASE WHEN p_payload ? 'currency' THEN upper(COALESCE(NULLIF(p_payload->>'currency',''),v_row.currency)) ELSE v_row.currency END;
   v_description:=CASE WHEN p_payload ? 'description' THEN COALESCE(p_payload->>'description','') ELSE v_row.description END;
 
   IF v_code='' OR length(v_code)>20 OR v_name='' OR length(v_name)>160 OR length(v_name_ar)>160 THEN
