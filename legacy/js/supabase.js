@@ -138,7 +138,7 @@ export function loadBootstrap({ fresh = false } = {}) {
         rows('stock_on_hand', companyId, '*', 'item_id'),
         rows('stock_movements', companyId, '*', 'movement_date'),
         rows('warehouses', companyId, '*', 'code'),
-        rows('work_orders', companyId, '*,materials:work_order_materials(*),outputs:work_order_outputs(*,variant:item_variants(*))', 'start_date'),
+        rows('work_orders', companyId, '*,materials:work_order_materials(*),outputs:work_order_outputs(*,variant:item_variants(*)),costs:work_order_costs(*)', 'start_date'),
         (async () => {
           let query = supabase.from('memberships')
             .select('id,user_id,company_id,role,is_active,profile:profiles(id,email,full_name)')
@@ -277,6 +277,13 @@ export async function apiJson(path, options = {}) {
     }
     if (path === '/production/work-orders' && method === 'POST') {
       const {data,error}=await supabase.rpc('create_work_order',{p_company_id:companyId,p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/production\/work-orders\/(\d+)\/costs$/)) && method === 'POST') {
+      const {data,error}=await supabase.rpc('add_work_order_cost',{
+        p_company_id:companyId,p_work_order_id:Number(match[1]),p_payload:body,
+      });
       if(error) throw error;
       return result(data);
     }
