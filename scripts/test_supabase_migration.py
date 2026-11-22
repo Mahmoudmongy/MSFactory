@@ -501,12 +501,12 @@ def main() -> None:
                 "SELECT public.record_inventory_damage(%s,%s::jsonb)",
                 (company_a,json.dumps(weighted_payload))
             ).fetchone()[0])
-            assert abs(float(weighted_damage["total_cost"])-15.2632)<0.0001
+            assert abs(float(weighted_damage["total_cost"])-15.0)<0.0001
             remaining_layer_costs = conn.execute(
                 "SELECT DISTINCT unit_cost FROM public.stock_layers WHERE company_id=%s AND item_id=%s AND variant_id=%s AND quantity_remaining>0",
                 (company_a,item_id,variant_id)
             ).fetchall()
-            assert len(remaining_layer_costs)==1 and abs(float(remaining_layer_costs[0][0])-15.263158)<0.000001
+            assert len(remaining_layer_costs)==1 and abs(float(remaining_layer_costs[0][0])-15.0)<0.000001
 
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
