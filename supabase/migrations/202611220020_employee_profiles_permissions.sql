@@ -177,6 +177,12 @@ BEGIN
   SELECT * INTO v_row FROM public.employee_profiles
   WHERE id=p_employee_id AND company_id=p_company_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Employee not found' USING ERRCODE='P0002'; END IF;
+  IF v_row.profile_id IS NOT NULL AND EXISTS(
+    SELECT 1 FROM public.memberships
+    WHERE user_id=v_row.profile_id AND company_id=p_company_id AND role IN ('owner','admin')
+  ) THEN
+    RAISE EXCEPTION 'Owner and administrator accounts cannot be edited as employees' USING ERRCODE='42501';
+  END IF;
   v_before:=v_row;
   v_name:=CASE WHEN p_payload ? 'full_name' THEN btrim(COALESCE(p_payload->>'full_name','')) ELSE v_row.full_name END;
   v_username:=CASE WHEN p_payload ? 'username' THEN lower(btrim(COALESCE(p_payload->>'username',''))) ELSE v_row.username END;
@@ -222,6 +228,7 @@ DECLARE
   v_actor integer;
   v_target_profile integer;
   v_membership_id integer;
+  v_target_role text;
   v_permissions text[] := ARRAY[]::text[];
   v_invoices boolean;
   v_inventory boolean;
@@ -243,10 +250,13 @@ BEGIN
   END IF;
   SELECT id INTO v_target_profile FROM public.profiles WHERE auth_user_id=p_employee_id;
   IF v_target_profile IS NULL THEN RAISE EXCEPTION 'Employee auth user was not found' USING ERRCODE='P0002'; END IF;
-  SELECT id INTO v_membership_id FROM public.memberships
+  SELECT id,role INTO v_membership_id,v_target_role FROM public.memberships
   WHERE company_id=p_company_id AND user_id=v_target_profile AND is_active
   FOR UPDATE;
   IF v_membership_id IS NULL THEN RAISE EXCEPTION 'Employee has no active membership in this company' USING ERRCODE='P0002'; END IF;
+  IF v_target_profile=v_actor OR v_target_role IN ('owner','admin') THEN
+    RAISE EXCEPTION 'An owner or administrator cannot be modified through employee permissions' USING ERRCODE='42501';
+  END IF;
 
   v_invoices:=COALESCE((p_permissions->>'invoices')::boolean,FALSE);
   v_inventory:=COALESCE((p_permissions->>'inventory')::boolean,FALSE);
