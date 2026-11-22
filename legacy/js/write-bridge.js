@@ -269,6 +269,7 @@ function wrapDocumentDelete() {
         entity: null,
         request: () => json(`/payments/${serverRef(voucher)}/reverse`, 'POST', {
           reason: 'عكس السند من شاشة السجل الزمني',
+          idempotency_key: 'payment-reverse:' + String(voucher.id),
         }),
       }];
       void writeQueue.enqueue('reversePayment', work, runWork).catch(() => {});
