@@ -194,27 +194,6 @@ function fail(error) {
   return result(null, wrapped);
 }
 
-async function insertOne(table, payload, companyId) {
-  const row = { ...payload, company_id: companyId };
-  const { data, error } = await supabase.from(table).insert(row).select().single();
-  if (error) throw error;
-  return data;
-}
-async function updateOne(table, id, payload, companyId) {
-  const { data, error } = await supabase.from(table).update(payload)
-    .eq('id', id).eq('company_id', companyId).select().maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error('السجل غير موجود أو لا تملك صلاحية تعديله.');
-  return data;
-}
-
-async function deleteOne(table, id, companyId) {
-  const { data, error } = await supabase.from(table).delete()
-    .eq('id', id).eq('company_id', companyId).select('id').maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error('السجل غير موجود أو لا تملك صلاحية حذفه.');
-  return { id: data.id, deleted: true };
-}
 /**
  * Compatibility surface for the legacy save handlers. All writes go through
  * Supabase PostgREST or a PostgreSQL RPC; no HTTP request reaches FastAPI.
