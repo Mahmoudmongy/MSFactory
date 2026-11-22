@@ -65,3 +65,19 @@ test('invoice draft deletion uses the protected RPC and issued invoices are not 
   assert.match(client, /rpc\('delete_invoice_draft'/);
   assert.match(client, /method === 'DELETE'/);
 });
+
+
+test('invoice issue and return paths preserve source line identity and use atomic RPCs', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
+  assert.match(bridge, /\/invoices\/\$\{invoiceId\}\/issue/);
+  assert.match(bridge, /json\('\/invoice-returns', 'POST'/);
+  assert.match(bridge, /source_line_id:\s*Number\(line\.sourceLineId \|\| line\.cloudLineId\)/);
+  assert.match(bridge, /variant_id:/);
+  assert.match(client, /rpc\('issue_invoice'/);
+  assert.match(client, /rpc\('create_invoice_return'/);
+  assert.match(reader, /cloudLineId:\s*l\.id/);
+  assert.match(reader, /sourceLineId:\s*l\.source_line_id/);
+});
