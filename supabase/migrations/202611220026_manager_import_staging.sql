@@ -15,6 +15,8 @@ CREATE INDEX IF NOT EXISTS ix_manager_import_staging_company_job
   ON public.manager_import_staging(company_id,job_id,entity,id);
 ALTER TABLE public.manager_import_staging ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.manager_import_staging TO authenticated;
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.manager_import_staging TO service_role;
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.import_jobs TO service_role;
 GRANT USAGE,SELECT ON SEQUENCE public.manager_import_staging_id_seq TO service_role;
 DROP POLICY IF EXISTS manager_import_staging_read ON public.manager_import_staging;
 CREATE POLICY manager_import_staging_read ON public.manager_import_staging
