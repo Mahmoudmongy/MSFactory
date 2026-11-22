@@ -59,6 +59,33 @@ FOR ALL TO authenticated
 USING (private.has_permission(company_id,'user:manage'))
 WITH CHECK (private.has_permission(company_id,'user:manage'));
 
+-- Replace the broad contacts policy with kind-specific permissions for custom
+-- employee accounts; legacy fixed roles retain their previous access.
+DROP POLICY IF EXISTS contacts_read ON public.contacts;
+DROP POLICY IF EXISTS contacts_manage ON public.contacts;
+CREATE POLICY contacts_read ON public.contacts FOR SELECT TO authenticated USING (
+  private.has_permission(company_id,'contact:view')
+  OR (kind='customer' AND private.has_permission(company_id,'customer:view'))
+  OR (kind='supplier' AND private.has_permission(company_id,'supplier:view'))
+  OR (kind='both' AND private.has_permission(company_id,'customer:view')
+                  AND private.has_permission(company_id,'supplier:view'))
+);
+CREATE POLICY contacts_manage ON public.contacts FOR ALL TO authenticated
+USING (
+  private.has_permission(company_id,'contact:manage')
+  OR (kind='customer' AND private.has_permission(company_id,'customer:manage'))
+  OR (kind='supplier' AND private.has_permission(company_id,'supplier:manage'))
+  OR (kind='both' AND private.has_permission(company_id,'customer:manage')
+                  AND private.has_permission(company_id,'supplier:manage'))
+)
+WITH CHECK (
+  private.has_permission(company_id,'contact:manage')
+  OR (kind='customer' AND private.has_permission(company_id,'customer:manage'))
+  OR (kind='supplier' AND private.has_permission(company_id,'supplier:manage'))
+  OR (kind='both' AND private.has_permission(company_id,'customer:manage')
+                  AND private.has_permission(company_id,'supplier:manage'))
+);
+
 CREATE OR REPLACE FUNCTION private.has_permission(p_company_id integer,p_permission text)
 RETURNS boolean
 LANGUAGE sql
@@ -83,19 +110,20 @@ AS $$
           WHEN 'owner' THEN TRUE
           WHEN 'admin' THEN TRUE
           WHEN 'accountant' THEN p_permission = ANY(ARRAY[
-            'document:delete','account:manage','contact:view','contact:manage','item:view','item:manage',
-            'warehouse:manage','stock:view','stock:manage','production:view','production:manage',
-            'invoice:view','invoice:manage','payment:view','payment:manage','journal:manage',
-            'report:view','period:manage','audit:view'])
+            'document:delete','account:manage','contact:view','contact:manage',
+            'customer:view','supplier:view','customer:manage','supplier:manage',
+            'item:view','item:manage','warehouse:manage','stock:view','stock:manage',
+            'production:view','production:manage','invoice:view','invoice:manage',
+            'payment:view','payment:manage','journal:manage','report:view','period:manage','audit:view'])
           WHEN 'sales' THEN p_permission = ANY(ARRAY[
-            'contact:view','contact:manage','item:view','stock:view','invoice:view',
-            'invoice:manage','payment:view','payment:manage','report:view'])
+            'contact:view','contact:manage','customer:view','supplier:view','customer:manage','supplier:manage',
+            'item:view','stock:view','invoice:view','invoice:manage','payment:view','payment:manage','report:view'])
           WHEN 'storekeeper' THEN p_permission = ANY(ARRAY[
             'item:view','item:manage','warehouse:manage','stock:view','stock:manage',
-            'production:view','production:manage','contact:view','report:view'])
+            'production:view','production:manage','contact:view','customer:view','supplier:view','report:view'])
           WHEN 'viewer' THEN p_permission = ANY(ARRAY[
-            'contact:view','item:view','stock:view','production:view','invoice:view',
-            'payment:view','report:view'])
+            'contact:view','customer:view','supplier:view','item:view','stock:view',
+            'production:view','invoice:view','payment:view','report:view'])
           ELSE FALSE
         END
       )
@@ -272,8 +300,10 @@ BEGIN
   IF v_invoices AND v_edit THEN v_permissions:=array_cat(v_permissions,ARRAY['invoice:manage','payment:manage']); END IF;
   IF v_inventory THEN v_permissions:=array_cat(v_permissions,ARRAY['item:view','stock:view']); END IF;
   IF v_inventory AND v_edit THEN v_permissions:=array_cat(v_permissions,ARRAY['item:manage','stock:manage','warehouse:manage']); END IF;
-  IF v_customers OR v_suppliers THEN v_permissions:=array_append(v_permissions,'contact:view'); END IF;
-  IF (v_customers OR v_suppliers) AND v_edit THEN v_permissions:=array_append(v_permissions,'contact:manage'); END IF;
+  IF v_customers THEN v_permissions:=array_append(v_permissions,'customer:view'); END IF;
+  IF v_suppliers THEN v_permissions:=array_append(v_permissions,'supplier:view'); END IF;
+  IF v_customers AND v_edit THEN v_permissions:=array_append(v_permissions,'customer:manage'); END IF;
+  IF v_suppliers AND v_edit THEN v_permissions:=array_append(v_permissions,'supplier:manage'); END IF;
   IF v_production THEN v_permissions:=array_append(v_permissions,'production:view'); END IF;
   IF v_production AND v_edit THEN v_permissions:=array_append(v_permissions,'production:manage'); END IF;
   IF v_reports THEN v_permissions:=array_cat(v_permissions,ARRAY['report:view','audit:view']); END IF;
