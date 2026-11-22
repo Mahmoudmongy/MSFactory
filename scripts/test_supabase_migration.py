@@ -427,6 +427,94 @@ def main() -> None:
             VALUES (%s,'STOCK-TEST-V1','','','{}'::jsonb,'STOCK-TEST-V1',TRUE,%s)
             RETURNING id
         """, (item_id, company_a)).fetchone()[0]
+
+        # Item edits and variant additions are permissioned, tenant-scoped
+        # database transactions; a duplicate barcode or invalid reference
+        # cannot leave a partial catalogue update.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            updated_item = unpack_json(conn.execute(
+                "SELECT public.update_item(%s,%s,%s::jsonb)",
+                (company_a,item_id,json.dumps({
+                    "name":"Stock test updated","name_ar":"اختبار مخزون معدل",
+                    "purchase_price":11,"sale_price":16,"default_warehouse_id":fg_wh
+                }))
+            ).fetchone()[0])
+            assert updated_item["name"]=="Stock test updated"
+            assert float(updated_item["purchase_price"])==11
+            added_variant = unpack_json(conn.execute(
+                "SELECT public.add_item_variant(%s,%s,%s::jsonb)",
+                (company_a,item_id,json.dumps({
+                    "code":"STOCK-TEST-V2","colour":"كحلي","size":"L",
+                    "barcode":"STOCK-TEST-V2","attributes":"{}"
+                }))
+            ).fetchone()[0])
+            assert added_variant["code"]=="STOCK-TEST-V2"
+            assert conn.execute(
+                "SELECT has_variants FROM public.items WHERE id=%s",(item_id,)
+            ).fetchone()[0] is True
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.add_item_variant(%s,%s,%s::jsonb)",
+                        (company_a,item_id,json.dumps({
+                            "code":"STOCK-TEST-DUP","barcode":"STOCK-TEST-V2"
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Duplicate company barcode was accepted")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_item(%s,%s,%s::jsonb)",
+                        (company_a,item_id,json.dumps({"purchase_price":-1}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Negative item purchase price was accepted")
+            other_warehouse = conn.execute(
+                "SELECT id FROM public.warehouses WHERE company_id=%s AND NOT is_group LIMIT 1",
+                (company_b,)
+            ).fetchone()[0]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_item(%s,%s,%s::jsonb)",
+                        (company_a,item_id,json.dumps({"default_warehouse_id":other_warehouse}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Item accepted a default warehouse from another company")
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_item(%s,%s,%s::jsonb)",
+                        (company_a,item_id,json.dumps({"name":"Viewer update denied"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without item:manage updated an item")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.add_item_variant(%s,%s,%s::jsonb)",
+                        (company_a,item_id,json.dumps({"code":"VIEWER-VARIANT","barcode":"VIEWER-VARIANT"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without item:manage added an item variant")
+
         receipt_id = conn.execute("""
             INSERT INTO public.stock_movements
               (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
