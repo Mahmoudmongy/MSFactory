@@ -1,0 +1,1416 @@
+"""Local PostgreSQL integration checks for Supabase migrations, Auth mapping and RLS."""
+from __future__ import annotations
+
+import json
+import os
+import uuid
+from datetime import date
+from pathlib import Path
+
+import psycopg
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATIONS = sorted((ROOT / "supabase" / "migrations").glob("*.sql"))
+
+
+def unpack_json(value):
+    return json.loads(value) if isinstance(value, str) else value
+
+
+def main() -> None:
+    base_url = os.environ["MSFACTORY_DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
+    params = conninfo_to_dict(base_url)
+    params["dbname"] = "postgres"
+    admin_url = make_conninfo(**params)
+    with psycopg.connect(admin_url, autocommit=True) as admin:
+        admin.execute("DROP DATABASE IF EXISTS msfactory_supabase_test WITH (FORCE)")
+        admin.execute("CREATE DATABASE msfactory_supabase_test")
+
+    params["dbname"] = "msfactory_supabase_test"
+    test_url = make_conninfo(**params)
+    migration_sqls = [path.read_text(encoding="utf-8") for path in MIGRATIONS]
+    assert migration_sqls, "No Supabase migrations were generated"
+
+    with psycopg.connect(test_url) as conn:
+        conn.execute("CREATE ROLE anon NOLOGIN")
+        conn.execute("CREATE ROLE authenticated NOLOGIN")
+        conn.execute("CREATE SCHEMA auth")
+        conn.execute("""
+            CREATE TABLE auth.users (
+              id uuid PRIMARY KEY,
+              email text,
+              raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb
+            )
+        """)
+        conn.execute("""
+            CREATE FUNCTION auth.uid() RETURNS uuid
+            LANGUAGE sql STABLE
+            AS $$
+              SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+            $$
+        """)
+        for migration_sql in migration_sqls:
+            conn.execute(migration_sql, prepare=False)
+        conn.commit()
+
+        user_a, user_b, user_c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        conn.execute(
+            "INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES (%s,%s,%s::jsonb),(%s,%s,%s::jsonb),(%s,%s,%s::jsonb)",
+            (user_a, "owner-a@example.test", '{"full_name":"Owner A"}',
+             user_b, "owner-b@example.test", '{"full_name":"Owner B"}',
+             user_c, "viewer-c@example.test", '{"full_name":"Viewer C"}'),
+        )
+        profile_a = conn.execute("SELECT id FROM public.profiles WHERE auth_user_id=%s", (user_a,)).fetchone()[0]
+        profile_b = conn.execute("SELECT id FROM public.profiles WHERE auth_user_id=%s", (user_b,)).fetchone()[0]
+        profile_c = conn.execute("SELECT id FROM public.profiles WHERE auth_user_id=%s", (user_c,)).fetchone()[0]
+        conn.execute("UPDATE auth.users SET email='owner-a-updated@example.test' WHERE id=%s", (user_a,))
+        assert conn.execute("SELECT email FROM public.profiles WHERE id=%s", (profile_a,)).fetchone()[0] == "owner-a-updated@example.test"
+        conn.commit()
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            company_a = conn.execute("SELECT (public.create_company('مصنع ألف')).id").fetchone()[0]
+            conn.execute("""
+                INSERT INTO public.contacts
+                  (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
+                VALUES ('عميل ألف','customer','','','', '',NULL,0,30,TRUE,%s)
+            """, (company_a,))
+            contact_id = conn.execute(
+                "SELECT id FROM public.contacts WHERE company_id=%s AND name='عميل ألف'", (company_a,)
+            ).fetchone()[0]
+            draft_payload = {
+                "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
+                "notes": "اختبار فاتورة مسودة", "currency": "EGP", "idempotency_key": "invoice-draft-test-0001",
+                "lines": [{
+                    "description": "بند اختبار", "quantity": 2, "unit_price": 10,
+                    "discount_rate": 10, "tax_rate": 14
+                }]
+            }
+            draft_args = (company_a, json.dumps(draft_payload))
+            draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)", draft_args
+            ).fetchone()[0])
+            repeated_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)", draft_args
+            ).fetchone()[0])
+            assert draft["id"] == repeated_draft["id"], "Invoice draft idempotency created a duplicate"
+
+            # An idempotency key is scoped to one operation, not merely one
+            # company. Reusing an invoice key for a journal must never return
+            # an invoice JSON body as if it were a journal entry.
+            cross_endpoint_cash = conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='1010'", (company_a,)
+            ).fetchone()[0]
+            cross_endpoint_capital = conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='3100'", (company_a,)
+            ).fetchone()[0]
+            cross_endpoint_lines = [
+                {"account_id": cross_endpoint_cash, "debit": 1, "credit": 0},
+                {"account_id": cross_endpoint_capital, "debit": 0, "credit": 1},
+            ]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)",
+                        (company_a, date.today(), "تصادم مفتاح", json.dumps(cross_endpoint_lines),
+                         "invoice-draft-test-0001"),
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("An invoice idempotency key was reused for a journal operation")
+
+            assert float(draft["subtotal"]) == 20 and float(draft["discount_total"]) == 2
+            assert float(draft["tax_total"]) == 2.52 and float(draft["total"]) == 20.52
+            assert conn.execute(
+                "SELECT count(*) FROM public.invoice_lines WHERE invoice_id=%s", (draft["id"],)
+            ).fetchone()[0] == 1
+
+            changed_payload = dict(draft_payload)
+            changed_payload["idempotency_key"] = "invoice-draft-update-0001"
+            changed_payload["lines"] = [{
+                "description": "بند معدل", "quantity": 3, "unit_price": 10,
+                "discount_rate": 0, "tax_rate": 0
+            }]
+            updated_draft = unpack_json(conn.execute(
+                "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                (company_a, draft["id"], json.dumps(changed_payload))
+            ).fetchone()[0])
+            assert float(updated_draft["total"]) == 30
+            assert conn.execute(
+                "SELECT count(*) FROM public.invoice_lines WHERE invoice_id=%s", (draft["id"],)
+            ).fetchone()[0] == 1
+
+            invalid_payload = dict(changed_payload)
+            invalid_payload["lines"] = [{
+                "description": "كمية غير صالحة", "quantity": -1, "unit_price": 10,
+                "discount_rate": 0, "tax_rate": 0
+            }]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                        (company_a, draft["id"], json.dumps(invalid_payload))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Invalid invoice draft update was accepted")
+            assert float(conn.execute(
+                "SELECT total FROM public.invoices WHERE id=%s", (draft["id"],)
+            ).fetchone()[0]) == 30, "Failed draft update did not roll back invoice totals"
+            assert conn.execute(
+                "SELECT count(*) FROM public.invoice_lines WHERE invoice_id=%s", (draft["id"],)
+            ).fetchone()[0] == 1, "Failed draft update did not roll back invoice lines"
+
+            cash_account = conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='1010'", (company_a,)
+            ).fetchone()[0]
+            capital_account = conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='3100'", (company_a,)
+            ).fetchone()[0]
+            journal_lines = [
+                {"account_id": cash_account, "debit": 100, "credit": 0, "description": "اختبار مدين"},
+                {"account_id": capital_account, "debit": 0, "credit": 100, "description": "اختبار دائن"},
+            ]
+            journal_args = (company_a, date.today(), "قيد اختبار", json.dumps(journal_lines), "journal-test-0001")
+            first_entry = unpack_json(conn.execute(
+                "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)", journal_args
+            ).fetchone()[0])
+            repeated_entry = unpack_json(conn.execute(
+                "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)", journal_args
+            ).fetchone()[0])
+            assert first_entry["id"] == repeated_entry["id"], "Idempotency key created a duplicate journal entry"
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s", (company_a,)
+            ).fetchone()[0] == 1
+
+            unbalanced = [
+                {"account_id": cash_account, "debit": 100, "credit": 0},
+                {"account_id": capital_account, "debit": 0, "credit": 90},
+            ]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)",
+                        (company_a, date.today(), "قيد غير متوازن", json.dumps(unbalanced), "journal-test-bad"),
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Unbalanced journal entry was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s", (company_a,)
+            ).fetchone()[0] == 1
+
+            reversal = unpack_json(conn.execute(
+                "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
+                (company_a, first_entry["id"], date.today(), "journal-reversal-0001"),
+            ).fetchone()[0])
+            assert reversal["id"] != first_entry["id"]
+            assert conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (first_entry["id"],),
+            ).fetchone()[0] == reversal["id"]
+
+        # Atomic receipt/payment RPC: FIFO allocation, overpayment, journal,
+        # idempotency, permission denial and full rollback on invalid input.
+        payment_invoice_old = conn.execute("""
+            INSERT INTO public.invoices
+              (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
+               discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
+               issued_at,company_id,created_at,updated_at)
+            VALUES ('sales','PAYMENT-TEST-OLD',%s,CURRENT_DATE-2,'issued','',
+                    'EGP',40,0,0,40,0,NULL,%s,now(),%s,now(),now())
+            RETURNING id
+        """, (contact_id, profile_a, company_a)).fetchone()[0]
+        payment_invoice_new = conn.execute("""
+            INSERT INTO public.invoices
+              (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
+               discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
+               issued_at,company_id,created_at,updated_at)
+            VALUES ('sales','PAYMENT-TEST-NEW',%s,CURRENT_DATE-1,'issued','',
+                    'EGP',60,0,0,60,0,NULL,%s,now(),%s,now(),now())
+            RETURNING id
+        """, (contact_id, profile_a, company_a)).fetchone()[0]
+        conn.commit()
+
+        payment_payload = {
+            "kind": "receive", "contact_id": contact_id, "date": date.today().isoformat(),
+            "amount": 120, "bank_account_id": cash_account,
+            "reference": "TEST-RECEIPT", "idempotency_key": "payment-fifo-test-0001"
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            payment_args = (company_a, json.dumps(payment_payload))
+            payment = unpack_json(conn.execute(
+                "SELECT public.create_payment(%s,%s::jsonb)", payment_args
+            ).fetchone()[0])
+            replay = unpack_json(conn.execute(
+                "SELECT public.create_payment(%s,%s::jsonb)", payment_args
+            ).fetchone()[0])
+            assert payment["id"] == replay["id"], "Payment idempotency created a duplicate"
+            assert float(payment["allocated"]) == 100 and float(payment["unallocated"]) == 20
+            allocations = conn.execute("""
+                SELECT invoice_id,amount FROM public.payment_allocations
+                WHERE payment_id=%s ORDER BY id
+            """, (payment["id"],)).fetchall()
+            assert allocations == [(payment_invoice_old, 40), (payment_invoice_new, 60)], allocations
+            invoice_states = conn.execute("""
+                SELECT id,status,amount_paid FROM public.invoices
+                WHERE id IN (%s,%s) ORDER BY issue_date,id
+            """, (payment_invoice_old, payment_invoice_new)).fetchall()
+            assert all(row[1] == "paid" and float(row[2]) in (40,60) for row in invoice_states), invoice_states
+            journal_totals = conn.execute("""
+                SELECT sum(debit),sum(credit) FROM public.journal_lines
+                WHERE entry_id=%s AND company_id=%s
+            """, (payment["journal_entry_id"], company_a)).fetchone()
+            assert float(journal_totals[0]) == 120 and float(journal_totals[1]) == 120
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
+            ).fetchone()[0] == 1
+
+            # A split voucher is all-or-nothing: a bad second account must
+            # roll back the first payment, its allocation and its journal.
+            batch_bad = {
+                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                "reference":"SPLIT-ROLLBACK","idempotency_key":"payment-batch-rollback-0001",
+                "accounts":[
+                    {"bank_account_id":cash_account,"amount":2},
+                    {"bank_account_id":capital_account,"amount":3}
+                ]
+            }
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                        (company_a,json.dumps(batch_bad))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Split voucher with an invalid second account was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
+            ).fetchone()[0] == 1, "Failed split voucher left its first payment committed"
+
+            bank_1020 = conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='1020'", (company_a,)
+            ).fetchone()
+            assert bank_1020 is not None, "Default chart is missing the second cash/bank account"
+            batch_payload = {
+                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                "reference":"SPLIT-OK","idempotency_key":"payment-batch-success-0001",
+                "accounts":[
+                    {"bank_account_id":cash_account,"amount":2},
+                    {"bank_account_id":bank_1020[0],"amount":3}
+                ]
+            }
+            batch = unpack_json(conn.execute(
+                "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                (company_a,json.dumps(batch_payload))
+            ).fetchone()[0])
+            batch_replay = unpack_json(conn.execute(
+                "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                (company_a,json.dumps(batch_payload))
+            ).fetchone()[0])
+            assert batch["count"] == 2 and len(batch["payments"]) == 2
+            assert [x["id"] for x in batch["payments"]] == [x["id"] for x in batch_replay["payments"]]
+            batch_ids = [x["id"] for x in batch["payments"]]
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s) AND batch_key=%s",
+                (company_a,batch_ids,batch_payload["idempotency_key"])
+            ).fetchone()[0] == 2, "Split voucher rows were not linked to one logical batch"
+            batch_reversed = unpack_json(conn.execute(
+                "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                (company_a,batch_ids[0],json.dumps({"reason":"اختبار عكس سند مجزأ"}))
+            ).fetchone()[0])
+            batch_reversal_replay = unpack_json(conn.execute(
+                "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                (company_a,batch_ids[0],json.dumps({"reason":"إعادة إرسال"}))
+            ).fetchone()[0])
+            assert batch_reversed["status"]=="reversed" and batch_reversed["count"]==2
+            assert batch_reversal_replay["status"]=="reversed" and batch_reversal_replay["count"]==2
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s) AND reversed_at IS NOT NULL AND reversal_journal_id IS NOT NULL",
+                (company_a,batch_ids)
+            ).fetchone()[0] == 2, "Split voucher reversal did not reverse every cash-account row"
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='payment_reversal' AND source_id=ANY(%s)",
+                (company_a,batch_ids)
+            ).fetchone()[0] == 2, "Split voucher reversal did not create one reversing journal per payment row"
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND id IN (SELECT journal_entry_id FROM public.payments WHERE id=ANY(%s)) AND reversed_by_entry_id IS NOT NULL",
+                (company_a,batch_ids)
+            ).fetchone()[0] == 2, "Original split-voucher journals were not linked to their reversals"
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
+            ).fetchone()[0] == 3, "Split voucher idempotency created duplicate payment rows"
+
+            bad_payment = dict(payment_payload)
+            bad_payment["idempotency_key"] = "payment-invalid-bank-0001"
+            bad_payment["bank_account_id"] = capital_account
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_payment(%s,%s::jsonb)",
+                        (company_a, json.dumps(bad_payment))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Payment with a non-cash equity account was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
+            ).fetchone()[0] == 3, "Rejected payment left a partial voucher"
+
+        conn.execute(
+            "INSERT INTO public.memberships(user_id,company_id,role,is_active) VALUES (%s,%s,'viewer',TRUE)",
+            (profile_c,company_a),
+        )
+        conn.commit()
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                        (company_a,payment["id"],json.dumps({"reason":"رفض صلاحية المشاهدة"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without payment:manage reversed a payment")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_payment(%s,%s::jsonb)",
+                        (company_a, json.dumps({
+                            "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                            "amount":1,"bank_account_id":cash_account,
+                            "idempotency_key":"viewer-payment-test-0001"
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without payment:manage created a payment")
+
+        # Regression: warehouse quantities come from movements; layer value is
+        # company-wide and prorated across warehouses by quantity share.
+        unit_id = conn.execute(
+            "SELECT id FROM public.units_of_measure WHERE company_id=%s AND code='PCS'", (company_a,)
+        ).fetchone()[0]
+        raw_wh = conn.execute(
+            "SELECT id FROM public.warehouses WHERE company_id=%s AND code='RAW'", (company_a,)
+        ).fetchone()[0]
+        fg_wh = conn.execute(
+            "SELECT id FROM public.warehouses WHERE company_id=%s AND code='FG'", (company_a,)
+        ).fetchone()[0]
+        item_id = conn.execute("""
+            INSERT INTO public.items
+              (code,name,name_ar,description,item_type,item_group_id,base_unit_id,track_inventory,
+               has_variants,purchase_price,sale_price,tax_code_id,reorder_level,default_warehouse_id,
+               image_url,notes,is_active,company_id)
+            VALUES ('STOCK-TEST','Stock test','اختبار مخزون','', 'purchased',NULL,%s,TRUE,
+                    FALSE,10,15,NULL,0,%s,'','',TRUE,%s)
+            RETURNING id
+        """, (unit_id, fg_wh, company_a)).fetchone()[0]
+        variant_id = conn.execute("""
+            INSERT INTO public.item_variants
+              (item_id,code,colour,size,attributes,barcode,is_active,company_id)
+            VALUES (%s,'STOCK-TEST-V1','','','{}'::jsonb,'STOCK-TEST-V1',TRUE,%s)
+            RETURNING id
+        """, (item_id, company_a)).fetchone()[0]
+        receipt_id = conn.execute("""
+            INSERT INTO public.stock_movements
+              (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+               source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+               created_by_id,created_at,company_id)
+            VALUES (CURRENT_DATE,'receipt',%s,%s,%s,10,10,100,'purchase',NULL,'TEST-RECEIPT','',
+                    NULL,NULL,%s,now(),%s) RETURNING id
+        """, (item_id, variant_id, raw_wh, profile_a, company_a)).fetchone()[0]
+        conn.execute("""
+            INSERT INTO public.stock_layers
+              (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+               warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+            VALUES (%s,%s,CURRENT_DATE,10,10,10,%s,%s,'purchase',NULL,now(),%s)
+        """, (item_id, variant_id, raw_wh, receipt_id, company_a))
+        conn.execute("""
+            INSERT INTO public.stock_movements
+              (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+               source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+               created_by_id,created_at,company_id)
+            VALUES (CURRENT_DATE,'transfer_out',%s,%s,%s,-4,0,0,'transfer',NULL,'TEST-TRANSFER','',
+                    NULL,NULL,%s,now(),%s),
+                   (CURRENT_DATE,'transfer_in',%s,%s,%s,4,0,0,'transfer',NULL,'TEST-TRANSFER','',
+                    NULL,NULL,%s,now(),%s)
+        """, (item_id, variant_id, raw_wh, profile_a, company_a,
+              item_id, variant_id, fg_wh, profile_a, company_a))
+        conn.commit()
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            rows = conn.execute(
+                "SELECT warehouse_id,quantity,value,unit_cost FROM public.stock_on_hand WHERE item_id=%s",
+                (item_id,),
+            ).fetchall()
+            by_wh = {row[0]: row for row in rows}
+            assert len(by_wh) == 2, f"Expected two warehouse stock rows, got {rows}"
+            assert float(by_wh[raw_wh][1]) == 6 and float(by_wh[raw_wh][2]) == 60
+            assert float(by_wh[fg_wh][1]) == 4 and float(by_wh[fg_wh][2]) == 40
+            assert float(by_wh[raw_wh][3]) == 10 and float(by_wh[fg_wh][3]) == 10
+
+        # Damaged stock is moved atomically to the dedicated warehouse,
+        # valued from the same company-wide costing pool, and journaled once.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            damage_payload = {
+                "item_id":item_id,"variant_id":variant_id,"warehouse_id":raw_wh,
+                "quantity":1,"movement_date":date.today().isoformat(),
+                "reason":"عيب تصنيع","idempotency_key":"stock-damage-test-0001"
+            }
+            damaged = unpack_json(conn.execute(
+                "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                (company_a,json.dumps(damage_payload))
+            ).fetchone()[0])
+            damaged_replay = unpack_json(conn.execute(
+                "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                (company_a,json.dumps(damage_payload))
+            ).fetchone()[0])
+            assert damaged["id"] == damaged_replay["id"]
+            assert float(damaged["quantity"]) == 1
+            assert float(damaged["total_cost"]) == 10
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND source_type='damage' AND source_id=%s",
+                (company_a,damaged["id"])
+            ).fetchone()[0] == 2, "Damage retry duplicated stock movements"
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='stock_damage' AND source_id=%s",
+                (company_a,damaged["id"])
+            ).fetchone()[0] == 1, "Damage retry duplicated the loss journal"
+            damage_rows = conn.execute(
+                "SELECT warehouse_id,quantity FROM public.stock_on_hand WHERE item_id=%s",
+                (item_id,)
+            ).fetchall()
+            damage_qty = {row[0]:float(row[1]) for row in damage_rows}
+            dmg_wh = damaged["damaged_warehouse_id"]
+            assert damage_qty[raw_wh] == 5 and damage_qty[fg_wh] == 4 and damage_qty[dmg_wh] == 1
+
+        # Weighted-average costing is tested on an isolated item so the
+        # invoice/production FIFO fixtures below retain their original layers.
+        with conn.transaction():
+            wa_item_id = conn.execute("""
+                INSERT INTO public.items
+                  (code,name,name_ar,description,item_type,item_group_id,base_unit_id,track_inventory,
+                   has_variants,purchase_price,sale_price,tax_code_id,reorder_level,default_warehouse_id,
+                   image_url,notes,is_active,company_id)
+                VALUES ('STOCK-WA-TEST','Weighted average test','اختبار متوسط التكلفة','',
+                    'purchased',NULL,%s,TRUE,FALSE,10,15,NULL,0,%s,'','',TRUE,%s)
+                RETURNING id
+            """,(unit_id,raw_wh,company_a)).fetchone()[0]
+            wa_variant_id = conn.execute("""
+                INSERT INTO public.item_variants
+                  (item_id,code,colour,size,attributes,barcode,is_active,company_id)
+                VALUES (%s,'STOCK-WA-TEST-V1','','','{}','STOCK-WA-TEST-V1',TRUE,%s)
+                RETURNING id
+            """,(wa_item_id,company_a)).fetchone()[0]
+            wa_receipt_one = conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,created_by_id,created_at,company_id)
+                VALUES (CURRENT_DATE,'receipt',%s,%s,%s,10,10,100,'purchase',NULL,
+                        'WA-RECEIPT-1','',%s,now(),%s) RETURNING id
+            """,(wa_item_id,wa_variant_id,raw_wh,profile_a,company_a)).fetchone()[0]
+            conn.execute("""
+                INSERT INTO public.stock_layers
+                  (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+                   warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+                VALUES (%s,%s,CURRENT_DATE,10,10,10,%s,%s,'purchase',NULL,now(),%s)
+            """,(wa_item_id,wa_variant_id,raw_wh,wa_receipt_one,company_a))
+            wa_receipt_two = conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,created_by_id,created_at,company_id)
+                VALUES (CURRENT_DATE,'receipt',%s,%s,%s,10,20,200,'purchase',NULL,
+                        'WA-RECEIPT-2','',%s,now(),%s) RETURNING id
+            """,(wa_item_id,wa_variant_id,raw_wh,profile_a,company_a)).fetchone()[0]
+            conn.execute("""
+                INSERT INTO public.stock_layers
+                  (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+                   warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+                VALUES (%s,%s,CURRENT_DATE,10,10,20,%s,%s,'purchase',NULL,now(),%s)
+            """,(wa_item_id,wa_variant_id,raw_wh,wa_receipt_two,company_a))
+            conn.execute("""
+                INSERT INTO public.company_settings(company_id,key,value)
+                VALUES (%s,'costing_method','weighted_average')
+                ON CONFLICT(company_id,key) DO UPDATE SET value=EXCLUDED.value
+            """,(company_a,))
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            weighted_payload = {
+                "item_id":wa_item_id,"variant_id":wa_variant_id,"warehouse_id":raw_wh,
+                "quantity":1,"movement_date":date.today().isoformat(),
+                "reason":"اختبار متوسط التكلفة",
+                "idempotency_key":"stock-damage-weighted-average-0001"
+            }
+            weighted_damage = unpack_json(conn.execute(
+                "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                (company_a,json.dumps(weighted_payload))
+            ).fetchone()[0])
+            assert abs(float(weighted_damage["total_cost"])-15.0)<0.0001
+            remaining_layer_costs = conn.execute(
+                "SELECT DISTINCT unit_cost FROM public.stock_layers WHERE company_id=%s AND item_id=%s AND variant_id=%s AND quantity_remaining>0",
+                (company_a,wa_item_id,wa_variant_id)
+            ).fetchall()
+            assert len(remaining_layer_costs)==1 and abs(float(remaining_layer_costs[0][0])-15.0)<0.000001
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                        (company_a,json.dumps({
+                            **damage_payload,"idempotency_key":"viewer-damage-test-0001"
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without stock:manage created a damage movement")
+
+        # Item plus variants must be one transaction: a duplicate existing
+        # variant code cannot leave a parent item without its variants.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            invalid_item_payload = {
+                "code":"ATOMIC-ITEM-ROLLBACK","name":"Atomic rollback item",
+                "name_ar":"صنف اختبار التراجع","item_type":"purchased",
+                "track_inventory":True,"base_unit_id":unit_id,
+                "default_warehouse_id":fg_wh,
+                "variants":[{"code":"STOCK-TEST-V1","colour":"أحمر","size":"M","barcode":"ATOMIC-BAD-BARCODE"}]
+            }
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                        (company_a,json.dumps(invalid_item_payload))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Item with an existing variant code was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.items WHERE company_id=%s AND code='ATOMIC-ITEM-ROLLBACK'",
+                (company_a,)
+            ).fetchone()[0] == 0, "Failed variant insert left a partial item"
+
+            valid_item_payload = {
+                "code":"ATOMIC-ITEM-OK","name":"Atomic item",
+                "name_ar":"صنف ذري","item_type":"manufactured",
+                "track_inventory":True,"base_unit_id":unit_id,
+                "default_warehouse_id":fg_wh,
+                "variants":[
+                    {"code":"ATOMIC-ITEM-OK-RED-S","colour":"أحمر","size":"S","barcode":"ATOMIC-BARCODE-RED"},
+                    {"code":"ATOMIC-ITEM-OK-BLUE-M","colour":"أزرق","size":"M","barcode":"ATOMIC-BARCODE-BLUE"}
+                ]
+            }
+            atomic_item = unpack_json(conn.execute(
+                "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                (company_a,json.dumps(valid_item_payload))
+            ).fetchone()[0])
+            assert atomic_item["code"]=="ATOMIC-ITEM-OK"
+            assert len(atomic_item["variants"])==2
+            assert {v["barcode"] for v in atomic_item["variants"]}=={
+                "ATOMIC-BARCODE-RED","ATOMIC-BARCODE-BLUE"
+            }
+            assert conn.execute(
+                "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND indexname='uq_item_variants_company_barcode'"
+            ).fetchone()[0] == 1
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                        (company_a,json.dumps({
+                            **valid_item_payload,"code":"VIEWER-ITEM-DENIED",
+                            "variants":[],"idempotency_key":"viewer-item-create-0001"
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without item:manage created an item")
+
+        # Restore FIFO for the independent invoice-issue regression below.
+        with conn.transaction():
+            conn.execute("""
+                INSERT INTO public.company_settings(company_id,key,value)
+                VALUES (%s,'costing_method','fifo')
+                ON CONFLICT(company_id,key) DO UPDATE SET value=EXCLUDED.value
+            """,(company_a,))
+
+        # Invoice issue must be atomic across FIFO layers, stock movements,
+        # line cost snapshots and the balanced general-ledger entry.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            issue_payload = {
+                "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),
+                "idempotency_key":"invoice-issue-test-create-01",
+                "lines":[{
+                    "description":"منتج مخزني","quantity":2,"unit_price":20,
+                    "discount_rate":0,"tax_rate":0,"item_id":item_id,
+                    "variant_id":variant_id,"warehouse_id":fg_wh
+                }]
+            }
+            issue_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                (company_a,json.dumps(issue_payload))
+            ).fetchone()[0])
+            issued = unpack_json(conn.execute(
+                "SELECT public.issue_invoice(%s,%s)",
+                (company_a,issue_draft["id"])
+            ).fetchone()[0])
+            issued_replay = unpack_json(conn.execute(
+                "SELECT public.issue_invoice(%s,%s)",
+                (company_a,issue_draft["id"])
+            ).fetchone()[0])
+            assert issued["status"]=="issued" and issued["journal_entry_id"]
+            assert issued_replay["already_issued"] is True
+            line_cost = conn.execute(
+                "SELECT cost_amount,quantity_purchased,quantity_manufactured FROM public.invoice_lines WHERE invoice_id=%s",
+                (issue_draft["id"],)
+            ).fetchone()
+            assert float(line_cost[0])==20 and float(line_cost[1])==2 and float(line_cost[2])==0, line_cost
+            movement = conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements WHERE source_type='invoice' AND source_id=%s",
+                (issue_draft["id"],)
+            ).fetchone()
+            assert float(movement[0])==-2 and float(movement[1])==20, movement
+            consumption = conn.execute(
+                "SELECT sum(quantity),sum(total_cost) FROM public.stock_consumptions WHERE movement_id=("
+                "SELECT id FROM public.stock_movements WHERE source_type='invoice' AND source_id=%s)",
+                (issue_draft["id"],)
+            ).fetchone()
+            assert float(consumption[0])==2 and float(consumption[1])==20, consumption
+            journal_total = conn.execute(
+                "SELECT sum(debit),sum(credit) FROM public.journal_lines WHERE entry_id=%s",
+                (issued["journal_entry_id"],)
+            ).fetchone()
+            assert float(journal_total[0])==60 and float(journal_total[1])==60, journal_total
+
+            # Payment reversal restores invoice allocation and paid status,
+            # while retaining the original and reversing journal entries.
+            allocation_payment_payload = {
+                "kind":"receive","contact_id":contact_id,
+                "date":date.today().isoformat(),"amount":20,
+                "bank_account_id":cash_account,"reference":"PAY-ALLOC-REV",
+                "idempotency_key":"payment-allocation-reversal-0001"
+            }
+            allocation_payment = unpack_json(conn.execute(
+                "SELECT public.create_payment(%s,%s::jsonb)",
+                (company_a,json.dumps(allocation_payment_payload))
+            ).fetchone()[0])
+            paid_state = conn.execute(
+                "SELECT amount_paid,status FROM public.invoices WHERE id=%s",
+                (issue_draft["id"],)
+            ).fetchone()
+            assert float(paid_state[0])==20 and paid_state[1]=="partially_paid"
+            assert conn.execute(
+                "SELECT count(*) FROM public.payment_allocations WHERE payment_id=%s",
+                (allocation_payment["id"],)
+            ).fetchone()[0] == 1
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                        (company_a,issue_draft["id"],json.dumps({"reason":"رفض الإلغاء مع رصيد مدفوع"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Invoice with an allocated payment was voided")
+            allocation_reversal = unpack_json(conn.execute(
+                "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                (company_a,allocation_payment["id"],json.dumps({"reason":"اختبار عكس تخصيص فاتورة"}))
+            ).fetchone()[0])
+            allocation_reversal_replay = unpack_json(conn.execute(
+                "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                (company_a,allocation_payment["id"],json.dumps({"reason":"إعادة إرسال"}))
+            ).fetchone()[0])
+            assert allocation_reversal["status"]=="reversed"
+            assert allocation_reversal_replay["status"]=="reversed"
+            unpaid_state = conn.execute(
+                "SELECT amount_paid,status FROM public.invoices WHERE id=%s",
+                (issue_draft["id"],)
+            ).fetchone()
+            assert float(unpaid_state[0])==0 and unpaid_state[1]=="issued"
+            assert conn.execute(
+                "SELECT count(*) FROM public.payment_allocations WHERE payment_id=%s AND reversed_at IS NULL",
+                (allocation_payment["id"],)
+            ).fetchone()[0] == 0
+            assert conn.execute(
+                "SELECT count(*) FROM public.payment_allocations WHERE payment_id=%s AND reversed_at IS NOT NULL AND reversal_journal_id IS NOT NULL",
+                (allocation_payment["id"],)
+            ).fetchone()[0] == 1, "Reversal deleted the original invoice allocation instead of preserving its audit record"
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='payment_reversal' AND source_id=%s",
+                (company_a,allocation_payment["id"])
+            ).fetchone()[0] == 1
+
+            # A stock shortage must leave the invoice draft and all stock/journal
+            # tables untouched (the stock movement inserted earlier in the RPC
+            # is part of the same transaction and therefore rolls back).
+            shortage_payload = dict(issue_payload)
+            shortage_payload["idempotency_key"]="invoice-issue-shortage-01"
+            shortage_payload["lines"]=[dict(issue_payload["lines"][0],quantity=99)]
+            shortage_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                (company_a,json.dumps(shortage_payload))
+            ).fetchone()[0])
+            before_movements = conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE source_type='invoice' AND source_id=%s",
+                (shortage_draft["id"],)
+            ).fetchone()[0]
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.issue_invoice(%s,%s)",(company_a,shortage_draft["id"]))
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Invoice issue accepted a quantity greater than warehouse stock")
+            assert conn.execute(
+                "SELECT status FROM public.invoices WHERE id=%s",(shortage_draft["id"],)
+            ).fetchone()[0]=="draft"
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE source_type='invoice' AND source_id=%s",
+                (shortage_draft["id"],)
+            ).fetchone()[0]==before_movements
+
+            source_line_id = conn.execute(
+                "SELECT id FROM public.invoice_lines WHERE invoice_id=%s",
+                (issue_draft["id"],)
+            ).fetchone()[0]
+            return_payload = {
+                "original_invoice_id":issue_draft["id"],
+                "issue_date":date.today().isoformat(),
+                "notes":"مرتجع اختبار",
+                "idempotency_key":"invoice-return-test-0001",
+                "lines":[{"source_line_id":source_line_id,"quantity":1}]
+            }
+            returned = unpack_json(conn.execute(
+                "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                (company_a,json.dumps(return_payload))
+            ).fetchone()[0])
+            returned_replay = unpack_json(conn.execute(
+                "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                (company_a,json.dumps(return_payload))
+            ).fetchone()[0])
+            assert returned["status"]=="issued" and returned["return_of_id"]==issue_draft["id"]
+            assert returned["id"]==returned_replay["id"], "Return idempotency created a duplicate"
+            return_line = conn.execute(
+                "SELECT quantity,cost_amount,cost_purchased,cost_manufactured,source_line_id "
+                "FROM public.invoice_lines WHERE invoice_id=%s",
+                (returned["id"],)
+            ).fetchone()
+            assert float(return_line[0])==1 and float(return_line[1])==10
+            assert float(return_line[2])==10 and float(return_line[3])==0
+            assert return_line[4]==source_line_id
+            return_move = conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements "
+                "WHERE source_type='invoice_return' AND source_id=%s",
+                (returned["id"],)
+            ).fetchone()
+            assert float(return_move[0])==1 and float(return_move[1])==10
+            return_journal = conn.execute(
+                "SELECT sum(debit),sum(credit) FROM public.journal_lines WHERE entry_id=%s",
+                (returned["journal_entry_id"],)
+            ).fetchone()
+            assert float(return_journal[0])==30 and float(return_journal[1])==30
+
+            excessive_return = dict(return_payload)
+            excessive_return["idempotency_key"]="invoice-return-excessive-0001"
+            excessive_return["lines"]=[{"source_line_id":source_line_id,"quantity":2}]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                        (company_a,json.dumps(excessive_return))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Return accepted more than the remaining source-line quantity")
+            assert conn.execute(
+                "SELECT count(*) FROM public.invoices WHERE return_of_id=%s",
+                (issue_draft["id"],)
+            ).fetchone()[0]==1, "Rejected return left a partial credit note"
+
+            # Issued returns and source invoices with active returns cannot be voided.
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                        (company_a,returned["id"],json.dumps({"reason":"رفض إلغاء المرتجع"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Issued return invoice was voided")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                        (company_a,issue_draft["id"],json.dumps({"reason":"رفض إلغاء مصدر له مرتجع"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Source invoice with an active return was voided")
+
+            # A separate unreturned sales invoice can be voided: its stock layer
+            # is restored at the original issue cost and its journal is reversed.
+            void_payload = dict(issue_payload)
+            void_payload["idempotency_key"]="invoice-void-success-0001"
+            void_payload["lines"]=[dict(issue_payload["lines"][0],quantity=1)]
+            void_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                (company_a,json.dumps(void_payload))
+            ).fetchone()[0])
+            void_issued = unpack_json(conn.execute(
+                "SELECT public.issue_invoice(%s,%s)",
+                (company_a,void_draft["id"])
+            ).fetchone()[0])
+            stock_before_void = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,fg_wh)
+            ).fetchone()[0]
+            voided = unpack_json(conn.execute(
+                "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                (company_a,void_draft["id"],json.dumps({"reason":"اختبار عكس الفاتورة"}))
+            ).fetchone()[0])
+            voided_replay = unpack_json(conn.execute(
+                "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                (company_a,void_draft["id"],json.dumps({"reason":"إعادة إرسال"}))
+            ).fetchone()[0])
+            assert voided["status"]=="void" and voided_replay["status"]=="void"
+            assert conn.execute(
+                "SELECT status,reversal_journal_id,voided_at FROM public.invoices WHERE id=%s",
+                (void_draft["id"],)
+            ).fetchone()[0]=="void"
+            void_stock = conn.execute(
+                "SELECT sum(quantity),sum(total_cost),count(*) FROM public.stock_movements WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s AND warehouse_id=%s",
+                (company_a,void_draft["id"],fg_wh)
+            ).fetchone()
+            assert float(void_stock[0])==1 and float(void_stock[1])==10 and void_stock[2]==1
+            stock_after_void = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,fg_wh)
+            ).fetchone()[0]
+            assert float(stock_after_void)==float(stock_before_void)+1
+            original_void_journal = conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (void_issued["journal_entry_id"],)
+            ).fetchone()[0]
+            assert original_void_journal is not None
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='invoice_reversal' AND source_id=%s",
+                (company_a,void_issued["journal_entry_id"])
+            ).fetchone()[0] == 1
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s",
+                (company_a,void_draft["id"])
+            ).fetchone()[0] == 1, "Invoice void replay created duplicate stock movements"
+
+            # Purchase invoice void must remove the original receipt from its
+            # source warehouse, consume valuation layers, reverse the journal,
+            # and retain the original invoice date in stock history.
+            supplier_id = conn.execute("""
+                INSERT INTO public.contacts
+                  (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
+                VALUES ('مورد اختبار','supplier','','','', '',NULL,0,30,TRUE,%s)
+                RETURNING id
+            """,(company_a,)).fetchone()[0]
+            purchase_item_id = conn.execute("""
+                INSERT INTO public.items
+                  (code,name,name_ar,description,item_type,item_group_id,base_unit_id,track_inventory,
+                   has_variants,purchase_price,sale_price,tax_code_id,reorder_level,default_warehouse_id,
+                   image_url,notes,is_active,company_id)
+                VALUES ('PUR-VOID-TEST','Purchase void test','اختبار إلغاء شراء','', 'purchased',NULL,%s,TRUE,
+                        FALSE,12,15,NULL,0,%s,'','',TRUE,%s)
+                RETURNING id
+            """,(unit_id,raw_wh,company_a)).fetchone()[0]
+            purchase_variant_id = conn.execute("""
+                INSERT INTO public.item_variants
+                  (item_id,code,colour,size,attributes,barcode,is_active,company_id)
+                VALUES (%s,'PUR-VOID-TEST-V1','','','{}'::jsonb,'PUR-VOID-TEST-V1',TRUE,%s)
+                RETURNING id
+            """,(purchase_item_id,company_a)).fetchone()[0]
+            purchase_payload = {
+                "kind":"purchase","contact_id":supplier_id,"issue_date":date.today().isoformat(),
+                "idempotency_key":"purchase-void-create-0001",
+                "lines":[{
+                    "description":"شراء مخزون للاختبار","quantity":2,"unit_price":12,
+                    "discount_rate":0,"tax_rate":0,"item_id":item_id,
+                    "variant_id":variant_id,"warehouse_id":raw_wh
+                }]
+            }
+            purchase_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                (company_a,json.dumps(purchase_payload))
+            ).fetchone()[0])
+            purchase_issued = unpack_json(conn.execute(
+                "SELECT public.issue_invoice(%s,%s)",
+                (company_a,purchase_draft["id"])
+            ).fetchone()[0])
+            purchase_voided = unpack_json(conn.execute(
+                "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                (company_a,purchase_draft["id"],json.dumps({"reason":"اختبار عكس فاتورة شراء"}))
+            ).fetchone()[0])
+            assert purchase_voided["status"]=="void"
+            purchase_void_stock = conn.execute(
+                "SELECT quantity,total_cost,movement_date FROM public.stock_movements "
+                "WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s",
+                (company_a,purchase_draft["id"])
+            ).fetchone()
+            assert float(purchase_void_stock[0])==-2 and float(purchase_void_stock[1])==24
+            assert str(purchase_void_stock[2])==date.today().isoformat()
+            purchase_original_journal = conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (purchase_issued["journal_entry_id"],)
+            ).fetchone()[0]
+            assert purchase_original_journal is not None
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s "
+                "AND source_type='invoice_reversal' AND source_id=%s",
+                (company_a,purchase_issued["journal_entry_id"])
+            ).fetchone()[0]==1
+
+            # Multi-variant production order: reserve/consume material, debit
+            # WIP, receive finished goods, and reverse an in-progress order.
+            alt_variant_id = conn.execute(
+                "INSERT INTO public.item_variants(item_id,code,colour,size,attributes,barcode,is_active,company_id) "
+                "VALUES (%s,'TEST-ALT','أزرق','L','{}','TEST-ALT',TRUE,%s) RETURNING id",
+                (item_id,company_a)
+            ).fetchone()[0]
+            production_payload = {
+                "item_id":item_id,"warehouse_id":fg_wh,
+                "start_date":date.today().isoformat(),"notes":"أمر إنتاج تجريبي",
+                "idempotency_key":"production-create-test-0001",
+                "outputs":[{"variant_id":variant_id,"quantity":2},{"variant_id":alt_variant_id,"quantity":1}],
+                "materials":[{
+                    "item_id":item_id,"variant_id":variant_id,
+                    "warehouse_id":fg_wh,"quantity":1,"notes":"خامة اختبار"
+                }]
+            }
+            production_order = unpack_json(conn.execute(
+                "SELECT public.create_work_order(%s,%s::jsonb)",
+                (company_a,json.dumps(production_payload))
+            ).fetchone()[0])
+            production_replay = unpack_json(conn.execute(
+                "SELECT public.create_work_order(%s,%s::jsonb)",
+                (company_a,json.dumps(production_payload))
+            ).fetchone()[0])
+            assert production_order["id"]==production_replay["id"]
+            expense_account = conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='5100'",
+                (company_a,)
+            ).fetchone()[0]
+            extra_cost_payload = {
+                "account_id":expense_account,"amount":5,"notes":"تطريز",
+                "idempotency_key":"production-cost-test-0001"
+            }
+            extra_cost = unpack_json(conn.execute(
+                "SELECT public.add_work_order_cost(%s,%s,%s::jsonb)",
+                (company_a,production_order["id"],json.dumps(extra_cost_payload))
+            ).fetchone()[0])
+            extra_cost_replay = unpack_json(conn.execute(
+                "SELECT public.add_work_order_cost(%s,%s,%s::jsonb)",
+                (company_a,production_order["id"],json.dumps(extra_cost_payload))
+            ).fetchone()[0])
+            assert extra_cost["id"]==extra_cost_replay["id"]
+            started = unpack_json(conn.execute(
+                "SELECT public.start_work_order(%s,%s)",
+                (company_a,production_order["id"])
+            ).fetchone()[0])
+            started_replay = unpack_json(conn.execute(
+                "SELECT public.start_work_order(%s,%s)",
+                (company_a,production_order["id"])
+            ).fetchone()[0])
+            assert started["status"]=="in_progress" and started["material_cost"]==10 and started["extra_cost"]==5
+            assert started_replay["already_started"] is True
+            work_material = conn.execute(
+                "SELECT cost_amount,variant_id,warehouse_id FROM public.work_order_materials WHERE work_order_id=%s",
+                (production_order["id"],)
+            ).fetchone()
+            assert float(work_material[0])==10 and work_material[1]==variant_id and work_material[2]==fg_wh
+            completed = unpack_json(conn.execute(
+                "SELECT public.complete_work_order(%s,%s,%s::jsonb)",
+                (company_a,production_order["id"],json.dumps({"outputs":[{"variant_id":variant_id,"quantity":2},{"variant_id":alt_variant_id,"quantity":1}]}))
+            ).fetchone()[0])
+            completed_replay = unpack_json(conn.execute(
+                "SELECT public.complete_work_order(%s,%s,'{}'::jsonb)",
+                (company_a,production_order["id"])
+            ).fetchone()[0])
+            assert completed["status"]=="completed" and float(completed["unit_cost"])==5 and float(completed["total_cost"])==15
+            assert completed_replay["already_completed"] is True
+            output_move = conn.execute(
+                "SELECT sum(quantity),sum(total_cost) FROM public.stock_movements WHERE source_type='production_receipt' AND source_id=%s",
+                (production_order["id"],)
+            ).fetchone()
+            assert float(output_move[0])==3 and float(output_move[1])==15
+            work_journals = conn.execute(
+                "SELECT sum(jl.debit),sum(jl.credit) FROM public.journal_lines jl "
+                "JOIN public.journal_entries je ON je.id=jl.entry_id "
+                "WHERE je.source_type='production' AND je.source_id=%s",
+                (production_order["id"],)
+            ).fetchone()
+            assert float(work_journals[0])==30 and float(work_journals[1])==30
+
+            cancel_payload = dict(production_payload)
+            cancel_payload["idempotency_key"]="production-cancel-create-0001"
+            cancel_payload["outputs"]=[{"variant_id":variant_id,"quantity":1}]
+            cancel_payload["materials"]=[dict(production_payload["materials"][0],quantity=1)]
+            cancel_order = unpack_json(conn.execute(
+                "SELECT public.create_work_order(%s,%s::jsonb)",
+                (company_a,json.dumps(cancel_payload))
+            ).fetchone()[0])
+            conn.execute("SELECT public.start_work_order(%s,%s)",(company_a,cancel_order["id"]))
+            in_progress_cost = unpack_json(conn.execute(
+                "SELECT public.add_work_order_cost(%s,%s,%s::jsonb)",
+                (company_a,cancel_order["id"],json.dumps({
+                    "account_id":expense_account,"amount":3,"notes":"تكلفة بعد البدء",
+                    "idempotency_key":"production-cost-after-start-01"
+                }))
+            ).fetchone()[0])
+            assert float(in_progress_cost["amount"])==3
+            cancelled = unpack_json(conn.execute(
+                "SELECT public.cancel_work_order(%s,%s,'اختبار الإلغاء')",
+                (company_a,cancel_order["id"])
+            ).fetchone()[0])
+            cancelled_replay = unpack_json(conn.execute(
+                "SELECT public.cancel_work_order(%s,%s,'')",
+                (company_a,cancel_order["id"])
+            ).fetchone()[0])
+            assert cancelled["status"]=="cancelled" and cancelled_replay["already_cancelled"] is True
+            assert float(cancelled["reversed_extra_cost"])==3
+            cancel_move = conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements WHERE source_type='work_order_cancel' AND source_id=%s",
+                (cancel_order["id"],)
+            ).fetchone()
+            assert float(cancel_move[0])==1 and float(cancel_move[1])==10
+
+            damage_payload = {
+                "item_id":item_id,"variant_id":variant_id,"warehouse_id":fg_wh,
+                "quantity":1,"movement_date":date.today().isoformat(),"reason":"בדיקת נזק",
+                "idempotency_key":"stock-damage-reversal-test-0001"
+            }
+            damage = unpack_json(conn.execute(
+                "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                (company_a,json.dumps(damage_payload))
+            ).fetchone()[0])
+            damage_replay = unpack_json(conn.execute(
+                "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                (company_a,json.dumps(damage_payload))
+            ).fetchone()[0])
+            assert damage["id"]==damage_replay["id"]
+            assert float(damage["total_cost"])==10
+            damage_moves = conn.execute(
+                "SELECT kind,quantity,total_cost,warehouse_id FROM public.stock_movements "
+                "WHERE source_type='damage' AND source_id=%s ORDER BY id",
+                (damage["id"],)
+            ).fetchall()
+            assert len(damage_moves)==2
+            assert damage_moves[0][0]=='damage' and float(damage_moves[0][1])==-1
+            assert damage_moves[1][0]=='adjustment_in' and float(damage_moves[1][1])==1
+            assert float(damage_moves[0][2])==10 and float(damage_moves[1][2])==10
+            damaged_wh = conn.execute(
+                "SELECT id FROM public.warehouses WHERE company_id=%s AND code='DMG'",
+                (company_a,)
+            ).fetchone()[0]
+            assert damage_moves[1][3]==damaged_wh
+            damage_journal = conn.execute(
+                "SELECT sum(jl.debit),sum(jl.credit) FROM public.journal_lines jl "
+                "JOIN public.journal_entries je ON je.id=jl.entry_id "
+                "WHERE je.source_type='stock_damage' AND je.source_id=%s",
+                (damage["id"],)
+            ).fetchone()
+            assert float(damage_journal[0])==10 and float(damage_journal[1])==10
+            source_balance_before_reverse = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,fg_wh)
+            ).fetchone()[0]
+            damaged_balance_before_reverse = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,damaged_wh)
+            ).fetchone()[0]
+            reversed_damage = unpack_json(conn.execute(
+                "SELECT public.reverse_inventory_damage(%s,%s)",
+                (company_a,damage["id"])
+            ).fetchone()[0])
+            reversed_damage_replay = unpack_json(conn.execute(
+                "SELECT public.reverse_inventory_damage(%s,%s)",
+                (company_a,damage["id"])
+            ).fetchone()[0])
+            assert reversed_damage["status"]=="reversed" and reversed_damage_replay["already_reversed"] is True
+            source_balance_after_reverse = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,fg_wh)
+            ).fetchone()[0]
+            damaged_balance_after_reverse = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,damaged_wh)
+            ).fetchone()[0]
+            assert float(source_balance_after_reverse)==float(source_balance_before_reverse)+1
+            assert float(damaged_balance_after_reverse)==float(damaged_balance_before_reverse)-1
+            reversal_journal = conn.execute(
+                "SELECT sum(jl.debit),sum(jl.credit) FROM public.journal_lines jl "
+                "JOIN public.journal_entries je ON je.id=jl.entry_id "
+                "WHERE je.source_type='reversal' AND je.source_id=%s",
+                (damage["id"],)
+            ).fetchone()
+            assert float(reversal_journal[0])==10 and float(reversal_journal[1])==10
+            original_damage_journal = conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries "
+                "WHERE source_type='stock_damage' AND source_id=%s",
+                (damage["id"],)
+            ).fetchone()
+            assert original_damage_journal[0] is not None
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            viewer_contacts = conn.execute(
+                "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_a,)
+            ).fetchone()[0]
+            assert viewer_contacts == 1, "Viewer should retain read-only contact access"
+            viewer_invoice_payload = {
+                "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
+                "idempotency_key": "viewer-invoice-create-0001",
+                "lines": [{"description": "ممنوع", "quantity": 1, "unit_price": 1}]
+            }
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                        (company_a, json.dumps(viewer_invoice_payload))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without invoice:manage created an invoice draft")
+            viewer_return = {
+                "original_invoice_id":issue_draft["id"],
+                "issue_date":date.today().isoformat(),
+                "idempotency_key":"viewer-return-test-0001",
+                "lines":[{"source_line_id":source_line_id,"quantity":1}]
+            }
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                        (company_a,json.dumps(viewer_return))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without invoice:manage created a return")
+            viewer_production = dict(production_payload)
+            viewer_production["idempotency_key"]="viewer-production-test-0001"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_work_order(%s,%s::jsonb)",
+                        (company_a,json.dumps(viewer_production))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without production:manage created a work order")
+            viewer_damage = dict(damage_payload)
+            viewer_damage["idempotency_key"]="viewer-damage-test-0001"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.record_inventory_damage(%s,%s::jsonb)",
+                        (company_a,json.dumps(viewer_damage))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without inventory:manage recorded stock damage")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.reverse_inventory_damage(%s,%s)",
+                        (company_a,damage["id"])
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without inventory:manage reversed a damage event")
+
+            try:
+                with conn.transaction():
+                    conn.execute("""
+                        INSERT INTO public.contacts
+                          (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
+                        VALUES ('محاولة مشاهدة','customer','','','', '',NULL,0,30,TRUE,%s)
+                    """, (company_a,))
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("A viewer without contact:manage inserted a contact")
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_b),))
+            company_b = conn.execute("SELECT (public.create_company('مصنع باء')).id").fetchone()[0]
+            visible = conn.execute(
+                "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_a,)
+            ).fetchone()[0]
+            assert visible == 0, "A member of company B read company A contacts"
+            own_memberships = conn.execute(
+                "SELECT count(*) FROM public.memberships WHERE user_id=%s", (profile_b,)
+            ).fetchone()[0]
+            assert own_memberships == 1
+            hidden_memberships = conn.execute(
+                "SELECT count(*) FROM public.memberships WHERE user_id=%s", (profile_a,)
+            ).fetchone()[0]
+            assert hidden_memberships == 0, "A member can enumerate another company's membership"
+
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)",
+                        (company_a, date.today(), "محاولة غير مصرح بها", "[]", "journal-cross-tenant"),
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("A user from another company posted a journal entry")
+
+            try:
+                with conn.transaction():
+                    conn.execute("""
+                        INSERT INTO public.contacts
+                          (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
+                        VALUES ('تزوير','customer','','','', '',NULL,0,30,TRUE,%s)
+                    """, (company_a,))
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Cross-company INSERT was not rejected")
+
+            try:
+                with conn.transaction():
+                    conn.execute("""
+                        INSERT INTO public.invoices
+                          (kind,number,contact_id,issue_date,status,notes,currency,subtotal,discount_total,tax_total,total,amount_paid,company_id)
+                        VALUES ('sales','FORGED',1,CURRENT_DATE,'issued','','EGP',0,0,0,0,0,%s)
+                    """, (company_b,))
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Direct invoice writes must be blocked; only atomic RPCs may write invoices")
+
+        # Tenant integrity: a row cannot be moved to another company, a
+        # cross-company item-group parent is rejected, and inactive companies
+        # become inaccessible even while their membership row remains active.
+        contact_a_id = conn.execute(
+            "SELECT id FROM public.contacts WHERE company_id=%s", (company_a,)
+        ).fetchone()[0]
+        conn.execute("""
+            INSERT INTO public.contacts
+              (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
+            VALUES ('عميل باء','customer','','','', '',NULL,0,30,TRUE,%s)
+        """, (company_b,))
+        group_b = conn.execute(
+            "INSERT INTO public.item_groups(name,parent_id,company_id) VALUES ('مجموعة باء',NULL,%s) RETURNING id",
+            (company_b,),
+        ).fetchone()[0]
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "INSERT INTO public.item_groups(name,parent_id,company_id) VALUES ('مجموعة ألف',%s,%s)",
+                    (group_b, company_a),
+                )
+        except psycopg.Error:
+            pass
+        else:
+            raise AssertionError("Cross-company item-group parent reference was accepted")
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "UPDATE public.contacts SET company_id=%s WHERE id=%s",
+                    (company_b, contact_a_id),
+                )
+        except psycopg.Error:
+            pass
+        else:
+            raise AssertionError("Tenant company_id was mutable")
+        conn.execute("UPDATE public.companies SET is_active=FALSE WHERE id=%s", (company_b,))
+        conn.commit()
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_b),))
+            inactive_rows = conn.execute(
+                "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_b,)
+            ).fetchone()[0]
+            assert inactive_rows == 0, "Inactive company data remained visible"
+            assert not conn.execute(
+                "SELECT private.is_company_member(%s)", (company_b,)
+            ).fetchone()[0]
+            assert not conn.execute(
+                "SELECT private.has_permission(%s,'contact:view')", (company_b,)
+            ).fetchone()[0]
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE anon")
+            try:
+                conn.execute("SELECT * FROM public.profiles").fetchall()
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Unauthenticated role read profiles")
+
+        rls_rows = conn.execute("""
+            SELECT c.relname,c.relrowsecurity
+            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+            WHERE n.nspname='public' AND c.relkind='r'
+        """).fetchall()
+        assert rls_rows and all(enabled for _, enabled in rls_rows), f"RLS missing: {rls_rows}"
+        names = {name for name, _ in rls_rows}
+        assert "profiles" in names and "users" not in names and "refresh_tokens" not in names
+        columns = {
+            row[0] for row in conn.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles'"
+            )
+        }
+        assert "password_hash" not in columns and "auth_user_id" in columns
+        assert not conn.execute(
+            "SELECT has_table_privilege('authenticated','public.invoices','INSERT')"
+        ).fetchone()[0]
+        assert company_a != company_b
+        print(f"Supabase migration/RLS/journal checks passed: {len(rls_rows)} RLS-protected tables")
+
+
+if __name__ == "__main__":
+    main()
