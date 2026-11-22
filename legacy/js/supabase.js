@@ -300,6 +300,13 @@ export async function apiJson(path, options = {}) {
       if (error) throw error;
       return result(data);
     }
+    if (path === '/payments/batch' && method === 'POST') {
+      const { data, error } = await supabase.rpc('create_payment_batch', {
+        p_company_id: companyId, p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
     if (path === '/payments' && method === 'POST') {
       const { data, error } = await supabase.rpc('create_payment', {
         p_company_id: companyId, p_payload: body,
