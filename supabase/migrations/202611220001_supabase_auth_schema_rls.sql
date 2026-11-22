@@ -1,0 +1,1 @@
+/* Generated from the verified Alembic head f7a1c2d3e4b5 and its later migrations b3c4d5e6f7a8 and c4d5e6f7a8b9. The old users/password and refresh-token tables are replaced with a Supabase Auth profile mapping. */
