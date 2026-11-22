@@ -141,7 +141,7 @@ async function unitIdFor(name) {
  * discounts each line by a rate. Distributing the document discount across the
  * lines in proportion to their value gives the same invoice total.
  */
-function invoiceLines(doc, items) {
+function invoiceLines(doc, items, codes) {
   const gross = doc.lines.reduce((sum, l) => sum + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
   const docDiscount = Number(doc.disc) || 0;
   const docRate = gross > 0 ? (docDiscount / gross) * 100 : 0;
@@ -162,7 +162,12 @@ function invoiceLines(doc, items) {
         discount_rate: (Number(line.disc) || 0) + docRate,
         tax_rate: Number(line.tax) || 0,
         item_id: itemId || null,
+        variant_id: itemId
+          ? (Number(line.variantId) || Number((codes || []).find((code) =>
+              String(code.iid) === String(itemId) && String(code.v) === String(line.v || '-'))?.vid) || null)
+          : null,
         warehouse_id: itemId ? warehouseId : null,
+        source_line_id: Number(line.sourceLineId || line.cloudLineId) || null,
       };
     });
 }
@@ -293,12 +298,46 @@ export function installWriteBridge() {
     plan: ({ state, created, before }) => {
       const items = state.items || [];
       const partners = state.partners || [];
+      const codes = state.codes || [];
       const existingIds = new Set((before.docs || []).map((d) => String(d.id)));
 
       const write = (doc) => {
+        const contactId = serverIdOf(partners, doc.pid);
+        if (doc.t === 'sret' || doc.t === 'pret') {
+          if (existingIds.has(String(doc.id))) {
+            return {
+              entity: doc,
+              request: async () => ({
+                data: null,
+                error: new Error('المرتجع المُصدَر لا يُعدّل؛ أنشئ مرتجعًا معاكسًا لتصحيح العملية'),
+              }),
+            };
+          }
+          const source = (state.docs || []).find((row) => String(row.id) === String(doc.originalId));
+          const sourceInvoiceId = source ? serverRef(source) : 0;
+          const returnLines = (doc.lines || [])
+            .filter((line) => Number(line.qty) > 0)
+            .map((line) => ({
+              source_line_id: Number(line.sourceLineId || line.cloudLineId) || null,
+              quantity: Number(line.qty) || 0,
+            }));
+          if (!contactId || !sourceInvoiceId || !returnLines.length || returnLines.some((line) => !line.source_line_id)) {
+            notify('تعذر ربط المرتجع ببنود الفاتورة الأصلية المحفوظة في قاعدة البيانات');
+            return null;
+          }
+          return {
+            entity: doc,
+            request: () => json('/invoice-returns', 'POST', {
+              original_invoice_id: sourceInvoiceId,
+              issue_date: day(doc.date),
+              notes: doc.note || '',
+              lines: returnLines,
+              idempotency_key: 'invoice-return:' + String(doc.id),
+            }),
+          };
+        }
         const kind = INVOICE_KIND[doc.t];
         if (!kind) return null;
-        const contactId = serverIdOf(partners, doc.pid);
         if (!contactId) {
           notify('اختر عميلًا أو موردًا محفوظًا في قاعدة البيانات');
           return null;
@@ -308,7 +347,7 @@ export function installWriteBridge() {
           contact_id: contactId,
           issue_date: day(doc.date),
           notes: doc.note || '',
-          lines: invoiceLines(doc, items),
+          lines: invoiceLines(doc, items, codes),
           idempotency_key: 'invoice:' + String(doc.id),
         };
         return {
