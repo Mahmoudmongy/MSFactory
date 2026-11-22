@@ -25,7 +25,7 @@ This matrix is the acceptance ledger for the migration. A feature is **not compl
 | Audit trail | `app/db/models/accounting.py`, `legacy/js/audit-trail.js` | Append-only `audit_logs` written by RPCs | Read policy present; RPC audit writes pending | Every financial/master write records actor, action, entity and before/after data |
 | Manager.io historical panel | `legacy/js/manager-history.js` | Map or separately migrate its legacy Manager-prefixed tables | Follow-up FU-001 | Resolve data source; no silent feature removal |
 | PWA / mobile / RTL | `legacy/`, `static/`, service worker | Cloudflare Pages static build | Static build passes CI; Preview pending | Installability, offline shell, responsive flows and no API-server dependency |
-| Cloudflare deployment | `cloudflare/wrangler.jsonc` | Cloudflare Pages Git integration (Free) | Container/DO config removed; Pages project not created | Preview URL, commit mapping, production branch and smoke tests |
+| Cloudflare deployment | `cloudflare/wrangler.jsonc` | Cloudflare Pages Git integration (Free) | Container/DO config removed; Pages project not created | Preview URL, commit mapping, production branch and smoke tests |\n| Failed optimistic saves / write queue | `legacy/js/write-bridge.js`, FU-010 | Serialized queue + refresh from persisted Supabase state on write failure | Queue reconciliation implemented; Node regression tests added to CI; browser acceptance pending | Run `node --test scripts/test_write_bridge_queue.mjs`; then force an RLS/network failure in Preview and verify state rollback + queued-write blocking |
 
 ## Completion rule
 
