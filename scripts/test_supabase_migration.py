@@ -431,6 +431,59 @@ def main() -> None:
             "SELECT id FROM public.warehouses WHERE company_id=%s AND NOT is_group LIMIT 1",
             (company_b,)
         ).fetchone()[0]
+        main_wh = conn.execute(
+            "SELECT id FROM public.warehouses WHERE company_id=%s AND code='MAIN'", (company_a,)
+        ).fetchone()[0]
+        other_main_wh = conn.execute(
+            "SELECT id FROM public.warehouses WHERE company_id=%s AND code='MAIN'", (company_b,)
+        ).fetchone()[0]
+
+        # Warehouse lifecycle edits enforce the tree in PostgreSQL, not only
+        # in the browser. Deactivation remains reversible; cycles and foreign
+        # company parents are rejected.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            renamed_wh = unpack_json(conn.execute(
+                "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                (company_a,raw_wh,json.dumps({"name":"Raw materials renamed","parent_id":main_wh}))
+            ).fetchone()[0])
+            assert renamed_wh["name"]=="Raw materials renamed"
+            for bad_parent in [raw_wh,fg_wh,other_main_wh]:
+                try:
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                            (company_a,raw_wh,json.dumps({"parent_id":bad_parent}))
+                        )
+                except psycopg.Error:
+                    pass
+                else:
+                    raise AssertionError("Warehouse accepted a self, leaf or foreign-company parent")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                        (company_a,main_wh,json.dumps({"is_active":False}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Warehouse group with active children was deactivated")
+            inactive_wh = unpack_json(conn.execute(
+                "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                (company_a,raw_wh,json.dumps({"is_active":False}))
+            ).fetchone()[0])
+            assert inactive_wh["is_active"] is False
+            active_wh = unpack_json(conn.execute(
+                "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                (company_a,raw_wh,json.dumps({"is_active":True}))
+            ).fetchone()[0])
+            assert active_wh["is_active"] is True
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='warehouse' AND entity_id=%s AND action='warehouse.update'",
+                (company_a,raw_wh)
+            ).fetchone()[0] >= 3
 
         # Item edits and variant additions are permissioned, tenant-scoped
         # database transactions; a duplicate barcode or invalid reference
@@ -523,6 +576,16 @@ def main() -> None:
                 pass
             else:
                 raise AssertionError("Viewer without item:manage added an item variant")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                        (company_a,raw_wh,json.dumps({"name":"Viewer warehouse edit denied"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without warehouse:manage updated a warehouse")
 
         receipt_id = conn.execute("""
             INSERT INTO public.stock_movements
