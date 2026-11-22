@@ -198,7 +198,7 @@ test('master-record lifecycle supports warehouse rename, deactivate and safe del
   const lifecycle = await readFile(new URL('../legacy/js/lifecycle.js', import.meta.url), 'utf8');
   assert.match(bridge, /wrapSave\('saveWh'/);
   assert.match(bridge, /inventory\/warehouses\/.*PATCH/);
-  assert.match(client, /path\.match\(\/\^\\\/inventory\\\/warehouses\\\/(\\d\+)\$\//);
+  assert.ok(client.includes("path.match(/^\\/inventory\\/warehouses\\/(\\d+)$/)"));
   assert.match(client, /deleteOne\('warehouses'/);
   assert.match(client, /deleteOne\('contacts'/);
   assert.match(client, /deleteOne\('accounts'/);
