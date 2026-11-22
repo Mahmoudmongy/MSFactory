@@ -1968,7 +1968,7 @@ def main() -> None:
             permission_result=unpack_json(conn.execute(
                 "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
                 (company_a,user_c,json.dumps({
-                    "invoices":False,"inventory":False,"customers":True,"suppliers":False,
+                    "invoices":True,"inventory":False,"customers":True,"suppliers":False,
                     "production":False,"reports":False,"settings":False,"edit":True,"delete":False
                 }))
             ).fetchone()[0])
@@ -1998,8 +1998,9 @@ def main() -> None:
             assert conn.execute("SELECT private.has_permission(%s,'customer:manage')",(company_a,)).fetchone()[0]
             assert not conn.execute("SELECT private.has_permission(%s,'supplier:view')",(company_a,)).fetchone()[0]
             assert not conn.execute("SELECT private.has_permission(%s,'supplier:manage')",(company_a,)).fetchone()[0]
-            assert not conn.execute("SELECT private.has_permission(%s,'invoice:view')",(company_a,)).fetchone()[0]
-            assert not conn.execute("SELECT private.has_permission(%s,'invoice:manage')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT private.has_permission(%s,'invoice:view')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT private.has_permission(%s,'invoice:manage')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT private.has_permission(%s,'payment:manage')",(company_a,)).fetchone()[0]
             assert not conn.execute("SELECT private.has_permission(%s,'document:delete')",(company_a,)).fetchone()[0]
             assert not conn.execute("SELECT private.has_permission(%s,'user:manage')",(company_a,)).fetchone()[0]
             assert conn.execute("SELECT count(*) FROM storage.objects WHERE bucket_id='employee-documents'").fetchone()[0]==0
@@ -2047,6 +2048,22 @@ def main() -> None:
                 assert exc.sqlstate=="42501"
             else:
                 raise AssertionError("Customer editor without delete permission deleted a contact")
+            for statement,label in [
+                ("SELECT public.delete_invoice_draft(%s,%s)","draft invoice"),
+                ("SELECT public.reverse_payment(%s,%s)","payment reversal"),
+                ("SELECT public.void_invoice(%s,%s,%s::jsonb)","invoice void"),
+            ]:
+                try:
+                    with conn.transaction():
+                        if label=="invoice void":
+                            conn.execute(statement,(company_a,void_draft["id"],json.dumps({"reason":"permission test"})))
+                        else:
+                            target_id=draft["id"] if label=="draft invoice" else payment["id"]
+                            conn.execute(statement,(company_a,target_id))
+                except psycopg.Error as exc:
+                    assert exc.sqlstate=="42501"
+                else:
+                    raise AssertionError(f"Employee without document:delete performed {label}")
             try:
                 with conn.transaction():
                     conn.execute(
