@@ -526,11 +526,11 @@ export function installWriteBridge() {
   function wrapProductionCost() {
     const original = window.saveX;
     if (typeof original !== 'function' || original.__factoryWrapped) return;
-    const wrapped = function (id, ...args) {
+    const wrapped = async function (id, ...args) {
       const beforeState = window.__factoryGetState?.() || {};
       const beforeOrder = (beforeState.po || []).find((row) => String(row.id) === String(id));
       const beforeCount = beforeOrder?.x?.length || 0;
-      const result = original.apply(this, [id, ...args]);
+      const result = await original.apply(this, [id, ...args]);
       const state = window.__factoryGetState?.() || {};
       const order = (state.po || []).find((row) => String(row.id) === String(id));
       const extra = order?.x?.[beforeCount];
