@@ -507,7 +507,7 @@ def main() -> None:
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
             try:
                 with conn.transaction():
-                    conn.execute("SELECT public.delete_warehouse(%s,%s)",(company_a,raw_wh))
+                    conn.execute("SELECT public.delete_warehouse(%s,%s)",(company_a,fg_wh))
             except psycopg.Error as exc:
                 assert exc.sqlstate=="23503"
             else:
