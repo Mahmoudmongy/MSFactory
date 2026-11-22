@@ -161,6 +161,12 @@ BEGIN
   IF v_remaining<>0 THEN
     RAISE EXCEPTION 'Stock layers changed while processing damage' USING ERRCODE='40001';
   END IF;
+  IF v_method='weighted_average' THEN
+    UPDATE public.stock_layers
+    SET unit_cost=v_average
+    WHERE company_id=p_company_id AND item_id=v_item_id
+      AND variant_id=v_variant_id AND quantity_remaining>0;
+  END IF;
 
   v_reference := left(COALESCE(NULLIF(p_payload->>'reference',''),
     private.next_number(p_company_id,'stock_damage','DMG',5)),60);
