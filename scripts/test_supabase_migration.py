@@ -2043,6 +2043,7 @@ def main() -> None:
                 "SELECT count(*) FROM public.membership_permissions mp JOIN public.memberships m ON m.id=mp.membership_id WHERE m.company_id=%s AND m.user_id=(SELECT id FROM public.profiles WHERE auth_user_id=%s)",
                 (company_a,user_c)
             ).fetchone()[0]==6
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
             try:
                 with conn.transaction():
                     conn.execute(
