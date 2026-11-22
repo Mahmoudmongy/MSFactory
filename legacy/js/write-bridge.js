@@ -371,6 +371,160 @@ export function installWriteBridge() {
     },
   });
 
+  // --- production orders ----------------------------------------------------
+  wrapSave('savePO', {
+    watch: ['po', 'items'],
+    plan: ({ state, created, before }) => {
+      const oldIds = new Set((before.po || []).map((order) => String(order.id)));
+      const createdItems = new Set(created.filter((row) => row.key === 'items').map((row) => row.row));
+      const warehouses = state.wh || [];
+      const items = state.items || [];
+      const codes = state.codes || [];
+      const variantFor = (item, label) => {
+        const wanted = String(label || '-');
+        const variant = (item.variants || []).find((row) => String(row.v || '-') === wanted);
+        if (variant) return Number(variant.id) || null;
+        const code = codes.find((row) => String(row.iid) === String(serverRef(item)) && String(row.v || '-') === wanted);
+        if (code) return Number(code.vid) || null;
+        if ((item.variants || []).length === 1) return Number(item.variants[0].id) || null;
+        return null;
+      };
+      return created.filter((row) => row.key === 'po').map(({ row: order }) => ({
+        entity: order,
+        request: async () => {
+          if (oldIds.has(String(order.id))) {
+            return { data: null, error: new Error('تعديل أمر إنتاج محفوظ غير متاح حتى يتم نقل مسار التعديل والعكس بأمان') };
+          }
+          let item = items.find((candidate) => String(candidate.id) === String(order.iid) ||
+            (candidate.name === order.iname && String(candidate.wh) === String(order.wh)));
+          if (!item) item = items.find((candidate) => candidate.name === order.iname);
+          if (!item) return { data: null, error: new Error('الصنف النهائي غير موجود') };
+
+          const outputLabels = order.subs || [];
+          if (createdItems.has(item)) {
+            const variants = outputLabels.map((output, index) => {
+              const [colour, size] = String(output.v || '-').split(' / ');
+              return {
+                code: item.sku + '-' + String(index + 1),
+                barcode: item.sku + '-' + String(index + 1),
+                colour: output.v === '-' ? '' : (colour || ''),
+                size: output.v === '-' ? '' : (size || ''),
+              };
+            });
+            const createdItem = await json('/inventory/items', 'POST', {
+              code: item.sku || '',
+              name: item.name,
+              name_ar: item.name,
+              item_type: 'manufactured',
+              track_inventory: true,
+              base_unit_id: await unitIdFor(item.unit),
+              default_warehouse_id: serverIdOf(warehouses, order.wh) || null,
+              variants,
+            });
+            if (createdItem.error) return createdItem;
+            item.cloudId = String(createdItem.data.id);
+            item.variants = (createdItem.data.variants || []).map((variant) => ({
+              ...variant,
+              v: [variant.colour, variant.size].filter(Boolean).join(' / ') || '-',
+            }));
+          }
+
+          const outputRows = [];
+          for (const output of outputLabels) {
+            let variantId = variantFor(item, output.v);
+            if (!variantId) {
+              const [colour, size] = String(output.v || '-').split(' / ');
+              const createdVariant = await json(`/inventory/items/${serverRef(item)}/variants`, 'POST', {
+                code: item.sku + '-' + String((item.variants || []).length + 1),
+                barcode: item.sku + '-' + String((item.variants || []).length + 1),
+                colour: output.v === '-' ? '' : (colour || ''),
+                size: output.v === '-' ? '' : (size || ''),
+              });
+              if (createdVariant.error) return createdVariant;
+              item.variants = item.variants || [];
+              item.variants.push({
+                ...createdVariant.data,
+                v: [createdVariant.data.colour, createdVariant.data.size].filter(Boolean).join(' / ') || '-',
+              });
+              variantId = Number(createdVariant.data.id);
+            }
+            outputRows.push({ variant_id: variantId, quantity: Number(output.qty) || 0 });
+          }
+
+          const materialRows = [];
+          for (const material of order.mats || []) {
+            const materialItem = items.find((candidate) => String(candidate.id) === String(material.iid));
+            if (!materialItem) return { data: null, error: new Error('إحدى الخامات غير موجودة') };
+            const stockLabel = Object.entries(materialItem.st || {})
+              .sort((a, b) => Number(b[1]) - Number(a[1]))[0]?.[0] || '-';
+            const variantId = Number(material.variantId) || variantFor(materialItem, stockLabel);
+            if (!variantId) return { data: null, error: new Error('تعذر تحديد لون/مقاس الخامة؛ حدّث بيانات الصنف قبل بدء الإنتاج') };
+            materialRows.push({
+              item_id: serverRef(materialItem),
+              variant_id: variantId,
+              warehouse_id: serverIdOf(warehouses, material.wh) || null,
+              quantity: Number(material.qty) || 0,
+              notes: '',
+            });
+          }
+
+          return json('/production/work-orders', 'POST', {
+            item_id: serverRef(item),
+            warehouse_id: serverIdOf(warehouses, order.wh) || null,
+            start_date: day(order.date),
+            notes: order.desc || '',
+            outputs: outputRows,
+            materials: materialRows,
+            idempotency_key: 'work-order:' + String(order.id),
+          });
+        },
+      }));
+    },
+  });
+
+  function wrapProductionAction(name, makeRequest) {
+    const original = window[name];
+    if (typeof original !== 'function' || original.__factoryWrapped) return;
+    const wrapped = async function (...args) {
+      const result = await original.apply(this, args);
+      const state = window.__factoryGetState?.() || {};
+      const order = (state.po || []).find((row) => String(row.id) === String(args[0]));
+      const work = order ? makeRequest(order, state) : null;
+      if (work) {
+        await writeQueue.enqueue(name, [{
+          entity: order,
+          request: () => work(serverRef(order), order, state),
+        }], runWork).catch(() => {});
+      }
+      return result;
+    };
+    wrapped.__factoryWrapped = true;
+    window[name] = wrapped;
+  }
+
+  wrapProductionAction('adv', (order) =>
+    Number(order.st) === 1
+      ? (id) => json(`/production/work-orders/${id}/start`, 'POST', {})
+      : null
+  );
+  wrapProductionAction('confRcv', (order, state) => {
+    if (Number(order.st) !== 2) return null;
+    const item = (state.items || []).find((candidate) => candidate.name === order.iname);
+    const codes = state.codes || [];
+    const variantId = (label) => {
+      const variant = (item?.variants || []).find((row) => String(row.v || '-') === String(label || '-'));
+      if (variant) return Number(variant.id) || null;
+      return Number(codes.find((row) => String(row.iid) === String(serverRef(item)) &&
+        String(row.v || '-') === String(label || '-'))?.vid) || null;
+    };
+    return (id) => json(`/production/work-orders/${id}/complete`, 'POST', {
+      outputs: (order.rec || []).filter((row) => Number(row.qty) > 0).map((row) => ({
+        variant_id: variantId(row.v),
+        quantity: Number(row.qty) || 0,
+      })),
+    });
+  });
+
   // --- manual journal entries ----------------------------------------------
   wrapSave('saveJ', {
     watch: ['je'],
