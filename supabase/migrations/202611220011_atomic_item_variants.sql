@@ -145,3 +145,9 @@ $$;
 
 REVOKE ALL ON FUNCTION public.create_item_with_variants(integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_item_with_variants(integer,jsonb) TO authenticated;
+
+-- Barcodes are lookup keys in the sales/purchase scanner; enforce company-wide
+-- uniqueness in the database so concurrent item creation cannot race the RPC check.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_item_variants_company_barcode
+  ON public.item_variants(company_id,barcode)
+  WHERE barcode<>'';
