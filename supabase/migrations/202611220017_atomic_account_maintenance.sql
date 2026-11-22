@@ -24,7 +24,7 @@ DECLARE
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
   v_profile_id:=private.current_profile_id();
-  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'account:manage') OR NOT private.has_permission(p_company_id,'document:delete') THEN
+  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'account:manage') THEN
     RAISE EXCEPTION 'Account management permission required' USING ERRCODE='42501';
   END IF;
   v_code:=btrim(COALESCE(p_payload->>'code',''));
@@ -175,7 +175,7 @@ DECLARE
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
   v_profile_id:=private.current_profile_id();
-  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'account:manage') THEN
+  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'account:manage') OR NOT private.has_permission(p_company_id,'document:delete') THEN
     RAISE EXCEPTION 'Account management permission required' USING ERRCODE='42501';
   END IF;
   SELECT * INTO v_row FROM public.accounts
