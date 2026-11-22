@@ -49,13 +49,19 @@ BEGIN
  END IF;
  WITH totals AS (
   SELECT a.id,a.code,a.name,a.name_ar,a.type,a.parent_id,
-   COALESCE(sum(CASE WHEN a.type='income' THEN jl.credit-jl.debit ELSE jl.debit-jl.credit END),0)::numeric(18,2) amount
+   COALESCE(x.amount,0)::numeric(18,2) amount
   FROM public.accounts a
-  LEFT JOIN public.journal_lines jl ON jl.account_id=a.id AND jl.company_id=p_company_id
-  LEFT JOIN public.journal_entries je ON je.id=jl.entry_id AND je.company_id=p_company_id
-   AND (p_start_date IS NULL OR je.entry_date>=p_start_date) AND je.entry_date<=p_end_date
+  LEFT JOIN (
+   SELECT jl.account_id,
+    sum(CASE WHEN a2.type='income' THEN jl.credit-jl.debit ELSE jl.debit-jl.credit END) amount
+   FROM public.journal_lines jl
+   JOIN public.journal_entries je ON je.id=jl.entry_id AND je.company_id=p_company_id
+   JOIN public.accounts a2 ON a2.id=jl.account_id AND a2.company_id=p_company_id
+   WHERE jl.company_id=p_company_id AND (p_start_date IS NULL OR je.entry_date>=p_start_date)
+    AND je.entry_date<=p_end_date
+   GROUP BY jl.account_id
+  ) x ON x.account_id=a.id
   WHERE a.company_id=p_company_id AND a.type IN ('income','expense') AND NOT a.is_group
-  GROUP BY a.id,a.code,a.name,a.name_ar,a.type,a.parent_id
  )
  SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.type,t.code),'[]'::jsonb),
   COALESCE(sum(t.amount) FILTER(WHERE t.type='income'),0),
@@ -77,12 +83,18 @@ BEGIN
  END IF;
  WITH totals AS (
   SELECT a.id,a.code,a.name,a.name_ar,a.type,a.parent_id,
-   COALESCE(sum(CASE WHEN a.type IN ('asset','expense') THEN jl.debit-jl.credit ELSE jl.credit-jl.debit END),0)::numeric(18,2) balance
+   COALESCE(x.balance,0)::numeric(18,2) balance
   FROM public.accounts a
-  LEFT JOIN public.journal_lines jl ON jl.account_id=a.id AND jl.company_id=p_company_id
-  LEFT JOIN public.journal_entries je ON je.id=jl.entry_id AND je.company_id=p_company_id AND je.entry_date<=p_as_of
+  LEFT JOIN (
+   SELECT jl.account_id,
+    sum(CASE WHEN a2.type='asset' THEN jl.debit-jl.credit ELSE jl.credit-jl.debit END) balance
+   FROM public.journal_lines jl
+   JOIN public.journal_entries je ON je.id=jl.entry_id AND je.company_id=p_company_id
+   JOIN public.accounts a2 ON a2.id=jl.account_id AND a2.company_id=p_company_id
+   WHERE jl.company_id=p_company_id AND je.entry_date<=p_as_of
+   GROUP BY jl.account_id
+  ) x ON x.account_id=a.id
   WHERE a.company_id=p_company_id AND a.type IN ('asset','liability','equity') AND NOT a.is_group
-  GROUP BY a.id,a.code,a.name,a.name_ar,a.type,a.parent_id
  )
  SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.type,t.code),'[]'::jsonb),
   COALESCE(sum(t.balance) FILTER(WHERE t.type='asset'),0),
