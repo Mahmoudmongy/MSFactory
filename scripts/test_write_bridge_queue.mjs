@@ -209,9 +209,9 @@ test('master-record lifecycle supports warehouse rename, deactivate and safe del
   assert.match(warehouseMigration, /CREATE OR REPLACE FUNCTION public\.delete_warehouse/);
   assert.match(warehouseMigration, /Moving this warehouse would create a parent cycle/);
   assert.match(warehouseMigration, /warehouse:manage/);
-  assert.match(client, /deleteOne\('warehouses'/);
-  assert.match(client, /deleteOne\('contacts'/);
-  assert.match(client, /deleteOne\('accounts'/);
+  assert.match(client, /rpc\('delete_warehouse'/);
+  assert.match(client, /rpc\('delete_contact'/);
+  assert.match(client, /rpc\('delete_account'/);
   assert.match(client, /\['23503','23505'\]\.includes\(error\?\.code\)\) wrapped\.status = 409/);
   assert.match(lifecycle, /error\.status === 409/);
 });
@@ -249,7 +249,7 @@ test('customer and supplier location and trade type survive Supabase reload', as
   assert.match(bridge, /governorate: row\.gov/);
   assert.match(bridge, /city: row\.city/);
   assert.match(bridge, /trade_type: row\.type === 'w' \? 'w' : 'r'/);
-  assert.match(client, /governorate: body\.governorate/);
+  assert.match(client, /governorate:body\.governorate/);
   assert.match(reader, /gov: c\.governorate/);
   assert.match(reader, /adr: c\.address/);
   assert.match(reader, /type: c\.trade_type === 'w' \? 'w' : 'r'/);
