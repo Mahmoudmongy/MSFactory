@@ -276,7 +276,11 @@ export async function apiJson(path, options = {}) {
       return result(data);
     }
     if ((match = path.match(/^\/inventory\/warehouses\/(\d+)$/)) && method === 'DELETE') {
-      return result(await deleteOne('warehouses', match[1], companyId));
+      const {data,error}=await supabase.rpc('delete_warehouse',{
+        p_company_id:companyId,p_warehouse_id:Number(match[1]),
+      });
+      if(error) throw error;
+      return result(data);
     }
     if (path === '/inventory/items' && method === 'POST') {
       const { data, error } = await supabase.rpc('create_item_with_variants', {
@@ -362,7 +366,11 @@ export async function apiJson(path, options = {}) {
       return result(data);
     }
     if ((match = path.match(/^\/accounts\/(\d+)$/)) && method === 'DELETE') {
-      return result(await deleteOne('accounts', match[1], companyId));
+      const {data,error}=await supabase.rpc('delete_account',{
+        p_company_id:companyId,p_account_id:Number(match[1]),
+      });
+      if(error) throw error;
+      return result(data);
     }
     if (path === '/invoice-returns' && method === 'POST') {
       const { data, error } = await supabase.rpc('create_invoice_return', {
