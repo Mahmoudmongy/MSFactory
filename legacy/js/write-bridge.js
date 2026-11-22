@@ -702,25 +702,37 @@ export function installWriteBridge() {
       return created
         .filter((c) => c.key === 'wo')
         .map(() => {
-          const itemId = serverIdOf(items, $('#wi')?.value);
+          const item = items.find((row) => String(row.id) === String($('#wi')?.value));
+          const itemId = item ? serverRef(item) : 0;
           const warehouseId = serverIdOf(warehouses, $('#ww')?.value);
           const quantity = Number($('#wq')?.value) || 0;
           const date = $('#wdt')?.value || day(new Date());
           const reason = $('#wd')?.value || '';
+          const row = created.find((c) => c.key === 'wo')?.row;
+          const variants = item?.variants || [];
+          const variantId = variants.length === 1 ? Number(variants[0].id) : null;
 
-          if (!itemId || !warehouseId || quantity <= 0) {
-            notify('الهالك يحتاج صنفًا ومخزنًا وكمية محفوظين في قاعدة البيانات');
-            return null;
+          if (!itemId || !warehouseId || quantity <= 0 || !variantId) {
+            const message = !variantId
+              ? 'لا يمكن تسجيل الهالك لهذا الصنف قبل تحديد لون/مقاس واحد؛ شاشة الهالك الحالية لا توفر اختيار المتغير.'
+              : 'الهالك يحتاج صنفًا ومخزنًا وكمية محفوظين في قاعدة البيانات';
+            notify(message);
+            return {
+              entity: row,
+              request: async () => ({ data: null, error: new Error(message) }),
+            };
           }
           return {
-            entity: created.find((c) => c.key === 'wo')?.row,
+            entity: row,
             request: () =>
               json('/inventory/movements/damage', 'POST', {
                 item_id: itemId,
+                variant_id: variantId,
                 warehouse_id: warehouseId,
                 quantity,
                 movement_date: day(date),
                 reason,
+                idempotency_key: 'stock-damage:' + String(row.id),
               }),
           };
         })
