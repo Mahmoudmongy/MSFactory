@@ -214,6 +214,11 @@ BEGIN
             v_remaining:=v_remaining-v_take;
           END LOOP;
           IF v_remaining>0 THEN RAISE EXCEPTION 'FIFO stock changed while issuing invoice' USING ERRCODE='40001'; END IF;
+          IF v_cost_method='weighted_average' THEN
+            UPDATE public.stock_layers SET unit_cost=v_average
+            WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant_id
+              AND quantity_remaining>0;
+          END IF;
           v_total_cost:=round(v_total_cost,4);
           UPDATE public.stock_movements SET total_cost=v_total_cost,unit_cost=CASE WHEN v_line.quantity>0 THEN v_total_cost/v_line.quantity ELSE 0 END
           WHERE id=v_movement_id AND company_id=p_company_id;
