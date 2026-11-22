@@ -349,3 +349,21 @@ def test_sign_out_uses_accessible_branded_confirmation_instead_of_native_confirm
     assert "factory-confirm-overlay" in styles
     assert "factory-confirm-actions" in styles
     assert 'confirm(LANGEN?"Sign out?"' not in source
+
+
+def test_factory_bootstrap_uses_single_rls_invoker_rpc():
+    root = Path(__file__).resolve().parents[1]
+    client = (root / "legacy" / "js" / "supabase.js").read_text()
+    migration = (root / "supabase" / "migrations" / "202611220027_factory_load_bootstrap.sql").read_text()
+    start = client.index("export function loadBootstrap")
+    end = client.index("function parseBody", start)
+    loader = client[start:end]
+
+    assert "supabase.rpc('factory_load_bootstrap'" in loader
+    assert "rows('accounts'" not in loader
+    assert "rows('employee_profiles'" not in loader
+    assert "createSignedUrl" in loader
+    assert "SECURITY INVOKER" in migration
+    assert "auth.uid()" in migration
+    assert "GRANT EXECUTE ON FUNCTION public.factory_load_bootstrap(integer) TO authenticated" in migration
+    assert "REVOKE ALL ON FUNCTION public.factory_load_bootstrap(integer) FROM PUBLIC" in migration
