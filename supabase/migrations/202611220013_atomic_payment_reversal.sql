@@ -109,7 +109,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $payment_journal_core$
 DECLARE
   v_profile_id integer;
   v_period_id integer;
@@ -229,7 +229,7 @@ BEGIN
   WHERE company_id=p_company_id AND key=p_idempotency_key;
   RETURN v_response;
 END
-$;
+$payment_journal_core$;
 
 CREATE OR REPLACE FUNCTION public.reverse_payment(
   p_company_id integer,
