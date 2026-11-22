@@ -13,6 +13,7 @@ AS $$
 DECLARE
   v_profile_id integer;
   v_row public.warehouses%ROWTYPE;
+  v_before public.warehouses%ROWTYPE;
   v_name text;
   v_name_ar text;
   v_parent integer;
@@ -33,6 +34,7 @@ BEGIN
   WHERE id=p_warehouse_id AND company_id=p_company_id
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Warehouse not found' USING ERRCODE='P0002'; END IF;
+  v_before:=v_row;
 
   v_name:=CASE WHEN p_payload ? 'name' THEN btrim(COALESCE(p_payload->>'name','')) ELSE v_row.name END;
   v_name_ar:=CASE WHEN p_payload ? 'name_ar' THEN btrim(COALESCE(p_payload->>'name_ar','')) ELSE v_row.name_ar END;
@@ -85,7 +87,7 @@ BEGIN
 
   INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
   VALUES('warehouse.update','warehouse',p_warehouse_id,'تعديل المخزن '||v_row.name,
-    jsonb_build_object('before',jsonb_build_object('name',v_row.name,'parent_id',v_row.parent_id),
+    jsonb_build_object('before',jsonb_build_object('name',v_before.name,'parent_id',v_before.parent_id,'is_active',v_before.is_active),
       'changes',p_payload)::text,v_profile_id,p_company_id,now());
   RETURN to_jsonb(v_row);
 END
