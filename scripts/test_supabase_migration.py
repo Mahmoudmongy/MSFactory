@@ -568,6 +568,89 @@ def main() -> None:
                 (issue_draft["id"],)
             ).fetchone()[0]==1, "Rejected return left a partial credit note"
 
+            # Multi-variant production order: reserve/consume material, debit
+            # WIP, receive finished goods, and reverse an in-progress order.
+            production_payload = {
+                "item_id":item_id,"warehouse_id":fg_wh,
+                "start_date":date.today().isoformat(),"notes":"أمر إنتاج تجريبي",
+                "idempotency_key":"production-create-test-0001",
+                "outputs":[{"variant_id":variant_id,"quantity":2}],
+                "materials":[{
+                    "item_id":item_id,"variant_id":variant_id,
+                    "warehouse_id":fg_wh,"quantity":1,"notes":"خامة اختبار"
+                }]
+            }
+            production_order = unpack_json(conn.execute(
+                "SELECT public.create_work_order(%s,%s::jsonb)",
+                (company_a,json.dumps(production_payload))
+            ).fetchone()[0])
+            production_replay = unpack_json(conn.execute(
+                "SELECT public.create_work_order(%s,%s::jsonb)",
+                (company_a,json.dumps(production_payload))
+            ).fetchone()[0])
+            assert production_order["id"]==production_replay["id"]
+            started = unpack_json(conn.execute(
+                "SELECT public.start_work_order(%s,%s)",
+                (company_a,production_order["id"])
+            ).fetchone()[0])
+            started_replay = unpack_json(conn.execute(
+                "SELECT public.start_work_order(%s,%s)",
+                (company_a,production_order["id"])
+            ).fetchone()[0])
+            assert started["status"]=="in_progress" and started["material_cost"]==10
+            assert started_replay["already_started"] is True
+            work_material = conn.execute(
+                "SELECT cost_amount,variant_id,warehouse_id FROM public.work_order_materials WHERE work_order_id=%s",
+                (production_order["id"],)
+            ).fetchone()
+            assert float(work_material[0])==10 and work_material[1]==variant_id and work_material[2]==fg_wh
+            completed = unpack_json(conn.execute(
+                "SELECT public.complete_work_order(%s,%s,%s::jsonb)",
+                (company_a,production_order["id"],json.dumps({"outputs":[{"variant_id":variant_id,"quantity":2}]}))
+            ).fetchone()[0])
+            completed_replay = unpack_json(conn.execute(
+                "SELECT public.complete_work_order(%s,%s,'{}'::jsonb)",
+                (company_a,production_order["id"])
+            ).fetchone()[0])
+            assert completed["status"]=="completed" and float(completed["unit_cost"])==5
+            assert completed_replay["already_completed"] is True
+            output_move = conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements WHERE source_type='production_receipt' AND source_id=%s",
+                (production_order["id"],)
+            ).fetchone()
+            assert float(output_move[0])==2 and float(output_move[1])==10
+            work_journals = conn.execute(
+                "SELECT sum(jl.debit),sum(jl.credit) FROM public.journal_lines jl "
+                "JOIN public.journal_entries je ON je.id=jl.entry_id "
+                "WHERE je.source_type='work_order' AND je.source_id=%s",
+                (production_order["id"],)
+            ).fetchone()
+            assert float(work_journals[0])==20 and float(work_journals[1])==20
+
+            cancel_payload = dict(production_payload)
+            cancel_payload["idempotency_key"]="production-cancel-create-0001"
+            cancel_payload["outputs"]=[{"variant_id":variant_id,"quantity":1}]
+            cancel_payload["materials"]=[dict(production_payload["materials"][0],quantity=1)]
+            cancel_order = unpack_json(conn.execute(
+                "SELECT public.create_work_order(%s,%s::jsonb)",
+                (company_a,json.dumps(cancel_payload))
+            ).fetchone()[0])
+            conn.execute("SELECT public.start_work_order(%s,%s)",(company_a,cancel_order["id"]))
+            cancelled = unpack_json(conn.execute(
+                "SELECT public.cancel_work_order(%s,%s,'اختبار الإلغاء')",
+                (company_a,cancel_order["id"])
+            ).fetchone()[0])
+            cancelled_replay = unpack_json(conn.execute(
+                "SELECT public.cancel_work_order(%s,%s,'')",
+                (company_a,cancel_order["id"])
+            ).fetchone()[0])
+            assert cancelled["status"]=="cancelled" and cancelled_replay["already_cancelled"] is True
+            cancel_move = conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements WHERE source_type='work_order_cancel' AND source_id=%s",
+                (cancel_order["id"],)
+            ).fetchone()
+            assert float(cancel_move[0])==1 and float(cancel_move[1])==10
+
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
