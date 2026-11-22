@@ -228,17 +228,25 @@ export async function apiJson(path, options = {}) {
     let match;
 
     if (path === '/contacts' && method === 'POST') {
-      return result(await insertOne('contacts', {
-        kind: body.kind || 'customer', name: body.name || '', email: body.email || '',
-        phone: body.phone || '', address: body.address || '', tax_number: body.tax_number || '',
-        governorate: body.governorate || '', city: body.city || '',
-        trade_type: body.trade_type === 'w' ? 'w' : 'r',
-        portal_user_id: body.portal_user_id || null, credit_limit: Number(body.credit_limit) || 0,
-        payment_terms_days: Number(body.payment_terms_days) || 30, is_active: body.is_active !== false,
-      }, companyId));
+      const {data,error}=await supabase.rpc('create_contact',{
+        p_company_id:companyId,p_payload:{
+          ...body,kind:body.kind || 'customer',name:body.name || '',email:body.email || '',
+          phone:body.phone || '',address:body.address || '',tax_number:body.tax_number || '',
+          governorate:body.governorate || '',city:body.city || '',
+          trade_type:body.trade_type === 'w' ? 'w' : 'r',
+          portal_user_id:body.portal_user_id || null,credit_limit:Number(body.credit_limit) || 0,
+          payment_terms_days:Number(body.payment_terms_days) || 30,is_active:body.is_active !== false,
+        },
+      });
+      if(error) throw error;
+      return result(data);
     }
     if ((match = path.match(/^\/contacts\/(\d+)$/)) && method === 'PATCH') {
-      return result(await updateOne('contacts', match[1], body, companyId));
+      const {data,error}=await supabase.rpc('update_contact',{
+        p_company_id:companyId,p_contact_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
     }
     if ((match = path.match(/^\/contacts\/(\d+)$/)) && method === 'DELETE') {
       return result(await deleteOne('contacts', match[1], companyId));
