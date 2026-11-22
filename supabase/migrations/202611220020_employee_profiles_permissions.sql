@@ -98,6 +98,7 @@ AS $$
       SELECT mp.is_allowed
       FROM public.membership_permissions mp
       JOIN public.memberships m ON m.id=mp.membership_id
+      JOIN public.companies active_company ON active_company.id=m.company_id AND active_company.is_active
       WHERE m.company_id=p_company_id
         AND m.user_id=private.current_profile_id()
         AND m.is_active
@@ -129,6 +130,7 @@ AS $$
         END
       )
       FROM public.memberships m
+      JOIN public.companies active_company ON active_company.id=m.company_id AND active_company.is_active
       WHERE m.company_id=p_company_id
         AND m.user_id=private.current_profile_id()
         AND m.is_active
