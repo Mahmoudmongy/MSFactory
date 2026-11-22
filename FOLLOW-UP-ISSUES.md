@@ -1,0 +1,171 @@
+# FOLLOW-UP-ISSUES.md
+
+Issues found during the Supabase Auth / Cloudflare Pages migration. This log is not a reason to stop the migration; each item is revisited after the current migration slice is complete.
+
+## FU-001 — Historical Manager.io panel targets a different schema
+- **Evidence:** `legacy/js/manager-history.js` queries `customers`, `suppliers`, `products`, `inventory_location_balances`, `manager_inventory_cost_history`, `manager_inventory_write_offs`, `manager_invoice_source_lines`, `manager_voucher_lines`, `manager_accounts`, `manager_ledger_transactions`, `manager_journal_entries`, and other tables using a `user_id` filter.
+- **Cross-check:** The active SQLAlchemy model registry in `app/db/models/__init__.py` exposes a different normalized schema (`contacts`, `items`, `accounts`, `journal_entries`, `stock_movements`, etc.); those Manager-prefixed tables are not part of its model registry.
+- **Impact:** The historical panel will not work against a fresh Supabase schema unless its data model is migrated or the panel is explicitly mapped to the normalized schema. It must not silently be removed.
+- **Reproduction:** Open the Manager.io history panel after Supabase schema setup and inspect its Supabase query errors / missing relation names.
+- **Status:** Open — schema mapping and data-source decision required.
+
+## FU-002 — Legacy write bridge covers only a subset of operational writes
+- **Evidence:** `legacy/js/write-bridge.js` currently wraps contacts, warehouses, invoices, manual journal entries, items, accounts, damage write-offs, payments, and company settings. The API router also exposes imports, reports, team, documents, and production endpoints; the UI contains returns and production workflows.
+- **Impact:** A direct-Supabase adapter cannot be declared feature-complete merely because the bootstrap reads are migrated. Every save, edit, reverse, delete, import, and stock/production action needs an explicit database/RPC path and acceptance test.
+- **Reproduction:** Trace each UI save handler and confirm whether it invokes a wrapper or still only mutates the in-memory state.
+- **Status:** Open — tracked by the feature-to-acceptance matrix.
+
+## FU-003 — Existing browser verification script is a demo-API integration test
+- **Evidence:** `scripts/check_legacy.py` requires `MSFACTORY_DEMO_EMAIL`, `MSFACTORY_DEMO_PASSWORD`, and a running HTTP API at `LEGACY_BASE`; it logs in through the previous backend assumptions.
+- **Impact:** It cannot validate the new Supabase Auth + RLS architecture as written, and should not be run with hard-coded demo credentials.
+- **Reproduction:** Run `python scripts/check_legacy.py` without those environment variables; it exits before browser verification.
+- **Status:** Open — replace with isolated Supabase Auth/RLS integration tests and Preview E2E using disposable test users.
+
+## FU-004 — Supabase Auth email/redirect configuration is a remote dashboard setting
+- **Evidence:** The connected Supabase management actions can read the new project's URL and publishable key, tables, migrations, and health, but do not expose the Auth URL configuration / SMTP settings update action.
+- **Impact:** Password-recovery delivery and the Pages redirect allowlist cannot be claimed verified until the new Pages URL is known and Auth settings are checked.
+- **Reproduction:** Inspect Supabase Authentication → URL Configuration and SMTP settings in the new project's dashboard.
+- **Status:** Open — verify before Preview acceptance.
+
+## FU-005 — Former Container runtime files remain in the repository
+- **Evidence:** `Dockerfile`, `server.py`, `cloudflare/worker.js`, and Python application packages remain in Git history and the working tree. The Pages build does not invoke them.
+- **Impact:** They are not required by the new static deployment, but deleting them before all feature parity checks would destroy useful migration references.
+- **Reproduction:** Inspect Cloudflare Pages build command and `scripts/build_static.sh`; neither starts FastAPI nor builds a Container.
+- **Status:** Open — archive/remove from active packaging only after all legacy API dependencies have been replaced and tests prove no references remain.
+
+## FU-006 — Employee management still calls legacy Supabase functions
+- **Evidence:** `legacy/js/app.js` function `saveE` calls Edge Function `create-employee-account` and RPC `update_employee_permissions`. The new Supabase project has no deployed Edge Functions, and the current backend's authoritative team model is `memberships.role` with the roles in `app/core/permissions.py`.
+- **Impact:** Creating employee logins and changing their permissions will fail after switching to the new project. The current screen also collects employee phone/address/image details that are not part of the membership row.
+- **Reproduction:** Open إدارة الموظفين, create an employee account, and observe the old function invocation against the new project.
+- **Status:** Open — replace with Auth invitation/registration tokens, membership role RPCs, and a company-scoped employee profile table; retain the employee contact fields.
+
+## FU-007 — Manager.io import needs a protected server-side HTTP boundary
+- **Evidence:** The existing integration in `app/services/manager_client.py` fetches an external Manager.io API using a user-supplied base URL and API key. PR #4 contains an unmerged hardening change for HTTPS-only production URLs, hostname allowlisting, private/reserved-IP rejection, DNS validation, redirect rejection, response-size limits, and secret-safe errors.
+- **Impact:** A static browser client must not expose the Manager API key or make arbitrary server-side URL fetches. The import feature cannot be moved to browser-only code without exposing credentials and creating an SSRF/CORS problem.
+- **Reproduction:** Trace the Manager.io import action from the UI to `ManagerClient`; it requires server-side HTTP behavior and the current new Supabase project has no corresponding Edge Function.
+- **Status:** Open — implement a narrowly scoped Supabase Edge Function (or another explicitly approved free serverless boundary), port the relevant PR #4 safeguards, and test allowlisted and rejected destinations. PR #4 remains unmerged and its final CI status is not green/verified.
+
+## FU-008 — Stock valuation must follow the existing company-wide FIFO layer model
+- **Evidence:** `app/repositories/inventory.py::StockLayerRepository.on_hand_rows` calculates per-warehouse quantities from `stock_movements`, company-wide inventory value from `stock_layers`, then prorates that value across warehouses. `StockLayerRepository.consume` also consumes the company-wide item/variant layer pool (FIFO or weighted average), not layers filtered by warehouse.
+- **Impact:** The initial `stock_on_hand` SQL view in the new RLS template groups remaining layers by warehouse, which would misstate per-warehouse quantity/value after transfers and diverge from existing reports.
+- **Reproduction:** Transfer stock between two warehouses, then compare per-warehouse stock quantity/value from the Python repository with the SQL view.
+- **Status:** Fix implemented — `stock_on_hand` now derives warehouse quantities from movements and prorates company-wide layer value; a 10-unit receipt split 6/4 across warehouses is tested for expected values 60/40. Awaiting the next CI run.
+
+## FU-009 — PostgreSQL CI healthcheck probed a non-existent default database
+- **Evidence:** The service is initialized with `POSTGRES_DB=msfactory_test`, but the health command was `pg_isready -U msfactory`, which probes database `msfactory` by default. PostgreSQL logs repeated `FATAL: database "msfactory" does not exist` even though the service became ready.
+- **Impact:** No test failure was caused, but the healthcheck was probing the wrong database and emitted misleading errors.
+- **Reproduction:** Read the PostgreSQL service container logs from CI run `44969009968`.
+- **Status:** Resolved — CI run `44969463183` passed with `pg_isready -U msfactory -d msfactory_test` and no missing-database fatal log.
+
+## FU-010 — Legacy save bridge does not roll back optimistic UI mutations
+- **Evidence:** `legacy/js/write-bridge.js::wrapSave` calls the original screen handler synchronously, then queues the Supabase write. `runWork` reports an error and returns, but it does not restore the prior in-memory arrays or prevent later queued writes from running against the failed optimistic state.
+- **Impact:** A failed network/RLS/database write can leave the visible screen showing data that was never persisted. The user may believe an invoice/contact/item was saved when it was not.
+- **Reproduction:** Temporarily deny the relevant Supabase write permission or disconnect the network, save a new record, then inspect the screen state before a fresh reload.
+- **Status:** Partially fixed — `legacy/js/write-bridge-queue.mjs` now serializes writes, refreshes the persisted state after a failed save, and blocks queued writes while offline until reconciliation succeeds. Regression coverage is in `scripts/test_write_bridge_queue.mjs` and runs in CI. The legacy click handlers remain synchronous, and a real browser/Preview regression test is still required before this issue can be closed.
+
+## FU-011 — Legacy delete action removes operational rows only from browser state
+- **Evidence:** `legacy/js/app.js::delGo` queues a localStorage tombstone, reverses in-memory arrays, and calls `sv()`; it does not call Supabase. The write bridge previously wrapped save handlers only and had no delete wrapper.
+- **Impact:** Deleted records can reappear after the next Supabase hydration, while the UI can claim deletion succeeded without changing the database. For issued invoices, local deletion also bypasses the accounting and stock reversal requirements.
+- **Reproduction:** Delete an invoice from the timeline, reload the app, and compare the invoice list with the pre-reload state.
+- **Status:** Partially mitigated — draft invoice deletion now calls `delete_invoice_draft`; the UI refuses to locally erase issued invoices until an atomic void/reversal RPC is implemented. Deletes for vouchers, journal entries, production orders and write-offs remain unmigrated. CI static integration coverage added; Preview/browser acceptance pending.
+
+## FU-012 — Receipt/payment write path had no database RPC
+- **Evidence:** `legacy/js/supabase.js::apiJson` routes `POST /payments` to `public.create_payment`, but the migration chain did not define that function. The receipt/payment screen could therefore load but failed on its first save.
+- **Impact:** Receipts and payments could not persist; invoice allocations, contact balances and the journal could diverge if implemented as separate browser writes.
+- **Fix in progress:** Migration `202611220005_atomic_payments.sql` adds transactional RPCs for single payments and split-account batches, oldest-first invoice allocation, invoice paid/partially-paid status, balanced journal posting, idempotency and audit logging. The voucher screen now sends all cash-account splits through one batch transaction. `scripts/test_supabase_migration.py` covers FIFO, overpayment, replay, split-batch rollback, and viewer denial.
+- **Status:** CI run 206 passed atomic single/batch payment creation, batch reversal, reversal idempotency, invoice paid-balance restoration, original/reversing journal linkage, viewer denial and the full application test suite (403 passed, 88.44% coverage). The follow-up refinement retains reversed payment allocations with reversal markers instead of deleting them. CI run 211 passed the migration/RLS integration suite and full 403-test suite at 88.44% coverage. Browser Preview acceptance remains pending. Payment editing remains unimplemented and must use reversal plus a replacement voucher rather than row mutation.
+
+## FU-013 — Invoice drafts were persisted without issuing the accounting/stock event
+- **Evidence:** The legacy invoice screen posts its local journal and stock effect during save, but the Supabase write bridge previously only created/updated a database draft. No database issue RPC existed, so cloud records remained drafts and did not create the matching ledger or stock movement.
+- **Impact:** Reloaded invoice status and reports could diverge from the legacy screen; inventory and the general ledger were missing the invoice event.
+- **Fix in progress:** Migration `202611220006_atomic_invoice_issue.sql` adds `public.issue_invoice()`: row-locks the draft, checks open fiscal period and tenant references, consumes FIFO or weighted-average stock layers, writes stock movements/consumptions, freezes cost origin splits, posts the balanced journal through the shared journal core, updates invoice status and audit log in one transaction. The write bridge now calls the issue RPC after the draft save.
+- **Status:** Invoice issue, sales/purchase invoice void, journal reversal and stock reversal are implemented in migrations `202611220006` and `202611220014`. Existing CI covered sales void/idempotency and paid/returned-invoice guards. Additional PostgreSQL tests now cover purchase void, rejection when the purchased quantity has moved to another warehouse, and preservation of the original invoice date in reversal movements; a fresh CI run is required for these additions. Payment reversal is implemented separately in `202611220013`. Browser Preview acceptance remains pending.
+
+## FU-014 — Sales/purchase returns were local-only
+- **Evidence:** The legacy UI supported `sret` and `pret`, but the Supabase write bridge only mapped sales and purchase invoices. It also discarded invoice-line IDs and variant IDs needed to prove which original line was being returned.
+- **Impact:** Returns could be visible in the local UI but would not persist as source-linked credit/debit notes, stock movements, or journal entries.
+- **Fix in progress:** Migration `202611220007_atomic_invoice_returns.sql` adds `create_invoice_return()`, locks the source invoice and line, enforces remaining returnable quantity, creates an immutable issued return, mirrors stock movement, preserves manufactured/purchased cost origin on sales returns, posts a balanced journal, and writes an audit event. Read/write bridges now preserve source line and variant references and route returns to the RPC.
+- **Status:** CI runs 113 and 115 passed the migration, RLS and integration tests, including partial return, idempotent replay, excess quantity rejection, cost restoration, balanced journal, viewer denial, and frontend bridge wiring. Full suite: 403 passed, 88.44% coverage. Preview acceptance and concurrent-return browser/API stress tests remain. Issued returns are immutable; corrections require a new opposite transaction.
+
+## FU-015 — Production work orders and extra costs were local-only
+- **Evidence:** The legacy `savePO`, `adv`, `confRcv`, `saveX` and delete flows previously changed browser state without an atomic cloud lifecycle. The old work-order schema also represented only one output variant.
+- **Impact:** Production orders, material consumption, finished-goods receipts, extra manufacturing costs, and cancellation could diverge from cloud stock and the general ledger; colour/size output rows could not be represented faithfully.
+- **Fix in progress:** Migrations `202611220008_atomic_production_workflows.sql` and `202611220009_work_order_extra_costs.sql` add multi-variant `work_order_outputs`, material warehouse selection, `work_order_costs`, and atomic create/start/complete/cancel/add-cost RPCs. The bridge creates output item variants, persists orders, starts material FIFO/weighted-average consumption, posts WIP, allocates additional expenses into finished-goods cost, receives per-variant layers, and reverses material/extra-cost WIP on cancellation. Read bridge hydrates outputs and extra costs; cancelled orders are hidden from the active list.
+- **Status:** CI run 148 passed all migration/RLS and production integration tests; the full suite passed 403 tests with 88.44% coverage. Browser Preview acceptance is pending. Existing-order editing is intentionally blocked until a safe update/reversal path is added; raw-material variant selection currently follows the best-stocked legacy variant rule rather than a new explicit selector.
+
+
+## FU-016 — Damaged-stock write-off lacked a valid permission and cost-method parity
+- **Evidence:** The stock-damage migration used permission names `inventory:manage` and `inventory:view`, but the authorization matrix exposes `stock:manage` and `stock:view`. As a result, valid storekeeper/accountant roles could not execute the write-off, and the event read policy did not match any role grant. The RPC also consumed FIFO layers unconditionally while the service supports weighted-average costing.
+- **Impact:** The damaged-stock screen could fail for authorized users, its event table could be unreadable, and weighted-average companies could record a different loss value from the configured costing method.
+- **Fix in progress:** Corrected permissions to `stock:manage` / `stock:view` in both damage and reversal RPCs; added weighted-average pool valuation and revaluation of remaining layers; aligned idempotency key length with the database column; routed the legacy damage endpoint to `record_inventory_damage()`; added PostgreSQL integration checks for idempotent stock movements, balanced stock-damage journal, warehouse quantities, weighted-average cost and viewer denial.
+- **Status:** Code and integration tests added. A fresh CI run on the latest PR head is still required; Preview acceptance and a live Supabase role test remain pending. Receipt, issue, transfer and adjustment workflows are still separate gaps.
+
+
+## FU-017 — Item creation could commit the parent before its variants
+- **Evidence:** The browser adapter inserted the item through PostgREST, then inserted its variants in a second request. A variant constraint or network failure after the first request left a parent item without the requested variants. Barcode uniqueness was not enforced at database level.
+- **Impact:** Partially-created catalogue records could be mistaken for complete items; concurrent barcode creation could introduce ambiguous scan results.
+- **Fix in progress:** Migration `202611220012_atomic_item_variants.sql` adds `create_item_with_variants()` so item and variant rows share one transaction, validates unit/group/tax/warehouse tenant references, and adds a company-wide unique index for non-empty barcodes. The legacy item creation route now calls the RPC. PostgreSQL tests cover rollback after a variant-code collision, successful multi-variant creation, barcode index presence and viewer denial.
+- **Status:** CI run 188 passed the disposable-PostgreSQL migration/RLS integration suite, including atomic item/variant creation, duplicate-code rollback, barcode index and viewer denial. Full suite passed 403 tests at 88.44% coverage. Preview acceptance remains pending. Item updates, variant maintenance, groups and units CRUD are still incomplete.
+
+## FU-016 — Damaged-stock events were not persisted or safely reversible
+- **Evidence:** The legacy `saveWo` bridge called `record_inventory_damage`, but the RPC was missing. The damaged-warehouse event was not hydrated back into the legacy write-off list, and deleting a local event did not reverse the inventory transfer or journal.
+- **Impact:** Damaged quantities could not be moved reliably into the dedicated damaged warehouse, and local deletion could not restore stock or reverse the damaged-asset reclassification.
+- **Fix in progress:** Migration `202611220010_atomic_stock_damage.sql` creates the dedicated `DMG` warehouse, damage event, FIFO layer consumption, source and damaged warehouse movements, balanced damaged-asset journal, audit and idempotency. Migration `202611220011_atomic_stock_damage_reversal.sql` safely restores original cost layers to the source warehouse, reverses the original journal, marks the event reversed and prevents a second reversal. The read bridge hydrates active events and hides the DMG warehouse from normal pickers; delete now invokes reversal rather than deleting the event.
+- **Status:** CI run 211 passed the damage write-off, weighted-average valuation, permission, idempotency and reversal tests. The existing form already exposes a colour/size selector and the bridge now maps it to the saved variant. Browser Preview acceptance remains pending.
+
+
+## FU-018 — Production output variants could receive duplicate fallback barcodes when the item SKU was blank
+- **Evidence:** The production bridge built every output variant code and barcode directly from `item.sku`. When a new finished-good item had no SKU, each order could generate values such as `-1` and `-2`, which collide under the new company-wide barcode unique index.
+- **Impact:** Production order creation could fail at the item/variant persistence step or create ambiguous scanner identifiers in older non-constrained deployments.
+- **Fix in progress:** The production bridge now derives a stable item code from the SKU, existing item code, or a deterministic `WOI-<local-item/order-id>` fallback, and uses it for the item plus every variant code/barcode. The Node bridge suite now asserts this fallback.
+- **Status:** Code and static bridge test added. A fresh CI run is required; Preview acceptance and a multi-variant production order with a blank SKU remain pending.
+
+
+## FU-019 — Split vouchers were displayed as separate payments and could not be safely reversed as one document
+- **Evidence:** The batch RPC persisted one payment row per cash/bank account, but rows had no common batch identifier. The read bridge displayed them as separate vouchers, and no safe reversal endpoint existed.
+- **Impact:** A user could not reliably recognize the original split voucher or reverse all of its cash-account legs together; deleting a single leg would leave the voucher and ledger partially posted.
+- **Fix in progress:** Migration `202611220013_atomic_payment_reversal.sql` adds `batch_key`, `reversed_at` and reversal journal references; updates the batch RPC to stamp every leg with the same key; adds a single RPC that reverses all legs and journals in one transaction, restores invoice balances/statuses and is idempotent. The read bridge groups split legs into one voucher and the delete action now calls reversal. Payment allocation rows are retained with reversal timestamps/journal references for audit.
+- **Status:** CI run 206 passed the initial batch reversal and invoice allocation restoration tests. Allocation-history retention and final UI bridge refinements were added afterward; a fresh CI run is required. Live Preview acceptance is pending.
+
+
+## FU-020 — Issued invoice deletion had no safe stock/journal reversal path
+- **Evidence:** The legacy delete adapter correctly blocked issued invoices, but no Supabase RPC existed to reverse the posted journal and stock effects. Simply deleting an issued invoice would leave receivables/payables, revenue/expense, inventory and COGS inconsistent.
+- **Impact:** Users could delete drafts only; issued sales/purchase invoices could not be cancelled through the online workflow. Voiding a paid invoice or an invoice with active returns would also corrupt settlement/return history.
+- **Fix in progress:** Migration `202611220014_atomic_invoice_void.sql` adds `void_invoice()`, invoice void metadata, a distinct `invoice_reversal` journal source, exact sales-stock restoration at original cost, and purchase reversal that consumes only the original invoice receipt layers (rejecting already-consumed/transferred stock). It rejects paid invoices, issued returns and source invoices with active returns. The API route and delete bridge now call the RPC; drafts still use draft-only deletion.
+- **Status:** Sale-void, paid-invoice denial, active-return denial, issued-return denial and purchase-void tests are present. The latest CI run was cancelled by a subsequent branch commit before validating migration 014; a fresh CI run is required. Preview acceptance remains pending.
+
+## FU-021 — Item edits and added variants bypassed atomic maintenance
+- **Evidence:** Item creation used `create_item_with_variants()`, but edits used a direct PostgREST table update and production-added variants were inserted directly into `item_variants`. Those paths did not share the same tenant-reference validation and audit behavior as item creation.
+- **Impact:** Catalogue updates could bypass consistent validation/audit handling, and variant creation had no single database-owned permission gate beyond table policies.
+- **Fix in progress:** Migration `202611220015_atomic_item_maintenance.sql` adds `update_item()` and `add_item_variant()` RPCs. They enforce `item:manage`, lock the parent item, validate company-owned unit/group/tax/warehouse references, reject negative prices and duplicate company barcodes/codes, set `has_variants`, and append audit events. The Supabase adapter routes PATCH item and POST variant through these RPCs.
+- **Status:** PostgreSQL integration tests added for item update, variant addition, duplicate barcode rejection, negative price rejection, cross-company warehouse rejection and viewer denial. Node bridge-routing test added. Fresh CI and Preview acceptance are pending. Account deletion is now audited and FK-protected.
+
+## FU-022 — Warehouse lifecycle controls were not persisted by the Supabase adapter
+- **Evidence:** The legacy warehouse screen could add a warehouse, but its rename/reparent handler only mutated local state; the lifecycle screen called PATCH/DELETE endpoints that had no warehouse implementation. Contact/account/warehouse hard-delete failures also did not consistently surface as HTTP-style 409 conflicts for the safe-deactivation fallback.
+- **Impact:** Warehouse edits could revert after reload, and users could not reliably deactivate or remove unused master records without orphaning historical references.
+- **Fix in progress:** `saveWh` now writes through the bridge to `/inventory/warehouses/{id}`. Migration `202611220016_atomic_warehouse_update.sql` adds `create_warehouse()`, `update_warehouse()` and `delete_warehouse()` with tenant-scoped active-group parent validation, invalid leaf/foreign-parent rejection, self/descendant cycle prevention, child-aware group deactivation and audit logging. The Supabase adapter routes all warehouse lifecycle writes through RPCs; contact/account/warehouse deletes use audited RPCs and FK conflicts map to status 409 so the existing lifecycle UI offers deactivation instead.
+- **Status:** PostgreSQL tests added for create, rename, active toggle, self/leaf/foreign parent rejection, duplicate sibling names, active-child group protection, audited deletion, FK protection, audit rows and viewer denial. Node adapter test added. CI run 246 exposed a malformed dollar-quote delimiter in `create_warehouse()`; corrected in commit `0a56cd6`. A fresh CI run must confirm the full migration suite; Preview acceptance remains pending.
+
+## FU-023 — Chart-of-accounts CRUD bypassed hierarchy and audit rules
+- **Evidence:** The chart screen created accounts with direct PostgREST INSERT and renamed/activated accounts with direct UPDATE. Tenant triggers checked only parent company ownership; they did not require an active group parent, prevent hierarchy cycles, protect groups with children, or prevent reclassification after posted journal activity.
+- **Impact:** Invalid account trees and historical financial-statement reclassification could be introduced through master-data edits.
+- **Fix in progress:** Migration `202611220017_atomic_account_maintenance.sql` adds `create_account()`, `update_account()` and `delete_account()` RPCs with `account:manage`, active group-parent validation, recursive cycle prevention, child/group constraints, protection of account type/currency/posting status after journal activity, and before/after audit snapshots. The Supabase adapter now routes account create and PATCH through these RPCs; existing delete fallback remains FK-protected.
+- **Status:** PostgreSQL integration tests added for group/subgroup/leaf creation, name update, cycle rejection, group-with-child rejection, posted-account type guard, audit rows and viewer denial. Node adapter test added. Fresh CI and Preview acceptance are pending.
+
+## FU-024 — Customer/supplier location and trade classification were lost on reload
+- **Evidence:** The legacy contact form saves governorate, city, address and wholesale/retail classification, but the Supabase contact schema lacked governorate/city/trade type. The write bridge omitted those values and the read bridge hard-coded retail and empty address/location.
+- **Impact:** Customer/supplier profiles lost operational delivery and commercial classification data after a database refresh.
+- **Fix in progress:** Migration `202611220018_contact_location_trade_fields.sql` adds `governorate`, `city` and constrained `trade_type` (`r`/`w`). Migrations `202611220019_atomic_contact_maintenance.sql` adds `create_contact()` and `update_contact()` RPCs with contact:manage, duplicate name/phone guards, validated credit/payment terms and before/after audit snapshots. The contact write bridge and Supabase adapter route create/update through these RPCs; the read bridge hydrates governorate, city, trade type and maps `address` back to the legacy `adr` property.
+- **Status:** PostgreSQL persistence test and Node round-trip mapping test added. Fresh CI and Preview acceptance are pending. Migration `202611220019_atomic_contact_maintenance.sql` also adds `delete_contact()` with before-image audit logging; FK references still block deletion and the transaction rolls back the audit insert when deletion is rejected.
+
+## FU-025 — Employee records and custom login permissions were local-only
+- **Evidence:** The original employee form called a missing `create-employee-account` Edge Function and `update_employee_permissions` RPC; `saveE()` otherwise changed only local state and the read bridge returned blank employee details.
+- **Implemented in code:** Migration `202611220020_employee_profiles_permissions.sql` adds company-scoped `employee_profiles`, `membership_permissions`, custom-role-aware `private.has_permission()`, manager-only RLS, employee CRUD/permission RPCs, private `employee-documents` Storage and a separate `document:delete` permission. The Edge Function `supabase/functions/create-employee-account/index.ts` verifies an owner/admin session, creates an Auth user using a real employee email, then calls `create_employee_membership()` to atomically create the company membership/profile, permission grants and audit events. The employee UI now requires email for login/recovery, persists profile/contact fields and selected permissions, uploads ID images to private Storage, and hydrates profile/auth details on reload. Customer and supplier view/manage grants are separate in RLS and contact RPCs.
+- **Security tests added:** PostgreSQL tests cover profile create/update, duplicate usernames, owner-managed permission grants, custom-role permission evaluation, customer-only visibility and write denial for suppliers, and prevention of self/owner/admin permission changes. Node adapter tests and Deno type-check are included in CI.
+- **Status:** Implemented in the review branch but not deployed or browser-accepted. Fresh CI and Preview must verify Auth provisioning, email password recovery, employee deactivation, private ID-image upload/signed URL and granular screen access. Invitation acceptance and last-owner protection remain separate open work; employee management is not production-ready until those checks pass.
+
+## FU-026 — Fiscal-period close/reopen controls are not exposed in the UI
+- **Evidence:** The database now provides set_fiscal_period_status() with period:manage authorization, row locking, close/reopen timestamps and actor, audit before/after snapshots, and the journal posting guard rejects entries into closed periods. The browser read/write adapters do not yet load periods or expose a close/reopen screen.
+- **Impact:** Administrators cannot manage period status through the application even though the database boundary supports it.
+- **Fix in progress:** Migration 202611220021_fiscal_period_lifecycle.sql and integration coverage for close, reopen, closed-period posting rejection, and permission denial.
+- **Status:** Partially implemented; UI/read-bridge wiring and Preview acceptance remain open.
