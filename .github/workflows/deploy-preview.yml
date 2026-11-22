@@ -36,4 +36,9 @@ jobs:
             echo "::warning::CLOUDFLARE_API_TOKEN is not configured; Preview deployment was skipped."
             exit 0
           fi
+          npx --prefix cloudflare wrangler whoami | tee /tmp/cloudflare-whoami.txt
+          if ! grep -Fq "$CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt; then
+            echo "::error::The GitHub CLOUDFLARE_API_TOKEN resolves to a different Cloudflare account. Create a token in account $CLOUDFLARE_ACCOUNT_ID and replace the repository secret before deploying."
+            exit 1
+          fi
           npx --prefix cloudflare wrangler deploy --config cloudflare/wrangler.jsonc
