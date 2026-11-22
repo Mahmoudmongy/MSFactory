@@ -178,10 +178,10 @@ function mapPartners(rows) {
     phone: c.phone || '',
     c: c.kind === 'customer' || c.kind === 'both' ? 1 : 0,
     s: c.kind === 'supplier' || c.kind === 'both' ? 1 : 0,
-    type: 'r',
-    gov: '',
-    city: '',
-    adr: '',
+    type: c.trade_type === 'w' ? 'w' : 'r',
+    gov: c.governorate || '',
+    city: c.city || '',
+    adr: c.address || '',
     active: c.is_active !== false,
   }));
 }
