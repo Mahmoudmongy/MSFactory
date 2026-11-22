@@ -1,4 +1,4 @@
-import { supabase, getCurrentContext } from './supabase.js';
+import { supabase } from './supabase.js';
 
 const $ = (id) => document.getElementById(id);
 const status = $('auth-status');
@@ -51,12 +51,6 @@ function setStatus(text) {
     if (title) title.textContent = text; else status.textContent = text;
   }
 }
-async function ensureCompanyMembership() {
-  // Login is restricted to users who already belong to a company.
-  // Company creation is intentionally not available from the login screen.
-  return getCurrentContext({ fresh: true });
-}
-
 // Resume a valid existing session after Supabase processes any auth callback.
 async function resumeExistingSession() {
   try {
@@ -66,7 +60,8 @@ async function resumeExistingSession() {
 
     if (loginButton) loginButton.disabled = true;
     setStatus('تم العثور على جلسة دخول. جارٍ فتح البرنامج...');
-    await ensureCompanyMembership();
+    // The application bootstrap performs the authoritative membership check.
+    // Do not repeat its profile/membership/permissions queries on the login page.
     location.replace('index.html');
   } catch (error) {
     console.error('Existing Supabase session could not resume:', error);
@@ -106,7 +101,7 @@ if (!supabase) {
         }
         return say('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
       }
-      await ensureCompanyMembership();
+      // The application bootstrap validates company membership once after redirect.
       say('تم تسجيل الدخول بنجاح. جارٍ فتح البرنامج...', false);
       location.replace('index.html');
     } catch (error) {
