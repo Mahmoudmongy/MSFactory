@@ -476,6 +476,13 @@ def main() -> None:
             else:
                 raise AssertionError("Viewer without payment:manage created a payment")
 
+        # Create the second tenant before the warehouse cross-company checks
+        # below; the same tenant is reused by the final RLS isolation assertions.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_b),))
+            company_b = conn.execute("SELECT (public.create_company('مصنع باء')).id").fetchone()[0]
+
         # Regression: warehouse quantities come from movements; layer value is
         # company-wide and prorated across warehouses by quantity share.
         unit_id = conn.execute(
@@ -1802,7 +1809,10 @@ def main() -> None:
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_b),))
-            company_b = conn.execute("SELECT (public.create_company('مصنع باء')).id").fetchone()[0]
+            assert conn.execute(
+                "SELECT count(*) FROM public.memberships WHERE user_id=%s AND company_id=%s",
+                (profile_b,company_b)
+            ).fetchone()[0] == 1
             visible = conn.execute(
                 "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_a,)
             ).fetchone()[0]
