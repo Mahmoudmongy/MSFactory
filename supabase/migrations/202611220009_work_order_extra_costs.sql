@@ -343,3 +343,88 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.complete_work_order(integer,integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.complete_work_order(integer,integer,jsonb) TO authenticated;
+
+
+-- Replace cancellation so all WIP amounts are cleared on an order cancellation.
+CREATE OR REPLACE FUNCTION public.cancel_work_order(p_company_id integer,p_work_order_id integer,p_reason text DEFAULT '')
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+DECLARE
+  v_profile integer;
+  v_order public.work_orders%ROWTYPE;
+  v_material record;
+  v_total numeric(18,4):=0;
+  v_unit numeric(18,6);
+  v_wh integer;
+  v_movement integer;
+  v_lines jsonb;
+  v_journal jsonb;
+  v_expense record;
+  v_extra numeric(18,4):=0;
+  v_entry_date date;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  v_profile:=private.current_profile_id();
+  IF v_profile IS NULL OR NOT private.has_permission(p_company_id,'production:manage') THEN
+    RAISE EXCEPTION 'Production management permission required' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_order FROM public.work_orders WHERE id=p_work_order_id AND company_id=p_company_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Work order not found' USING ERRCODE='P0002'; END IF;
+  IF v_order.status='completed' THEN RAISE EXCEPTION 'Completed work order cannot be cancelled' USING ERRCODE='55000'; END IF;
+  IF v_order.status='cancelled' THEN RETURN jsonb_build_object('id',v_order.id,'status','cancelled','already_cancelled',true); END IF;
+
+  IF v_order.status='in_progress' THEN
+    FOR v_material IN SELECT m.*,i.default_warehouse_id FROM public.work_order_materials m
+      JOIN public.items i ON i.id=m.item_id AND i.company_id=m.company_id
+      WHERE m.work_order_id=p_work_order_id AND m.company_id=p_company_id ORDER BY m.id FOR UPDATE OF m
+    LOOP
+      IF v_material.cost_amount<=0 THEN CONTINUE; END IF;
+      v_wh:=COALESCE(v_material.warehouse_id,v_material.default_warehouse_id);
+      IF v_wh IS NULL THEN
+        SELECT id INTO v_wh FROM public.warehouses WHERE company_id=p_company_id AND is_active AND NOT is_group ORDER BY code LIMIT 1;
+      END IF;
+      v_unit:=v_material.cost_amount/v_material.quantity;
+      INSERT INTO public.stock_movements(movement_date,kind,item_id,variant_id,warehouse_id,quantity,
+        unit_cost,total_cost,source_type,source_id,reference,notes,created_by_id,created_at,company_id)
+      VALUES(v_order.start_date,'adjustment_in',v_material.item_id,v_material.variant_id,v_wh,
+        v_material.quantity,v_unit,v_material.cost_amount,'work_order_cancel',v_order.id,
+        v_order.number,COALESCE(p_reason,''),v_profile,now(),p_company_id)
+      RETURNING id INTO v_movement;
+      INSERT INTO public.stock_layers(item_id,variant_id,received_at,quantity_received,quantity_remaining,
+        unit_cost,warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+      VALUES(v_material.item_id,v_material.variant_id,v_order.start_date,v_material.quantity,
+        v_material.quantity,v_unit,v_wh,v_movement,'work_order_cancel',v_order.id,now(),p_company_id);
+      v_total:=v_total+v_material.cost_amount;
+    END LOOP;
+    SELECT COALESCE(sum(amount),0) INTO v_extra FROM public.work_order_costs
+    WHERE work_order_id=v_order.id AND company_id=p_company_id;
+    v_lines:='[]'::jsonb;
+    IF v_total>0 THEN
+      v_lines:=v_lines||jsonb_build_array(
+        jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1200' AND is_active AND NOT is_group),'debit',v_total,'credit',0,'description','إلغاء صرف خامات الإنتاج'),
+        jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1220' AND is_active AND NOT is_group),'debit',0,'credit',v_total,'description','إلغاء صرف خامات الإنتاج')
+      );
+    END IF;
+    FOR v_expense IN SELECT account_id,sum(amount) AS amount FROM public.work_order_costs
+      WHERE work_order_id=v_order.id AND company_id=p_company_id GROUP BY account_id
+    LOOP
+      v_lines:=v_lines||jsonb_build_array(
+        jsonb_build_object('account_id',v_expense.account_id,'debit',v_expense.amount,'credit',0,'description','إعادة تحميل تكلفة أمر الإنتاج الملغى'),
+        jsonb_build_object('account_id',(SELECT id FROM public.accounts WHERE company_id=p_company_id AND code='1220' AND is_active AND NOT is_group),'debit',0,'credit',v_expense.amount,'description','إقفال تكلفة أمر الإنتاج الملغى')
+      );
+    END LOOP;
+    IF jsonb_array_length(v_lines)>0 THEN
+      v_entry_date:=CASE WHEN COALESCE(v_order.due_date,v_order.start_date)<CURRENT_DATE
+        THEN COALESCE(v_order.due_date,v_order.start_date) ELSE CURRENT_DATE END;
+      v_journal:=private.post_journal_entry_core(p_company_id,v_entry_date,'إلغاء أمر إنتاج '||v_order.number,
+        v_lines,'work-order-cancel:'||v_order.id,'production',v_order.id,NULL,v_order.number);
+    END IF;
+  END IF;
+  UPDATE public.work_orders SET status='cancelled',updated_at=now() WHERE id=v_order.id AND company_id=p_company_id;
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('work_order.cancel','work_order',v_order.id,'إلغاء أمر إنتاج '||v_order.number,
+    jsonb_build_object('reason',p_reason,'returned_material_cost',v_total,'reversed_extra_cost',v_extra)::text,v_profile,p_company_id,now());
+  RETURN jsonb_build_object('id',v_order.id,'status','cancelled','returned_material_cost',v_total,'reversed_extra_cost',v_extra);
+END $$;
+REVOKE ALL ON FUNCTION public.cancel_work_order(integer,integer,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.cancel_work_order(integer,integer,text) TO authenticated;
