@@ -97,5 +97,5 @@ test('production work orders persist their multi-variant outputs and lifecycle t
   assert.match(client, /rpc\('complete_work_order'/);
   assert.match(client, /rpc\('cancel_work_order'/);
   assert.match(client, /outputs:work_order_outputs/);
-  assert.match(reader, /outputs: \(o\.outputs \|\| \[\]\)/);
+  assert.match(reader, /subs: \(o\.outputs \|\| \[\]\)/);
 });
