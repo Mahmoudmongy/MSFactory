@@ -736,6 +736,16 @@ def main() -> None:
                 "SELECT count(*) FROM public.payment_allocations WHERE payment_id=%s",
                 (allocation_payment["id"],)
             ).fetchone()[0] == 1
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                        (company_a,issue_draft["id"],json.dumps({"reason":"رفض الإلغاء مع رصيد مدفوع"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Invoice with an allocated payment was voided")
             allocation_reversal = unpack_json(conn.execute(
                 "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
                 (company_a,allocation_payment["id"],json.dumps({"reason":"اختبار عكس تخصيص فاتورة"}))
