@@ -1,14 +1,7 @@
 /**
- * عنوان الخادم (API) — هذا هو الملف الوحيد الذي تُعدّله عند النشر على استضافة منفصلة.
- *
- * اتركه فارغًا إذا كانت الواجهة والخادم على نفس العنوان (مثل تشغيل البرنامج
- * على جهازك أو عندما يخدم FastAPI الواجهة بنفسه).
- *
- * إذا رفعت الواجهة على استضافة مثل Cloudflare Pages وكان الخادم في مكان آخر،
- * اكتب عنوان الخادم كاملًا بين علامتي التنصيص، بدون شرطة في النهاية. مثال:
- *
- *   window.MSFACTORY_API_BASE = 'https://msfactory-api.fly.dev/api/v1';
- *
- * ملاحظة: العنوان يجب أن ينتهي بـ /api/v1
+ * إعداد الاتصال العام بمشروع Supabase الجديد.
+ * المفتاح هنا مفتاح عام مخصص للمتصفح فقط.
+ * لا تضع أي مفتاح إداري أو كلمة مرور في هذا الملف.
  */
-window.MSFACTORY_API_BASE = '';
+window.MSFACTORY_SUPABASE_URL = 'https://wgdldjvmjrvpzqivauii.supabase.co';
+window.MSFACTORY_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_oZVoq2ST0dE46uMseGPY6g_wsXDb-zG';

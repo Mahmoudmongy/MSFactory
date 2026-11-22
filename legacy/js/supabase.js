@@ -1,319 +1,656 @@
 /**
- * Auth bridge for the legacy screen set.
+ * Real Supabase client for the browser.
  *
- * The legacy screens were written against a hosted auth client. This module
- * exposes the same small surface they call — ``auth.getSession``,
- * ``auth.signInWithPassword``, ``auth.signOut`` and a ``from('profiles')``
- * lookup — but every call goes to this project's own API instead.
- *
- * Nothing here reaches an external service. The access and refresh tokens come
- * from ``/api/v1/auth/login`` and are kept in local storage under keys this
- * module owns.
+ * This module deliberately contains no custom password handling, JWT creation,
+ * refresh-token table, or API-server proxy. Supabase Auth owns the session and
+ * PostgREST + RLS own data access.
  */
-// Resolved at load time by js/config.js: relative when the API serves these
-// files, absolute when the screens are hosted separately. Reading it from the
-// global keeps this module free of build-time constants.
-const API =
-  (typeof window !== 'undefined' && window.MSFACTORY_CONFIG && window.MSFACTORY_CONFIG.apiBase) ||
-  '/api/v1';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
 
-const ACCESS_KEY = 'msfactory.legacy.access';
-const REFRESH_KEY = 'msfactory.legacy.refresh';
-
-function readTokens() {
-  try {
-    const access = localStorage.getItem(ACCESS_KEY);
-    const refresh = localStorage.getItem(REFRESH_KEY);
-    return access ? { access, refresh } : null;
-  } catch (_) {
-    return null;
-  }
+const config = window.MSFACTORY_CONFIG || {};
+if (!config.supabaseUrl || !config.supabasePublishableKey) {
+  throw new Error('إعدادات Supabase العامة غير موجودة. راجع api-config.js');
 }
 
-function writeTokens(tokens) {
-  try {
-    localStorage.setItem(ACCESS_KEY, tokens.access);
-    localStorage.setItem(REFRESH_KEY, tokens.refresh || '');
-  } catch (_) {}
-}
+export const supabase = createClient(config.supabaseUrl, config.supabasePublishableKey, {
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: true,
+    flowType: 'pkce',
+  },
+  global: { headers: { 'X-Client-Info': 'msfactory-web/1.0' } },
+});
 
-function clearTokens() {
-  try {
-    localStorage.removeItem(ACCESS_KEY);
-    localStorage.removeItem(REFRESH_KEY);
-  } catch (_) {}
-}
+const ROLE_PERMISSIONS = {
+  owner: ['invoices','customers','suppliers','inventory','production','reports','settings','edit','delete','team'],
+  admin: ['invoices','customers','suppliers','inventory','production','reports','settings','edit','delete','team'],
+  accountant: ['invoices','customers','suppliers','inventory','production','reports','edit','delete'],
+  sales: ['invoices','customers','suppliers','inventory','reports','edit'],
+  storekeeper: ['inventory','production','customers','reports','edit'],
+  viewer: ['invoices','customers','suppliers','inventory','production','reports'],
+  customer: [],
+  custom: [],
+};
 
-export async function apiJson(path, options = {}) {
-  const tokens = readTokens();
-  const headers = { ...(options.headers || {}) };
-  if (options.body) headers['Content-Type'] = 'application/json';
-  if (tokens?.access) headers.Authorization = 'Bearer ' + tokens.access;
-  let response;
-  try {
-    // Authenticated reads must never come from the HTTP cache: the API sends no
-    // Cache-Control, so a re-read after a write could return the pre-write body.
-    response = await fetch(API + path, { cache: 'no-store', ...options, headers });
-  } catch (error) {
-    return { data: null, error };
-  }
-  if (response.status === 204) return { data: null, error: null };
-  let body = null;
-  try {
-    body = await response.json();
-  } catch (_) {
-    body = null;
-  }
-  if (!response.ok) {
-    const detail = body?.detail;
-    const message = (detail && (detail.message || detail)) || body?.message || 'request failed';
-    const error = new Error(typeof message === 'string' ? message : 'request failed');
-    error.status = response.status;
-    return { data: null, error };
-  }
-  return { data: body, error: null };
-}
-
-/** Decode a JWT payload without verifying it — used only to read the expiry. */
-function decodePayload(token) {
-  try {
-    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(decodeURIComponent(escape(atob(part))));
-  } catch (_) {
-    return null;
-  }
-}
-
-let cachedMe = null;
+let contextPromise = null;
 let bootstrapPromise = null;
 
-async function fetchMe() {
-  const { data, error } = await apiJson('/auth/me');
-  if (error) return { data: null, error };
-  cachedMe = data;
-  return { data, error: null };
+function legacyProfile(profile, membership, permissionRows = [], employeeProfile = null) {
+  const role = membership.role || 'viewer';
+  const allowed = new Set(ROLE_PERMISSIONS[role] || []);
+  if (role === 'custom') {
+    const grants = new Set((permissionRows || []).filter((row) => row.is_allowed).map((row) => row.permission));
+    if (grants.has('invoice:view') || grants.has('payment:view')) allowed.add('invoices');
+    if (grants.has('contact:view')) { allowed.add('customers'); allowed.add('suppliers'); }
+    if (grants.has('customer:view')) allowed.add('customers');
+    if (grants.has('supplier:view')) allowed.add('suppliers');
+    const selectedSections = employeeProfile?.permissions?.selected;
+    if (Array.isArray(selectedSections)) {
+      allowed.delete('customers');
+      allowed.delete('suppliers');
+      if (selectedSections.includes('cust')) allowed.add('customers');
+      if (selectedSections.includes('supp')) allowed.add('suppliers');
+    }
+    if (grants.has('item:view') || grants.has('stock:view')) allowed.add('inventory');
+    if (grants.has('production:view')) allowed.add('production');
+    if (grants.has('report:view')) allowed.add('reports');
+    if (grants.has('account:manage') || grants.has('settings:manage') || grants.has('journal:manage') || grants.has('period:manage')) allowed.add('settings');
+    if ([...grants].some((permission) => permission.endsWith(':manage'))) allowed.add('edit');
+    if (grants.has('document:delete')) allowed.add('delete');
+  }
+  return {
+    id: profile.id,
+    auth_user_id: profile.auth_user_id,
+    created_by: profile.id,
+    is_admin: role === 'owner' || role === 'admin',
+    role,
+    permissions: Object.fromEntries(
+      ['invoices','customers','suppliers','inventory','production','reports','settings','edit','delete','team']
+        .map((key) => [key, allowed.has(key)]),
+    ),
+    must_change_password: false,
+    username: employeeProfile?.username || profile.email,
+    full_name: profile.full_name || profile.email,
+  };
+}
+
+export async function getCurrentContext({ fresh = false } = {}) {
+  if (fresh) contextPromise = null;
+  if (contextPromise) return contextPromise;
+
+  contextPromise = (async () => {
+    // The browser already restored/validated the session before entering this
+    // path. Reading it from the Auth client is local; the following PostgREST
+    // requests are still authenticated by the JWT and protected by RLS.
+    // Avoid an additional Auth network round trip to call getUser() here.
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const user = session?.user;
+    if (!user) throw new Error('جلسة الدخول غير موجودة أو انتهت. سجّل الدخول مرة أخرى.');
+
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('id,auth_user_id,email,full_name,is_active')
+      .eq('auth_user_id', user.id)
+      .maybeSingle();
+    if (profileError) throw profileError;
+    if (!profile || profile.is_active === false) {
+      throw new Error('لا يوجد ملف مستخدم نشط مرتبط بحساب Supabase Auth.');
+    }
+
+    const { data: memberships, error: membershipError } = await supabase
+      .from('memberships')
+      .select('id,user_id,company_id,role,is_active,company:companies(id,name,base_currency,country,tax_number,is_active)')
+      .eq('user_id', profile.id)
+      .eq('is_active', true);
+    if (membershipError) throw membershipError;
+    const active = (memberships || []).filter((m) => m.company && m.company.is_active !== false);
+    if (!active.length) throw new Error('الحساب غير مرتبط بعضوية نشطة في أي شركة.');
+
+    let selected = null;
+    try {
+      const preferred = localStorage.getItem('msfactory.active-company');
+      selected = active.find((m) => String(m.company_id) === String(preferred)) || null;
+    } catch (_) {}
+    const membership = selected || active[0];
+    try { localStorage.setItem('msfactory.active-company', String(membership.company_id)); } catch (_) {}
+
+    const [permissionResult, employeeResult] = await Promise.all([
+      supabase.from('membership_permissions').select('permission,is_allowed').eq('membership_id', membership.id),
+      supabase.from('employee_profiles').select('username,permissions').eq('company_id', membership.company_id)
+        .eq('profile_id', profile.id).maybeSingle(),
+    ]);
+    if (permissionResult.error) throw permissionResult.error;
+    if (employeeResult.error) throw employeeResult.error;
+
+    return {
+      user,
+      profile,
+      memberships: active,
+      membership,
+      company: membership.company,
+      legacyProfile: legacyProfile(profile, membership, permissionResult.data || [], employeeResult.data || null),
+    };
+  })().catch((error) => {
+    contextPromise = null;
+    throw error;
+  });
+  return contextPromise;
+}
+
+const BOOTSTRAP_PAGE_SIZE = 1000;
+async function rows(table, companyId, select = '*', orderBy = 'id') {
+  const all = [];
+  for (let from = 0; ; from += BOOTSTRAP_PAGE_SIZE) {
+    let query = supabase.from(table).select(select)
+      .eq('company_id', companyId).order(orderBy, { ascending: true });
+    // Give each page a deterministic tie-breaker. The stock view has no id;
+    // its natural key is item + variant + warehouse.
+    if (table === 'stock_on_hand') {
+      // This is a view with no synthetic id column. Its natural key is
+      // item + variant + warehouse, so do not append the generic id sort.
+      query = query.order('variant_id', { ascending: true })
+        .order('warehouse_id', { ascending: true });
+    } else if (orderBy !== 'id') {
+      query = query.order('id', { ascending: true });
+    }
+    const { data, error } = await query.range(from, from + BOOTSTRAP_PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = data || [];
+    all.push(...page);
+    if (page.length < BOOTSTRAP_PAGE_SIZE) break;
+  }
+  return all;
 }
 
 /**
- * Load ``/bootstrap`` once per page load and share the result.
- *
- * Startup needs the caller's profile and every collection. Both used to be
- * separate authenticated requests, and against a remote database each one paid
- * its own round trip. The endpoint returns both, so the whole app now depends
- * on a single request; only the ``me`` half is cached here, the collections are
- * handed to the read bridge.
- *
- * Pass ``{ fresh: true }`` to bypass the cache. Callers that re-read state after
- * a write must do so, otherwise they re-apply the payload captured at startup
- * and the screen keeps showing the pre-write values.
+ * One startup read, now directly from the new relational schema.
+ * RLS remains the security boundary; the company filter is only query scoping.
  */
 export function loadBootstrap({ fresh = false } = {}) {
   if (fresh) bootstrapPromise = null;
   if (!bootstrapPromise) {
-    bootstrapPromise = apiJson('/bootstrap').then(({ data, error }) => {
-      if (error) {
-        bootstrapPromise = null;
-        return { data: null, error };
+    bootstrapPromise = (async () => {
+      const ctx = await getCurrentContext({ fresh });
+      const rpcStartedAt = performance.now();
+      const { data: bootstrapData, error } = await supabase.rpc('factory_load_bootstrap', {
+        p_company_id: ctx.company.id,
+      });
+      window.__factoryBootstrapRpcMs = Math.round(performance.now() - rpcStartedAt);
+      if (error) throw error;
+      if (!bootstrapData || !Array.isArray(bootstrapData.accounts)) {
+        throw new Error('استجابة تحميل بيانات الشركة من Supabase غير مكتملة.');
       }
-      if (data?.session) cachedMe = data.session;
-      return { data, error: null };
+
+      // Storage signing stays on the authenticated client. The RPC itself is
+      // SECURITY INVOKER, so all relational data remains subject to existing RLS.
+      const team = Array.isArray(bootstrapData.team) ? bootstrapData.team : [];
+      const signingStartedAt = performance.now();
+      if (ctx.legacyProfile.is_admin) {
+        await Promise.all(team.map(async (employee) => {
+          if (!employee.id_image_path) return;
+          const { data: signed } = await supabase.storage
+            .from('employee-documents')
+            .createSignedUrl(employee.id_image_path, 3600);
+          employee.id_image_url = signed?.signedUrl || '';
+        }));
+      }
+      window.__factoryStorageSigningMs = Math.round(performance.now() - signingStartedAt);
+      console.info('[MSFactory startup] bootstrap request complete', {
+        rpcMs: window.__factoryBootstrapRpcMs,
+        employeeDocumentSigningMs: window.__factoryStorageSigningMs,
+        records: {
+          accounts: bootstrapData.accounts.length,
+          contacts: bootstrapData.contacts?.length || 0,
+          invoices: bootstrapData.invoices?.length || 0,
+          items: bootstrapData.items?.length || 0,
+          stockMovements: bootstrapData.movements?.length || 0,
+          workOrders: bootstrapData.work_orders?.length || 0,
+          employees: team.length,
+        },
+      });
+
+      return {
+        ...bootstrapData,
+        team,
+        roles: Object.keys(ROLE_PERMISSIONS)
+          .filter((value) => value !== 'custom')
+          .map((value) => ({ value, label: value })),
+        session: {
+          user: {
+            id: ctx.profile.id,
+            email: ctx.profile.email,
+            full_name: ctx.profile.full_name,
+          },
+          memberships: [{ company: ctx.company, role: ctx.membership.role }],
+        },
+      };
+    })().catch((error) => {
+      bootstrapPromise = null;
+      throw error;
     });
   }
-  return bootstrapPromise;
+  return bootstrapPromise.then(
+    (data) => ({ data, error: null }),
+    (error) => ({ data: null, error }),
+  );
 }
 
+function parseBody(options) {
+  if (!options?.body) return {};
+  if (typeof options.body === 'string') {
+    try { return JSON.parse(options.body); } catch (_) { return {}; }
+  }
+  return options.body;
+}
+
+function result(data, error = null) { return { data: data ?? null, error }; }
+function fail(error) {
+  const wrapped = error instanceof Error ? error : new Error(String(error?.message || error));
+  if (!wrapped.status && ['23503','23505'].includes(error?.code)) wrapped.status = 409;
+  if (!wrapped.status && error?.code === '42501') wrapped.status = 403;
+  return result(null, wrapped);
+}
 
 /**
- * Build the profile shape the legacy screens expect.
- *
- * The legacy code treats an administrator as ``is_admin: true`` and reads a
- * ``permissions`` map of screen keys. Our API returns a role, so we translate
- * a role into the same screen map the old interface used.
+ * Compatibility surface for the legacy save handlers. All writes go through
+ * Supabase PostgREST or a PostgreSQL RPC; no HTTP request reaches FastAPI.
  */
-const SCREEN_KEYS = [
-  'invoices', 'customers', 'suppliers', 'inventory', 'production',
-  'reports', 'settings',
-];
+export async function apiJson(path, options = {}) {
+  try {
+    const ctx = await getCurrentContext();
+    const companyId = ctx.company.id;
+    const body = parseBody(options);
+    const method = String(options.method || 'GET').toUpperCase();
+    let match;
+    const routePath=String(path).split('?')[0];
+    const queryParams=new URLSearchParams(String(path).split('?')[1]||'');
 
-function profileFromMe(me) {
-  const membership = me?.memberships?.[0];
-  const role = membership?.role || 'viewer';
-  const isAdmin = role === 'owner' || role === 'admin';
-  const permissions = {};
-  for (const key of SCREEN_KEYS) permissions[key] = isAdmin;
-  if (!isAdmin) {
-    // Staff can still reach the operational screens they own; the API remains
-    // the real gate, this only shapes which menu entries render.
-    permissions.invoices = true;
-    permissions.customers = true;
-    permissions.suppliers = true;
-    permissions.inventory = true;
-    permissions.production = true;
-    permissions.reports = true;
-  }
-  return {
-    id: String(me.user.id),
-    created_by: String(me.user.id),
-    is_admin: isAdmin,
-    role,
-    permissions,
-    must_change_password: false,
-    username: me.user.email,
-    full_name: me.user.full_name || me.user.email,
-  };
-}
-
-function userFromMe(me) {
-  return { id: String(me.user.id), email: me.user.email };
-}
-
-export const supabase = {
-  auth: {
-    async getSession() {
-      const tokens = readTokens();
-      if (!tokens?.access) return { data: { session: null }, error: null };
-      const payload = decodePayload(tokens.access);
-      const expired = payload?.exp ? payload.exp * 1000 < Date.now() : false;
-      if (expired && tokens.refresh) {
-        const refreshed = await apiJson('/auth/refresh', {
-          method: 'POST',
-          body: JSON.stringify({ refresh_token: tokens.refresh }),
-        });
-        if (refreshed.error) {
-          clearTokens();
-          return { data: { session: null }, error: null };
-        }
-        writeTokens({
-          access: refreshed.data.access_token,
-          refresh: refreshed.data.refresh_token,
-        });
-      }
-      const boot = await loadBootstrap();
-      if (boot.error) {
-        clearTokens();
-        return { data: { session: null }, error: null };
-      }
-      const me = cachedMe;
-      if (!me) {
-        clearTokens();
-        return { data: { session: null }, error: null };
-      }
-      return { data: { session: { user: userFromMe(me) } }, error: null };
-    },
-
-    async signInWithPassword({ email, password }) {
-      const { data, error } = await apiJson('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email, password }),
+    if (path === '/contacts' && method === 'POST') {
+      const {data,error}=await supabase.rpc('create_contact',{
+        p_company_id:companyId,p_payload:{
+          ...body,kind:body.kind || 'customer',name:body.name || '',email:body.email || '',
+          phone:body.phone || '',address:body.address || '',tax_number:body.tax_number || '',
+          governorate:body.governorate || '',city:body.city || '',
+          trade_type:body.trade_type === 'w' ? 'w' : 'r',
+          portal_user_id:body.portal_user_id || null,credit_limit:Number(body.credit_limit) || 0,
+          payment_terms_days:Number(body.payment_terms_days) || 30,is_active:body.is_active !== false,
+        },
       });
-      if (error) return { data: { user: null }, error };
-      writeTokens({ access: data.access_token, refresh: data.refresh_token });
-      bootstrapPromise = null;
-      const boot = await loadBootstrap();
-      const me = cachedMe;
-      return { data: { user: me ? userFromMe(me) : null }, error: boot.error || (me ? null : new Error('profile unavailable')) };
-    },
-
-    async signOut() {
-      const tokens = readTokens();
-      if (tokens?.refresh) {
-        await apiJson('/auth/logout', {
-          method: 'POST',
-          body: JSON.stringify({ refresh_token: tokens.refresh }),
-        });
-      }
-      clearTokens();
-      cachedMe = null;
-      bootstrapPromise = null;
-      return { error: null };
-    },
-
-    async getUser() {
-      const me = await fetchMe();
-      return { data: { user: me.data ? userFromMe(me.data) : null }, error: me.error };
-    },
-
-    async refreshSession() {
-      const tokens = readTokens();
-      if (!tokens?.refresh) return { error: new Error('no refresh token') };
-      const { data, error } = await apiJson('/auth/refresh', {
-        method: 'POST',
-        body: JSON.stringify({ refresh_token: tokens.refresh }),
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/contacts\/(\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_contact',{
+        p_company_id:companyId,p_contact_id:Number(match[1]),p_payload:body,
       });
-      if (error) return { error };
-      writeTokens({ access: data.access_token, refresh: data.refresh_token });
-      bootstrapPromise = null;
-      const me = await fetchMe();
-      return {
-        data: { session: { user: me.data ? userFromMe(me.data) : null } },
-        error: me.error,
-      };
-    },
-  },
-
-  /**
-   * Minimal query builder for the ``from(...)`` reads the legacy code makes.
-   *
-   * Real supabase-js returns a builder that is both chainable and awaitable, so
-   * ``.maybeSingle()`` can still be followed by ``.abortSignal(...)``. We match
-   * that: every method returns the same builder, and awaiting it resolves the
-   * query. Only ``profiles`` has data; other tables resolve empty so the
-   * auxiliary panels show "no records" instead of failing.
-   */
-  from(table) {
-    const state = { single: false, count: false };
-    const builder = {
-      select(_cols, opts) {
-        if (opts?.count) state.count = true;
-        return builder;
-      },
-      eq() { return builder; },
-      neq() { return builder; },
-      gt() { return builder; },
-      gte() { return builder; },
-      lt() { return builder; },
-      lte() { return builder; },
-      in() { return builder; },
-      is() { return builder; },
-      order() { return builder; },
-      limit() { return builder; },
-      range() { return builder; },
-      abortSignal() { return builder; },
-      maybeSingle() { state.single = true; return builder; },
-      single() { state.single = true; return builder; },
-      then(resolve, reject) {
-        const run = async () => {
-          if (table !== 'profiles') {
-            return state.count
-              ? { data: null, count: 0, error: null }
-              : { data: [], count: 0, error: null };
-          }
-          const me = cachedMe || (await fetchMe()).data;
-          if (!me) return { data: null, error: new Error('not authenticated') };
-          const profile = profileFromMe(me);
-          if (state.single) return { data: profile, error: null };
-          return { data: [profile], count: 1, error: null };
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/contacts\/(\d+)$/)) && method === 'DELETE') {
+      const {data,error}=await supabase.rpc('delete_contact',{
+        p_company_id:companyId,p_contact_id:Number(match[1]),
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (path === '/inventory/units' && method === 'GET') {
+      return result(await rows('units_of_measure',companyId,'*','code'));
+    }
+    if (path === '/inventory/units' && method === 'POST') {
+      const {data,error}=await supabase.rpc('create_unit',{p_company_id:companyId,p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/inventory\/units\/(\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_unit',{p_company_id:companyId,p_unit_id:Number(match[1]),p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if (path === '/inventory/groups' && method === 'GET') {
+      return result(await rows('item_groups',companyId,'*','name'));
+    }
+    if (path === '/inventory/groups' && method === 'POST') {
+      const {data,error}=await supabase.rpc('create_item_group',{p_company_id:companyId,p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/inventory\/groups\/(\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_item_group',{p_company_id:companyId,p_group_id:Number(match[1]),p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/inventory\/groups\/(\d+)$/)) && method === 'DELETE') {
+      const {data,error}=await supabase.rpc('delete_item_group',{p_company_id:companyId,p_group_id:Number(match[1])});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/inventory\/items\/(\d+)\/variants\/(\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_item_variant',{
+        p_company_id:companyId,p_item_id:Number(match[1]),p_variant_id:Number(match[2]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (path === '/inventory/warehouses' && method === 'POST') {
+      const code = body.code || ('WH-' + crypto.randomUUID().slice(0, 8).toUpperCase());
+      const {data,error}=await supabase.rpc('create_warehouse',{
+        p_company_id:companyId,p_payload:{
+          ...body,code,name:body.name || '',name_ar:body.name_ar || body.name || '',
+          parent_id:body.parent_id || null,is_group:Boolean(body.is_group),
+          address:body.address || '',notes:body.notes || '',is_active:body.is_active !== false,
+          kind:body.kind || '',
+        },
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/inventory\/warehouses\/(\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_warehouse',{
+        p_company_id:companyId,p_warehouse_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/inventory\/warehouses\/(\d+)$/)) && method === 'DELETE') {
+      const {data,error}=await supabase.rpc('delete_warehouse',{
+        p_company_id:companyId,p_warehouse_id:Number(match[1]),
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (path === '/inventory/items' && method === 'POST') {
+      const { data, error } = await supabase.rpc('create_item_with_variants', {
+        p_company_id: companyId, p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/inventory\/items\/(\d+)\/variants$/)) && method === 'POST') {
+      const {data,error}=await supabase.rpc('add_item_variant',{
+        p_company_id:companyId,p_item_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/inventory\/damage-events\/(\d+)\/reverse$/)) && method === 'POST') {
+      const {data,error}=await supabase.rpc('reverse_inventory_damage',{
+        p_company_id:companyId,p_event_id:Number(match[1]),
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (path === '/inventory/damage-events' && method === 'GET') {
+      return result(await rows('stock_damage_events', companyId, '*,item:items(name),source_warehouse:warehouses!stock_damage_events_source_warehouse_id_fkey(name)', 'movement_date'));
+    }
+    if (path === '/inventory/movements/manual' && method === 'POST') {
+      const {data,error}=await supabase.rpc('record_manual_stock_movement',{
+        p_company_id:companyId,p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (path === '/inventory/movements/damage' && method === 'POST') {
+      const { data, error } = await supabase.rpc('record_inventory_damage', {
+        p_company_id: companyId, p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if (path === '/production/work-orders' && method === 'POST') {
+      const {data,error}=await supabase.rpc('create_work_order',{p_company_id:companyId,p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/production\/work-orders\/(\d+)\/costs$/)) && method === 'POST') {
+      const {data,error}=await supabase.rpc('add_work_order_cost',{
+        p_company_id:companyId,p_work_order_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/production\/work-orders\/(\d+)\/start$/)) && method === 'POST') {
+      const {data,error}=await supabase.rpc('start_work_order',{p_company_id:companyId,p_work_order_id:Number(match[1])});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/production\/work-orders\/(\d+)\/complete$/)) && method === 'POST') {
+      const {data,error}=await supabase.rpc('complete_work_order',{p_company_id:companyId,p_work_order_id:Number(match[1]),p_payload:body});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/production\/work-orders\/(\d+)\/cancel$/)) && method === 'POST') {
+      const {data,error}=await supabase.rpc('cancel_work_order',{p_company_id:companyId,p_work_order_id:Number(match[1]),p_reason:body.reason || ''});
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/inventory\/items\/(\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_item',{
+        p_company_id:companyId,p_item_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (path === '/accounts' && method === 'POST') {
+      const {data,error}=await supabase.rpc('create_account',{
+        p_company_id:companyId,p_payload:{
+          ...body,name:body.name || '',name_ar:body.name_ar || body.name || '',
+          is_group:Boolean(body.is_group),is_active:body.is_active !== false,
+          currency:body.currency || ctx.company.base_currency || 'EGP',description:body.description || '',
+        },
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/accounts\/(\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_account',{
+        p_company_id:companyId,p_account_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/accounts\/(\d+)$/)) && method === 'DELETE') {
+      const {data,error}=await supabase.rpc('delete_account',{
+        p_company_id:companyId,p_account_id:Number(match[1]),
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (path === '/invoice-returns' && method === 'POST') {
+      const { data, error } = await supabase.rpc('create_invoice_return', {
+        p_company_id: companyId, p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if (path === '/invoices' && method === 'POST') {
+      const { data, error } = await supabase.rpc('create_invoice_draft', {
+        p_company_id: companyId, p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/invoices\/(\d+)$/)) && method === 'PATCH') {
+      const { data, error } = await supabase.rpc('update_invoice_draft', {
+        p_company_id: companyId, p_invoice_id: Number(match[1]), p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/invoices\/(\d+)\/void$/)) && method === 'POST') {
+      const { data, error } = await supabase.rpc('void_invoice', {
+        p_company_id: companyId,
+        p_invoice_id: Number(match[1]),
+        p_payload: body || {},
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/invoices\/(\d+)\/issue$/)) && method === 'POST') {
+      const { data, error } = await supabase.rpc('issue_invoice', {
+        p_company_id: companyId, p_invoice_id: Number(match[1]),
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/invoices\/(\d+)$/)) && method === 'DELETE') {
+      const { data, error } = await supabase.rpc('delete_invoice_draft', {
+        p_company_id: companyId, p_invoice_id: Number(match[1]),
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if (path === '/journal' && method === 'POST') {
+      const { data, error } = await supabase.rpc('post_journal_entry', {
+        p_company_id: companyId,
+        p_entry_date: body.entry_date,
+        p_memo: body.memo || '',
+        p_lines: body.lines || [],
+        p_idempotency_key: body.idempotency_key,
+        p_reference: body.reference || null,
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if (path === '/inventory/movements/damage' && method === 'POST') {
+      const { data, error } = await supabase.rpc('record_inventory_damage', {
+        p_company_id: companyId, p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/payments\/(\d+)\/reverse$/)) && method === 'POST') {
+      const { data, error } = await supabase.rpc('reverse_payment', {
+        p_company_id: companyId,
+        p_payment_id: Number(match[1]),
+        p_payload: body || {},
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if (path === '/payments/batch' && method === 'POST') {
+      const { data, error } = await supabase.rpc('create_payment_batch', {
+        p_company_id: companyId, p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if (path === '/payments' && method === 'POST') {
+      const { data, error } = await supabase.rpc('create_payment', {
+        p_company_id: companyId, p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if (path === '/employee-profiles' && method === 'GET') {
+      const employeeRows = await rows('employee_profiles',companyId,'*','id');
+      const profileIds = [...new Set(employeeRows.map((row) => row.profile_id).filter(Boolean))];
+      let profiles = [];
+      let membershipsForEmployees = [];
+      if(profileIds.length){
+        const [{data:profileRows,error:profileError},{data:memberRows,error:memberError}] = await Promise.all([
+          supabase.from('profiles').select('id,auth_user_id,email').in('id',profileIds),
+          supabase.from('memberships').select('user_id,role,is_active').eq('company_id',companyId).in('user_id',profileIds),
+        ]);
+        if(profileError) throw profileError;
+        if(memberError) throw memberError;
+        profiles=profileRows||[];
+        membershipsForEmployees=memberRows||[];
+      }
+      const profileById=new Map(profiles.map((row)=>[row.id,row]));
+      const membershipByUser=new Map(membershipsForEmployees.map((row)=>[row.user_id,row]));
+      const joined=employeeRows.map((row)=>{
+        const profile=profileById.get(row.profile_id)||null;
+        const membership=membershipByUser.get(row.profile_id)||null;
+        return {
+          ...row,profile,membership,
+          auth_user_id:profile?.auth_user_id||null,
+          email:profile?.email||'',
+          role:membership?.role||(row.profile_id?'custom':'employee'),
         };
-        return run().then(resolve, reject);
-      },
-    };
-    return builder;
-  },
+      });
+      if(ctx.legacyProfile?.is_admin){
+        await Promise.all(joined.map(async(row)=>{
+          if(!row.id_image_path)return;
+          const {data}=await supabase.storage.from('employee-documents').createSignedUrl(row.id_image_path,3600);
+          row.id_image_url=data?.signedUrl||'';
+        }));
+      }
+      return result(joined);
+    }
+    if (path === '/employee-profiles' && method === 'POST') {
+      const {data,error}=await supabase.rpc('create_employee_profile',{
+        p_company_id:companyId,p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\/employee-profiles\/(\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_employee_profile',{
+        p_company_id:companyId,p_employee_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
 
-  // No realtime channel: the modern API is the source of truth and the legacy
-  // screens re-read on demand.
-  channel() {
-    return { on() { return this; }, subscribe() { return this; } };
-  },
-  removeChannel() {},
-
-  functions: {
-    async invoke() {
-      return { data: { success: false, error: 'غير متاح في هذا الإصدار' }, error: null };
-    },
-  },
-
-  rpc: async () => ({ data: null, error: new Error('غير متاح في هذا الإصدار') }),
-};
+    if ((match = path.match(/^\/fiscal-periods\/(\d{4})\/(\d{1,2})$/)) && method === 'POST') {
+      const { data, error } = await supabase.rpc('set_fiscal_period_status', {
+        p_company_id: companyId,
+        p_year: Number(match[1]),
+        p_month: Number(match[2]),
+        p_status: body.status,
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if (path === '/settings' && method === 'PATCH') {
+      const settings = body.settings || {};
+      const values = Object.entries(settings).map(([key, value]) => ({
+        company_id: companyId, key, value: String(value ?? ''),
+      }));
+      if (values.length) {
+        const { error } = await supabase.from('company_settings')
+          .upsert(values, { onConflict: 'company_id,key' });
+        if (error) throw error;
+      }
+      return result({ success: true });
+    }
+    if (method === 'GET' && routePath === '/reports/trial-balance') {
+      const {data,error}=await supabase.rpc('get_trial_balance',{
+        p_company_id:companyId,p_start_date:queryParams.get('start')||null,
+        p_end_date:queryParams.get('end')||new Date().toISOString().slice(0,10),
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (method === 'GET' && routePath === '/reports/profit-loss') {
+      const {data,error}=await supabase.rpc('get_profit_loss',{
+        p_company_id:companyId,p_start_date:queryParams.get('start')||null,
+        p_end_date:queryParams.get('end')||new Date().toISOString().slice(0,10),
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (method === 'GET' && routePath === '/reports/balance-sheet') {
+      const {data,error}=await supabase.rpc('get_balance_sheet',{
+        p_company_id:companyId,p_as_of:queryParams.get('as_of')||new Date().toISOString().slice(0,10),
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    if (method === 'GET' && routePath === '/reports/stock-valuation') {
+      const {data,error}=await supabase.rpc('get_stock_valuation',{
+        p_company_id:companyId,p_warehouse_id:Number(queryParams.get('warehouse_id'))||null,
+        p_item_id:Number(queryParams.get('item_id'))||null,
+      });
+      if(error) throw error;
+      return result(data);
+    }
+    return fail(new Error('هذه العملية لم تُنقل بعد إلى Supabase: ' + method + ' ' + path));
+  } catch (error) {
+    return fail(error);
+  }
+}
 
 export default supabase;

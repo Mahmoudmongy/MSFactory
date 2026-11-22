@@ -1,8 +1,15 @@
 name: CI
 
+permissions:
+  contents: write
+
+concurrency:
+  group: msfactory-supabase-refactor-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, 'refactor/**']
   pull_request:
 
 jobs:
@@ -18,7 +25,7 @@ jobs:
           POSTGRES_DB: msfactory_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U msfactory"
+          --health-cmd "pg_isready -U msfactory -d msfactory_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -40,6 +47,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
 
       - uses: actions/setup-python@v5
         with:
@@ -49,11 +58,77 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install frontend build dependencies
+        run: npm ci
+
+      - name: Build Cloudflare Workers Static Assets bundle
+        run: npm run build
+
+      - name: Validate production Worker configuration
+        run: |
+          npm ci --prefix cloudflare
+          npx --prefix cloudflare wrangler deploy --dry-run --config cloudflare/wrangler.production.jsonc
+
+      - name: Check frontend ES modules
+        run: |
+          node --check legacy/js/app.js
+          for file in legacy/js/supabase.js legacy/js/auth.js legacy/js/change-password.js legacy/js/auth-bootstrap.js legacy/js/read-bridge.js legacy/js/write-bridge.js legacy/js/write-bridge-queue.mjs; do
+            node --input-type=module --check < "$file"
+          done
+
+      - name: Test Supabase write-bridge reconciliation
+        run: node --test scripts/test_write_bridge_queue.mjs
+      - name: Set up Deno for Supabase Edge Functions
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: deno check supabase/functions/create-employee-account/index.ts supabase/functions/manager-import/index.ts
+
       - name: Lint
         run: ruff check app tests
 
       - name: Apply migrations
         run: python -m alembic upgrade head
 
+      - name: Export complete Alembic schema for Supabase migration conversion
+        run: python -m alembic upgrade head --sql > alembic-schema.sql
+
+      - name: Generate Supabase schema and RLS migration from the verified Alembic head
+        run: python scripts/generate_supabase_migration.py
+
+      - name: Test Supabase migration and tenant RLS on disposable PostgreSQL
+        run: python scripts/test_supabase_migration.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supabase-migration-preview
+          path: supabase/migrations/202611220001_supabase_auth_schema_rls.sql
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alembic-schema-reference
+          path: alembic-schema.sql
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Run tests with coverage
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80
+
+      - name: Commit generated Supabase migration to the PR branch
+        if: success() && github.event_name == 'pull_request' && github.head_ref == 'refactor/supabase-auth-cloudflare-free'
+        run: |
+          if ! git diff --quiet -- supabase/migrations/202611220001_supabase_auth_schema_rls.sql; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add supabase/migrations/202611220001_supabase_auth_schema_rls.sql
+            git commit -m "db: generate Supabase baseline migration"
+            git push origin "HEAD:${GITHUB_HEAD_REF}"
+          fi

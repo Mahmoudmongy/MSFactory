@@ -60,68 +60,7 @@
 })();
 </script>
 </head>
-<script type="module">
-import { supabase } from './js/supabase.js';
-import { retryStartup } from './js/startup-retry.mjs';
-import { scopeFactoryStorage } from './js/account-storage.js';
-window.__factoryAuthReady = false;
-window.__factoryBootStartedAt = performance.now();
-window.__factorySetBootPhase = message => {
-  const node = document.getElementById('factory-boot-phase');
-  if (node) node.textContent = String(message || '');
-  window.__factoryBootPhaseText = String(message || '');
-};
-window.__factorySetBootPhase('جارٍ التحقق من حسابك...');
-window.__factoryAuthPromise = (async function bootstrapFactoryApp() {
-  const profileKey = id => 'factory-profile:' + id;
-  const showProfile = (profile, user, offline) => {
-    if (!profile || profile.id !== user.id) throw new Error('ملف الحساب لا يطابق المستخدم الحالي');
-    if (profile.must_change_password === true && profile.is_admin !== true) {
-      try { localStorage.setItem(profileKey(user.id), JSON.stringify(profile)); } catch (_) {}
-      location.replace('change-password.html');
-      return false;
-    }
-    try { scopeFactoryStorage(profile); } catch (error) { console.warn('Account storage scoping skipped:', error); }
-    window.__factoryAuthProfile = profile;
-    window.__factoryAuthUser = user;
-    window.__factoryAuthEmail = user.email || '';
-    window.__factoryOfflineMode = !!offline;
-    document.documentElement.style.visibility = 'visible';
-    if (typeof window.setFactoryAuthProfile === 'function') window.setFactoryAuthProfile(profile);
-    return true;
-  };
-  const fetchProfile = async id => {
-    let query = supabase.from('profiles').select('id,created_by,is_admin,permissions,must_change_password,username,full_name').eq('id', id).maybeSingle();
-    if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) query = query.abortSignal(AbortSignal.timeout(9000));
-    const result = await query;
-    if (result.error) throw result.error;
-    if (!result.data) throw new Error('لم يتم العثور على ملف الحساب المرتبط بالمستخدم');
-    return result.data;
-  };
-  try {
-    if (!supabase) throw new Error('إعداد الاتصال بقاعدة بيانات الإنتاج غير متاح');
-    const { data } = await retryStartup(async () => {
-      if (!navigator.onLine) { const offlineError = new Error('الاتصال بالإنترنت مطلوب للوصول إلى قاعدة البيانات.'); offlineError.code = 'OFFLINE'; throw offlineError; }
-      const result = await supabase.auth.getSession();
-      if (result.error) throw result.error;
-      return result;
-    });
-    const session = data?.session;
-    if (!session?.user) {
-      location.replace('auth.html');
-      return;
-    }
-    const user = session.user;
-    const profile = await retryStartup(() => fetchProfile(user.id));
-    localStorage.setItem(profileKey(user.id), JSON.stringify(profile));
-    window.__factorySetBootPhase('تم التحقق من الحساب — جارٍ تحميل بيانات الشركة...');
-    if (showProfile(profile, user, false)) window.__factoryAuthReady = true;
-  } catch (error) {
-    console.error('Authentication bootstrap failed:', error);
-    window.__showFactoryBootError?.('تعذر التحقق من حسابك على قاعدة بيانات الإنتاج', error?.message || String(error));
-  }
-})();
-</script>
+<script type="module" src="./js/auth-bootstrap.js"></script>
 <body>
 <div id="factory-boot-screen" role="status" aria-live="polite"><div class="factory-boot-card"><img id="factory-boot-logo" src="./assets/icon.svg" alt="شعار الشركة"><div class="factory-boot-copy"><strong>MS Factory</strong><small id="factory-boot-phase">جاري التحميل</small></div><span class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div><script>
 (function(){

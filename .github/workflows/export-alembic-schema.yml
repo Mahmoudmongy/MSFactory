@@ -1,0 +1,40 @@
+name: Export legacy Alembic schema (migration input)
+
+on:
+  pull_request:
+    branches:
+      - refactor/supabase-auth-cloudflare-free
+    paths:
+      - "alembic/**"
+      - "app/db/models/**"
+      - ".github/workflows/export-alembic-schema.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install migration dependencies
+        run: pip install -r requirements.txt
+      - name: Render the complete Alembic chain without connecting to a database
+        env:
+          MSFACTORY_DATABASE_URL: postgresql+psycopg://schema_export:schema_export@127.0.0.1:5432/schema_export
+        run: |
+          python -m alembic heads
+          python -m alembic upgrade head --sql > alembic-schema.sql
+          test -s alembic-schema.sql
+          grep -q "CREATE TABLE" alembic-schema.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alembic-schema-reference
+          path: alembic-schema.sql
+          if-no-files-found: error
+          retention-days: 7

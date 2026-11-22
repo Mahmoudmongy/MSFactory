@@ -30,8 +30,19 @@ async function boot() {
 
   setBootPhase('جارٍ تحميل بيانات الشركة...');
   try {
+    const startupStartedAt = performance.now();
     await hydrateLegacyState();
     window.__factoryDatabaseFirstReady = true;
+    window.__factoryStartupElapsedMs = Math.round(performance.now() - (window.__factoryBootStartedAt || startupStartedAt));
+    console.info('[MSFactory startup] database hydration complete', {
+      elapsedMs: window.__factoryStartupElapsedMs,
+      sessionRestoreMs: window.__factorySessionRestoreMs ?? null,
+      authAndContextMs: window.__factoryAuthElapsedMs ?? null,
+      bootstrapRpcMs: window.__factoryBootstrapRpcMs ?? null,
+      employeeDocumentSigningMs: window.__factoryStorageSigningMs ?? null,
+      legacyMappingMs: window.__factoryMappingElapsedMs ?? null,
+      dataReadAndMappingMs: Math.round(performance.now() - startupStartedAt),
+    });
     window.__factoryDatabaseFirstFailed = false;
     window.dispatchEvent(new CustomEvent('factory-database-ready'));
   } catch (error) {

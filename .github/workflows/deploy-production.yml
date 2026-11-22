@@ -1,0 +1,48 @@
+name: Deploy MSFactory Production
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msfactory-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-production:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Wrangler
+        run: npm ci --prefix cloudflare
+
+      - name: Build Supabase-backed static application
+        run: npm run build
+
+      - name: Verify Cloudflare account and deploy Production Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: b104119c82a95a362525a2c1467cf7e0
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not configured."
+            exit 1
+          fi
+          npx --prefix cloudflare wrangler whoami | tee /tmp/cloudflare-whoami.txt
+          if ! grep -Fq "$CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt; then
+            echo "::error::The GitHub token resolves to a different Cloudflare account. Production deployment is blocked."
+            exit 1
+          fi
+          npx --prefix cloudflare wrangler deploy --config cloudflare/wrangler.production.jsonc

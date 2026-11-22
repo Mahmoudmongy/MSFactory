@@ -1,0 +1,44 @@
+name: Deploy MSFactory Preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - refactor/supabase-auth-cloudflare-free
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout current PR branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Wrangler
+        run: npm ci --prefix cloudflare
+
+      - name: Build Supabase-backed static application
+        run: npm run build
+
+      - name: Deploy isolated Preview Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: b104119c82a95a362525a2c1467cf7e0
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN is not configured; Preview deployment was skipped."
+            exit 0
+          fi
+          npx --prefix cloudflare wrangler whoami | tee /tmp/cloudflare-whoami.txt
+          if ! grep -Fq "$CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt; then
+            echo "::error::The GitHub CLOUDFLARE_API_TOKEN resolves to a different Cloudflare account. Create a token in account $CLOUDFLARE_ACCOUNT_ID and replace the repository secret before deploying."
+            exit 1
+          fi
+          npx --prefix cloudflare wrangler deploy --config cloudflare/wrangler.jsonc

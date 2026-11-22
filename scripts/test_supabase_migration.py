@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import psycopg
@@ -35,7 +35,28 @@ def main() -> None:
     with psycopg.connect(test_url) as conn:
         conn.execute("CREATE ROLE anon NOLOGIN")
         conn.execute("CREATE ROLE authenticated NOLOGIN")
+        conn.execute("CREATE ROLE service_role NOLOGIN BYPASSRLS")
         conn.execute("CREATE SCHEMA auth")
+        conn.execute("GRANT USAGE ON SCHEMA auth TO authenticated")
+        conn.execute("CREATE SCHEMA storage")
+        conn.execute("""
+            CREATE TABLE storage.buckets (
+              id text PRIMARY KEY,
+              name text NOT NULL,
+              public boolean NOT NULL DEFAULT FALSE,
+              file_size_limit bigint,
+              allowed_mime_types text[]
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE storage.objects (
+              id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+              bucket_id text NOT NULL REFERENCES storage.buckets(id),
+              name text NOT NULL,
+              owner_id uuid
+            )
+        """)
+        conn.execute("ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY")
         conn.execute("""
             CREATE TABLE auth.users (
               id uuid PRIMARY KEY,
@@ -72,14 +93,83 @@ def main() -> None:
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
             company_a = conn.execute("SELECT (public.create_company('مصنع ألف')).id").fetchone()[0]
-            conn.execute("""
-                INSERT INTO public.contacts
-                  (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
-                VALUES ('عميل ألف','customer','','','', '',NULL,0,30,TRUE,%s)
-            """, (company_a,))
-            contact_id = conn.execute(
-                "SELECT id FROM public.contacts WHERE company_id=%s AND name='عميل ألف'", (company_a,)
+            owner_membership_id = conn.execute(
+                "SELECT id FROM public.memberships WHERE company_id=%s AND user_id=%s AND role='owner' AND is_active",
+                (company_a,profile_a),
             ).fetchone()[0]
+            # Direct membership DML is intentionally denied to authenticated
+            # users; exercise the trigger as the migration-test database owner.
+            conn.execute("RESET ROLE")
+            for statement in (
+                "UPDATE public.memberships SET is_active=FALSE WHERE id=%s",
+                "DELETE FROM public.memberships WHERE id=%s",
+            ):
+                try:
+                    with conn.transaction():
+                        conn.execute(statement,(owner_membership_id,))
+                except psycopg.Error as exc:
+                    assert exc.sqlstate=="23514"
+                else:
+                    raise AssertionError("The last active company owner could be removed")
+            assert conn.execute(
+                "SELECT count(*) FROM public.memberships WHERE company_id=%s AND role='owner' AND is_active",
+                (company_a,),
+            ).fetchone()[0] == 1
+            conn.execute("SET LOCAL ROLE authenticated")
+
+            contact = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "name":"عميل ألف","kind":"customer","phone":"01010000001",
+                    "address":"شارع الاختبار","governorate":"البحيرة","city":"دمنهور",
+                    "trade_type":"r","payment_terms_days":30
+                }))
+            ).fetchone()[0])
+            contact_id = contact["id"]
+            updated_contact = unpack_json(conn.execute(
+                "SELECT public.update_contact(%s,%s,%s::jsonb)",
+                (company_a,contact_id,json.dumps({
+                    "governorate":"البحيرة","city":"دمنهور","trade_type":"w",
+                    "address":"شارع المصنع","phone":"01010000001"
+                }))
+            ).fetchone()[0])
+            assert updated_contact["governorate"]=="البحيرة"
+            assert updated_contact["city"]=="دمنهور"
+            assert updated_contact["trade_type"]=="w"
+            assert updated_contact["address"]=="شارع المصنع"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_contact(%s,%s::jsonb)",
+                        (company_a,json.dumps({
+                            "name":"عميل مكرر","kind":"customer","phone":"01010000001"
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Duplicate contact phone was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='contact' AND entity_id=%s AND action IN ('contact.create','contact.update')",
+                (company_a,contact_id)
+            ).fetchone()[0] >= 2
+            temporary_contact = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a,json.dumps({"name":"جهة اتصال مؤقتة","kind":"supplier","phone":"01010000003"}))
+            ).fetchone()[0])
+            deleted_contact = unpack_json(conn.execute(
+                "SELECT public.delete_contact(%s,%s)",
+                (company_a,temporary_contact["id"])
+            ).fetchone()[0])
+            assert deleted_contact["deleted"] is True
+            assert conn.execute(
+                "SELECT count(*) FROM public.contacts WHERE id=%s",(temporary_contact["id"],)
+            ).fetchone()[0]==0
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='contact' AND entity_id=%s AND action='contact.delete'",
+                (company_a,temporary_contact["id"])
+            ).fetchone()[0]==1
+
             draft_payload = {
                 "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
                 "notes": "اختبار فاتورة مسودة", "currency": "EGP", "idempotency_key": "invoice-draft-test-0001",
@@ -96,6 +186,17 @@ def main() -> None:
                 "SELECT public.create_invoice_draft(%s,%s::jsonb)", draft_args
             ).fetchone()[0])
             assert draft["id"] == repeated_draft["id"], "Invoice draft idempotency created a duplicate"
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.delete_contact(%s,%s)",(company_a,contact_id))
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="23503"
+            else:
+                raise AssertionError("Contact referenced by an invoice was deleted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.contacts WHERE id=%s AND company_id=%s",
+                (contact_id,company_a)
+            ).fetchone()[0]==1
 
             # An idempotency key is scoped to one operation, not merely one
             # company. Reusing an invoice key for a journal must never return
@@ -214,6 +315,57 @@ def main() -> None:
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
                 (first_entry["id"],),
             ).fetchone()[0] == reversal["id"]
+
+            next_month = 1 if date.today().month == 12 else date.today().month + 1
+            next_year = date.today().year + (1 if date.today().month == 12 else 0)
+            created_period = unpack_json(conn.execute(
+                "SELECT public.set_fiscal_period_status(%s,%s,%s,'open')",
+                (company_a,next_year,next_month),
+            ).fetchone()[0])
+            assert created_period["status"]=="open"
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='fiscal_period' AND entity_id=%s AND action='fiscal_period.create'",
+                (company_a,created_period["id"]),
+            ).fetchone()[0] == 1, "Creating an open fiscal period did not write its audit event"
+            repeated_open = unpack_json(conn.execute(
+                "SELECT public.set_fiscal_period_status(%s,%s,%s,'open')",
+                (company_a,next_year,next_month),
+            ).fetchone()[0])
+            assert repeated_open["unchanged"] is True
+
+            period_result = unpack_json(conn.execute(
+                "SELECT public.set_fiscal_period_status(%s,%s,%s,'closed')",
+                (company_a,date.today().year,date.today().month),
+            ).fetchone()[0])
+            assert period_result["status"]=="closed" and period_result["closed_at"]
+            period_audit_count = conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND action='fiscal_period.close'",
+                (company_a,),
+            ).fetchone()[0]
+            repeated_close = unpack_json(conn.execute(
+                "SELECT public.set_fiscal_period_status(%s,%s,%s,'closed')",
+                (company_a,date.today().year,date.today().month),
+            ).fetchone()[0])
+            assert repeated_close["unchanged"] is True
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND action='fiscal_period.close'",
+                (company_a,),
+            ).fetchone()[0] == period_audit_count, "Repeated close wrote a duplicate audit event"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)",
+                        (company_a,date.today(),"محاولة قيد في فترة مغلقة",json.dumps(journal_lines),"journal-closed-period"),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="55000"
+            else:
+                raise AssertionError("Journal entry was posted into a closed fiscal period")
+            reopened = unpack_json(conn.execute(
+                "SELECT public.set_fiscal_period_status(%s,%s,%s,'open')",
+                (company_a,date.today().year,date.today().month),
+            ).fetchone()[0])
+            assert reopened["status"]=="open" and reopened["closed_at"] is None
 
         # Atomic receipt/payment RPC: FIFO allocation, overpayment, journal,
         # idempotency, permission denial and full rollback on invalid input.
@@ -401,6 +553,22 @@ def main() -> None:
             else:
                 raise AssertionError("Viewer without payment:manage created a payment")
 
+        # Create the second tenant before the warehouse cross-company checks
+        # below; the same tenant is reused by the final RLS isolation assertions.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_b),))
+            company_b = conn.execute("SELECT (public.create_company('مصنع باء')).id").fetchone()[0]
+            other_warehouse = conn.execute("""
+                INSERT INTO public.warehouses
+                  (code,name,name_ar,parent_id,is_group,address,notes,is_active,company_id,kind)
+                VALUES ('B-LOC','مخزن باء','مخزن باء',NULL,FALSE,'','',TRUE,%s,'')
+                RETURNING id
+            """, (company_b,)).fetchone()[0]
+            other_main_wh = conn.execute(
+                "SELECT id FROM public.warehouses WHERE company_id=%s AND code='MAIN'", (company_b,)
+            ).fetchone()[0]
+
         # Regression: warehouse quantities come from movements; layer value is
         # company-wide and prorated across warehouses by quantity share.
         unit_id = conn.execute(
@@ -427,6 +595,392 @@ def main() -> None:
             VALUES (%s,'STOCK-TEST-V1','','','{}'::jsonb,'STOCK-TEST-V1',TRUE,%s)
             RETURNING id
         """, (item_id, company_a)).fetchone()[0]
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.delete_warehouse(%s,%s)",(company_a,fg_wh))
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="23503"
+            else:
+                raise AssertionError("Warehouse referenced by an item default was deleted")
+        main_wh = conn.execute(
+            "SELECT id FROM public.warehouses WHERE company_id=%s AND code='MAIN'", (company_a,)
+        ).fetchone()[0]
+
+        # Warehouse creation validates and audits the selected parent.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            created_wh = unpack_json(conn.execute(
+                "SELECT public.create_warehouse(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"WH-TEST-NEW","name":"Test sub warehouse","name_ar":"مخزن فرعي للاختبار",
+                    "parent_id":main_wh,"is_group":False
+                }))
+            ).fetchone()[0])
+            assert created_wh["parent_id"]==main_wh
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_warehouse(%s,%s::jsonb)",
+                        (company_a,json.dumps({
+                            "code":"WH-TEST-DUP","name":"Test sub warehouse","parent_id":main_wh
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Duplicate warehouse name under one parent was accepted")
+            deleted_wh = unpack_json(conn.execute(
+                "SELECT public.delete_warehouse(%s,%s)",(company_a,created_wh["id"])
+            ).fetchone()[0])
+            assert deleted_wh["deleted"] is True
+            assert conn.execute(
+                "SELECT count(*) FROM public.warehouses WHERE id=%s",(created_wh["id"],)
+            ).fetchone()[0]==0
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='warehouse' AND entity_id=%s AND action='warehouse.delete'",
+                (company_a,created_wh["id"])
+            ).fetchone()[0]==1
+            for bad_parent in [fg_wh,other_main_wh]:
+                try:
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.create_warehouse(%s,%s::jsonb)",
+                            (company_a,json.dumps({
+                                "code":"WH-TEST-BAD-"+str(bad_parent),"name":"Bad parent "+str(bad_parent),
+                                "parent_id":bad_parent
+                            }))
+                        )
+                except psycopg.Error:
+                    pass
+                else:
+                    raise AssertionError("Warehouse creation accepted a leaf or foreign-company parent")
+
+        # Warehouse lifecycle edits enforce the tree in PostgreSQL, not only
+        # in the browser. Deactivation remains reversible; cycles and foreign
+        # company parents are rejected.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            renamed_wh = unpack_json(conn.execute(
+                "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                (company_a,raw_wh,json.dumps({"name":"Raw materials renamed","parent_id":main_wh}))
+            ).fetchone()[0])
+            assert renamed_wh["name"]=="Raw materials renamed"
+            for bad_parent in [raw_wh,fg_wh,other_main_wh]:
+                try:
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                            (company_a,raw_wh,json.dumps({"parent_id":bad_parent}))
+                        )
+                except psycopg.Error:
+                    pass
+                else:
+                    raise AssertionError("Warehouse accepted a self, leaf or foreign-company parent")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                        (company_a,main_wh,json.dumps({"is_active":False}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Warehouse group with active children was deactivated")
+            inactive_wh = unpack_json(conn.execute(
+                "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                (company_a,raw_wh,json.dumps({"is_active":False}))
+            ).fetchone()[0])
+            assert inactive_wh["is_active"] is False
+            active_wh = unpack_json(conn.execute(
+                "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                (company_a,raw_wh,json.dumps({"is_active":True}))
+            ).fetchone()[0])
+            assert active_wh["is_active"] is True
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='warehouse' AND entity_id=%s AND action='warehouse.update'",
+                (company_a,raw_wh)
+            ).fetchone()[0] >= 3
+
+        # Chart-of-accounts maintenance validates hierarchy, prevents
+        # cycles and protects accounts with posted journal history.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            account_group = unpack_json(conn.execute(
+                "SELECT public.create_account(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"9000-TEST","name":"Test account group","name_ar":"مجموعة اختبار",
+                    "type":"expense","is_group":True,"currency":"EGP"
+                }))
+            ).fetchone()[0])
+            account_subgroup = unpack_json(conn.execute(
+                "SELECT public.create_account(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"9001-TEST","name":"Test sub-group","name_ar":"مجموعة فرعية",
+                    "type":"expense","is_group":True,"parent_id":account_group["id"],"currency":"EGP"
+                }))
+            ).fetchone()[0])
+            account_leaf = unpack_json(conn.execute(
+                "SELECT public.create_account(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"9010-TEST","name":"Test expense","name_ar":"مصروف اختبار",
+                    "type":"expense","is_group":False,"parent_id":account_subgroup["id"],"currency":"EGP"
+                }))
+            ).fetchone()[0])
+            updated_account = unpack_json(conn.execute(
+                "SELECT public.update_account(%s,%s,%s::jsonb)",
+                (company_a,account_leaf["id"],json.dumps({"name":"Updated test expense","name_ar":"مصروف معدل"}))
+            ).fetchone()[0])
+            assert updated_account["name"]=="Updated test expense"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_account(%s,%s,%s::jsonb)",
+                        (company_a,account_group["id"],json.dumps({"parent_id":account_subgroup["id"]}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Account hierarchy accepted a descendant parent cycle")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_account(%s,%s,%s::jsonb)",
+                        (company_a,account_group["id"],json.dumps({"is_group":False}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Account with children was converted to a posting account")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_account(%s,%s,%s::jsonb)",
+                        (company_a,cash_account,json.dumps({"type":"income"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Account type changed after posted journal activity")
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='account' AND entity_id=%s AND action IN ('account.create','account.update')",
+                (company_a,account_leaf["id"])
+            ).fetchone()[0] >= 2
+            disposable_account = unpack_json(conn.execute(
+                "SELECT public.create_account(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"9020-TEST","name":"Disposable account","type":"expense","is_group":False
+                }))
+            ).fetchone()[0])
+            deleted_account = unpack_json(conn.execute(
+                "SELECT public.delete_account(%s,%s)",(company_a,disposable_account["id"])
+            ).fetchone()[0])
+            assert deleted_account["deleted"] is True
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='account' AND entity_id=%s AND action='account.delete'",
+                (company_a,disposable_account["id"])
+            ).fetchone()[0]==1
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.delete_account(%s,%s)",(company_a,cash_account))
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="23503"
+            else:
+                raise AssertionError("Account referenced by journal lines was deleted")
+
+        # Item edits and variant additions are permissioned, tenant-scoped
+        # database transactions; a duplicate barcode or invalid reference
+        # cannot leave a partial catalogue update.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            updated_item = unpack_json(conn.execute(
+                "SELECT public.update_item(%s,%s,%s::jsonb)",
+                (company_a,item_id,json.dumps({
+                    "name":"Stock test updated","name_ar":"اختبار مخزون معدل",
+                    "purchase_price":11,"sale_price":16,"default_warehouse_id":fg_wh
+                }))
+            ).fetchone()[0])
+            assert updated_item["name"]=="Stock test updated"
+            assert float(updated_item["purchase_price"])==11
+            added_variant = unpack_json(conn.execute(
+                "SELECT public.add_item_variant(%s,%s,%s::jsonb)",
+                (company_a,item_id,json.dumps({
+                    "code":"STOCK-TEST-V2","colour":"كحلي","size":"L",
+                    "barcode":"STOCK-TEST-V2","attributes":"{}"
+                }))
+            ).fetchone()[0])
+            assert added_variant["code"]=="STOCK-TEST-V2"
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='item' AND entity_id=%s AND action IN ('item.update','item.variant.add')",
+                (company_a,item_id)
+            ).fetchone()[0] >= 2, "Item maintenance did not append audit events"
+            assert conn.execute(
+                "SELECT has_variants FROM public.items WHERE id=%s",(item_id,)
+            ).fetchone()[0] is True
+            invariant_item = unpack_json(conn.execute(
+                "SELECT public.update_item(%s,%s,%s::jsonb)",
+                (company_a,item_id,json.dumps({"has_variants":False}))
+            ).fetchone()[0])
+            assert invariant_item["has_variants"] is True, "Item edit hid existing variants"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.add_item_variant(%s,%s,%s::jsonb)",
+                        (company_a,item_id,json.dumps({
+                            "code":"STOCK-TEST-DUP","barcode":"STOCK-TEST-V2"
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Duplicate company barcode was accepted")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_item(%s,%s,%s::jsonb)",
+                        (company_a,item_id,json.dumps({"purchase_price":-1}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Negative item purchase price was accepted")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_item(%s,%s,%s::jsonb)",
+                        (company_a,item_id,json.dumps({"default_warehouse_id":other_warehouse}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Item accepted a default warehouse from another company")
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_item(%s,%s,%s::jsonb)",
+                        (company_a,item_id,json.dumps({"name":"Viewer update denied"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without item:manage updated an item")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.add_item_variant(%s,%s,%s::jsonb)",
+                        (company_a,item_id,json.dumps({"code":"VIEWER-VARIANT","barcode":"VIEWER-VARIANT"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without item:manage added an item variant")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_warehouse(%s,%s::jsonb)",
+                        (company_a,json.dumps({"code":"WH-VIEWER","name":"Viewer warehouse denied"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without warehouse:manage created a warehouse")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_warehouse(%s,%s,%s::jsonb)",
+                        (company_a,raw_wh,json.dumps({"name":"Viewer warehouse edit denied"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without warehouse:manage updated a warehouse")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_account(%s,%s::jsonb)",
+                        (company_a,json.dumps({
+                            "code":"VIEWER-ACCOUNT","name":"Viewer account denied",
+                            "name_ar":"مرفوض","type":"expense","is_group":False
+                        }))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without account:manage created an account")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_contact(%s,%s::jsonb)",
+                        (company_a,json.dumps({"name":"Viewer contact denied","kind":"customer"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without contact:manage created a contact")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_contact(%s,%s,%s::jsonb)",
+                        (company_a,contact_id,json.dumps({"name":"Viewer contact edit denied"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without contact:manage updated a contact")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.delete_contact(%s,%s)",
+                        (company_a,contact_id)
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without contact:manage deleted a contact")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.delete_warehouse(%s,%s)",
+                        (company_a,raw_wh)
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without warehouse:manage deleted a warehouse")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.delete_account(%s,%s)",
+                        (company_a,cash_account)
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without account:manage deleted an account")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_account(%s,%s,%s::jsonb)",
+                        (company_a,account_leaf["id"],json.dumps({"name":"Viewer account edit denied"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without account:manage updated an account")
+
+        # Seed historical stock fixtures as the database owner; the prior
+        # viewer/tenant checks intentionally used SET LOCAL ROLE authenticated.
+        conn.execute("RESET ROLE")
         receipt_id = conn.execute("""
             INSERT INTO public.stock_movements
               (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
@@ -941,12 +1495,14 @@ def main() -> None:
             # Purchase invoice void must remove the original receipt from its
             # source warehouse, consume valuation layers, reverse the journal,
             # and retain the original invoice date in stock history.
-            supplier_id = conn.execute("""
-                INSERT INTO public.contacts
-                  (name,kind,email,phone,address,tax_number,portal_user_id,credit_limit,payment_terms_days,is_active,company_id)
-                VALUES ('مورد اختبار','supplier','','','', '',NULL,0,30,TRUE,%s)
-                RETURNING id
-            """,(company_a,)).fetchone()[0]
+            supplier = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "name":"مورد اختبار","kind":"supplier","phone":"01010000002",
+                    "address":"مخزن المورد","governorate":"البحيرة","city":"دمنهور"
+                }))
+            ).fetchone()[0])
+            supplier_id = supplier["id"]
             purchase_item_id = conn.execute("""
                 INSERT INTO public.items
                   (code,name,name_ar,description,item_type,item_group_id,base_unit_id,track_inventory,
@@ -962,13 +1518,14 @@ def main() -> None:
                 VALUES (%s,'PUR-VOID-TEST-V1','','','{}'::jsonb,'PUR-VOID-TEST-V1',TRUE,%s)
                 RETURNING id
             """,(purchase_item_id,company_a)).fetchone()[0]
+            purchase_date = date.today() - timedelta(days=3)
             purchase_payload = {
-                "kind":"purchase","contact_id":supplier_id,"issue_date":date.today().isoformat(),
+                "kind":"purchase","contact_id":supplier_id,"issue_date":purchase_date.isoformat(),
                 "idempotency_key":"purchase-void-create-0001",
                 "lines":[{
                     "description":"شراء مخزون للاختبار","quantity":2,"unit_price":12,
-                    "discount_rate":0,"tax_rate":0,"item_id":item_id,
-                    "variant_id":variant_id,"warehouse_id":raw_wh
+                    "discount_rate":0,"tax_rate":0,"item_id":purchase_item_id,
+                    "variant_id":purchase_variant_id,"warehouse_id":raw_wh
                 }]
             }
             purchase_draft = unpack_json(conn.execute(
@@ -979,6 +1536,59 @@ def main() -> None:
                 "SELECT public.issue_invoice(%s,%s)",
                 (company_a,purchase_draft["id"])
             ).fetchone()[0])
+
+            # Move the full receipt away from its source warehouse while
+            # keeping the company-wide quantity unchanged. A void must reject
+            # this: stock in another warehouse cannot satisfy the source
+            # invoice's warehouse reversal.
+            conn.execute("RESET ROLE")
+            conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                   created_by_id,created_at,company_id)
+                VALUES
+                  (CURRENT_DATE,'transfer_out',%s,%s,%s,-2,12,-24,'transfer',NULL,'PUR-VOID-OUT','',
+                   NULL,NULL,%s,now(),%s),
+                  (CURRENT_DATE,'transfer_in',%s,%s,%s,2,12,24,'transfer',NULL,'PUR-VOID-IN','',
+                   NULL,NULL,%s,now(),%s)
+            """,(purchase_item_id,purchase_variant_id,raw_wh,profile_a,company_a,
+                  purchase_item_id,purchase_variant_id,fg_wh,profile_a,company_a))
+            conn.execute("SET LOCAL ROLE authenticated")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                        (company_a,purchase_draft["id"],json.dumps({"reason":"رفض الإلغاء بعد التحويل"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Purchase invoice void used stock from a different warehouse")
+            assert conn.execute(
+                "SELECT status FROM public.invoices WHERE id=%s",(purchase_draft["id"],)
+            ).fetchone()[0]=="issued"
+            assert conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (purchase_issued["journal_entry_id"],)
+            ).fetchone()[0] is None
+
+            # Return the quantity to its source warehouse; the same invoice
+            # can now be voided safely, and the reversal remains one atomic fact.
+            conn.execute("RESET ROLE")
+            conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                   created_by_id,created_at,company_id)
+                VALUES
+                  (CURRENT_DATE,'transfer_out',%s,%s,%s,-2,12,-24,'transfer',NULL,'PUR-VOID-RETURN-OUT','',
+                   NULL,NULL,%s,now(),%s),
+                  (CURRENT_DATE,'transfer_in',%s,%s,%s,2,12,24,'transfer',NULL,'PUR-VOID-RETURN-IN','',
+                   NULL,NULL,%s,now(),%s)
+            """,(purchase_item_id,purchase_variant_id,fg_wh,profile_a,company_a,
+                  purchase_item_id,purchase_variant_id,raw_wh,profile_a,company_a))
+            conn.execute("SET LOCAL ROLE authenticated")
             purchase_voided = unpack_json(conn.execute(
                 "SELECT public.void_invoice(%s,%s,%s::jsonb)",
                 (company_a,purchase_draft["id"],json.dumps({"reason":"اختبار عكس فاتورة شراء"}))
@@ -990,7 +1600,7 @@ def main() -> None:
                 (company_a,purchase_draft["id"])
             ).fetchone()
             assert float(purchase_void_stock[0])==-2 and float(purchase_void_stock[1])==24
-            assert str(purchase_void_stock[2])==date.today().isoformat()
+            assert str(purchase_void_stock[2])==purchase_date.isoformat()
             purchase_original_journal = conn.execute(
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
                 (purchase_issued["journal_entry_id"],)
@@ -1193,13 +1803,219 @@ def main() -> None:
             ).fetchone()
             assert original_damage_journal[0] is not None
 
+        # Manager source snapshots are private to the owning company.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE service_role")
+            conn.execute(
+                """INSERT INTO public.import_jobs
+                   (id,company_id,source,business_key,business_name,status,dry_run,started_at,finished_at,created_by_id,report,error)
+                   VALUES (999999,%s,'manager','test-business','Test Business','staged',false,now(),now(),%s,%s::jsonb,'')""",
+                (company_a,profile_a,json.dumps({"phase":"staged","counts":{"customers":1}}))
+            )
+            conn.execute(
+                """INSERT INTO public.manager_import_staging
+                   (company_id,job_id,entity,external_key,label,payload)
+                   VALUES (%s,999999,'customers','external-customer-1','Test Customer',%s::jsonb)""",
+                (company_a,json.dumps({"name":"Test Customer"}))
+            )
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            assert conn.execute(
+                "SELECT count(*) FROM public.manager_import_staging WHERE company_id=%s AND job_id=999999",
+                (company_a,)
+            ).fetchone()[0]==1
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            assert conn.execute(
+                "SELECT count(*) FROM public.manager_import_staging WHERE company_id=%s AND job_id=999999",
+                (company_a,)
+            ).fetchone()[0]==0, "Cross-company Manager staging data was visible"
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE service_role")
+            conn.execute("DELETE FROM public.import_jobs WHERE id=999999")
+
+        # Manual stock movements and item-master maintenance use the
+        # same authenticated RPC path as the browser. Verify atomicity,
+        # idempotency, FIFO valuation, accounting and the SQL report surface.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            group = unpack_json(conn.execute(
+                "SELECT public.create_item_group(%s,%s::jsonb)",
+                (company_a,json.dumps({"name":"مجموعة اختبار الحركات"}))
+            ).fetchone()[0])
+            group = unpack_json(conn.execute(
+                "SELECT public.update_item_group(%s,%s,%s::jsonb)",
+                (company_a,group["id"],json.dumps({"name":"مجموعة اختبار الحركات المعدلة"}))
+            ).fetchone()[0])
+            unit = unpack_json(conn.execute(
+                "SELECT public.create_unit(%s,%s::jsonb)",
+                (company_a,json.dumps({"code":"MANUAL-TEST","name":"Test unit","name_ar":"وحدة اختبار"}))
+            ).fetchone()[0])
+            unit = unpack_json(conn.execute(
+                "SELECT public.update_unit(%s,%s,%s::jsonb)",
+                (company_a,unit["id"],json.dumps({"name":"Test unit updated","name_ar":"وحدة اختبار معدلة"}))
+            ).fetchone()[0])
+            manual_item = unpack_json(conn.execute(
+                "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "code":"MANUAL-STOCK-TEST","name":"Manual stock test","name_ar":"اختبار حركة مخزون",
+                    "item_type":"purchased","track_inventory":True,"base_unit_id":unit["id"],
+                    "item_group_id":group["id"],"default_warehouse_id":raw_wh,
+                    "purchase_price":7,"variants":[{"code":"MANUAL-STOCK-V1","colour":"أبيض","size":"M","barcode":"MANUAL-STOCK-BARCODE"}]
+                }))
+            ).fetchone()[0])
+            manual_item_id=manual_item["id"]
+            manual_variant_id=manual_item["variants"][0]["id"]
+            receipt_payload={
+                "kind":"receipt","item_id":manual_item_id,"variant_id":manual_variant_id,
+                "warehouse_id":raw_wh,"quantity":12,"unit_cost":7,
+                "movement_date":date.today().isoformat(),"reference":"MANUAL-RECEIPT",
+                "idempotency_key":"manual-stock-receipt-0001"
+            }
+            receipt=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(receipt_payload))
+            ).fetchone()[0])
+            receipt_replay=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(receipt_payload))
+            ).fetchone()[0])
+            assert receipt["id"]==receipt_replay["id"] and float(receipt["total_cost"])==84
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND item_id=%s",
+                (company_a,manual_item_id)
+            ).fetchone()[0]==1, "Manual receipt replay duplicated a stock movement"
+            transfer_payload={
+                "kind":"transfer","item_id":manual_item_id,"variant_id":manual_variant_id,
+                "warehouse_id":raw_wh,"to_warehouse_id":fg_wh,"quantity":3,
+                "movement_date":date.today().isoformat(),"reference":"MANUAL-TRANSFER",
+                "idempotency_key":"manual-stock-transfer-0001"
+            }
+            transfer=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(transfer_payload))
+            ).fetchone()[0])
+            transfer_replay=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(transfer_payload))
+            ).fetchone()[0])
+            assert transfer["out_movement_id"]==transfer_replay["out_movement_id"]
+            assert float(transfer["total_cost"])==21
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND source_type='transfer'",
+                (company_a,manual_item_id)
+            ).fetchone()[0]==2
+            issue_payload={
+                "kind":"issue","item_id":manual_item_id,"variant_id":manual_variant_id,
+                "warehouse_id":fg_wh,"quantity":2,"movement_date":date.today().isoformat(),
+                "reference":"MANUAL-ISSUE","idempotency_key":"manual-stock-issue-0001"
+            }
+            issue=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(issue_payload))
+            ).fetchone()[0])
+            issue_replay=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(issue_payload))
+            ).fetchone()[0])
+            assert issue["id"]==issue_replay["id"] and float(issue["total_cost"])==14
+            count_payload={
+                "kind":"count","item_id":manual_item_id,"variant_id":manual_variant_id,
+                "warehouse_id":raw_wh,"counted_quantity":8,"movement_date":date.today().isoformat(),
+                "reference":"MANUAL-COUNT","idempotency_key":"manual-stock-count-0001"
+            }
+            counted=unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a,json.dumps(count_payload))
+            ).fetchone()[0])
+            assert float(counted["quantity"])==1 and float(counted["total_cost"])==7
+            stock_rows=conn.execute(
+                "SELECT warehouse_id,quantity,value FROM public.stock_on_hand WHERE company_id=%s AND item_id=%s",
+                (company_a,manual_item_id)
+            ).fetchall()
+            stock_by_wh={row[0]:(float(row[1]),float(row[2])) for row in stock_rows}
+            assert stock_by_wh[raw_wh]==(8.0,56.0) and stock_by_wh[fg_wh]==(1.0,7.0),stock_by_wh
+            updated_variant=unpack_json(conn.execute(
+                "SELECT public.update_item_variant(%s,%s,%s,%s::jsonb)",
+                (company_a,manual_item_id,manual_variant_id,json.dumps({
+                    "colour":"أوف وايت","barcode":"MANUAL-STOCK-BARCODE-UPDATED"
+                }))
+            ).fetchone()[0])
+            assert updated_variant["colour"]=="أوف وايت"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_item_variant(%s,%s,%s,%s::jsonb)",
+                        (company_a,manual_item_id,manual_variant_id,json.dumps({"is_active":False}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("A variant with positive stock was deactivated")
+            valuation=unpack_json(conn.execute(
+                "SELECT public.get_stock_valuation(%s,NULL,%s)",
+                (company_a,manual_item_id)
+            ).fetchone()[0])
+            assert abs(float(valuation["total_value"])-63)<0.0001
+            trial=unpack_json(conn.execute(
+                "SELECT public.get_trial_balance(%s,%s,%s)",
+                (company_a,date.today(),date.today())
+            ).fetchone()[0])
+            profit=unpack_json(conn.execute(
+                "SELECT public.get_profit_loss(%s,%s,%s)",
+                (company_a,date.today(),date.today())
+            ).fetchone()[0])
+            balance=unpack_json(conn.execute(
+                "SELECT public.get_balance_sheet(%s,%s)",
+                (company_a,date.today())
+            ).fetchone()[0])
+            activity=unpack_json(conn.execute(
+                "SELECT public.get_account_activity(%s,%s,%s,%s)",
+                (company_a,cash_account,date.today(),date.today())
+            ).fetchone()[0])
+            assert isinstance(trial["rows"],list) and isinstance(profit["rows"],list)
+            assert isinstance(balance["rows"],list) and isinstance(activity["rows"],list)
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.delete_item_group(%s,%s)",(company_a,group["id"]))
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("A group assigned to an item was deleted")
+            for warehouse_id,qty,idem in [
+                (raw_wh,8,"manual-stock-drain-raw-0001"),
+                (fg_wh,1,"manual-stock-drain-fg-0001"),
+            ]:
+                drained=unpack_json(conn.execute(
+                    "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                    (company_a,json.dumps({
+                        "kind":"issue","item_id":manual_item_id,"variant_id":manual_variant_id,
+                        "warehouse_id":warehouse_id,"quantity":qty,"movement_date":date.today().isoformat(),
+                        "reference":"MANUAL-DRAIN","idempotency_key":idem
+                    }))
+                ).fetchone()[0])
+                assert float(drained["quantity"])==qty
+            inactive_variant=unpack_json(conn.execute(
+                "SELECT public.update_item_variant(%s,%s,%s,%s::jsonb)",
+                (company_a,manual_item_id,manual_variant_id,json.dumps({"is_active":False}))
+            ).fetchone()[0])
+            assert inactive_variant["is_active"] is False
+            unit_inactive=unpack_json(conn.execute(
+                "SELECT public.update_unit(%s,%s,%s::jsonb)",
+                (company_a,unit["id"],json.dumps({"is_active":False}))
+            ).fetchone()[0])
+            assert unit_inactive["is_active"] is False
+
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
             viewer_contacts = conn.execute(
                 "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_a,)
             ).fetchone()[0]
-            assert viewer_contacts == 1, "Viewer should retain read-only contact access"
+            assert viewer_contacts == 2, "Viewer should retain read-only access to the existing customer and supplier"
             viewer_invoice_payload = {
                 "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
                 "idempotency_key": "viewer-invoice-create-0001",
@@ -1281,7 +2097,10 @@ def main() -> None:
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_b),))
-            company_b = conn.execute("SELECT (public.create_company('مصنع باء')).id").fetchone()[0]
+            assert conn.execute(
+                "SELECT count(*) FROM public.memberships WHERE user_id=%s AND company_id=%s",
+                (profile_b,company_b)
+            ).fetchone()[0] == 1
             visible = conn.execute(
                 "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_a,)
             ).fetchone()[0]
@@ -1390,6 +2209,234 @@ def main() -> None:
                 pass
             else:
                 raise AssertionError("Unauthenticated role read profiles")
+
+        # Employee profiles persist independently of Auth accounts, while
+        # linked accounts receive explicit permission overrides enforced by
+        # private.has_permission().
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            employee = unpack_json(conn.execute(
+                "SELECT public.create_employee_profile(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "full_name":"عامل اختبار","username":"worker001",
+                    "phone1":"01012345678","phone2":"01087654321",
+                    "governorate":"البحيرة","city":"دمنهور","address":"عنوان الاختبار",
+                    "permissions":{"selected":["stock","edit"],"inventory":True,"edit":True}
+                }))
+            ).fetchone()[0])
+            employee_updated = unpack_json(conn.execute(
+                "SELECT public.update_employee_profile(%s,%s,%s::jsonb)",
+                (company_a,employee["id"],json.dumps({"city":"كفر الدوار","phone2":"01099999999"}))
+            ).fetchone()[0])
+            assert employee_updated["city"]=="كفر الدوار"
+            assert employee_updated["phone2"]=="01099999999"
+            employee_image_path=f"{company_a}/{employee['id']}/id-card.jpg"
+            conn.execute(
+                "INSERT INTO storage.objects(bucket_id,name) VALUES('employee-documents',%s)",
+                (employee_image_path,)
+            )
+            employee_image=unpack_json(conn.execute(
+                "SELECT public.update_employee_profile(%s,%s,%s::jsonb)",
+                (company_a,employee["id"],json.dumps({"id_image_path":employee_image_path}))
+            ).fetchone()[0])
+            assert employee_image["id_image_path"]==employee_image_path
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_employee_profile(%s,%s::jsonb)",
+                        (company_a,json.dumps({"full_name":"موظف مكرر","username":"worker001"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Duplicate employee username was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='employee' AND entity_id=%s AND action IN ('employee.create','employee.update')",
+                (company_a,employee["id"])
+            ).fetchone()[0]>=2
+
+        # Simulate the Auth user created by the Edge Function, then provision
+        # its membership/profile/grants in one database transaction.
+        user_d=uuid.uuid4()
+        conn.execute(
+            "INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES (%s,%s,%s::jsonb)",
+            (user_d,"employee-d@example.test",'{"full_name":"Employee D"}')
+        )
+        profile_d=conn.execute(
+            "SELECT id FROM public.profiles WHERE auth_user_id=%s",(user_d,)
+        ).fetchone()[0]
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            provisioned=unpack_json(conn.execute(
+                "SELECT public.create_employee_membership(%s,%s,%s::jsonb,%s::jsonb)",
+                (company_a,user_d,json.dumps({
+                    "username":"employee-d","full_name":"Employee D",
+                    "phone1":"01011112222","governorate":"البحيرة","city":"دمنهور"
+                }),json.dumps({
+                    "invoices":True,"inventory":False,"customers":True,"suppliers":False,
+                    "production":False,"reports":True,"settings":False,"edit":True,"delete":False
+                }))
+            ).fetchone()[0])
+            assert provisioned["profile_id"]==profile_d
+            assert provisioned["username"]=="employee-d"
+            assert conn.execute(
+                "SELECT role FROM public.memberships WHERE company_id=%s AND user_id=%s",
+                (company_a,profile_d)
+            ).fetchone()[0]=="custom"
+            assert conn.execute(
+                "SELECT count(*) FROM public.membership_permissions mp JOIN public.memberships m ON m.id=mp.membership_id WHERE m.company_id=%s AND m.user_id=%s",
+                (company_a,profile_d)
+            ).fetchone()[0]>=6
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='employee' AND entity_id=%s AND action='employee.create'",
+                (company_a,provisioned["id"])
+            ).fetchone()[0]==1
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_d),))
+            assert conn.execute("SELECT private.has_permission(%s,'customer:view')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT private.has_permission(%s,'invoice:manage')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'document:delete')",(company_a,)).fetchone()[0]
+            assert conn.execute(
+                "SELECT count(*) FROM public.employee_profiles WHERE company_id=%s AND profile_id=%s",
+                (company_a,profile_d)
+            ).fetchone()[0]==1
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute(
+                "INSERT INTO public.employee_profiles(company_id,profile_id,username,full_name) SELECT %s,id,'custom-user','Custom employee' FROM public.profiles WHERE auth_user_id=%s",
+                (company_a,user_c)
+            )
+            permission_result=unpack_json(conn.execute(
+                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                (company_a,user_c,json.dumps({
+                    "invoices":True,"inventory":False,"customers":True,"suppliers":False,
+                    "production":False,"reports":False,"settings":False,"edit":True,"delete":False
+                }))
+            ).fetchone()[0])
+            assert "customer:view" in permission_result["permissions"]
+            assert "customer:manage" in permission_result["permissions"]
+            assert "supplier:view" not in permission_result["permissions"]
+            assert "supplier:manage" not in permission_result["permissions"]
+            assert conn.execute(
+                "SELECT count(*) FROM public.membership_permissions mp JOIN public.memberships m ON m.id=mp.membership_id WHERE m.company_id=%s AND m.user_id=(SELECT id FROM public.profiles WHERE auth_user_id=%s)",
+                (company_a,user_c)
+            ).fetchone()[0]==6
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_employee_profile(%s,%s::jsonb)",
+                        (company_a,json.dumps({"full_name":"مرفوض","username":"viewer-employee"}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without user:manage created an employee")
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            assert conn.execute("SELECT private.has_permission(%s,'customer:view')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT private.has_permission(%s,'customer:manage')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'supplier:view')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'supplier:manage')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT private.has_permission(%s,'invoice:view')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT private.has_permission(%s,'invoice:manage')",(company_a,)).fetchone()[0]
+            assert conn.execute("SELECT private.has_permission(%s,'payment:manage')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'document:delete')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'period:manage')",(company_a,)).fetchone()[0]
+            assert not conn.execute("SELECT private.has_permission(%s,'user:manage')",(company_a,)).fetchone()[0]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.set_fiscal_period_status(%s,%s,%s,'closed')",
+                        (company_a,date.today().year,date.today().month),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="42501"
+            else:
+                raise AssertionError("Employee without period:manage closed a fiscal period")
+            assert conn.execute("SELECT count(*) FROM storage.objects WHERE bucket_id='employee-documents'").fetchone()[0]==0
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "INSERT INTO storage.objects(bucket_id,name) VALUES('employee-documents',%s)",
+                        (f"{company_a}/999/id-card.jpg",)
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Custom employee without user:manage uploaded an ID document")
+            assert conn.execute("SELECT count(*) FROM public.contacts WHERE company_id=%s",(company_a,)).fetchone()[0]==1
+            assert conn.execute("SELECT count(*) FROM public.contacts WHERE company_id=%s AND kind='supplier'",(company_a,)).fetchone()[0]==0
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_contact(%s,%s,%s::jsonb)",
+                        (company_a,supplier_id,json.dumps({"name":"محاولة تعديل مورد"}))
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="42501"
+            else:
+                raise AssertionError("Customer-only employee updated a supplier")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.create_contact(%s,%s::jsonb)",
+                        (company_a,json.dumps({"name":"مورد غير مسموح","kind":"supplier"}))
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="42501"
+            else:
+                raise AssertionError("Customer-only employee created a supplier")
+            new_customer = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a,json.dumps({"name":"عميل بصلاحية مخصصة","kind":"customer","phone":"01012223334"}))
+            ).fetchone()[0])
+            assert new_customer["kind"]=="customer"
+            try:
+                with conn.transaction():
+                    conn.execute("SELECT public.delete_contact(%s,%s)",(company_a,new_customer["id"]))
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="42501"
+            else:
+                raise AssertionError("Customer editor without delete permission deleted a contact")
+            for statement,label in [
+                ("SELECT public.delete_invoice_draft(%s,%s)","draft invoice"),
+                ("SELECT public.reverse_payment(%s,%s)","payment reversal"),
+                ("SELECT public.void_invoice(%s,%s,%s::jsonb)","invoice void"),
+            ]:
+                try:
+                    with conn.transaction():
+                        if label=="invoice void":
+                            conn.execute(statement,(company_a,void_draft["id"],json.dumps({"reason":"permission test"})))
+                        else:
+                            target_id=draft["id"] if label=="draft invoice" else payment["id"]
+                            conn.execute(statement,(company_a,target_id))
+                except psycopg.Error as exc:
+                    assert exc.sqlstate=="42501"
+                else:
+                    raise AssertionError(f"Employee without document:delete performed {label}")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                        (company_a,user_c,json.dumps({"invoices":False}))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Custom employee without user:manage changed permissions")
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute("SELECT public.delete_contact(%s,%s)",(company_a,new_customer["id"]))
 
         rls_rows = conn.execute("""
             SELECT c.relname,c.relrowsecurity

@@ -17,6 +17,7 @@
  */
 import { apiJson } from './supabase.js';
 import { hydrateLegacyState } from './read-bridge.js';
+import { createWriteQueue } from './write-bridge-queue.mjs';
 
 /** The database id behind a legacy row (local ids live in ``cloudId``). */
 export function serverRef(entity) {
@@ -28,13 +29,18 @@ export function serverRef(entity) {
 async function refreshFromServer() {
   try {
     await hydrateLegacyState({ fresh: true });
+    return true;
   } catch (error) {
     console.error('Refresh after write failed:', error);
+    return false;
   }
 }
 
-/** Serialises writes: one API round-trip at a time, then one refresh. */
-let pending = Promise.resolve();
+const writeQueue = createWriteQueue({
+  refresh: refreshFromServer,
+  notify,
+  onError: (name, error) => console.error(`Write bridge (${name}):`, error),
+});
 
 /**
  * Wrap one legacy save function so its effect reaches the database.
@@ -64,9 +70,9 @@ function wrapSave(name, { watch, plan }) {
 
     const work = plan({ state, created, args, before });
     if (work && work.length) {
-      pending = pending
-        .then(() => runWork(name, work))
-        .catch((error) => console.error(`Write bridge (${name}):`, error));
+      // Keep the legacy handler synchronous for its current callers, but
+      // serialize persistence and restore the last committed state on failure.
+      void writeQueue.enqueue(name, work, runWork).catch(() => {});
     }
     return result;
   };
@@ -78,13 +84,13 @@ async function runWork(name, work) {
   for (const { entity, request } of work) {
     const { data, error } = await request();
     if (error) {
-      console.error(`Save failed (${name}):`, error);
-      notify(error.message || 'تعذر حفظ التغييرات في قاعدة البيانات');
-      return;
+      throw error instanceof Error ? error : new Error(error.message || 'تعذر حفظ التغييرات في قاعدة البيانات');
     }
     if (data && entity && data.id != null) entity.cloudId = String(data.id);
   }
-  await refreshFromServer();
+  if (!(await refreshFromServer())) {
+    throw new Error('تم الحفظ لكن تعذر تحديث الشاشة من قاعدة البيانات. أعد تحميل الصفحة قبل متابعة العمل.');
+  }
 }
 
 /**
@@ -135,7 +141,7 @@ async function unitIdFor(name) {
  * discounts each line by a rate. Distributing the document discount across the
  * lines in proportion to their value gives the same invoice total.
  */
-function invoiceLines(doc, items) {
+function invoiceLines(doc, items, codes) {
   const gross = doc.lines.reduce((sum, l) => sum + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
   const docDiscount = Number(doc.disc) || 0;
   const docRate = gross > 0 ? (docDiscount / gross) * 100 : 0;
@@ -156,7 +162,12 @@ function invoiceLines(doc, items) {
         discount_rate: (Number(line.disc) || 0) + docRate,
         tax_rate: Number(line.tax) || 0,
         item_id: itemId || null,
+        variant_id: itemId
+          ? (Number(line.variantId) || Number((codes || []).find((code) =>
+              String(code.iid) === String(itemId) && String(code.v) === String(line.v || '-'))?.vid) || null)
+          : null,
         warehouse_id: itemId ? warehouseId : null,
+        source_line_id: Number(line.sourceLineId || line.cloudLineId) || null,
       };
     });
 }
@@ -187,14 +198,130 @@ function wrapBizSave() {
       if (!settings[key]) delete settings[key];
     }
     if (Object.keys(settings).length) {
-      pending = pending
-        .then(() => runWork('saveBiz', [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }]))
-        .catch((error) => console.error('Write bridge (saveBiz):', error));
+      const work = [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }];
+      void writeQueue.enqueue('saveBiz', work, runWork).catch(() => {});
     }
     return result;
   };
   wrapped.__factoryWrapped = true;
   window.saveBiz = wrapped;
+}
+
+/**
+ * Route invoice deletion through the database. Drafts may be deleted; issued
+ * invoices are accounting facts and must be voided through a dedicated
+ * reversal RPC (not yet wired), so this wrapper refuses to erase them locally.
+ */
+function wrapDocumentDelete() {
+  const original = window.delGo;
+  if (typeof original !== 'function' || original.__factoryWrapped) return;
+
+  const wrapped = function (source, id, ...args) {
+    const state = window.__factoryGetState?.() || {};
+    if (source === 'wo') {
+      const damage = (state.wo || []).find((row) => String(row.id) === String(id));
+      if (!damage) {
+        notify('حركة الهالك غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+        return;
+      }
+      const result = original.call(this, source, id, ...args);
+      if (damage.cloudId) {
+        const work = [{
+          entity: null,
+          request: () => json(`/inventory/damage-events/${serverRef(damage)}/reverse`, 'POST', {}),
+        }];
+        void writeQueue.enqueue('reverseInventoryDamage', work, runWork).catch(() => {});
+      }
+      return result;
+    }
+    if (source === 'po') {
+      const order = (state.po || []).find((row) => String(row.id) === String(id));
+      if (!order) {
+        notify('أمر الإنتاج غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+        return;
+      }
+      if (Number(order.st) >= 2) {
+        notify('لا يمكن إلغاء أمر إنتاج مكتمل؛ يلزم مستند عكسي مستقل.');
+        return;
+      }
+      const result = original.call(this, source, id, ...args);
+      if (order.cloudId) {
+        const work = [{
+          entity: null,
+          request: () => json(`/production/work-orders/${serverRef(order)}/cancel`, 'POST', { reason: 'إلغاء من شاشة أوامر الإنتاج' }),
+        }];
+        void writeQueue.enqueue('cancelWorkOrder', work, runWork).catch(() => {});
+      }
+      return result;
+    }
+    if (source === 'vch') {
+      const voucher = (state.vch || []).find((row) => String(row.id) === String(id));
+      if (!voucher) {
+        notify('السند غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+        return;
+      }
+      if (voucher.manager_read_only) {
+        notify('السجلات المستوردة من Manager.io محفوظة ولا يمكن عكسها من البرنامج.');
+        return;
+      }
+      if (!voucher.cloudId) return original.call(this, source, id, ...args);
+      const work = [{
+        entity: null,
+        request: () => json(`/payments/${serverRef(voucher)}/reverse`, 'POST', {
+          reason: 'عكس السند من شاشة السجل الزمني',
+        }),
+      }];
+      void writeQueue.enqueue('reversePayment', work, runWork).catch(() => {});
+      return;
+    }
+    if (source !== 'doc') return original.call(this, source, id, ...args);
+
+
+    const invoice = (state.docs || []).find((row) => String(row.id) === String(id));
+    if (!invoice) {
+      notify('الفاتورة غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+      return;
+    }
+    if (invoice.manager_read_only) {
+      notify('الفاتورة المستوردة من Manager.io للعرض فقط ولا يمكن تعديلها أو إلغاؤها هنا.');
+      return;
+    }
+    const status = String(invoice.st || invoice.status || '').toLowerCase();
+    if (status === 'void') {
+      notify('الفاتورة ملغاة بالفعل.');
+      return;
+    }
+    if (status === 'draft') {
+      if (!invoice.cloudId) return original.call(this, source, id, ...args);
+      const work = [{
+        entity: null,
+        request: () => apiJson(`/invoices/${serverRef(invoice)}`, { method: 'DELETE' }),
+      }];
+      void writeQueue.enqueue('deleteInvoiceDraft', work, runWork).catch(() => {});
+      return;
+    }
+    if (['sales_return', 'purchase_return'].includes(String(invoice.kind || ''))) {
+      notify('لا يمكن إلغاء مرتجع مُصدَر؛ يجب إنشاء مستند تصحيح عكسي.');
+      return;
+    }
+    if (Number(invoice.amount_paid || invoice.paid_amount || 0) > 0) {
+      notify('اعكس سندات القبض أو الدفع المخصصة لهذه الفاتورة أولاً، ثم أعد الإلغاء.');
+      return;
+    }
+    if (!invoice.cloudId) {
+      notify('لا يمكن إلغاء فاتورة محلية غير متزامنة؛ زامن البيانات أولاً.');
+      return;
+    }
+    const work = [{
+      entity: null,
+      request: () => apiJson(`/invoices/${serverRef(invoice)}/void`, {
+        method: 'POST', body: { reason: 'إلغاء من شاشة الفواتير' },
+      }),
+    }];
+    void writeQueue.enqueue('voidInvoice', work, runWork).catch(() => {});
+  };
+  wrapped.__factoryWrapped = true;
+  window.delGo = wrapped;
 }
 
 /** Install the wrappers. Safe to call more than once. */
@@ -216,6 +343,9 @@ export function installWriteBridge() {
                 kind: contactKind(row),
                 phone: row.phone || '',
                 address: row.adr || '',
+                governorate: row.gov || '',
+                city: row.city || '',
+                trade_type: row.type === 'w' ? 'w' : 'r',
               }),
           },
         ];
@@ -230,6 +360,9 @@ export function installWriteBridge() {
               kind: contactKind(row),
               phone: row.phone || '',
               address: row.adr || '',
+              governorate: row.gov || '',
+              city: row.city || '',
+              trade_type: row.type === 'w' ? 'w' : 'r',
             }),
         }));
     },
@@ -238,13 +371,34 @@ export function installWriteBridge() {
   // --- warehouses -----------------------------------------------------------
   wrapSave('addWh', {
     watch: ['wh'],
-    plan: ({ created }) =>
+    plan: ({ state, created }) =>
       created
         .filter((c) => c.key === 'wh')
         .map(({ row }) => ({
           entity: row,
-          request: () => json('/inventory/warehouses', 'POST', { name: row.name, name_ar: row.name }),
+          request: () => json('/inventory/warehouses', 'POST', {
+            name: row.name,
+            name_ar: row.name,
+            parent_id: row.parentId ? serverIdOf(state.wh || [], row.parentId) : null,
+            is_group: false,
+          }),
         })),
+  });
+
+  wrapSave('saveWh', {
+    watch: ['wh'],
+    plan: ({ state, args }) => {
+      const row = (state.wh || []).find((warehouse) => String(warehouse.id) === String(args[0]));
+      if (!row) return [];
+      return [{
+        entity: row,
+        request: () => json('/inventory/warehouses/' + serverRef(row), 'PATCH', {
+          name: row.name,
+          name_ar: row.name,
+          parent_id: row.parentId ? serverIdOf(state.wh || [], row.parentId) : null,
+        }),
+      }];
+    },
   });
 
   // --- sales and purchase invoices -----------------------------------------
@@ -255,12 +409,46 @@ export function installWriteBridge() {
     plan: ({ state, created, before }) => {
       const items = state.items || [];
       const partners = state.partners || [];
+      const codes = state.codes || [];
       const existingIds = new Set((before.docs || []).map((d) => String(d.id)));
 
       const write = (doc) => {
+        const contactId = serverIdOf(partners, doc.pid);
+        if (doc.t === 'sret' || doc.t === 'pret') {
+          if (existingIds.has(String(doc.id))) {
+            return {
+              entity: doc,
+              request: async () => ({
+                data: null,
+                error: new Error('المرتجع المُصدَر لا يُعدّل؛ أنشئ مرتجعًا معاكسًا لتصحيح العملية'),
+              }),
+            };
+          }
+          const source = (state.docs || []).find((row) => String(row.id) === String(doc.originalId));
+          const sourceInvoiceId = source ? serverRef(source) : 0;
+          const returnLines = (doc.lines || [])
+            .filter((line) => Number(line.qty) > 0)
+            .map((line) => ({
+              source_line_id: Number(line.sourceLineId || line.cloudLineId) || null,
+              quantity: Number(line.qty) || 0,
+            }));
+          if (!contactId || !sourceInvoiceId || !returnLines.length || returnLines.some((line) => !line.source_line_id)) {
+            notify('تعذر ربط المرتجع ببنود الفاتورة الأصلية المحفوظة في قاعدة البيانات');
+            return null;
+          }
+          return {
+            entity: doc,
+            request: () => json('/invoice-returns', 'POST', {
+              original_invoice_id: sourceInvoiceId,
+              issue_date: day(doc.date),
+              notes: doc.note || '',
+              lines: returnLines,
+              idempotency_key: 'invoice-return:' + String(doc.id),
+            }),
+          };
+        }
         const kind = INVOICE_KIND[doc.t];
         if (!kind) return null;
-        const contactId = serverIdOf(partners, doc.pid);
         if (!contactId) {
           notify('اختر عميلًا أو موردًا محفوظًا في قاعدة البيانات');
           return null;
@@ -270,11 +458,21 @@ export function installWriteBridge() {
           contact_id: contactId,
           issue_date: day(doc.date),
           notes: doc.note || '',
-          lines: invoiceLines(doc, items),
+          lines: invoiceLines(doc, items, codes),
+          idempotency_key: 'invoice:' + String(doc.id),
         };
-        return existingIds.has(String(doc.id))
-          ? { entity: doc, request: () => json(`/invoices/${serverRef(doc)}`, 'PATCH', payload) }
-          : { entity: doc, request: () => json('/invoices', 'POST', payload) };
+        return {
+          entity: doc,
+          request: async () => {
+            const draft = existingIds.has(String(doc.id))
+              ? await json(`/invoices/${serverRef(doc)}`, 'PATCH', payload)
+              : await json('/invoices', 'POST', payload);
+            if (draft.error) return draft;
+            const invoiceId = Number(draft.data?.id || serverRef(doc));
+            if (!invoiceId) return { data: null, error: new Error('تعذر تحديد رقم الفاتورة المحفوظة') };
+            return json(`/invoices/${invoiceId}/issue`, 'POST', {});
+          },
+        };
       };
 
       return created
@@ -282,6 +480,194 @@ export function installWriteBridge() {
         .map(({ row }) => write(row))
         .filter(Boolean);
     },
+  });
+
+  // --- production orders ----------------------------------------------------
+  wrapSave('savePO', {
+    watch: ['po', 'items'],
+    plan: ({ state, created, before }) => {
+      const oldIds = new Set((before.po || []).map((order) => String(order.id)));
+      const createdItems = new Set(created.filter((row) => row.key === 'items').map((row) => row.row));
+      const warehouses = state.wh || [];
+      const items = state.items || [];
+      const codes = state.codes || [];
+      const variantFor = (item, label) => {
+        const wanted = String(label || '-');
+        const variant = (item.variants || []).find((row) => String(row.v || '-') === wanted);
+        if (variant) return Number(variant.id) || null;
+        const code = codes.find((row) => String(row.iid) === String(serverRef(item)) && String(row.v || '-') === wanted);
+        if (code) return Number(code.vid) || null;
+        if ((item.variants || []).length === 1) return Number(item.variants[0].id) || null;
+        return null;
+      };
+      return created.filter((row) => row.key === 'po').map(({ row: order }) => ({
+        entity: order,
+        request: async () => {
+          if (oldIds.has(String(order.id))) {
+            return { data: null, error: new Error('تعديل أمر إنتاج محفوظ غير متاح حتى يتم نقل مسار التعديل والعكس بأمان') };
+          }
+          let item = items.find((candidate) => String(candidate.id) === String(order.iid) ||
+            (candidate.name === order.iname && String(candidate.wh) === String(order.wh)));
+          if (!item) item = items.find((candidate) => candidate.name === order.iname);
+          if (!item) return { data: null, error: new Error('الصنف النهائي غير موجود') };
+
+          const outputLabels = order.subs || [];
+          const itemCode = String(item.sku || item.code ||
+            ('WOI-' + String(item.id || order.id).slice(-24)));
+          if (createdItems.has(item)) {
+            const variants = outputLabels.map((output, index) => {
+              const [colour, size] = String(output.v || '-').split(' / ');
+              return {
+                code: itemCode + '-' + String(index + 1),
+                barcode: itemCode + '-' + String(index + 1),
+                colour: output.v === '-' ? '' : (colour || ''),
+                size: output.v === '-' ? '' : (size || ''),
+              };
+            });
+            const createdItem = await json('/inventory/items', 'POST', {
+              code: itemCode,
+              name: item.name,
+              name_ar: item.name,
+              item_type: 'manufactured',
+              track_inventory: true,
+              base_unit_id: await unitIdFor(item.unit),
+              default_warehouse_id: serverIdOf(warehouses, order.wh) || null,
+              variants,
+            });
+            if (createdItem.error) return createdItem;
+            item.cloudId = String(createdItem.data.id);
+            item.variants = (createdItem.data.variants || []).map((variant) => ({
+              ...variant,
+              v: [variant.colour, variant.size].filter(Boolean).join(' / ') || '-',
+            }));
+          }
+
+          const outputRows = [];
+          for (const output of outputLabels) {
+            let variantId = variantFor(item, output.v);
+            if (!variantId) {
+              const [colour, size] = String(output.v || '-').split(' / ');
+              const createdVariant = await json(`/inventory/items/${serverRef(item)}/variants`, 'POST', {
+                code: itemCode + '-' + String((item.variants || []).length + 1),
+                barcode: itemCode + '-' + String((item.variants || []).length + 1),
+                colour: output.v === '-' ? '' : (colour || ''),
+                size: output.v === '-' ? '' : (size || ''),
+              });
+              if (createdVariant.error) return createdVariant;
+              item.variants = item.variants || [];
+              item.variants.push({
+                ...createdVariant.data,
+                v: [createdVariant.data.colour, createdVariant.data.size].filter(Boolean).join(' / ') || '-',
+              });
+              variantId = Number(createdVariant.data.id);
+            }
+            outputRows.push({ variant_id: variantId, quantity: Number(output.qty) || 0 });
+          }
+
+          const materialRows = [];
+          for (const material of order.mats || []) {
+            const materialItem = items.find((candidate) => String(candidate.id) === String(material.iid));
+            if (!materialItem) return { data: null, error: new Error('إحدى الخامات غير موجودة') };
+            const stockLabel = Object.entries(materialItem.st || {})
+              .sort((a, b) => Number(b[1]) - Number(a[1]))[0]?.[0] || '-';
+            const variantId = Number(material.variantId) || variantFor(materialItem, stockLabel);
+            if (!variantId) return { data: null, error: new Error('تعذر تحديد لون/مقاس الخامة؛ حدّث بيانات الصنف قبل بدء الإنتاج') };
+            materialRows.push({
+              item_id: serverRef(materialItem),
+              variant_id: variantId,
+              warehouse_id: serverIdOf(warehouses, material.wh) || null,
+              quantity: Number(material.qty) || 0,
+              notes: '',
+            });
+          }
+
+          return json('/production/work-orders', 'POST', {
+            item_id: serverRef(item),
+            warehouse_id: serverIdOf(warehouses, order.wh) || null,
+            start_date: day(order.date),
+            notes: order.desc || '',
+            outputs: outputRows,
+            materials: materialRows,
+            idempotency_key: 'work-order:' + String(order.id),
+          });
+        },
+      }));
+    },
+  });
+
+  function wrapProductionAction(name, makeRequest) {
+    const original = window[name];
+    if (typeof original !== 'function' || original.__factoryWrapped) return;
+    const wrapped = async function (...args) {
+      const result = await original.apply(this, args);
+      const state = window.__factoryGetState?.() || {};
+      const order = (state.po || []).find((row) => String(row.id) === String(args[0]));
+      const work = order ? makeRequest(order, state) : null;
+      if (work) {
+        await writeQueue.enqueue(name, [{
+          entity: order,
+          request: () => work(serverRef(order), order, state),
+        }], runWork).catch(() => {});
+      }
+      return result;
+    };
+    wrapped.__factoryWrapped = true;
+    window[name] = wrapped;
+  }
+
+  function wrapProductionCost() {
+    const original = window.saveX;
+    if (typeof original !== 'function' || original.__factoryWrapped) return;
+    const wrapped = async function (id, ...args) {
+      const beforeState = window.__factoryGetState?.() || {};
+      const beforeOrder = (beforeState.po || []).find((row) => String(row.id) === String(id));
+      const beforeCount = beforeOrder?.x?.length || 0;
+      const result = await original.apply(this, [id, ...args]);
+      const state = window.__factoryGetState?.() || {};
+      const order = (state.po || []).find((row) => String(row.id) === String(id));
+      const extra = order?.x?.[beforeCount];
+      if (order && extra) {
+        const accountId = serverIdOf(state.accts || [], extra.a);
+        const work = [{
+          entity: order,
+          request: () => json(`/production/work-orders/${serverRef(order)}/costs`, 'POST', {
+            account_id: accountId,
+            amount: Number(extra.amt) || 0,
+            notes: extra.note || '',
+            idempotency_key: 'work-order-cost:' + String(order.id) + ':' + String(beforeCount),
+          }),
+        }];
+        void writeQueue.enqueue('saveWorkOrderCost', work, runWork).catch(() => {});
+      }
+      return result;
+    };
+    wrapped.__factoryWrapped = true;
+    window.saveX = wrapped;
+  }
+  wrapProductionCost();
+
+  wrapProductionAction('adv', (order) =>
+    Number(order.st) === 1
+      ? (id) => json(`/production/work-orders/${id}/start`, 'POST', {})
+      : null
+  );
+  wrapProductionAction('confRcv', (order, state) => {
+    if (Number(order.st) !== 2) return null;
+    const item = (state.items || []).find((candidate) => String(candidate.id) === String(order.iid) || candidate.name === order.iname);
+    const codes = state.codes || [];
+    const variantId = (label) => {
+      if (!item) return null;
+      const variant = (item.variants || []).find((row) => String(row.v || '-') === String(label || '-'));
+      if (variant) return Number(variant.id) || null;
+      return Number(codes.find((row) => String(row.iid) === String(serverRef(item)) &&
+        String(row.v || '-') === String(label || '-'))?.vid) || null;
+    };
+    return (id) => json(`/production/work-orders/${id}/complete`, 'POST', {
+      outputs: (order.rec || []).filter((row) => Number(row.qty) > 0).map((row) => ({
+        variant_id: variantId(row.v),
+        quantity: Number(row.qty) || 0,
+      })),
+    });
   });
 
   // --- manual journal entries ----------------------------------------------
@@ -308,7 +694,9 @@ export function installWriteBridge() {
             json('/journal', 'POST', {
               entry_date: day(entry.date),
               memo: entry.desc || '',
+              reference: entry.no || '',
               lines: journalLines,
+              idempotency_key: 'journal:' + String(entry.id),
             }),
         };
       };
@@ -343,6 +731,7 @@ export function installWriteBridge() {
             sale_price: Number(row.retail) || 0,
             default_warehouse_id: serverIdOf(wh, row.wh) || null,
             base_unit_id: await unitIdFor(row.unit),
+            item_group_id: Number(row.groupId) || null,
           };
           return existing
             ? json(`/inventory/items/${serverRef(row)}`, 'PATCH', payload)
@@ -406,25 +795,42 @@ export function installWriteBridge() {
       return created
         .filter((c) => c.key === 'wo')
         .map(() => {
-          const itemId = serverIdOf(items, $('#wi')?.value);
+          const item = items.find((row) => String(row.id) === String($('#wi')?.value));
+          const itemId = item ? serverRef(item) : 0;
           const warehouseId = serverIdOf(warehouses, $('#ww')?.value);
           const quantity = Number($('#wq')?.value) || 0;
           const date = $('#wdt')?.value || day(new Date());
           const reason = $('#wd')?.value || '';
+          const row = created.find((c) => c.key === 'wo')?.row;
+          const variants = item?.variants || [];
+          const selectedVariant = $('#wv')?.value || '';
+          const matchedVariant = variants.find((variant) =>
+            String(variant.v || '-') === String(selectedVariant || '-')
+          );
+          const variantId = Number(matchedVariant?.id) ||
+            (variants.length === 1 ? Number(variants[0].id) : null);
 
-          if (!itemId || !warehouseId || quantity <= 0) {
-            notify('الهالك يحتاج صنفًا ومخزنًا وكمية محفوظين في قاعدة البيانات');
-            return null;
+          if (!itemId || !warehouseId || quantity <= 0 || !variantId) {
+            const message = !variantId
+              ? 'تعذر مطابقة اللون/المقاس المحدد مع متغير محفوظ للصنف؛ حدّث بيانات المتغيرات أولًا.'
+              : 'الهالك يحتاج صنفًا ومخزنًا وكمية محفوظين في قاعدة البيانات';
+            notify(message);
+            return {
+              entity: row,
+              request: async () => ({ data: null, error: new Error(message) }),
+            };
           }
           return {
-            entity: created.find((c) => c.key === 'wo')?.row,
+            entity: row,
             request: () =>
               json('/inventory/movements/damage', 'POST', {
                 item_id: itemId,
+                variant_id: variantId,
                 warehouse_id: warehouseId,
                 quantity,
                 movement_date: day(date),
                 reason,
+                idempotency_key: 'stock-damage:' + String(row.id),
               }),
           };
         })
@@ -433,8 +839,8 @@ export function installWriteBridge() {
   });
 
   // --- receipts and payments (سند قبض / سند دفع) -----------------------------
-  // The API records one bank account and one party per voucher, so a voucher
-  // split over several cash accounts is written as one payment per account.
+  // The database stores one payment per bank account; a batch RPC keeps a
+  // split voucher atomic across all of those payment rows.
   wrapSave('saveV', {
     watch: ['vch'],
     plan: ({ state, created }) => {
@@ -456,21 +862,17 @@ export function installWriteBridge() {
           }
           return {
             entity: row,
-            request: async () => {
-              let last = { data: null, error: null };
-              for (const account of cashAccounts) {
-                last = await json('/payments', 'POST', {
-                  kind,
-                  contact_id: contactId,
-                  date: day(row.date),
-                  amount: account.amount,
-                  bank_account_id: account.id,
-                  reference: row.no || '',
-                });
-                if (last.error) return last;
-              }
-              return last;
-            },
+            request: () => json('/payments/batch', 'POST', {
+              kind,
+              contact_id: contactId,
+              date: day(row.date),
+              accounts: cashAccounts.map((account) => ({
+                bank_account_id: account.id,
+                amount: account.amount,
+              })),
+              reference: row.no || '',
+              idempotency_key: 'payment-batch:' + String(row.id),
+            }),
           };
         })
         .filter(Boolean);
@@ -478,4 +880,5 @@ export function installWriteBridge() {
   });
 
   wrapBizSave();
+  wrapDocumentDelete();
 }

@@ -76,7 +76,7 @@ function mapAccounts(rows) {
 
 /** Build ``S.wh`` from ``/inventory/warehouses``. */
 function mapWarehouses(rows) {
-  return rows.map((w) => ({
+  return rows.filter((w) => w.code !== 'DMG').map((w) => ({
     id: w.id,
     name: txt(w.name_ar || w.name),
     code: w.code,
@@ -101,6 +101,7 @@ function mapItems(rows, stock, units) {
       id: row.id,
       name: txt(row.name_ar || row.name),
       sku: row.code,
+      groupId: row.item_group_id ?? null,
       unit: unitName.get(row.base_unit_id) || 'قطعة',
       wh: 0,
       buy: num(row.purchase_price),
@@ -111,6 +112,11 @@ function mapItems(rows, stock, units) {
       st: {},
       val: 0,
       warehouses: {},
+      variants: (row.variants || []).map((variant) => ({
+        id: variant.id, code: variant.code, colour: variant.colour || '',
+        size: variant.size || '', barcode: variant.barcode || '', is_active: variant.is_active !== false,
+        v: [variant.colour, variant.size].filter(Boolean).join(' / ') || '-',
+      })),
     });
   }
 
@@ -173,17 +179,21 @@ function mapPartners(rows) {
     phone: c.phone || '',
     c: c.kind === 'customer' || c.kind === 'both' ? 1 : 0,
     s: c.kind === 'supplier' || c.kind === 'both' ? 1 : 0,
-    type: 'r',
-    gov: '',
-    city: '',
-    adr: '',
+    type: c.trade_type === 'w' ? 'w' : 'r',
+    gov: c.governorate || '',
+    city: c.city || '',
+    adr: c.address || '',
     active: c.is_active !== false,
   }));
 }
 
 /** Build ``S.docs`` from ``/invoices``, flattening lines into the legacy shape. */
-function mapInvoices(rows, items) {
-  const itemById = new Map(items.map((i) => [i.id, i]));
+function mapInvoices(rows, items, codes) {
+  const itemById = new Map(items.map((i) => [String(i.id), i]));
+  const variantLabelByKey = new Map((codes || []).map((code) => [
+    `${code.iid}:${code.vid}`,
+    code.v,
+  ]));
   return rows.map((inv) => {
     const isReturn = !!inv.return_of_id;
     const legacyType = isReturn
@@ -207,10 +217,14 @@ function mapInvoices(rows, items) {
       originalId: inv.return_of_id ?? 0,
       lines: (inv.lines || []).map((l) => {
         const item = l.item_id ? itemById.get(l.item_id) : null;
+        const variantLabel = variantLabelByKey.get(`${l.item_id}:${l.variant_id}`);
         return {
+          cloudLineId: l.id,
           iid: l.item_id ?? 0,
           name: txt(item?.name || l.description || ''),
-          v: '-',
+          v: variantLabel || '-',
+          variantId: l.variant_id ?? null,
+          sourceLineId: l.source_line_id ?? null,
           wh: l.warehouse_id ?? inv.warehouse_id ?? 0,
           qty: num(l.quantity),
           price: num(l.unit_price),
@@ -224,23 +238,38 @@ function mapInvoices(rows, items) {
 
 /** Build ``S.vch`` from ``/payments``. */
 function mapPayments(rows) {
-  return rows.map((p) => ({
-    id: p.id,
-    no: p.number,
-    dir: p.kind === 'receive' ? 'in' : 'out',
-    title: p.kind === 'receive' ? 'سند قبض' : 'سند دفع',
-    pid: p.contact_id,
-    date: day(p.date),
-    ts: p.date ? new Date(p.date).getTime() : Date.now(),
-    total: num(p.amount),
-    who: '',
-    desc: p.reference || '',
-    ac: p.bank_account_id ? [{ a: p.bank_account_id, m: num(p.amount) }] : [],
-    ln: [],
-    alloc: Object.fromEntries(
-      (p.allocations || []).map((a) => [String(a.invoice_id), num(a.amount)]),
-    ),
-  }));
+  const groups = new Map();
+  for (const p of (rows || []).filter((row) => !row.reversed_at)) {
+    const key = p.batch_key ? 'batch:' + p.batch_key : 'payment:' + p.id;
+    let voucher = groups.get(key);
+    if (!voucher) {
+      voucher = {
+        id: p.id,
+        cloudId: String(p.id),
+        batchKey: p.batch_key || '',
+        no: p.reference || p.number,
+        dir: p.kind === 'receive' ? 'in' : 'out',
+        title: p.kind === 'receive' ? 'سند قبض' : 'سند دفع',
+        pid: p.contact_id,
+        date: day(p.date),
+        ts: p.date ? new Date(p.date).getTime() : Date.now(),
+        total: 0,
+        who: '',
+        desc: p.reference || '',
+        ac: [],
+        ln: [],
+        alloc: {},
+      };
+      groups.set(key, voucher);
+    }
+    voucher.total += num(p.amount);
+    if (p.bank_account_id) voucher.ac.push({ a: p.bank_account_id, m: num(p.amount) });
+    for (const allocation of (p.allocations || []).filter((row) => !row.reversed_at)) {
+      const invoiceKey = String(allocation.invoice_id);
+      voucher.alloc[invoiceKey] = num(voucher.alloc[invoiceKey]) + num(allocation.amount);
+    }
+  }
+  return Array.from(groups.values());
 }
 
 /** Build ``S.je`` and ``S.L`` from ``/journal``. */
@@ -278,6 +307,18 @@ function mapJournal(rows) {
 }
 
 /** Build ``S.mv`` from ``/inventory/movements``. */
+function mapDamageEvents(rows) {
+  return (rows || []).filter((event) => !event.reversed_at).map((event) => ({
+    id: event.id,
+    cloudId: String(event.id),
+    ts: event.movement_date ? new Date(event.movement_date).getTime() : Date.now(),
+    ref: 'DMG-' + event.id,
+    c: num(event.total_cost),
+    desc: event.reason || '',
+    po: 0,
+  }));
+}
+
 function mapMovements(rows) {
   return rows.map((m) => ({
     d: day(m.movement_date),
@@ -296,8 +337,9 @@ function mapMovements(rows) {
 /** Build ``S.po`` from ``/production/work-orders``. */
 function mapWorkOrders(rows) {
   const STATUS = { draft: 0, in_progress: 1, completed: 2, cancelled: 0 };
-  return rows.map((o) => ({
+  return rows.filter((o) => o.status !== 'cancelled').map((o) => ({
     id: o.id,
+    cloudId: String(o.id),
     no: o.number,
     date: day(o.start_date),
     ts: o.start_date ? new Date(o.start_date).getTime() : Date.now(),
@@ -309,30 +351,47 @@ function mapWorkOrders(rows) {
     desc: o.notes || '',
     matCost: num(o.material_cost),
     wc: 0,
-    x: [],
+    x: (o.costs || []).map((cost) => ({
+      a: cost.account_id,
+      amt: num(cost.amount),
+      note: cost.notes || '',
+    })),
     mats: (o.materials || []).map((m) => ({
       iid: m.item_id,
       qty: num(m.quantity),
-      wh: o.warehouse_id,
+      wh: m.warehouse_id || o.warehouse_id,
+      variantId: m.variant_id ?? null,
+      cost: num(m.cost_amount),
     })),
-    subs: [],
-    rec: [],
+    subs: (o.outputs || []).map((output) => ({
+      v: [output.variant?.colour, output.variant?.size].filter(Boolean).join(' / ') || '-',
+      variantId: output.variant_id,
+      qty: num(output.planned_quantity),
+    })),
+    rec: (o.outputs || []).map((output) => ({
+      v: [output.variant?.colour, output.variant?.size].filter(Boolean).join(' / ') || '-',
+      variantId: output.variant_id,
+      qty: num(output.produced_quantity),
+    })),
   }));
 }
 
 /** Build ``S.emp`` from ``/team``. */
 function mapTeam(rows) {
-  return rows.map((m) => ({
-    id: m.id,
-    name: txt(m.full_name || m.email),
-    p1: m.email,
-    p2: '',
-    gov: '',
-    city: '',
-    adr: '',
-    img: '',
-    perm: [],
-    role: m.role,
+  return rows.map((employee) => ({
+    id: employee.id,
+    name: txt(employee.full_name || employee.email),
+    p1: employee.phone1 || '',
+    p2: employee.phone2 || '',
+    gov: employee.governorate || '',
+    city: employee.city || '',
+    adr: employee.address || '',
+    img: employee.id_image_url || '',
+    idImagePath: employee.id_image_path || '',
+    perm: Array.isArray(employee.permissions?.selected) ? employee.permissions.selected : [],
+    authUserId: employee.auth_user_id || null,
+    username: employee.username || '',
+    role: employee.role,
   }));
 }
 
@@ -353,34 +412,6 @@ function mapSettings(settings) {
   };
 }
 
-/** Fetch every endpoint the read bridge needs, one request per collection. */
-async function fetchEach() {
-  const paths = {
-    accounts: '/accounts',
-    contacts: '/contacts',
-    invoices: '/invoices',
-    payments: '/payments',
-    journal: '/journal',
-    items: '/inventory/items',
-    units: '/inventory/units',
-    stock: '/inventory/stock',
-    movements: '/inventory/movements',
-    warehouses: '/inventory/warehouses',
-    workOrders: '/production/work-orders',
-    team: '/team',
-    settings: '/settings',
-  };
-  const names = Object.keys(paths);
-  const results = await Promise.all(names.map((n) => apiJson(paths[n])));
-  const out = {};
-  names.forEach((name, index) => {
-    const { data, error } = results[index];
-    if (error) throw error;
-    out[name] = data;
-  });
-  return out;
-}
-
 /**
  * Fetch every collection the screens need.
  *
@@ -391,25 +422,29 @@ async function fetchEach() {
  */
 async function fetchAll({ fresh = false } = {}) {
   const { data, error } = await loadBootstrap({ fresh });
-  if (!error && data && Array.isArray(data.accounts)) {
-    return {
-      accounts: data.accounts,
-      contacts: data.contacts || [],
-      invoices: data.invoices || [],
-      payments: data.payments || [],
-      journal: data.journal || [],
-      items: data.items || [],
-      units: data.units || [],
-      stock: data.stock || [],
-      movements: data.movements || [],
-      warehouses: data.warehouses || [],
-      workOrders: data.work_orders || [],
-      team: data.team || [],
-      settings: data.settings ? { settings: data.settings } : { settings: {} },
-    };
+  // This deployment is Supabase-only. Never hide a failed relational bootstrap
+  // by falling back to retired FastAPI-style GET routes such as /accounts.
+  if (error) throw error;
+  if (!data || !Array.isArray(data.accounts)) {
+    throw new Error('استجابة تحميل بيانات الشركة من Supabase غير مكتملة.');
   }
-  if (error && error.status && error.status !== 404 && error.status < 500) throw error;
-  return fetchEach();
+  return {
+    accounts: data.accounts,
+    contacts: data.contacts || [],
+    invoices: data.invoices || [],
+    payments: data.payments || [],
+    journal: data.journal || [],
+    items: data.items || [],
+    units: data.units || [],
+    groups: data.item_groups || [],
+    stock: data.stock || [],
+    movements: data.movements || [],
+    damageEvents: data.damage_events || [],
+    warehouses: data.warehouses || [],
+    workOrders: data.work_orders || [],
+    team: data.team || [],
+    settings: data.settings ? { settings: data.settings } : { settings: {} },
+  };
 }
 
 /**
@@ -420,14 +455,16 @@ async function fetchAll({ fresh = false } = {}) {
  * the write just made.
  */
 export async function hydrateLegacyState({ fresh = false } = {}) {
+  const mappingStartedAt = performance.now();
   const data = await fetchAll({ fresh });
+  const dataReceivedAt = performance.now();
 
   const accts = mapAccounts(data.accounts || []);
   const wh = mapWarehouses(data.warehouses || []);
   const items = mapItems(data.items || [], data.stock || [], data.units || []);
   const codes = mapCodes(data.stock || []);
   const partners = mapPartners(data.contacts || []);
-  const docs = mapInvoices(data.invoices || [], items);
+  const docs = mapInvoices(data.invoices || [], items, codes);
   const vch = mapPayments(data.payments || []);
   const { je, L } = mapJournal(data.journal || []);
   const mv = mapMovements(data.movements || []);
@@ -437,9 +474,15 @@ export async function hydrateLegacyState({ fresh = false } = {}) {
 
   window.__factoryReplaceArrays?.({
     accts, wh, items, partners, docs, vch, je, L, mv, po, emp, codes,
-    wo: [],
+    wo: mapDamageEvents(data.damageEvents || []),
+    units: data.units || [], itemGroups: data.groups || [],
     __meta: meta,
   });
 
-  return { accts, wh, items, partners, docs, vch, je, L, mv, po, emp, codes };
+  window.__factoryMappingElapsedMs = Math.round(performance.now() - dataReceivedAt);
+  console.info('[MSFactory startup] legacy data mapping complete', {
+    mappingMs: window.__factoryMappingElapsedMs,
+    receivedAfterMs: Math.round(dataReceivedAt - mappingStartedAt),
+  });
+  return { accts, wh, items, partners, docs, vch, je, L, mv, po, emp, codes, units:data.units||[], itemGroups:data.groups||[] };
 }

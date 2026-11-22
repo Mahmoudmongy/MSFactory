@@ -182,7 +182,7 @@ BEGIN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
   END IF;
   v_profile_id := private.current_profile_id();
-  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'invoice:manage') THEN
+  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'invoice:manage') OR NOT private.has_permission(p_company_id,'document:delete') THEN
     RAISE EXCEPTION 'Invoice management permission required' USING ERRCODE='42501';
   END IF;
 
@@ -314,17 +314,30 @@ BEGIN
         RAISE EXCEPTION 'Cannot void purchase invoice: stock available in warehouse %, requested %',
           v_available,v_line.quantity USING ERRCODE='23514';
       END IF;
-      SELECT COALESCE(sum(quantity_remaining),0),
-             COALESCE(sum(quantity_remaining*unit_cost),0)
-      INTO v_total_qty,v_total_value
+      -- Reverse only the receipt layers created by this purchase invoice.
+      -- If any of those units have already been consumed/transferred, do not
+      -- silently consume unrelated stock from another receipt.
+      SELECT COALESCE(sum(quantity_remaining),0)
+      INTO v_total_qty
       FROM public.stock_layers
       WHERE company_id=p_company_id AND item_id=v_item.id
-        AND variant_id=v_variant_id AND quantity_remaining>0;
+        AND variant_id=v_variant_id AND warehouse_id=v_warehouse_id
+        AND source_type='purchase' AND source_id=p_invoice_id
+        AND quantity_remaining>0;
       IF v_total_qty<v_line.quantity THEN
-        RAISE EXCEPTION 'Cannot void purchase invoice: valuation layers are insufficient' USING ERRCODE='23514';
+        RAISE EXCEPTION 'Cannot void purchase invoice: its original received stock has already been consumed or transferred' USING ERRCODE='23514';
       END IF;
       v_average:=NULL;
-      IF v_cost_method='weighted_average' AND v_total_qty>0 THEN
+      IF v_cost_method='weighted_average' THEN
+        SELECT COALESCE(sum(quantity_remaining),0),
+               COALESCE(sum(quantity_remaining*unit_cost),0)
+        INTO v_total_qty,v_total_value
+        FROM public.stock_layers
+        WHERE company_id=p_company_id AND item_id=v_item.id
+          AND variant_id=v_variant_id AND quantity_remaining>0;
+        IF v_total_qty<=0 THEN
+          RAISE EXCEPTION 'Cannot void purchase invoice: weighted-average valuation pool is empty' USING ERRCODE='23514';
+        END IF;
         v_average:=v_total_value/v_total_qty;
       END IF;
       INSERT INTO public.stock_movements(
@@ -340,7 +353,9 @@ BEGIN
         SELECT id,quantity_remaining,unit_cost
         FROM public.stock_layers
         WHERE company_id=p_company_id AND item_id=v_item.id
-          AND variant_id=v_variant_id AND quantity_remaining>0
+          AND variant_id=v_variant_id AND warehouse_id=v_warehouse_id
+          AND source_type='purchase' AND source_id=p_invoice_id
+          AND quantity_remaining>0
         ORDER BY received_at,id
         FOR UPDATE
       LOOP

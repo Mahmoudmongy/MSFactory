@@ -21,19 +21,17 @@ def test_api_config_is_served_at_the_root(client):
     assert "javascript" in response.headers["content-type"]
     # The frontends load this before their own modules, so it must define the
     # global they read rather than export anything.
-    assert "MSFACTORY_API_BASE" in response.text
+    assert "MSFACTORY_SUPABASE_URL" in response.text
+    assert "MSFACTORY_SUPABASE_PUBLISHABLE_KEY" in response.text
+    assert "service_role" not in response.text
 
 
-def test_api_config_defaults_to_same_origin(client):
-    """Empty means "call the API on this same origin", the co-hosted default."""
+def test_api_config_points_to_new_supabase_project(client):
     body = client.get("/api-config.js").text
-    assignment = [
-        line for line in body.splitlines() if line.strip().startswith("window.MSFACTORY_API_BASE")
-    ]
-
-    assert len(assignment) == 1
-    value = assignment[0].split("=", 1)[1].strip().rstrip(";").strip()
-    assert value.strip("'\"") == ""
+    assert "wgdldjvmjrvpzqivauii.supabase.co" in body
+    assert "sb_publishable_" in body
+    assert "MSFACTORY_API_BASE" not in body
+    assert "service_role" not in body
 
 
 @pytest.mark.parametrize(
@@ -244,111 +242,131 @@ def _wrangler_config() -> dict:
     return json.loads(re.sub(r"^\s*//.*$", "", raw, flags=re.M))
 
 
-def test_wrangler_builds_the_repo_dockerfile():
-    """Cloudflare Containers has no build hook, so the image is the app.
-
-    The build context must be the repository root: the Dockerfile copies
-    app/, static/, legacy/, alembic/ and scripts/, none of which live beside
-    the Wrangler file.
-    """
+def test_wrangler_is_static_assets_only():
+    """The free deployment must not declare Containers, DOs, or paid bindings."""
     config = _wrangler_config()
-    (container,) = config["containers"]
-
-    assert container["scheduling_policy"] == "durable_object"
-    assert container["images"]["base"]["dockerfile"] == "../Dockerfile"
-    assert container["images"]["base"]["build_context"] == ".."
-
-
-def test_wrangler_container_is_bound_to_its_durable_object():
-    config = _wrangler_config()
-    (container,) = config["containers"]
-
-    bindings = {b["name"]: b["class_name"] for b in config["durable_objects"]["bindings"]}
-    assert bindings["MSFACTORY_CONTAINER"] == container["class_name"]
-    assert config["exports"][container["class_name"]]["type"] == "durable-object"
+    assert config["assets"]["directory"] == "../dist"
+    assert "main" not in config
+    assert "containers" not in config
+    assert "durable_objects" not in config
+    assert "hyperdrive" not in config
 
 
-def test_worker_starts_the_container_on_the_port_the_app_binds():
-    """The image exposes 8000 and uvicorn defaults to it; a mismatch here
-    means every request times out against a container that is actually up."""
+def test_supabase_stock_view_uses_its_natural_key_not_a_missing_id():
+    """stock_on_hand is a view; ordering it by id breaks the whole bootstrap."""
     root = Path(__file__).resolve().parents[1]
-    worker = (root / "cloudflare" / "worker.js").read_text()
-    dockerfile = (root / "Dockerfile").read_text()
+    source = (root / "legacy" / "js" / "supabase.js").read_text()
+    stock_branch = source.split("if (table === 'stock_on_hand') {", 1)[1].split(
+        "} else if (orderBy !== 'id')", 1
+    )[0]
 
-    assert "const APP_PORT = 8000;" in worker
-    assert "EXPOSE 8000" in dockerfile
+    assert "order('variant_id'" in stock_branch
+    assert "order('warehouse_id'" in stock_branch
+    assert "order('id'" not in stock_branch
 
 
-def test_worker_forwards_the_secrets_the_app_requires():
-    """Settings reads MSFACTORY_* from the environment; the Worker is the only
-    thing that can put them inside the container."""
+def test_supabase_read_bridge_does_not_fallback_to_retired_api_routes():
+    """A PostgREST failure must be shown directly, not disguised as GET /accounts."""
     root = Path(__file__).resolve().parents[1]
-    worker = (root / "cloudflare" / "worker.js").read_text()
+    source = (root / "legacy" / "js" / "read-bridge.js").read_text()
 
-    assert "MSFACTORY_DATABASE_URL" in worker
-    assert "MSFACTORY_SECRET_KEY" in worker
-    assert "MSFACTORY_TRUST_PROXY_HEADERS" in worker
+    assert "if (error) throw error;" in source
+    assert "return fetchEach()" not in source
+    assert "async function fetchEach()" not in source
 
 
-def test_worker_fails_loudly_when_a_secret_is_missing():
-    """A container with no database URL starts, then dies on import. The only
-    symptom is a health-check timeout, so the Worker names the missing secret."""
+def test_auth_page_resumes_existing_session_and_disables_public_signup():
+    """Login only serves existing company members; public signup is absent."""
     root = Path(__file__).resolve().parents[1]
-    worker = (root / "cloudflare" / "worker.js").read_text()
+    source = (root / "legacy" / "js" / "auth.js").read_text()
+    page = (root / "legacy" / "auth.html").read_text()
 
-    assert "Missing Worker secrets" in worker
-    guard = worker.split("Missing Worker secrets")[0]
-    assert "MSFACTORY_DATABASE_URL" in guard
-    assert "MSFACTORY_SECRET_KEY" in guard
+    assert "async function resumeExistingSession()" in source
+    assert "supabase.auth.getSession()" in source
+    assert "getCurrentContext" not in source
+    assert "ensureCompanyMembership" not in source
+    assert "location.replace('index.html')" in source
+    assert "void resumeExistingSession()" in source
+    assert "auth-signup" not in page
+    assert "auth-signup" not in source
+    assert "supabase.auth.signUp(" not in source
+    assert "create_company" not in source
+    assert "جاهز لتسجيل الدخول" not in source
+    assert 'input[type="email"]' in page
+    assert 'rel="preconnect" href="https://cdn.jsdelivr.net"' in page
+    assert 'rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm"' in page
+    assert "#auth-login" in page
+    assert "#auth-forgot" in page
+    assert '""    ' not in source
 
 
-def test_start_script_migrates_under_an_advisory_lock():
-    """Cloudflare has no pre-deploy hook, so migrations run at container start.
-
-    A cold start and a restart can overlap, so the script must take a lock
-    instead of letting two Alembic runs race on alembic_version. The lock is
-    session-level because a transaction-level one would be released before
-    Alembic runs.
-    """
+def test_stock_damage_bootstrap_returns_only_required_scalar_fields():
+    """The consolidated RPC keeps damage rows lean and avoids ambiguous warehouse joins."""
     root = Path(__file__).resolve().parents[1]
-    script = (root / "scripts" / "start.sh").read_text()
+    migration = (root / "supabase" / "migrations" / "202611220027_factory_load_bootstrap.sql").read_text()
 
-    assert "pg_advisory_lock" in script
-    assert "pg_advisory_xact_lock" not in script
-    assert "alembic" in script and "upgrade" in script and "head" in script
-    assert "uvicorn" in script
+    assert "'damage_events'" in migration
+    assert "'movement_date', d.movement_date" in migration
+    assert "'total_cost', d.total_cost" in migration
+    assert "'reason', d.reason" in migration
+    assert "'reversed_at', d.reversed_at" in migration
+    assert "source_warehouse:warehouses(" not in migration
+    assert "damaged_warehouse:warehouses(" not in migration
 
 
-def test_start_script_retries_the_connection_itself():
-    """engine.connect() dials the database, so it must live inside the retry.
 
-    Outside it, an unreachable host (a paused Supabase project, a cold pooler)
-    kills the container on the first attempt instead of waiting.
-    """
+def test_browser_context_uses_restored_session_without_extra_auth_network_lookup():
+    """RLS validates the JWT on data requests; startup must not call auth.getUser()."""
     root = Path(__file__).resolve().parents[1]
-    script = (root / "scripts" / "start.sh").read_text()
+    source = (root / "legacy" / "js" / "supabase.js").read_text()
+    context = source.split("export async function getCurrentContext", 1)[1].split(
+        "const BOOTSTRAP_PAGE_SIZE", 1
+    )[0]
 
-    retry_start = script.index("while True:")
-    retry_body = script[retry_start : script.index("break", retry_start)]
-    assert "engine.connect()" in retry_body
+    assert "supabase.auth.getSession()" in context
+    assert "supabase.auth.getUser()" not in context
+    assert ".eq('auth_user_id', user.id)" in context
 
 
-def test_dockerfile_runs_the_start_script():
+def test_invoice_bootstrap_maps_variant_labels_in_linear_time():
+    """Invoice lines should not scan every stock barcode for each line."""
     root = Path(__file__).resolve().parents[1]
-    dockerfile = (root / "Dockerfile").read_text()
+    source = (root / "legacy" / "js" / "read-bridge.js").read_text()
+    mapper = source.split("function mapInvoices", 1)[1].split("/** Build", 1)[0]
 
-    assert "COPY scripts/start.sh" in dockerfile
-    assert "scripts/start.sh" in dockerfile.split("CMD", 1)[1]
+    assert "variantLabelByKey" in mapper
+    assert "variantLabelByKey.get(" in mapper
+    assert "(codes || []).find(" not in mapper
 
 
-def test_dockerignore_keeps_secrets_out_of_the_image():
-    """The build context is uploaded before the Dockerfile's COPY lines run."""
+def test_sign_out_uses_accessible_branded_confirmation_instead_of_native_confirm():
     root = Path(__file__).resolve().parents[1]
-    ignored = {
-        line.strip()
-        for line in (root / ".dockerignore").read_text().splitlines()
-        if line.strip() and not line.strip().startswith("#")
-    }
+    source = (root / "legacy" / "js" / "app.js").read_text()
+    styles = (root / "legacy" / "css" / "style.css").read_text()
 
-    assert ".env" in ignored
-    assert ".git/" in ignored
+    assert "function factoryConfirmSignOut()" in source
+    assert 'role="dialog"' in source
+    assert 'aria-modal="true"' in source
+    assert "async function signOutNow(skipConfirm=false)" in source
+    assert "await factoryConfirmSignOut()" in source
+    assert "factory-confirm-overlay" in styles
+    assert "factory-confirm-actions" in styles
+    assert 'confirm(LANGEN?"Sign out?"' not in source
+
+
+def test_factory_bootstrap_uses_single_rls_invoker_rpc():
+    root = Path(__file__).resolve().parents[1]
+    client = (root / "legacy" / "js" / "supabase.js").read_text()
+    migration = (root / "supabase" / "migrations" / "202611220027_factory_load_bootstrap.sql").read_text()
+    start = client.index("export function loadBootstrap")
+    end = client.index("function parseBody", start)
+    loader = client[start:end]
+
+    assert "supabase.rpc('factory_load_bootstrap'" in loader
+    assert "rows('accounts'" not in loader
+    assert "rows('employee_profiles'" not in loader
+    assert "createSignedUrl" in loader
+    assert "SECURITY INVOKER" in migration
+    assert "auth.uid()" in migration
+    assert "GRANT EXECUTE ON FUNCTION public.factory_load_bootstrap(integer) TO authenticated" in migration
+    assert "REVOKE ALL ON FUNCTION public.factory_load_bootstrap(integer) FROM PUBLIC" in migration

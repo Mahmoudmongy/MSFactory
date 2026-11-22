@@ -314,7 +314,7 @@ function queueCloudEffectTombstone(src,id){
   localStorage.setItem(key,JSON.stringify(items));
  }catch(e){console.error("Could not queue cloud effect tombstone",e)}
 }
-function delGo(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}const cp=cloudProfile(),effectPermission=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];if(cp&&!cp.is_admin&&(cp.permissions?.inventory!==true||cp.permissions?.[effectPermission]!==true)){toast("حذف الحركة يتطلب صلاحية المخزون وصلاحية القسم المرتبط بها");return}queueCloudEffectTombstone(src,id);rev(id,src);if(src=="doc")S.docs=S.docs.filter(x=>x.id!=id);else if(src=="vch")S.vch=S.vch.filter(x=>x.id!=id);else if(src=="po")S.po=S.po.filter(x=>x.id!=id);else if(src=="je")S.je=S.je.filter(x=>x.id!=id);else if(src=="wo"){const w=S.wo.find(x=>x.id==id);if(w&&w.po){const o=S.po.find(x=>x.id==w.po);if(o)o.wc-=w.c}S.wo=S.wo.filter(x=>x.id!=id)}sv();toast("تم الحذف");cl()}
+function delGo(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}const cp=cloudProfile(),effectPermission=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];if(cp&&!cp.is_admin&&((src!=="vch"&&cp.permissions?.inventory!==true)||cp.permissions?.[effectPermission]!==true)){toast("حذف الحركة يتطلب صلاحية القسم المرتبط بها"+(src==="vch"?"":" وصلاحية المخزون"));return}queueCloudEffectTombstone(src,id);rev(id,src);if(src=="doc")S.docs=S.docs.filter(x=>x.id!=id);else if(src=="vch")S.vch=S.vch.filter(x=>x.id!=id);else if(src=="po")S.po=S.po.filter(x=>x.id!=id);else if(src=="je")S.je=S.je.filter(x=>x.id!=id);else if(src=="wo"){const w=S.wo.find(x=>x.id==id);if(w&&w.po){const o=S.po.find(x=>x.id==w.po);if(o)o.wc-=w.c}S.wo=S.wo.filter(x=>x.id!=id)}sv();toast("تم الحذف");cl()}
 function tpr(k){[TL.from,TL.to]=rng(k);render()}
 function vTl(){const l=[];S.docs.forEach(d=>l.push({ts:d.ts,s:"doc",id:d.id,t:TN[d.t],ref:d.no,w:pn(d.pid),amt:d.total,desc:d.note}));S.vch.forEach(v=>l.push({ts:v.ts,s:"vch",id:v.id,t:v.title,ref:v.no,w:v.who,amt:v.total,desc:v.desc}));S.po.forEach(o=>l.push({ts:o.ts,s:"po",id:o.id,t:"أمر إنتاج",ref:o.no,w:"",amt:poCost(o),desc:o.desc}));S.je.filter(j=>j.id).forEach(j=>l.push({ts:j.ts,s:"je",id:j.id,t:"قيد يومية",ref:j.no,w:"",amt:S.L.filter(x=>x.rid==j.id).reduce((a,x)=>a+x.dr,0),desc:j.desc}));S.wo.forEach(w=>l.push({ts:w.ts,s:"wo",id:w.id,t:"هالك مخزون",ref:w.ref,w:"",amt:w.c,desc:w.desc}));
  S.L.filter(x=>x.src==="undo"&&x.undoOf&&!l.some(y=>y.s==="undo"&&String(y.id)===String(x.rid))).forEach(x=>l.push({ts:x.ts,s:"undo",id:x.rid,t:"تراجع آمن",ref:x.ref,w:"",amt:Number(x.dr)||Number(x.cr)||0,desc:x.desc}));
@@ -357,7 +357,7 @@ function docForm(t,p){p=p||{};D={t,lines:p.lines||[],img:p.img||"",edit:p.edit||
  <div class="row"><input id="un" list="units" placeholder="الوحدة: متر / كيلو / قطعة"><input id="bcd" placeholder="الباركود أو كود الصنف: TS001" onkeydown="if(event.key=='Enter')addBc()"><button class="g" onclick="addBc()">إضافة بالكود</button><button class="g" onclick="scanCam()">📷 مسح</button></div><div id="bcam"></div><p id="bmsg" class="mu"></p><div id="info"></div>
  <div class="row"><input id="cl" list="cols" placeholder="اللون: أحمر" onchange="unitSet()"><input id="sz" placeholder="المقاس: M" onchange="unitSet()"><input id="q" type="number" placeholder="الكمية: 10"><input id="pc" type="number" placeholder="السعر (تلقائي)"><input id="ln" placeholder="بيان البند"><button onclick="addL()">+</button></div>
  ${rt?"":`<label>بند حر (خدمة / مصروف) — بدون باركود</label><div class="row"><input id="nm" placeholder="اسم البند: شحن"><select id="fa">${U(S.accts.filter(a=>a.t==(s?"I":"X")),a=>`<option value="${a.id}">${a.name}</option>`)}</select><input id="fq" type="number" placeholder="الكمية: 1"><input id="fp" type="number" placeholder="السعر: 100"><input id="fn" placeholder="بيان"><button onclick="addF()">+</button></div>`}
- <datalist id="cols">${U(colors(),c=>`<option>${c}</option>`)}</datalist><datalist id="units"><option>متر</option><option>كيلو</option><option>توب</option><option>قطعة</option></datalist>
+ <datalist id="cols">${U(colors(),c=>`<option>${c}</option>`)}</datalist><datalist id="units">${U((S.units||[]).filter(u=>u.is_active!==false),u=>`<option value="${factoryEsc(u.name_ar||u.name)}"></option>`)}<option>متر</option><option>كيلو</option><option>توب</option><option>قطعة</option></datalist>
  <label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>D.img=v)">${D.img?`<img src="${D.img}" width="60">`:""}<div id="ls"></div>
  ${rt?"":`<label>${s?"خصم مبيعات":"خصم مشتريات"} (في نهاية الفاتورة)</label><input id="dsc" type="number" placeholder="المبلغ: 100" value="${D.disc||""}" oninput="D.disc=+this.value||0;drawL()">`}
  <label>بيان الفاتورة</label><input id="dn" placeholder="ملاحظات على الفاتورة" value="${p.note||""}"><div class="row"><button onclick="saveDoc()">حفظ</button>${bk}</div>`);
@@ -470,11 +470,134 @@ function vStock(){
  const l=S.items.filter(i=>(!wids||qty(i)!==0||wids.includes(+i.wh))&&(!x.nm||i.name.toLowerCase().includes(x.nm.toLowerCase())||String(i.sku||"").toLowerCase().includes(x.nm.toLowerCase())||S.codes.some(c=>String(c.iid)===String(i.id)&&String(c.code||"").toLowerCase().includes(x.nm.toLowerCase())))&&(x.b1===""||i.buy>=+x.b1)&&(x.b2===""||i.buy<=+x.b2)&&(x.q1===""||qty(i)>=+x.q1)&&(x.q2===""||qty(i)<=+x.q2));
  const filters='<div class="card row"><select onchange="SF.wh=this.value;render()"><option value="">كل المخازن</option>'+U(S.wh,w=>'<option value="'+w.id+'" '+(SF.wh==w.id?'selected':'')+'>'+whPath(w.id)+'</option>')+'</select><input placeholder="اسم الصنف أو الكود" value="'+(x.nm||'')+'" onchange="SF.nm=this.value;render()"><input type="number" placeholder="سعر الشراء من" value="'+x.b1+'" onchange="SF.b1=this.value;render()"><input type="number" placeholder="سعر الشراء إلى" value="'+x.b2+'" onchange="SF.b2=this.value;render()"><input type="number" placeholder="الكمية من" value="'+x.q1+'" onchange="SF.q1=this.value;render()"><input type="number" placeholder="الكمية إلى" value="'+x.q2+'" onchange="SF.q2=this.value;render()"><button class="g" onclick="resetStockFilters()">مسح الفلاتر</button></div>';
  const rows=U(l,i=>'<tr><td>'+img(i.img)+'</td><td>'+whn(i.wh)+'</td><td>'+(i.sku||'')+'</td><td>'+i.name+'</td><td>'+(i.model||'')+'</td><td>'+i.unit+'</td><td>'+lk(f(i.buy),'drillItem('+i.id+')')+'</td><td>'+lk(qf(qty(i)),'drillItem('+i.id+')')+'</td><td><button class="g" onclick="showWarehouseBalances('+i.id+')">عرض الأرصدة</button></td><td>'+lk(f(i.retail),'drillItem('+i.id+')')+'</td><td>'+lk(f(i.wholesale),'drillItem('+i.id+')')+'</td><td>'+lk(f(sug(i,"r")),'drillItem('+i.id+')')+'</td><td>'+lk(f(sug(i,"w")),'drillItem('+i.id+')')+'</td><td>'+lk(f(x.wh?(qty(i)>0?value(i)/qty(i):i.buy):av(i)),'drillItem('+i.id+')')+'</td><td><b>'+lk(f(value(i)),'drillItem('+i.id+')')+'</b></td><td><button class="g" onclick="itemForm('+i.id+')">تحرير</button> <button class="g" onclick="drillItem('+i.id+')">عرض الحركات</button></td></tr>');
- return ph(N.stock,'<button class="g" onclick="recalc()">إعادة احتساب</button><button class="g" onclick="woForm()">هالك مخزون</button><button class="g" onclick="wForm()">إدارة المخازن</button><button class="new" onclick="itemForm(0)">+ صنف مخزون جديد</button><button type="button" class="g" onclick="printAllStockLabels()">طباعة ملصقات الباركود</button><button type="button" class="g" onclick="stockScanOpen()">مسح باركود</button><button type="button" class="g" onclick="stockMovementChooser()">عرض حركة الصنف</button>')+filters+'<table class="l factory-custom-filtered factory-stock-table"><tr><th>صورة</th><th>المخزن الافتراضي</th><th>الرمز</th><th>اسم الصنف</th><th>الموديل</th><th>الوحدة</th><th>سعر الشراء</th><th>الكمية في المخزن المحدد</th><th>توزيع المخزون</th><th>سعر القطاعي</th><th>سعر الجملة</th><th>مقترح قطاعي</th><th>مقترح جملة</th><th>متوسط التكلفة</th><th>إجمالي التكلفة</th><th></th></tr>'+rows+'<tr><th colspan="14">الإجمالي</th><th colspan="2">'+f(l.reduce((a,i)=>a+value(i),0))+'</th></tr></table>';
+ return ph(N.stock,'<button class="g" onclick="recalc()">إعادة احتساب</button><button class="g" onclick="manualStockMoveForm()">حركة مخزون يدوية</button><button class="g" onclick="inventoryMastersForm()">مجموعات الأصناف والوحدات</button><button class="g" onclick="woForm()">هالك مخزون</button><button class="g" onclick="wForm()">إدارة المخازن</button><button class="new" onclick="itemForm(0)">+ صنف مخزون جديد</button><button type="button" class="g" onclick="printAllStockLabels()">طباعة ملصقات الباركود</button><button type="button" class="g" onclick="stockScanOpen()">مسح باركود</button><button type="button" class="g" onclick="stockMovementChooser()">عرض حركة الصنف</button>')+filters+'<table class="l factory-custom-filtered factory-stock-table"><tr><th>صورة</th><th>المخزن الافتراضي</th><th>الرمز</th><th>اسم الصنف</th><th>الموديل</th><th>الوحدة</th><th>سعر الشراء</th><th>الكمية في المخزن المحدد</th><th>توزيع المخزون</th><th>سعر القطاعي</th><th>سعر الجملة</th><th>مقترح قطاعي</th><th>مقترح جملة</th><th>متوسط التكلفة</th><th>إجمالي التكلفة</th><th></th></tr>'+rows+'<tr><th colspan="14">الإجمالي</th><th colspan="2">'+f(l.reduce((a,i)=>a+value(i),0))+'</th></tr></table>';
+}
+function manualStockMoveForm(){
+ if(!can("edit"))return;
+ const itemOptions=U(S.items.filter(i=>i.active!==false),i=>'<option value="'+i.id+'">'+factoryEsc(i.name+' — '+(i.sku||''))+'</option>');
+ const warehouseOptions=U(S.wh.filter(w=>w.active!==false&&!w.isGroup),w=>'<option value="'+w.id+'">'+factoryEsc(whPath(w.id))+'</option>');
+ const accountOptions=U(S.accts.filter(a=>a.active!==false&&!a.isGroup),a=>'<option value="'+a.id+'">'+factoryEsc(a.code+' — '+a.name)+'</option>');
+ sh('<h3>حركة مخزون يدوية</h3><p class="mu">تُرحّل الحركة إلى قاعدة البيانات وتُحدّث تكلفة المخزون والقيود المحاسبية في معاملة واحدة.</p>'+
+ '<label>نوع الحركة</label><select id="sm-kind" onchange="stockMoveKindChanged()"><option value="receipt">إضافة رصيد / وارد</option><option value="issue">صرف مخزون</option><option value="transfer">تحويل بين مخزنين</option><option value="count">تسوية جرد فعلي</option></select>'+
+ '<label>الصنف</label><select id="sm-item" onchange="stockMoveFillVariants()">'+itemOptions+'</select>'+
+ '<label>اللون / المقاس</label><select id="sm-variant"></select>'+
+ '<label>المخزن المصدر</label><select id="sm-warehouse">'+warehouseOptions+'</select>'+
+ '<div id="sm-destination-wrap" hidden><label>المخزن المحول إليه</label><select id="sm-destination">'+warehouseOptions+'</select></div>'+
+ '<div id="sm-quantity-wrap"><label>الكمية</label><input id="sm-quantity" type="number" min="0.0001" step="0.0001" placeholder="الكمية"></div>'+
+ '<div id="sm-count-wrap" hidden><label>الكمية الفعلية بعد الجرد</label><input id="sm-counted" type="number" min="0" step="0.0001" placeholder="الكمية الموجودة فعليًا"></div>'+
+ '<div id="sm-cost-wrap"><label>تكلفة الوحدة</label><input id="sm-unit-cost" type="number" min="0" step="0.000001" placeholder="تكلفة الوحدة"></div>'+
+ '<div id="sm-contra-wrap"><label>الحساب المقابل (اختياري)</label><select id="sm-contra"><option value="">الحساب الافتراضي حسب نوع الحركة</option>'+accountOptions+'</select></div>'+
+ '<label>تاريخ الحركة</label><input id="sm-date" type="date" value="'+td()+'">'+
+ '<label>رقم مرجعي (اختياري)</label><input id="sm-reference" maxlength="60" placeholder="رقم إذن الإضافة أو الصرف">'+
+ '<label>ملاحظات</label><textarea id="sm-notes" rows="2"></textarea>'+
+ '<p id="sm-error" class="mu" role="status"></p><div class="row"><button onclick="saveManualStockMove()">حفظ الحركة</button>'+bk+'</div>');
+ stockMoveFillVariants();stockMoveKindChanged();
+}
+function stockMoveFillVariants(){
+ const item=it_(Number($("#sm-item")?.value)),select=$("#sm-variant");if(!select)return;
+ const variants=(item?.variants||[]).filter(v=>v.is_active!==false);
+ select.innerHTML=U(variants,v=>'<option value="'+v.id+'">'+factoryEsc([v.colour,v.size].filter(Boolean).join(' / ')||v.v||v.code||'افتراضي')+'</option>');
+ if(!variants.length)select.innerHTML='<option value="">لا توجد متغيرات نشطة — راجع بيانات الصنف</option>';
+}
+function stockMoveKindChanged(){
+ const kind=$("#sm-kind")?.value||"receipt";
+ const setHidden=(id,hidden)=>{const node=$("#"+id);if(node)node.hidden=hidden};
+ setHidden("sm-destination-wrap",kind!=="transfer");
+ setHidden("sm-count-wrap",kind!=="count");
+ setHidden("sm-quantity-wrap",kind==="count");
+ setHidden("sm-cost-wrap",kind!=="receipt");
+ setHidden("sm-contra-wrap",kind==="transfer");
+}
+async function saveManualStockMove(){
+ if(!can("edit"))return;
+ const errorNode=$("#sm-error"),kind=$("#sm-kind")?.value,item=it_(Number($("#sm-item")?.value));
+ const variantId=Number($("#sm-variant")?.value),warehouseId=Number($("#sm-warehouse")?.value);
+ const quantity=Number($("#sm-quantity")?.value),counted=Number($("#sm-counted")?.value);
+ const unitCost=Number($("#sm-unit-cost")?.value);
+ const date=$("#sm-date")?.value||td();
+ if(!item||!variantId||!warehouseId){if(errorNode)errorNode.textContent="اختر صنفًا ومتغيرًا ومخزنًا صحيحًا.";return}
+ if(kind==="count"&&(!Number.isFinite(counted)||counted<0)){if(errorNode)errorNode.textContent="أدخل الكمية الفعلية بعد الجرد.";return}
+ if(kind!=="count"&&(!Number.isFinite(quantity)||quantity<=0)){if(errorNode)errorNode.textContent="أدخل كمية أكبر من صفر.";return}
+ if(kind==="receipt"&&(!Number.isFinite(unitCost)||unitCost<0)){if(errorNode)errorNode.textContent="أدخل تكلفة وحدة صحيحة.";return}
+ const toWarehouseId=Number($("#sm-destination")?.value)||0;
+ if(kind==="transfer"&&(!toWarehouseId||toWarehouseId===warehouseId)){if(errorNode)errorNode.textContent="اختر مخزنًا مختلفًا للتحويل إليه.";return}
+ const button=(ACT||document).querySelector("#sm-error")?.parentElement?.querySelector("button");
+ if(button)button.disabled=true;
+ if(errorNode)errorNode.textContent="جارٍ ترحيل الحركة والتحقق من الرصيد...";
+ try{
+  const {apiJson}=await import("./supabase.js");
+  const {hydrateLegacyState}=await import("./read-bridge.js");
+  const payload={kind,item_id:Number(item.cloudId||item.id),variant_id:variantId,warehouse_id:warehouseId,
+   to_warehouse_id:kind==="transfer"?toWarehouseId:null,quantity:kind==="count"?null:quantity,
+   counted_quantity:kind==="count"?counted:null,unit_cost:kind==="receipt"?unitCost:null,
+   movement_date:date,reference:$("#sm-reference")?.value.trim()||"",notes:$("#sm-notes")?.value.trim()||"",
+   contra_account_id:Number($("#sm-contra")?.value)||null,idempotency_key:"stock-manual:"+crypto.randomUUID()};
+  const {data,error}=await apiJson("/inventory/movements/manual",{method:"POST",body:JSON.stringify(payload)});
+  if(error)throw error;
+  await hydrateLegacyState({fresh:true});
+  toast("تم حفظ حركة المخزون وتحديث الأرصدة. تكلفة الحركة: "+f(data?.total_cost||0)+" ج.م");
+  cl();render();
+ }catch(error){
+  console.error("Manual stock movement failed:",error);
+  if(errorNode)errorNode.textContent=error?.message||"تعذر حفظ الحركة. لم يتم اعتمادها.";
+  if(button)button.disabled=false;
+ }
+}
+async function inventoryMastersForm(){
+ if(!can("edit"))return;
+ const groups=U(S.itemGroups||[],g=>'<div class="row sp"><span>'+factoryEsc(g.name)+'</span><span><button class="g" onclick="editInventoryGroup('+g.id+')">تعديل</button> <button class="g" onclick="deleteInventoryGroup('+g.id+')">حذف</button></span></div>');
+ const units=U(S.units||[],u=>'<div class="row sp"><span>'+factoryEsc((u.name_ar||u.name)+' — '+u.code)+(u.is_active===false?' (موقوفة)':'')+'</span><span><button class="g" onclick="editInventoryUnit('+u.id+')">تعديل</button> <button class="g" onclick="toggleInventoryUnit('+u.id+','+(u.is_active===false?'true':'false')+')">'+(u.is_active===false?'تفعيل':'إيقاف')+'</button></span></div>');
+ sh('<h3>مجموعات الأصناف ووحدات القياس</h3><div class="card"><b>إضافة مجموعة أصناف</b><input id="ig-name" placeholder="اسم المجموعة"><select id="ig-parent"><option value="">مجموعة رئيسية</option>'+U(S.itemGroups||[],g=>'<option value="'+g.id+'">'+factoryEsc(g.name)+'</option>')+'</select><button onclick="saveInventoryGroup()">إضافة المجموعة</button>'+groups+'</div><div class="card"><b>إضافة وحدة قياس</b><div class="row"><input id="iu-code" dir="ltr" placeholder="الكود مثل PCS"><input id="iu-name" placeholder="الاسم بالعربية"></div><input id="iu-en" placeholder="الاسم بالإنجليزية (اختياري)"><button onclick="saveInventoryUnit()">إضافة الوحدة</button>'+units+'</div>'+bk);
+}
+async function refreshInventoryMasters(){
+ const {hydrateLegacyState}=await import("./read-bridge.js");await hydrateLegacyState({fresh:true});
+}
+async function saveInventoryGroup(){
+ const name=$("#ig-name")?.value.trim();if(!name)return toast("اكتب اسم المجموعة");
+ try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/groups",{method:"POST",body:JSON.stringify({name,parent_id:Number($("#ig-parent")?.value)||null})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تمت إضافة المجموعة");}
+ catch(e){toast(e.message||"تعذر حفظ المجموعة");}
+}
+async function editInventoryGroup(id){
+ const row=(S.itemGroups||[]).find(g=>Number(g.id)===Number(id));if(!row)return;
+ const name=prompt("اسم مجموعة الأصناف",row.name);if(name===null)return;
+ try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/groups/"+id,{method:"PATCH",body:JSON.stringify({name})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم تعديل المجموعة");}
+ catch(e){toast(e.message||"تعذر تعديل المجموعة");}
+}
+async function deleteInventoryGroup(id){
+ if(!confirm("حذف مجموعة الأصناف؟ لا يمكن حذف مجموعة مرتبطة بأصناف أو مجموعات فرعية."))return;
+ try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/groups/"+id,{method:"DELETE"});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم حذف المجموعة");}
+ catch(e){toast(e.message||"تعذر حذف المجموعة");}
+}
+async function saveInventoryUnit(){
+ const code=$("#iu-code")?.value.trim().toUpperCase(),name=$("#iu-name")?.value.trim(),nameEn=$("#iu-en")?.value.trim()||name;
+ if(!code||!name)return toast("أدخل كود الوحدة واسمها");
+ try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/units",{method:"POST",body:JSON.stringify({code,name:nameEn,name_ar:name})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تمت إضافة وحدة القياس");}
+ catch(e){toast(e.message||"تعذر حفظ الوحدة");}
+}
+async function editInventoryUnit(id){
+ const row=(S.units||[]).find(u=>Number(u.id)===Number(id));if(!row)return;
+ const name=prompt("اسم الوحدة بالعربية",row.name_ar||row.name);if(name===null)return;
+ const code=prompt("كود الوحدة",row.code);if(code===null)return;
+ try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/units/"+id,{method:"PATCH",body:JSON.stringify({name,name_ar:name,code})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم تعديل الوحدة");}
+ catch(e){toast(e.message||"تعذر تعديل الوحدة");}
+}
+async function toggleInventoryUnit(id,active){
+ try{const row=(S.units||[]).find(u=>Number(u.id)===Number(id));if(!row)return;const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/units/"+id,{method:"PATCH",body:JSON.stringify({is_active:!!active})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast(active?"تم تفعيل الوحدة":"تم إيقاف الوحدة");}
+ catch(e){toast(e.message||"تعذر تغيير حالة الوحدة");}
+}
+async function editItemVariant(itemId,variantId){
+ if(!can("edit"))return;
+ const item=it_(itemId),variant=(item?.variants||[]).find(v=>Number(v.id)===Number(variantId));if(!variant)return;
+ const colour=prompt("اللون",variant.colour||"");if(colour===null)return;
+ const size=prompt("المقاس",variant.size||"");if(size===null)return;
+ const barcode=prompt("الباركود",variant.barcode||"");if(barcode===null)return;
+ const active=confirm("اضغط موافق لإبقاء المتغير نشطًا، أو إلغاء لإيقافه. إيقاف متغير له رصيد متاح مرفوض.");
+ try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/items/"+itemId+"/variants/"+variantId,{method:"PATCH",body:JSON.stringify({colour,size,barcode,is_active:active})});if(error)throw error;await refreshInventoryMasters();itemForm(itemId);toast("تم تحديث المتغير");}
+ catch(e){toast(e.message||"تعذر تحديث المتغير");}
 }
 function recalc(){S.items.forEach(i=>{i.st={};i.val=0});S.mv.forEach(m=>{const i=it_(m.iid);if(i){i.st[m.v]=(i.st[m.v]||0)+m.q;i.val+=m.val}});sv();toast("تمت إعادة احتساب الأصناف (لا تتأثر الفواتير المنتهية)");render()}
-function itemForm(id){if(id&&!can("edit"))return;const i=id?it_(id):null;IM=i?i.img:"";sh(`<h3>${i?"تحرير صنف":"صنف مخزون جديد"}</h3><input id="a1" placeholder="اسم الصنف: قماش جيرسي" value="${i?i.name:""}"><input id="a8" placeholder="الموديل: Tommy 2026" value="${i?i.model||"":""}"><div class="row"><input id="a2" dir="ltr" placeholder="الرمز: FB001" value="${i?i.sku:""}"><input id="a9" list="units" placeholder="الوحدة: متر" value="${i?i.unit:''}"></div><label>النوع (المخزن الفرعي)</label><select id="a0">${U(S.wh,w=>`<option value="${w.id}" ${i&&i.wh==w.id?"selected":""}>${whPath(w.id)}</option>`)}</select><div class="row"><input id="a3" type="number" placeholder="سعر الشراء: 90" value="${i?i.buy:""}"><input id="a4" type="number" placeholder="سعر القطاعي: 250" value="${i?i.retail:""}"><input id="a5" type="number" placeholder="سعر الجملة: 190" value="${i?i.wholesale:""}"></div><div class="row"><button class="g" onclick="$('#a4').value=Math.round(+$('#a3').value*(1+S.pct.r/100)*100)/100;$('#a5').value=Math.round(+$('#a3').value*(1+S.pct.w/100)*100)/100">اقتراح السعر (قطاعي ${S.pct.r}% / جملة ${S.pct.w}%)</button></div>${i?"":`<input id="a6" type="number" placeholder="رصيد افتتاحي بالوحدة: 100">`}<label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>IM=v)">${IM?`<img src="${IM}" width="60">`:""}<datalist id="units"><option>متر</option><option>كيلو</option><option>توب</option><option>قطعة</option></datalist><div class="row"><button onclick="saveItem(${id||0})">حفظ</button>${bk}</div>`)}
-function saveItem(id){if(id&&!can("edit"))return;const n=$("#a1").value.trim();if(!n)return;const o={name:n,sku:$("#a2").value.trim().replace(/[^\x20-\x7e]/g,""),unit:$("#a9").value||"قطعة",model:$("#a8")?$("#a8").value.trim():"",wh:+$("#a0").value,buy:+$("#a3").value||0,retail:+$("#a4").value||0,wholesale:+$("#a5").value||0,img:IM};
+function itemForm(id){if(id&&!can("edit"))return;const i=id?it_(id):null;IM=i?i.img:"";sh(`<h3>${i?"تحرير صنف":"صنف مخزون جديد"}</h3><input id="a1" placeholder="اسم الصنف: قماش جيرسي" value="${i?i.name:""}"><input id="a8" placeholder="الموديل: Tommy 2026" value="${i?i.model||"":""}"><div class="row"><input id="a2" dir="ltr" placeholder="الرمز: FB001" value="${i?i.sku:""}"><input id="a9" list="units" placeholder="الوحدة: متر" value="${i?i.unit:''}"></div><label>مجموعة الصنف</label><select id="a10"><option value="">بدون مجموعة</option>${U(S.itemGroups||[],g=>`<option value="${g.id}" ${i&&String(i.groupId||"")===String(g.id)?"selected":""}>${factoryEsc(g.name)}</option>`)}</select><label>النوع (المخزن الفرعي)</label><select id="a0">${U(S.wh,w=>`<option value="${w.id}" ${i&&i.wh==w.id?"selected":""}>${whPath(w.id)}</option>`)}</select><div class="row"><input id="a3" type="number" placeholder="سعر الشراء: 90" value="${i?i.buy:""}"><input id="a4" type="number" placeholder="سعر القطاعي: 250" value="${i?i.retail:""}"><input id="a5" type="number" placeholder="سعر الجملة: 190" value="${i?i.wholesale:""}"></div><div class="row"><button class="g" onclick="$('#a4').value=Math.round(+$('#a3').value*(1+S.pct.r/100)*100)/100;$('#a5').value=Math.round(+$('#a3').value*(1+S.pct.w/100)*100)/100">اقتراح السعر (قطاعي ${S.pct.r}% / جملة ${S.pct.w}%)</button></div>${i?"":`<input id="a6" type="number" placeholder="رصيد افتتاحي بالوحدة: 100">`}${i?`<div class="card"><b>متغيرات اللون والمقاس</b>${U(i.variants||[],v=>`<div class="row sp"><span>${factoryEsc([v.colour,v.size].filter(Boolean).join(" / ")||v.code||"متغير")} — ${factoryEsc(v.barcode||"بدون باركود")}</span><button type="button" class="g" onclick="editItemVariant(${i.id},${v.id})">تعديل / إيقاف</button></div>`)}</div>`:""}<label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>IM=v)">${IM?`<img src="${IM}" width="60">`:""}<datalist id="units">${U((S.units||[]).filter(u=>u.is_active!==false),u=>`<option value="${factoryEsc(u.name_ar||u.name)}"></option>`)}<option>متر</option><option>كيلو</option><option>توب</option><option>قطعة</option></datalist><div class="row"><button onclick="saveItem(${id||0})">حفظ</button>${bk}</div>`)}
+function saveItem(id){if(id&&!can("edit"))return;const n=$("#a1").value.trim();if(!n)return;const o={name:n,sku:$("#a2").value.trim().replace(/[^\x20-\x7e]/g,""),unit:$("#a9").value||"قطعة",model:$("#a8")?$("#a8").value.trim():"",wh:+$("#a0").value,groupId:+$("#a10")?.value||0,buy:+$("#a3").value||0,retail:+$("#a4").value||0,wholesale:+$("#a5").value||0,img:IM};
  if(id){const current=it_(id);if(!o.sku)o.sku=current.sku||"IT"+Number(id).toString(36).toUpperCase();Object.assign(current,o)}else{const itemId=uid();if(!o.sku)o.sku="IT"+itemId.toString(36).toUpperCase();const i={id:itemId,cloudId:String(itemId),...o,st:{},val:0};S.items.push(i);const q=+$("#a6").value||0;if(q){const c=q*o.buy;stk(td(),i,"-",q,c,"رصيد افتتاحي",0,i.id,"je",o.wh);post(td(),"OP-"+i.id,"رصيد افتتاحي صنف",[{a:ak("inv"),dr:c},{a:ak("cap"),cr:c}],"je",i.id)}}sv();cl()}
 function wForm(){sh(`<h3>المخازن ومواقع التخزين</h3><p class="muted">كل مخزن له رصيد مستقل. تغيير الاسم لا يغيّر أرصدة المخزون أو الحركات التاريخية.</p>${U(S.wh,w=>`<div class="row sp">📁 ${whPath(w.id)} <button class="g" onclick="editWh(${w.id})">تعديل الاسم</button></div>`)}<input id="wn" placeholder="مخزن فرعي جديد: إكسسوارات"><div class="row"><button onclick="addWh()">إضافة</button>${bk}</div>`)}
 function editWh(id){if(!can("edit"))return;const w=S.wh.find(x=>x.id==id);if(!w)return;sh(`<h3>تعديل اسم المخزن الفرعي</h3><input id="wn2" value="${whPath(w.id)}" placeholder="اسم المخزن"><div class="row"><button onclick="saveWh(${id})">حفظ</button>${bk}</div>`)}
@@ -568,25 +691,98 @@ function employeeCloudPermissions(selected){
   inventory:selected.includes("stock"),customers:selected.includes("cust"),suppliers:selected.includes("supp"),
   production:selected.includes("prod"),reports:selected.some(x=>["rep","tl","ai"].includes(x)),
   settings:selected.some(x=>["set","coa","je","bank"].includes(x)),
-  edit:selected.includes("edit"),delete:selected.includes("del")&&selected.includes("edit")
+  edit:selected.includes("edit"),delete:selected.includes("del")&&selected.includes("edit"),selected:[...selected]
  };
 }
 function eForm(id){
  if(id&&!can("edit"))return;const e=id?S.emp.find(x=>x.id==id):null;if(id&&!e)return;idImg=e?e.img||"":"";
  const escE=v=>String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
  let h="<h3>"+(e?"تعديل بيانات موظف":"تعيين موظف")+"</h3><input id=\"e1\" placeholder=\"اسم الموظف\" value=\""+escE(e?.name)+"\"><input id=\"e2\" type=\"tel\" dir=\"ltr\" placeholder=\"رقم التليفون 1 (اختياري)\" value=\""+escE(e?.p1)+"\"><input id=\"e3\" type=\"tel\" dir=\"ltr\" placeholder=\"رقم التليفون 2 (اختياري)\" value=\""+escE(e?.p2)+"\">"+addrF(e||{})+"<label>صورة البطاقة (اختياري)</label><input type=\"file\" accept=\"image/*\" onchange=\"pick(this,v=>idImg=v)\">";
- if(!e)h+="<div class=\"card\"><label><input type=\"checkbox\" id=\"e-account\" onchange=\"toggleEmployeeAccount()\"> إنشاء حساب دخول للموظف</label><div id=\"e-account-fields\" hidden><label>اسم المستخدم (إجباري عند إنشاء الحساب)</label><input id=\"e-username\" dir=\"ltr\" placeholder=\"مطلوب\"><label>كلمة المرور الافتراضية</label><input id=\"e-default-password\" type=\"text\" dir=\"ltr\" value=\"password\"><small class=\"mu\">سيُطلب من الموظف تغييرها عند أول دخول.</small></div></div>";
+ if(!e)h+="<div class=\"card\"><label><input type=\"checkbox\" id=\"e-account\" onchange=\"toggleEmployeeAccount()\"> إنشاء حساب دخول للموظف</label><div id=\"e-account-fields\" hidden><label>اسم المستخدم (إجباري عند إنشاء الحساب)</label><input id=\"e-username\" dir=\"ltr\" placeholder=\"مطلوب\"><label>البريد الإلكتروني (لاستعادة كلمة المرور)</label><input id=\"e-email\" type=\"email\" dir=\"ltr\" placeholder=\"employee@example.com\"><p class=\"mu\">سيتم إرسال دعوة إلى البريد الإلكتروني، وسيختار الموظف كلمة المرور بنفسه عند قبول الدعوة.</p></div></div>";
  h+="<label>قالب جاهز للصلاحيات</label><select id=\"e-template\" onchange=\"applyEmployeePermissionTemplate(this.value)\"><option value=\"\">اختر قالبًا أو خصص يدويًا</option><option value=\"sales\">مبيعات</option><option value=\"purchasing\">مشتريات</option><option value=\"warehouse\">مخازن</option><option value=\"production\">إنتاج</option><option value=\"accountant\">محاسب</option><option value=\"viewer\">مشاهدة فقط</option><option value=\"operations\">إدارة تشغيل</option></select><div class=\"row\"><b>الصلاحيات</b><button type=\"button\" class=\"g\" onclick=\"toggleAllEmployeePermissions(this)\">تحديد الكل</button></div>"+U(T,t=>"<label style=\"display:block\"><input type=\"checkbox\" class=\"pm\" value=\""+t[0]+"\" "+(e&&e.perm.includes(t[0])?"checked":"")+"> "+t[2]+"</label>")+"<label><input type=\"checkbox\" class=\"pm\" value=\"edit\" "+(e&&e.perm.includes("edit")?"checked":"")+"> تعديل المستندات</label><label><input type=\"checkbox\" class=\"pm\" value=\"del\" "+(e&&e.perm.includes("del")?"checked":"")+"> حذف الحركات</label><p id=\"er\" class=\"mu\"></p><div class=\"row\"><button onclick=\"saveE("+(id||0)+")\">حفظ</button>"+bk+"</div>";sh(h);if(e)gvChg(e.city||"");
 }
-function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;const u=$g("#e-username");if(u){u.required=enabled;u.setAttribute("aria-required",String(enabled));if(!enabled)u.value="";}}
+function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;const u=$g("#e-username"),email=$g("#e-email");for(const el of [u,email])if(el){el.required=enabled;el.setAttribute("aria-required",String(enabled));if(!enabled)el.value="";}}
 function toggleAllEmployeePermissions(btn){const boxes=[...document.querySelectorAll(".pm")],all=boxes.length>0&&boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all);if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";}
-async function saveE(id){if(id&&!can("edit"))return;const n=$("#e1").value.trim(),a=$("#e2").value.trim(),b=$("#e3").value.trim(),old=id?S.emp.find(x=>x.id==id):null;if(!n){$("#er").textContent="اكتب اسم الموظف على الأقل";return;}if(!guard())return;
- const data={name:n,p1:a,p2:b,img:idImg,...rdA(),perm:[...document.querySelectorAll(".pm:checked")].map(x=>x.value)};let authUserId=old?.authUserId||null,createdUsername="";
- if(!id&&$("#e-account")?.checked){const username=$("#e-username").value.trim().toLowerCase(),password=$("#e-default-password").value;if(!username){$("#er").textContent="اسم المستخدم إجباري عند إنشاء حساب الدخول";return;}if(S.emp.some(x=>String(x.username||"").toLowerCase()===username)){$("#er").textContent="اسم المستخدم مستخدم بالفعل؛ اختر اسمًا آخر";return;}if(!/^[a-z0-9._-]{3,40}$/.test(username)){$("#er").textContent="اسم المستخدم من 3 إلى 40 حرفًا إنجليزيًا أو رقمًا أو . _ -";return;}if(password.length<8){$("#er").textContent="كلمة المرور لا تقل عن 8 أحرف";return;}const selected=data.perm;const permissions=employeeCloudPermissions(selected);
- try{const {supabase}=await import("./supabase.js");const {data:created,error}=await supabase.functions.invoke("create-employee-account",{body:{username,full_name:n,password,permissions}});if(error||created?.success!==true)throw new Error(created?.error||error?.message||"تعذر إنشاء الحساب");authUserId=created.user_id;createdUsername=username;}catch(error){$("#er").textContent=error.message||"فشل إنشاء الحساب";return;}}
- if(old?.authUserId){try{const {supabase}=await import("./supabase.js");const {error}=await supabase.rpc("update_employee_permissions",{p_employee_id:old.authUserId,p_permissions:employeeCloudPermissions(data.perm)});if(error)throw error;}catch(error){$("#er").textContent=error.message||"تعذر تحديث صلاحيات حساب الموظف";return;}}
- if(old)Object.assign(old,data,{authUserId});else S.emp.push({id:uid(),...data,...(authUserId?{authUserId,username:createdUsername}:{})});sv();nav();toast(old?"تم تعديل بيانات الموظف":createdUsername?"تم حفظ الموظف وإنشاء حساب الدخول: "+createdUsername:"تم حفظ الموظف");cl();
+async function saveE(id){
+ if(id&&!can("edit"))return;
+ const n=$("#e1").value.trim(),a=$("#e2").value.trim(),b=$("#e3").value.trim();
+ const old=id?S.emp.find(x=>x.id==id):null;
+ if(!n){$("#er").textContent="اكتب اسم الموظف على الأقل";return;}
+ if(!guard())return;
+ const data={name:n,p1:a,p2:b,img:idImg,...rdA(),perm:[...document.querySelectorAll(".pm:checked")].map(x=>x.value)};
+ const permissions=employeeCloudPermissions(data.perm);
+ let authUserId=old?.authUserId||null;
+ let username=old?.username||"";
+ let employeeProfileId=old?.id||null;
+ let imagePath=old?.idImagePath||"";
+ try{
+  const {supabase,getCurrentContext}=await import("./supabase.js");
+  const ctx=await getCurrentContext();
+  const companyId=ctx.company.id;
+  const employeePayload={
+   full_name:n,username,phone1:a,phone2:b,governorate:data.gov||"",
+   city:data.city||"",address:data.adr||"",permissions,id_image_path:imagePath
+  };
+  if(!id&&$("#e-account")?.checked){
+   username=$("#e-username").value.trim().toLowerCase();
+   const email=$("#e-email").value.trim().toLowerCase();
+   if(!username){$("#er").textContent="اسم المستخدم إجباري عند إنشاء حساب الدخول";return;}
+   if(S.emp.some(x=>String(x.username||"").toLowerCase()===username)){$("#er").textContent="اسم المستخدم مستخدم بالفعل؛ اختر اسمًا آخر";return;}
+   if(!/^[a-z0-9._-]{3,40}$/.test(username)){$("#er").textContent="اسم المستخدم من 3 إلى 40 حرفًا إنجليزيًا أو رقمًا أو . _ -";return;}
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$("#er").textContent="اكتب بريدًا إلكترونيًا صحيحًا لاستعادة كلمة المرور";return;}
+   const {data:created,error}=await supabase.functions.invoke("create-employee-account",{
+    body:{company_id:companyId,username,email,full_name:n,redirect_to:new URL("/app/change-password.html",location.origin).toString(),permissions,
+     profile:{phone1:a,phone2:b,governorate:data.gov||"",city:data.city||"",address:data.adr||""}}
+   });
+   if(error||created?.success!==true)throw new Error(created?.error||error?.message||"تعذر إنشاء الحساب");
+   authUserId=created.user_id;
+   employeeProfileId=Number(created.employee_profile_id);
+  }else if(old){
+   const {error:profileError}=await supabase.rpc("update_employee_profile",{
+    p_company_id:companyId,p_employee_id:old.id,p_payload:employeePayload
+   });
+   if(profileError)throw profileError;
+   if(old.authUserId){
+    const {error:permissionError}=await supabase.rpc("update_employee_permissions",{
+     p_company_id:companyId,p_employee_id:old.authUserId,p_permissions:permissions
+    });
+    if(permissionError)throw permissionError;
+   }
+  }else{
+   const {data:created,error}=await supabase.rpc("create_employee_profile",{
+    p_company_id:companyId,p_payload:employeePayload
+   });
+   if(error)throw error;
+   employeeProfileId=Number(created.id);
+  }
+
+  let imageUploadFailed=false;
+  if(idImg&&String(idImg).startsWith("data:image/")&&employeeProfileId){
+   try{
+    const blob=await (await fetch(idImg)).blob();
+    const ext=blob.type==="image/png"?"png":blob.type==="image/webp"?"webp":"jpg";
+    imagePath=companyId+"/"+employeeProfileId+"/id-card."+ext;
+    const {error:uploadError}=await supabase.storage.from("employee-documents").upload(imagePath,blob,{upsert:true,contentType:blob.type});
+    if(uploadError)throw uploadError;
+    const {error:pathError}=await supabase.rpc("update_employee_profile",{
+     p_company_id:companyId,p_employee_id:employeeProfileId,p_payload:{id_image_path:imagePath}
+    });
+    if(pathError)throw pathError;
+   }catch(imageError){
+    imageUploadFailed=true;
+    console.warn("Employee ID image upload failed",imageError);
+   }
+  }
+  const saved={id:employeeProfileId,...data,idImagePath:imagePath,authUserId,username};
+  if(old)Object.assign(old,saved);else S.emp.push(saved);
+  sv();nav();
+  toast((old?"تم تعديل بيانات الموظف":authUserId?"تم حفظ الموظف وإنشاء حساب الدخول: "+username:"تم حفظ الموظف")+(imageUploadFailed?" — تعذر رفع صورة البطاقة":""));
+  cl();
+ }catch(error){
+  $("#er").textContent=error.message||"تعذر حفظ بيانات الموظف";
+ }
 }
+
 /* ===== settings ===== */
 /* ===== smart assistant ===== */
 function vAi(){return ph(N.ai)+`<div class="card"><p class="mu">مساعد العمل: اسأله عن الأرصدة والمبيعات والمشتريات والمخزون والإنتاج. الإجابات الحسابية تُستخرج من بيانات الشركة الحالية دون إرسالها إلى خدمة خارجية.</p><div class="row ai-prompts"><button class="g" onclick="askPreset('إجمالي المبيعات')">إجمالي المبيعات</button><button class="g" onclick="askPreset('إجمالي المشتريات')">إجمالي المشتريات</button><button class="g" onclick="askPreset('أكثر صنف مبيعًا')">أكثر صنف مبيعًا</button><button class="g" onclick="askPreset('عدد العملاء')">عدد العملاء</button><button class="g" onclick="askPreset('قيمة المخزون')">قيمة المخزون</button></div><textarea id="aq" rows="3" placeholder="اكتب سؤالك هنا..."></textarea><button onclick="ask()">اسأل</button><div id="aa" style="white-space:pre-wrap;margin-top:10px"></div></div>`}
@@ -612,7 +808,31 @@ function vRep(){
    '<div class="preview-report-intro"><b>القوائم المالية الكاملة</b><span>قائمة الدخل والمركز المالي وميزان المراجعة في شاشات مترابطة، مع احتساب القيم من السجلات الفعلية.</span><button type="button" onclick="go(\'statements\')">عرض القوائم المالية</button></div>'+
    '<div class="preview-report-grid">'+groups.map(group=>'<article class="preview-report-group"><h3>'+group.title+'<span>'+group.ids.length+(LANGEN?' reports':' تقارير')+'</span></h3><ul>'+group.ids.map(id=>{const item=RL.find(row=>row[0]===id);return item?'<li><button type="button" data-report-open="'+id+'" onclick="R.rep=\''+id+'\';render()">'+item[1]+'</button></li>':''}).join('')+'</ul></article>').join('')+'</div>';
  }
- return ph((RL.find(r=>r[0]==R.rep)||[])[1],`<button class="g" onclick="repPrint()">🖨️ طباعة</button><button class="g" onclick="R.rep='';render()">كل التقارير</button>`)+`<div class="card"><div class="row">${prs("rpr")}</div><div class="row"><div><label>من تاريخ</label><input type="date" value="${R.from}" onchange="R.from=this.value;render()"></div><div><label>إلى تاريخ</label><input type="date" value="${R.to}" onchange="R.to=this.value;render()"></div><div><label>نوع المنتجات</label><select onchange="R.cat=this.value;render()">${sel(R.cat,[["all","الكل"],["mfg","تصنيع"],["sup","مشتريات (بضاعة من بره)"]])}</select></div></div></div>`+REP[R.rep]();
+ const sqlButton=["tb","is","bs","sv"].includes(R.rep)?'<button type="button" class="g" data-sql-report="'+R.rep+'" onclick="loadSqlReport(this.dataset.sqlReport)">عرض التقرير من قاعدة البيانات</button>':"";
+ return ph((RL.find(r=>r[0]==R.rep)||[])[1],sqlButton+`<button class="g" onclick="repPrint()">🖨️ طباعة</button><button class="g" onclick="R.rep='';render()">كل التقارير</button>`)+`<div class="card"><div class="row">${prs("rpr")}</div><div class="row"><div><label>من تاريخ</label><input type="date" value="${R.from}" onchange="R.from=this.value;render()"></div><div><label>إلى تاريخ</label><input type="date" value="${R.to}" onchange="R.to=this.value;render()"></div><div><label>نوع المنتجات</label><select onchange="R.cat=this.value;render()">${sel(R.cat,[["all","الكل"],["mfg","تصنيع"],["sup","مشتريات (بضاعة من بره)"]])}</select></div></div></div>`+REP[R.rep]();
+}
+async function loadSqlReport(key){
+ const routes={tb:"trial-balance",is:"profit-loss",bs:"balance-sheet",sv:"stock-valuation"};
+ const route=routes[key];if(!route)return;
+ const query=new URLSearchParams();
+ if(key==="tb"||key==="is"){if(R.from)query.set("start",R.from);if(R.to)query.set("end",R.to||td());}
+ if(key==="bs")query.set("as_of",R.to||td());
+ if(key==="sv"&&R.wh)query.set("warehouse_id",String(R.wh));
+ try{
+  const {apiJson}=await import("./supabase.js");
+  const {data,error}=await apiJson("/reports/"+route+"?"+query.toString());
+  if(error)throw error;
+  const labels={tb:"ميزان المراجعة — قاعدة البيانات",is:"قائمة الدخل — قاعدة البيانات",bs:"المركز المالي — قاعدة البيانات",sv:"تقييم المخزون — قاعدة البيانات"};
+  const rows=Array.isArray(data?.rows)?data.rows:[];
+  const keys=rows.length?Object.keys(rows[0]):[];
+  const table=keys.length?tb2(keys,rows.map(row=>keys.map(k=>typeof row[k]==="object"?factoryEsc(JSON.stringify(row[k])):factoryEsc(row[k]??"")))):'<div class="card mu">لا توجد بيانات في الفترة المحددة.</div>';
+  let totals="";
+  if(key==="tb")totals='<div class="row"><b>إجمالي المدين: '+f(data.total_debit)+'</b><b>إجمالي الدائن: '+f(data.total_credit)+'</b><b>الفرق: '+f(data.difference)+'</b></div>';
+  if(key==="is")totals='<div class="row"><b>الإيرادات: '+f(data.income)+'</b><b>المصروفات: '+f(data.expenses)+'</b><b>صافي الربح: '+f(data.net_profit)+'</b></div>';
+  if(key==="bs")totals='<div class="row"><b>الأصول: '+f(data.assets)+'</b><b>الالتزامات: '+f(data.liabilities)+'</b><b>حقوق الملكية: '+f(data.equity_accounts)+'</b><b>الأرباح الحالية: '+f(data.current_earnings)+'</b><b>فرق التوازن: '+f(data.difference)+'</b></div>';
+  if(key==="sv")totals='<div class="row"><b>إجمالي الكمية: '+qf(data.total_quantity)+'</b><b>قيمة المخزون: '+f(data.total_value)+' ج.م</b></div>';
+  sh('<h3>'+labels[key]+'</h3><p class="mu">نتائج محسوبة داخل PostgreSQL مع تطبيق صلاحيات Supabase وRLS.</p>'+totals+table+bk);
+ }catch(error){toast(error?.message||"تعذر تحميل التقرير من قاعدة البيانات");}
 }
 const dlines=t=>fdoc(t).flatMap(d=>d.lines.map(l=>[sd(d),d.no,pn(d.pid),CT[d.cat],l.name,l.v,l.unit||"",qf(l.qty),f(l.price),f(l.qty*l.price),l.note||""])),to_=()=>R.to||td(),DH=["وقت التسجيل","الرقم","الطرف","التبويب","الصنف","لون / مقاس","الوحدة","الكمية","السعر","الإجمالي","البيان"];
 let PVR={rows:[],cols:[]};
@@ -1465,9 +1685,80 @@ function vSet(){
   {title:"إدارة الحسابات والموارد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"],["customize","شاشات القائمة الجانبية","go('screens')"],["layout","ترتيب العرض","layoutForm()"]]},
   {title:"الأدوات والتشغيل",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"],["margin","هامش الربح المقترح","pctForm()"]]}
  ];
+ if(can("settings"))groups[1].items.push(["period","الفترات المحاسبية","periodForm()"]);
+ if(can("settings"))groups[2].items.push(["manager","استيراد Manager.io","managerImportForm()"]);
  if(canInstall()&&!isStandalone())groups[2].items.push(["install","تثبيت التطبيق","promptInstall()"]);
  const tile=t=>'<button type="button" class="tile" onclick="'+t[2]+'"><span class="tile-ico" style="--icon-color:'+icoColor(t[0])+'">'+ico(t[0])+'</span><span>'+t[1]+'</span></button>';
  return ph(N.set)+'<div class="factory-settings-groups">'+groups.map(group=>'<section class="factory-settings-group"><h3>'+group.title+'</h3><div class="tiles">'+U(group.items,tile)+'</div></section>').join('')+'</div>';
+}
+let managerImportState={businesses:[],selected:null,lastResult:null};
+function managerImportForm(){
+ if(!can("settings"))return;
+ sh(`<h3>استيراد بيانات Manager.io</h3><p class="mu">الاتصال الحالي يدعم Manager Cloud فقط. مفتاح API يُستخدم أثناء الطلب ولا يُحفظ في قاعدة البيانات أو التخزين المحلي. المرحلة الحالية تجلب نسخة مصدر للمعاينة والسجل التاريخي، ولا ترحّل الأرصدة إلى دفاتر MSFactory التشغيلية.</p><label>مفتاح Manager API</label><input id="manager-api-key" type="password" dir="ltr" autocomplete="off" placeholder="Manager API Key"><div class="row"><button onclick="loadManagerBusinesses()">جلب الشركات المتاحة</button></div><label>الشركة المصدر</label><select id="manager-business"><option value="">جلب الشركات أولًا</option></select><div id="manager-import-status" class="mu" role="status"></div><div class="row"><button class="g" onclick="runManagerImport('preview')">معاينة الأعداد والعينات</button><button onclick="runManagerImport('stage')">تحميل نسخة للمراجعة</button></div><p class="mu">التحميل يحفظ بيانات المصدر الخام بصورة خاصة لكل شركة. لا ينشئ فواتير أو قيودًا أو أرصدة مخزون تشغيلية قبل استكمال قواعد التحويل والمطابقة.</p>`+bk);
+}
+async function loadManagerBusinesses(){
+ const status=$("#manager-import-status"),apiKey=$("#manager-api-key")?.value.trim();
+ if(!apiKey){if(status)status.textContent="أدخل مفتاح Manager API أولًا.";return}
+ if(status)status.textContent="جارٍ الاتصال بـ Manager Cloud...";
+ try{
+  const {supabase}=await import("./supabase.js");
+  const {data,error}=await supabase.functions.invoke("manager-import",{body:{action:"businesses",api_key:apiKey}});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.error||"تعذر جلب الشركات");
+  managerImportState.businesses=data.businesses||[];
+  const select=$("#manager-business");
+  if(select)select.innerHTML='<option value="">اختر الشركة المصدر</option>'+U(managerImportState.businesses,b=>'<option value="'+factoryEsc(b.key)+'">'+factoryEsc(b.name)+'</option>');
+  if(status)status.textContent="تم العثور على "+managerImportState.businesses.length+" شركة. اختر الشركة ثم نفّذ المعاينة.";
+ }catch(error){if(status)status.textContent=error?.message||"تعذر الاتصال بـ Manager Cloud";}
+}
+async function runManagerImport(action){
+ if(!can("settings"))return;
+ const status=$("#manager-import-status"),apiKey=$("#manager-api-key")?.value.trim(),business=$("#manager-business")?.value;
+ if(!apiKey||!business){if(status)status.textContent="أدخل المفتاح واختر الشركة المصدر.";return}
+ const selected=managerImportState.businesses.find(b=>b.key===business);
+ if(status)status.textContent=action==="stage"?"جارٍ جلب البيانات وحفظ نسخة المراجعة...":"جارٍ قراءة أعداد السجلات وعينات منها...";
+ try{
+  const {supabase,getCurrentContext}=await import("./supabase.js");
+  const ctx=await getCurrentContext({fresh:true});
+  const {data,error}=await supabase.functions.invoke("manager-import",{body:{
+   action,api_key:apiKey,business,business_name:selected?.name||"",
+   company_id:ctx.company.id,
+   entities:["customers","suppliers","accounts","profit_and_loss_accounts","bank_accounts","tax_codes","inventory_items","non_inventory_items","sales_invoices","purchase_invoices","receipts","payments"]
+  }});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.error||"تعذر تنفيذ الاستيراد");
+  managerImportState.lastResult=data;
+  const summary=Object.entries(data.counts||{}).map(([k,v])=>k+": "+v).join(" — ");
+  if(status)status.textContent=(data.message||"تمت المعالجة")+(summary?" | "+summary:"")+(data.job_id?" | رقم العملية: "+data.job_id:"");
+  if(action==="stage"){toast("تم تحميل نسخة Manager.io للمراجعة. لم تُرحّل الأرصدة التشغيلية.");window.dispatchEvent(new CustomEvent("factory-manager-history-refresh"));}
+ }catch(error){if(status)status.textContent=error?.message||"تعذر تنفيذ عملية Manager.io";}
+}
+function periodForm(){
+ const rows=[...(S.periods||[])].sort((a,b)=>(Number(b.year)-Number(a.year))||(Number(b.month)-Number(a.month)));
+ const fmt=(y,m)=>new Date(Number(y),Number(m)-1,1).toLocaleDateString("ar-EG",{month:"long",year:"numeric"});
+ const body=rows.length?rows.map(p=>`<tr><td>${fmt(p.year,p.month)}</td><td><b>${p.status==="closed"?"مغلقة":"مفتوحة"}</b></td><td>${p.closed_at?dfm(String(p.closed_at).slice(0,10)):"—"}</td><td><button class="g" onclick="setFiscalPeriodStatus(${p.year},${p.month},'${p.status==="closed"?"open":"closed"}')">${p.status==="closed"?"إعادة فتح":"إغلاق الفترة"}</button></td></tr>`).join(""):"<tr><td colspan='4'>لا توجد فترات مسجلة بعد.</td></tr>";
+ const months=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+ sh(`<h3>الفترات المحاسبية</h3><p class="mu">إغلاق الفترة يمنع ترحيل أي قيد بتاريخ داخلها. إعادة الفتح تسمح بالترحيل مرة أخرى. كل تغيير يُسجل في سجل التدقيق.</p><div class="row"><input id="period-year" type="number" min="2000" max="2200" value="${new Date().getFullYear()}" aria-label="السنة"><select id="period-month">${months.map((m,i)=>`<option value="${i+1}" ${i+1===new Date().getMonth()+1?"selected":""}>${m}</option>`).join("")}</select><button class="g" onclick="setFiscalPeriodFromForm('open')">إنشاء / فتح فترة</button></div><table class="l"><tr><th>الفترة</th><th>الحالة</th><th>تاريخ الإغلاق</th><th>الإجراء</th></tr>${body}</table><div class="row"><button type="button" onclick="cl()">رجوع</button></div>`);
+}
+async function setFiscalPeriodFromForm(status){
+ const year=Number($("#period-year")?.value),month=Number($("#period-month")?.value);
+ if(!Number.isInteger(year)||year<2000||year>2200||!Number.isInteger(month)||month<1||month>12){toast("اختر سنة وشهرًا صحيحين");return}
+ await setFiscalPeriodStatus(year,month,status);
+}
+async function setFiscalPeriodStatus(year,month,status){
+ if(!["open","closed"].includes(status))return;
+ try{
+  const {apiJson}=await import("./supabase.js");
+  const {data,error}=await apiJson(`/fiscal-periods/${year}/${month}`,{method:"POST",body:{status}});
+  if(error)throw error;
+  const row=data||{};
+  S.periods=S.periods||[];
+  const index=S.periods.findIndex(p=>Number(p.year)===Number(year)&&Number(p.month)===Number(month));
+  if(index>=0)S.periods[index]={...S.periods[index],...row};
+  else S.periods.push(row);
+  toast(status==="closed"?"تم إغلاق الفترة المحاسبية":"تم فتح الفترة المحاسبية");
+  periodForm();
+ }catch(error){console.error("Fiscal period update failed:",error);toast(error?.message||"تعذر تحديث الفترة المحاسبية")}
 }
 function resetAsk(){sh(`<h3>تأكيد إعادة الضبط</h3><p>سيتم حذف كل البيانات المسجلة في هذا الـ Demo والعودة للبيانات الافتراضية.</p><div class="row"><button class="rd" onclick="resetAll()">نعم، أعد الضبط</button>${bk}</div>`)}
 function resetAll(){try{localStorage.removeItem("mgr6")}catch(e){}S=seed();for(const k of ["accts","wh","items","partners","docs","po","vch","wo","codes","je","emp","mv","L"])S[k]=[];migrate();TB.filter(t=>t.kind=="page").forEach(t=>closeTab(t,1));go("home")}
@@ -1676,7 +1967,55 @@ const renderNavBase=nav;
 nav=function(){renderNavBase();const sb=$g("#sb");if(sb&&!sb.querySelector(".sb-controls"))sb.insertAdjacentHTML("afterbegin",'<div class="sb-controls"><button type="button" class="sb-mode" onclick="toggleSidebarMode()" aria-label="تبديل عرض القائمة" title="تبديل عرض القائمة">☰</button></div>');applySidebarMode();};
 function applySidebarMode(){const mode=localStorage.getItem("factory-sidebar-mode")||"list";const sb=$g("#sb");if(sb)sb.classList.toggle("icons-only",mode==="icons");const b=sb?.querySelector(".sb-mode");if(b){b.textContent="☰";b.title=LANGEN?"Toggle sidebar display":"تبديل عرض القائمة";b.setAttribute("aria-label",b.title);b.setAttribute("aria-expanded",String(mode==="list"));}sb?.querySelectorAll(".sb-nav-scroll a").forEach(a=>{const label=a.textContent.trim();a.title=label;a.setAttribute("aria-label",label);});const sideLogout=sb?.querySelector(".sb-logout");if(sideLogout){sideLogout.title=LANGEN?"Sign out":"خروج";sideLogout.setAttribute("aria-label",sideLogout.title);const label=sideLogout.querySelector("span");if(label)label.textContent=LANGEN?"Sign out":"خروج";}const logout=$g("#logout-btn");if(logout){logout.title=LANGEN?"Exit":"خروج";logout.setAttribute("aria-label",logout.title);}}
 function toggleSidebarMode(){const next=(localStorage.getItem("factory-sidebar-mode")||"list")==="list"?"icons":"list";localStorage.setItem("factory-sidebar-mode",next);applySidebarMode();}
-async function signOutNow(skipConfirm=false){if(!skipConfirm&&!confirm(LANGEN?"Sign out?":"هل تريد تسجيل الخروج؟"))return;try{const {supabase}=await import("./supabase.js");if(supabase)await supabase.auth.signOut();}catch(e){console.error("Sign out failed",e)}location.replace("auth.html")}
+
+function factoryConfirmSignOut(){
+ return new Promise(resolve=>{
+  const previousFocus=document.activeElement;
+  const overlay=document.createElement("div");
+  overlay.className="factory-confirm-overlay";
+  overlay.innerHTML=`<section class="factory-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="factory-confirm-title" aria-describedby="factory-confirm-message" dir="rtl">
+   <div class="factory-confirm-top"><span class="factory-confirm-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg></span><button type="button" class="factory-confirm-close" aria-label="${LANGEN?"Close":"إغلاق"}">×</button></div>
+   <h2 id="factory-confirm-title">${LANGEN?"Confirm sign out":"تأكيد تسجيل الخروج"}</h2>
+   <p id="factory-confirm-message">${LANGEN?"Are you sure you want to sign out of MS Factory?":"هل تريد تسجيل الخروج من برنامج MS Factory؟ ستحتاج إلى تسجيل الدخول مرة أخرى للعودة إلى حسابك."}</p>
+   <div class="factory-confirm-actions"><button type="button" class="factory-confirm-cancel">${LANGEN?"Stay signed in":"إلغاء"}</button><button type="button" class="factory-confirm-accept">${LANGEN?"Sign out":"تسجيل الخروج"}</button></div>
+  </section>`;
+  let settled=false;
+  const finish=value=>{
+   if(settled)return;
+   settled=true;
+   document.removeEventListener("keydown",onKeyDown,true);
+   overlay.remove();
+   if(previousFocus&&typeof previousFocus.focus==="function")previousFocus.focus();
+   resolve(value);
+  };
+  const cancel=overlay.querySelector(".factory-confirm-cancel");
+  const accept=overlay.querySelector(".factory-confirm-accept");
+  const close=overlay.querySelector(".factory-confirm-close");
+  const onKeyDown=event=>{
+   if(event.key==="Escape"){event.preventDefault();finish(false);return;}
+   if(event.key==="Tab"){
+    const focusable=[cancel,accept,close].filter(node=>node&&!node.disabled);
+    const first=focusable[0],last=focusable[focusable.length-1];
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+   }
+  };
+  cancel.addEventListener("click",()=>finish(false));
+  close.addEventListener("click",()=>finish(false));
+  accept.addEventListener("click",()=>finish(true));
+  overlay.addEventListener("click",event=>{if(event.target===overlay)finish(false);});
+  document.addEventListener("keydown",onKeyDown,true);
+  document.body.appendChild(overlay);
+  requestAnimationFrame(()=>cancel.focus());
+ });
+}
+
+async function signOutNow(skipConfirm=false){
+ if(!skipConfirm&&!await factoryConfirmSignOut())return;
+ try{const {supabase}=await import("./supabase.js");if(supabase)await supabase.auth.signOut();}
+ catch(e){console.error("Sign out failed",e)}
+ location.replace("auth.html")
+}
 window.signOutNow=signOutNow;window.toggleSidebarMode=toggleSidebarMode;
 
 migrate();applyPref();netUp();go("home");
@@ -1690,8 +2029,7 @@ migrate();applyPref();netUp();go("home");
    const now=Date.now();
    if(now-lastBackAt<1800){
      lastBackAt=0;
-     if(confirm(LANGEN?"Exit the application?":"هل تريد الخروج من البرنامج؟"))signOutNow(true);
-     else arm();
+     factoryConfirmSignOut().then(confirmed=>{if(confirmed)signOutNow(true);else arm();});
    }else{
      lastBackAt=now;
      toast(LANGEN?"Press Back again to exit":"اضغط رجوع مرة أخرى لعرض تأكيد الخروج");

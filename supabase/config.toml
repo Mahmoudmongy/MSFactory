@@ -1,0 +1,35 @@
+project_id = "wgdldjvmjrvpzqivauii"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+major_version = 17
+
+[db.migrations]
+enabled = true
+schema_paths = ["./migrations/*.sql"]
+
+[auth]
+enabled = true
+site_url = "http://localhost:8788"
+additional_redirect_urls = [
+  "http://localhost:8788/app/auth.html",
+  "http://localhost:8788/app/change-password.html",
+  "https://**.workers.dev/app/auth.html",
+  "https://**.workers.dev/app/change-password.html",
+  "https://**.pages.dev/app/auth.html",
+  "https://**.pages.dev/app/change-password.html"
+]
+jwt_expiry = 3600
+enable_signup = true
+
+[functions.create-employee-account]
+verify_jwt = true
+
+[functions.manager-import]
+verify_jwt = true
+}

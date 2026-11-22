@@ -1,11 +1,9 @@
-import { supabase } from './supabase.js';
+import { supabase, getCurrentContext } from './supabase.js';
 
 const $ = (id) => document.getElementById(id);
 const message = $('cp-message');
 const form = $('cp-form');
 const submit = $('cp-submit');
-let currentUser = null;
-let currentProfile = null;
 
 function say(text, isError = true) {
   message.textContent = text;
@@ -15,34 +13,27 @@ function say(text, isError = true) {
 
 async function boot() {
   if (!navigator.onLine) {
-    say('تغيير كلمة المرور يحتاج اتصال بالإنترنت. اتصل بالإنترنت ثم أعد فتح الصفحة.');
+    say('تغيير كلمة المرور يحتاج اتصالًا بالإنترنت. اتصل بالإنترنت ثم أعد فتح الصفحة.');
     return;
   }
-  if (!supabase) {
-    say('تعذر الاتصال بخدمة تسجيل الدخول. راجع إعدادات الاتصال وحاول مرة أخرى.');
-    return;
-  }
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  currentUser = sessionData?.session?.user || null;
-  if (sessionError || !currentUser) {
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  if (!session?.user) {
     location.replace('auth.html');
     return;
   }
-  const { data: profile, error } = await supabase.from('profiles')
-    .select('id,username,full_name,is_admin,must_change_password')
-    .eq('id', currentUser.id).maybeSingle();
-  if (error || !profile) {
-    say('تعذر التحقق من ملف الحساب. تأكد من اتصال الإنترنت ثم حاول مرة أخرى.');
-    return;
-  }
-  currentProfile = profile;
-  if (profile.is_admin === true || profile.must_change_password !== true) {
-    location.replace('index.html');
-    return;
-  }
-  $('cp-user').textContent = 'الحساب: ' + (profile.full_name || profile.username || currentUser.email || '');
+  const ctx = await getCurrentContext({ fresh: true });
+  $('cp-user').textContent = 'الحساب: ' + (ctx.profile.full_name || ctx.profile.email);
   form.hidden = false;
+  say('أدخل كلمة المرور الجديدة ثم احفظها.', false);
 }
+
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    say('تم التحقق من رابط الاستعادة. اختر كلمة مرور جديدة.', false);
+    if (form) form.hidden = false;
+  }
+});
 
 submit?.addEventListener('click', async () => {
   const password = $('cp-password').value;
@@ -51,38 +42,26 @@ submit?.addEventListener('click', async () => {
   if (password.length > 128) return say('كلمة المرور طويلة أكثر من اللازم.');
   if (password !== confirm) return say('كلمتا المرور غير متطابقتين.');
   submit.disabled = true;
-  say('جارٍ حفظ كلمة المرور...', false);
-  const { data, error } = await supabase.functions.invoke('change-initial-password', { body: { password } });
-  if (error || data?.error || data?.success !== true) {
+  say('جارٍ تحديث كلمة المرور في Supabase Auth...', false);
+  try {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    say('تم تحديث كلمة المرور بنجاح. جارٍ فتح البرنامج...', false);
+    setTimeout(() => location.replace('index.html'), 700);
+  } catch (error) {
+    console.error('Password update failed:', error);
+    say(error?.message || 'تعذر تحديث كلمة المرور. افتح رابط الاستعادة من البريد مرة أخرى.');
+  } finally {
     submit.disabled = false;
-    return say(data?.error || error?.message || 'تعذر تغيير كلمة المرور. حاول مرة أخرى.');
   }
-  if (currentProfile) {
-    currentProfile.must_change_password = false;
-    try {
-      localStorage.setItem('factory-profile:' + currentUser.id, JSON.stringify(currentProfile));
-      localStorage.setItem('factory-profile-verified:' + currentUser.id, String(Date.now()));
-    } catch (_) {}
-  }
-  const { error: refreshError } = await supabase.auth.refreshSession();
-  if (refreshError) {
-    say('تم تغيير كلمة المرور. سجّل الدخول مرة أخرى باستخدام كلمة المرور الجديدة.', false);
-    setTimeout(async () => {
-      await supabase.auth.signOut();
-      location.replace('auth.html');
-    }, 1200);
-    return;
-  }
-  say('تم تغيير كلمة المرور بنجاح. جاري فتح البرنامج...', false);
-  setTimeout(() => location.replace('index.html'), 700);
 });
 
 $('cp-logout')?.addEventListener('click', async () => {
-  if (supabase) await supabase.auth.signOut();
+  await supabase.auth.signOut();
   location.replace('auth.html');
 });
 
 boot().catch((error) => {
-  console.error('First-login password change failed:', error);
-  say('حدث خطأ غير متوقع. أعد المحاولة بعد التأكد من الاتصال.');
+  console.error('Password page bootstrap failed:', error);
+  say(error?.message || 'تعذر التحقق من الجلسة. افتح رابط الاستعادة من البريد مرة أخرى.');
 });
