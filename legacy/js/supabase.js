@@ -238,7 +238,7 @@ export async function apiJson(path, options = {}) {
       const code = body.code || ('IT-' + crypto.randomUUID().slice(0, 8).toUpperCase());
       return result(await insertOne('items', {
         ...body, code, name: body.name || '', name_ar: body.name_ar || body.name || '',
-        description: body.description || '', item_type: body.item_type || 'goods',
+        description: body.description || '', item_type: body.item_type || 'purchased',
         item_group_id: body.item_group_id || null, base_unit_id: body.base_unit_id || null,
         track_inventory: body.track_inventory !== false, has_variants: Boolean(body.has_variants),
         purchase_price: Number(body.purchase_price) || 0, sale_price: Number(body.sale_price) || 0,
@@ -280,6 +280,8 @@ export async function apiJson(path, options = {}) {
         p_entry_date: body.entry_date,
         p_memo: body.memo || '',
         p_lines: body.lines || [],
+        p_idempotency_key: body.idempotency_key,
+        p_reference: body.reference || null,
       });
       if (error) throw error;
       return result(data);

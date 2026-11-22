@@ -308,7 +308,9 @@ export function installWriteBridge() {
             json('/journal', 'POST', {
               entry_date: day(entry.date),
               memo: entry.desc || '',
+              reference: entry.no || '',
               lines: journalLines,
+              idempotency_key: 'journal:' + String(entry.id),
             }),
         };
       };
@@ -466,6 +468,7 @@ export function installWriteBridge() {
                   amount: account.amount,
                   bank_account_id: account.id,
                   reference: row.no || '',
+                  idempotency_key: 'payment:' + String(row.id) + ':' + String(account.id),
                 });
                 if (last.error) return last;
               }

@@ -1,4 +1,4 @@
-import { getCurrentContext } from './supabase.js';
+import { supabase, getCurrentContext } from './supabase.js';
 import { scopeFactoryStorage } from './account-storage.js';
 
 window.__factoryAuthReady = false;
@@ -12,6 +12,12 @@ window.__factorySetBootPhase = (message) => {
 async function bootstrapFactoryApp() {
   window.__factorySetBootPhase('جارٍ التحقق من حسابك...');
   if (!navigator.onLine) throw new Error('الاتصال بالإنترنت مطلوب للتحقق من الجلسة.');
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (!session) {
+    location.replace('auth.html');
+    return;
+  }
   const ctx = await getCurrentContext({ fresh: true });
   const profile = ctx.legacyProfile;
   const user = ctx.user;

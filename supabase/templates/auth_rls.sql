@@ -88,6 +88,9 @@ REVOKE ALL ON FUNCTION public.handle_new_auth_user() FROM PUBLIC, anon, authenti
 DROP TRIGGER IF EXISTS on_auth_user_created_ms_factory ON auth.users;
 CREATE TRIGGER on_auth_user_created_ms_factory AFTER INSERT ON auth.users
 FOR EACH ROW EXECUTE FUNCTION public.handle_new_auth_user();
+DROP TRIGGER IF EXISTS on_auth_user_updated_ms_factory ON auth.users;
+CREATE TRIGGER on_auth_user_updated_ms_factory AFTER UPDATE OF email ON auth.users
+FOR EACH ROW EXECUTE FUNCTION public.handle_new_auth_user();
 
 CREATE OR REPLACE FUNCTION public.create_company(
   p_name text, p_country text DEFAULT 'EG', p_base_currency text DEFAULT 'EGP'
