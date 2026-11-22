@@ -77,6 +77,10 @@ BEGIN
   IF v_warehouse_id IS NOT NULL AND NOT EXISTS(
     SELECT 1 FROM public.warehouses WHERE id=v_warehouse_id AND company_id=p_company_id AND is_active AND NOT is_group
   ) THEN RAISE EXCEPTION 'Default warehouse is invalid or belongs to another company' USING ERRCODE='23503'; END IF;
+  -- The flag may never hide existing variants from the catalogue or scanner.
+  v_has_variants:=v_has_variants OR EXISTS(
+    SELECT 1 FROM public.item_variants WHERE item_id=p_item_id AND company_id=p_company_id
+  );
 
   UPDATE public.items SET
     code=v_code,name=v_name,name_ar=v_name_ar,
