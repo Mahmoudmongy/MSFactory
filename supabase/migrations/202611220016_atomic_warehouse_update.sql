@@ -158,3 +158,34 @@ GRANT EXECUTE ON FUNCTION public.create_warehouse(integer,jsonb) TO authenticate
 
 REVOKE ALL ON FUNCTION public.update_warehouse(integer,integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.update_warehouse(integer,integer,jsonb) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.delete_warehouse(
+  p_company_id integer,
+  p_warehouse_id integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_profile_id integer;
+  v_row public.warehouses%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  v_profile_id:=private.current_profile_id();
+  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'warehouse:manage') THEN
+    RAISE EXCEPTION 'Warehouse management permission required' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_row FROM public.warehouses
+  WHERE id=p_warehouse_id AND company_id=p_company_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Warehouse not found' USING ERRCODE='P0002'; END IF;
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('warehouse.delete','warehouse',p_warehouse_id,'حذف المخزن '||v_row.name,
+    jsonb_build_object('before',to_jsonb(v_row))::text,v_profile_id,p_company_id,now());
+  DELETE FROM public.warehouses WHERE id=p_warehouse_id AND company_id=p_company_id;
+  RETURN jsonb_build_object('id',p_warehouse_id,'deleted',TRUE);
+END
+$$;
+REVOKE ALL ON FUNCTION public.delete_warehouse(integer,integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.delete_warehouse(integer,integer) TO authenticated;
