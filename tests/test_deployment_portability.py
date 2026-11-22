@@ -21,19 +21,17 @@ def test_api_config_is_served_at_the_root(client):
     assert "javascript" in response.headers["content-type"]
     # The frontends load this before their own modules, so it must define the
     # global they read rather than export anything.
-    assert "MSFACTORY_API_BASE" in response.text
+    assert "MSFACTORY_SUPABASE_URL" in response.text
+    assert "MSFACTORY_SUPABASE_PUBLISHABLE_KEY" in response.text
+    assert "service_role" not in response.text
 
 
-def test_api_config_defaults_to_same_origin(client):
-    """Empty means "call the API on this same origin", the co-hosted default."""
+def test_api_config_points_to_new_supabase_project(client):
     body = client.get("/api-config.js").text
-    assignment = [
-        line for line in body.splitlines() if line.strip().startswith("window.MSFACTORY_API_BASE")
-    ]
-
-    assert len(assignment) == 1
-    value = assignment[0].split("=", 1)[1].strip().rstrip(";").strip()
-    assert value.strip("'\"") == ""
+    assert "wgdldjvmjrvpzqivauii.supabase.co" in body
+    assert "sb_publishable_" in body
+    assert "MSFACTORY_API_BASE" not in body
+    assert "service_role" not in body
 
 
 @pytest.mark.parametrize(
@@ -244,111 +242,11 @@ def _wrangler_config() -> dict:
     return json.loads(re.sub(r"^\s*//.*$", "", raw, flags=re.M))
 
 
-def test_wrangler_builds_the_repo_dockerfile():
-    """Cloudflare Containers has no build hook, so the image is the app.
-
-    The build context must be the repository root: the Dockerfile copies
-    app/, static/, legacy/, alembic/ and scripts/, none of which live beside
-    the Wrangler file.
-    """
+def test_wrangler_is_static_assets_only():
+    """The free deployment must not declare Containers, DOs, or paid bindings."""
     config = _wrangler_config()
-    (container,) = config["containers"]
-
-    assert container["scheduling_policy"] == "durable_object"
-    assert container["images"]["base"]["dockerfile"] == "../Dockerfile"
-    assert container["images"]["base"]["build_context"] == ".."
-
-
-def test_wrangler_container_is_bound_to_its_durable_object():
-    config = _wrangler_config()
-    (container,) = config["containers"]
-
-    bindings = {b["name"]: b["class_name"] for b in config["durable_objects"]["bindings"]}
-    assert bindings["MSFACTORY_CONTAINER"] == container["class_name"]
-    assert config["exports"][container["class_name"]]["type"] == "durable-object"
-
-
-def test_worker_starts_the_container_on_the_port_the_app_binds():
-    """The image exposes 8000 and uvicorn defaults to it; a mismatch here
-    means every request times out against a container that is actually up."""
-    root = Path(__file__).resolve().parents[1]
-    worker = (root / "cloudflare" / "worker.js").read_text()
-    dockerfile = (root / "Dockerfile").read_text()
-
-    assert "const APP_PORT = 8000;" in worker
-    assert "EXPOSE 8000" in dockerfile
-
-
-def test_worker_forwards_the_secrets_the_app_requires():
-    """Settings reads MSFACTORY_* from the environment; the Worker is the only
-    thing that can put them inside the container."""
-    root = Path(__file__).resolve().parents[1]
-    worker = (root / "cloudflare" / "worker.js").read_text()
-
-    assert "MSFACTORY_DATABASE_URL" in worker
-    assert "MSFACTORY_SECRET_KEY" in worker
-    assert "MSFACTORY_TRUST_PROXY_HEADERS" in worker
-
-
-def test_worker_fails_loudly_when_a_secret_is_missing():
-    """A container with no database URL starts, then dies on import. The only
-    symptom is a health-check timeout, so the Worker names the missing secret."""
-    root = Path(__file__).resolve().parents[1]
-    worker = (root / "cloudflare" / "worker.js").read_text()
-
-    assert "Missing Worker secrets" in worker
-    guard = worker.split("Missing Worker secrets")[0]
-    assert "MSFACTORY_DATABASE_URL" in guard
-    assert "MSFACTORY_SECRET_KEY" in guard
-
-
-def test_start_script_migrates_under_an_advisory_lock():
-    """Cloudflare has no pre-deploy hook, so migrations run at container start.
-
-    A cold start and a restart can overlap, so the script must take a lock
-    instead of letting two Alembic runs race on alembic_version. The lock is
-    session-level because a transaction-level one would be released before
-    Alembic runs.
-    """
-    root = Path(__file__).resolve().parents[1]
-    script = (root / "scripts" / "start.sh").read_text()
-
-    assert "pg_advisory_lock" in script
-    assert "pg_advisory_xact_lock" not in script
-    assert "alembic" in script and "upgrade" in script and "head" in script
-    assert "uvicorn" in script
-
-
-def test_start_script_retries_the_connection_itself():
-    """engine.connect() dials the database, so it must live inside the retry.
-
-    Outside it, an unreachable host (a paused Supabase project, a cold pooler)
-    kills the container on the first attempt instead of waiting.
-    """
-    root = Path(__file__).resolve().parents[1]
-    script = (root / "scripts" / "start.sh").read_text()
-
-    retry_start = script.index("while True:")
-    retry_body = script[retry_start : script.index("break", retry_start)]
-    assert "engine.connect()" in retry_body
-
-
-def test_dockerfile_runs_the_start_script():
-    root = Path(__file__).resolve().parents[1]
-    dockerfile = (root / "Dockerfile").read_text()
-
-    assert "COPY scripts/start.sh" in dockerfile
-    assert "scripts/start.sh" in dockerfile.split("CMD", 1)[1]
-
-
-def test_dockerignore_keeps_secrets_out_of_the_image():
-    """The build context is uploaded before the Dockerfile's COPY lines run."""
-    root = Path(__file__).resolve().parents[1]
-    ignored = {
-        line.strip()
-        for line in (root / ".dockerignore").read_text().splitlines()
-        if line.strip() and not line.strip().startswith("#")
-    }
-
-    assert ".env" in ignored
-    assert ".git/" in ignored
+    assert config["assets"]["directory"] == "../dist"
+    assert "main" not in config
+    assert "containers" not in config
+    assert "durable_objects" not in config
+    assert "hyperdrive" not in config
