@@ -92,6 +92,9 @@ test('production work orders persist their multi-variant outputs and lifecycle t
   assert.match(bridge, /wrapProductionAction\('adv'/);
   assert.match(bridge, /wrapProductionAction\('confRcv'/);
   assert.match(bridge, /wrapProductionCost\(\)/);
+  assert.match(bridge, /const itemCode = String\(item\.sku \|\| item\.code \|\|/);
+  assert.match(bridge, /code: itemCode \+ '-' \+ String\(index \+ 1\)/);
+  assert.match(bridge, /barcode: itemCode \+ '-' \+ String\(index \+ 1\)/);
   assert.match(bridge, /production\/work-orders/);
   assert.match(client, /rpc\('create_work_order'/);
   assert.match(client, /rpc\('start_work_order'/);
