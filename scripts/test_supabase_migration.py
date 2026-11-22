@@ -810,6 +810,42 @@ def main() -> None:
                 (damage["id"],)
             ).fetchone()
             assert float(damage_journal[0])==10 and float(damage_journal[1])==10
+            source_balance_before_reverse = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,fg_wh)
+            ).fetchone()[0]
+            reversed_damage = unpack_json(conn.execute(
+                "SELECT public.reverse_inventory_damage(%s,%s)",
+                (company_a,damage["id"])
+            ).fetchone()[0])
+            reversed_damage_replay = unpack_json(conn.execute(
+                "SELECT public.reverse_inventory_damage(%s,%s)",
+                (company_a,damage["id"])
+            ).fetchone()[0])
+            assert reversed_damage["status"]=="reversed" and reversed_damage_replay["already_reversed"] is True
+            source_balance_after_reverse = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,fg_wh)
+            ).fetchone()[0]
+            damaged_balance_after_reverse = conn.execute(
+                "SELECT sum(quantity) FROM public.stock_movements WHERE company_id=%s AND item_id=%s AND variant_id=%s AND warehouse_id=%s",
+                (company_a,item_id,variant_id,damaged_wh)
+            ).fetchone()[0]
+            assert float(source_balance_after_reverse)==float(source_balance_before_reverse)+1
+            assert float(damaged_balance_after_reverse)==0
+            reversal_journal = conn.execute(
+                "SELECT sum(jl.debit),sum(jl.credit) FROM public.journal_lines jl "
+                "JOIN public.journal_entries je ON je.id=jl.entry_id "
+                "WHERE je.source_type='reversal' AND je.source_id=%s",
+                (damage["id"],)
+            ).fetchone()
+            assert float(reversal_journal[0])==10 and float(reversal_journal[1])==10
+            original_damage_journal = conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries "
+                "WHERE source_type='stock_damage' AND source_id=%s",
+                (damage["id"],)
+            ).fetchone()
+            assert original_damage_journal[0] is not None
 
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
@@ -873,6 +909,16 @@ def main() -> None:
                 pass
             else:
                 raise AssertionError("Viewer without inventory:manage recorded stock damage")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.reverse_inventory_damage(%s,%s)",
+                        (company_a,damage["id"])
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Viewer without inventory:manage reversed a damage event")
 
             try:
                 with conn.transaction():
