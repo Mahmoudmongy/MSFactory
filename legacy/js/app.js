@@ -635,6 +635,7 @@ async function saveE(id){
    employeeProfileId=Number(created.id);
   }
 
+  let imageUploadFailed=false;
   if(idImg&&String(idImg).startsWith("data:image/")&&employeeProfileId){
    try{
     const blob=await (await fetch(idImg)).blob();
@@ -647,13 +648,14 @@ async function saveE(id){
     });
     if(pathError)throw pathError;
    }catch(imageError){
+    imageUploadFailed=true;
     console.warn("Employee ID image upload failed",imageError);
    }
   }
   const saved={id:employeeProfileId,...data,idImagePath:imagePath,authUserId,username};
   if(old)Object.assign(old,saved);else S.emp.push(saved);
   sv();nav();
-  toast(old?"تم تعديل بيانات الموظف":authUserId?"تم حفظ الموظف وإنشاء حساب الدخول: "+username:"تم حفظ الموظف");
+  toast((old?"تم تعديل بيانات الموظف":authUserId?"تم حفظ الموظف وإنشاء حساب الدخول: "+username:"تم حفظ الموظف")+(imageUploadFailed?" — تعذر رفع صورة البطاقة":""));
   cl();
  }catch(error){
   $("#er").textContent=error.message||"تعذر حفظ بيانات الموظف";
