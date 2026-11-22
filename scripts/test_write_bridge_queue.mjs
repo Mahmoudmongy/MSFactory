@@ -277,6 +277,12 @@ test('employee profiles and custom permissions use Auth, RLS and private documen
   assert.match(migration, /CREATE OR REPLACE FUNCTION private\.has_permission/);
   assert.match(migration, /document:delete/);
   assert.match(migration, /employee-documents/);
+  assert.match(migration, /customer:view/);
+  assert.match(migration, /supplier:view/);
+  const contactMigration = await readFile(new URL('../supabase/migrations/202611220019_atomic_contact_maintenance.sql', import.meta.url), 'utf8');
+  assert.match(contactMigration, /private\.can_manage_contact/);
+  assert.match(contactMigration, /customer:manage/);
+  assert.match(contactMigration, /supplier:manage/);
   assert.match(edge, /auth\.admin\.createUser/);
   assert.match(edge, /Only a company owner or administrator/);
   assert.match(edge, /update_employee_permissions/);
