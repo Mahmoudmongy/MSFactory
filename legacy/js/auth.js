@@ -82,6 +82,31 @@ async function ensureCompanyMembership() {
   }
 }
 
+// A confirmed or previously signed-in user should never remain on the
+// account/company creation screen. This also completes first-company setup
+// after the email-confirmation redirect when Supabase returns a session.
+async function resumeExistingSession() {
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    if (!data?.session) return;
+
+    if (loginButton) loginButton.disabled = true;
+    const signupOpen = $('auth-signup-open');
+    if (signupOpen) signupOpen.hidden = true;
+    setStatus('تم العثور على جلسة دخول. جارٍ فتح البرنامج...');
+    await ensureCompanyMembership();
+    location.replace('index.html');
+  } catch (error) {
+    console.error('Existing Supabase session could not resume:', error);
+    const signupOpen = $('auth-signup-open');
+    if (signupOpen) signupOpen.hidden = false;
+    say(error?.message || 'تعذر استكمال جلسة الحساب. سجّل الدخول مرة أخرى.');
+  } finally {
+    if (loginButton) loginButton.disabled = false;
+  }
+}
+
 if (!supabase) {
   setStatus('إعداد تسجيل الدخول غير متاح');
   say('تعذر تهيئة Supabase Auth. راجع إعدادات الاتصال.');
@@ -187,4 +212,7 @@ if (!supabase) {
       say(error?.message || 'تعذر إنشاء الحساب. راجع إعدادات التسجيل والبريد في Supabase.');
     } finally { signupButton.disabled = false; }
   });
+
+  // Run after Supabase has processed any PKCE confirmation callback in the URL.
+  void resumeExistingSession();
 }
