@@ -1967,7 +1967,55 @@ const renderNavBase=nav;
 nav=function(){renderNavBase();const sb=$g("#sb");if(sb&&!sb.querySelector(".sb-controls"))sb.insertAdjacentHTML("afterbegin",'<div class="sb-controls"><button type="button" class="sb-mode" onclick="toggleSidebarMode()" aria-label="تبديل عرض القائمة" title="تبديل عرض القائمة">☰</button></div>');applySidebarMode();};
 function applySidebarMode(){const mode=localStorage.getItem("factory-sidebar-mode")||"list";const sb=$g("#sb");if(sb)sb.classList.toggle("icons-only",mode==="icons");const b=sb?.querySelector(".sb-mode");if(b){b.textContent="☰";b.title=LANGEN?"Toggle sidebar display":"تبديل عرض القائمة";b.setAttribute("aria-label",b.title);b.setAttribute("aria-expanded",String(mode==="list"));}sb?.querySelectorAll(".sb-nav-scroll a").forEach(a=>{const label=a.textContent.trim();a.title=label;a.setAttribute("aria-label",label);});const sideLogout=sb?.querySelector(".sb-logout");if(sideLogout){sideLogout.title=LANGEN?"Sign out":"خروج";sideLogout.setAttribute("aria-label",sideLogout.title);const label=sideLogout.querySelector("span");if(label)label.textContent=LANGEN?"Sign out":"خروج";}const logout=$g("#logout-btn");if(logout){logout.title=LANGEN?"Exit":"خروج";logout.setAttribute("aria-label",logout.title);}}
 function toggleSidebarMode(){const next=(localStorage.getItem("factory-sidebar-mode")||"list")==="list"?"icons":"list";localStorage.setItem("factory-sidebar-mode",next);applySidebarMode();}
-async function signOutNow(skipConfirm=false){if(!skipConfirm&&!confirm(LANGEN?"Sign out?":"هل تريد تسجيل الخروج؟"))return;try{const {supabase}=await import("./supabase.js");if(supabase)await supabase.auth.signOut();}catch(e){console.error("Sign out failed",e)}location.replace("auth.html")}
+
+function factoryConfirmSignOut(){
+ return new Promise(resolve=>{
+  const previousFocus=document.activeElement;
+  const overlay=document.createElement("div");
+  overlay.className="factory-confirm-overlay";
+  overlay.innerHTML=`<section class="factory-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="factory-confirm-title" aria-describedby="factory-confirm-message" dir="rtl">
+   <div class="factory-confirm-top"><span class="factory-confirm-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg></span><button type="button" class="factory-confirm-close" aria-label="${LANGEN?"Close":"إغلاق"}">×</button></div>
+   <h2 id="factory-confirm-title">${LANGEN?"Confirm sign out":"تأكيد تسجيل الخروج"}</h2>
+   <p id="factory-confirm-message">${LANGEN?"Are you sure you want to sign out of MS Factory?":"هل تريد تسجيل الخروج من برنامج MS Factory؟ ستحتاج إلى تسجيل الدخول مرة أخرى للعودة إلى حسابك."}</p>
+   <div class="factory-confirm-actions"><button type="button" class="factory-confirm-cancel">${LANGEN?"Stay signed in":"إلغاء"}</button><button type="button" class="factory-confirm-accept">${LANGEN?"Sign out":"تسجيل الخروج"}</button></div>
+  </section>`;
+  let settled=false;
+  const finish=value=>{
+   if(settled)return;
+   settled=true;
+   document.removeEventListener("keydown",onKeyDown,true);
+   overlay.remove();
+   if(previousFocus&&typeof previousFocus.focus==="function")previousFocus.focus();
+   resolve(value);
+  };
+  const cancel=overlay.querySelector(".factory-confirm-cancel");
+  const accept=overlay.querySelector(".factory-confirm-accept");
+  const close=overlay.querySelector(".factory-confirm-close");
+  const onKeyDown=event=>{
+   if(event.key==="Escape"){event.preventDefault();finish(false);return;}
+   if(event.key==="Tab"){
+    const focusable=[cancel,accept,close].filter(node=>node&&!node.disabled);
+    const first=focusable[0],last=focusable[focusable.length-1];
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+   }
+  };
+  cancel.addEventListener("click",()=>finish(false));
+  close.addEventListener("click",()=>finish(false));
+  accept.addEventListener("click",()=>finish(true));
+  overlay.addEventListener("click",event=>{if(event.target===overlay)finish(false);});
+  document.addEventListener("keydown",onKeyDown,true);
+  document.body.appendChild(overlay);
+  requestAnimationFrame(()=>cancel.focus());
+ });
+}
+
+async function signOutNow(skipConfirm=false){
+ if(!skipConfirm&&!await factoryConfirmSignOut())return;
+ try{const {supabase}=await import("./supabase.js");if(supabase)await supabase.auth.signOut();}
+ catch(e){console.error("Sign out failed",e)}
+ location.replace("auth.html")
+}
 window.signOutNow=signOutNow;window.toggleSidebarMode=toggleSidebarMode;
 
 migrate();applyPref();netUp();go("home");
@@ -1981,8 +2029,7 @@ migrate();applyPref();netUp();go("home");
    const now=Date.now();
    if(now-lastBackAt<1800){
      lastBackAt=0;
-     if(confirm(LANGEN?"Exit the application?":"هل تريد الخروج من البرنامج؟"))signOutNow(true);
-     else arm();
+     factoryConfirmSignOut().then(confirmed=>{if(confirmed)signOutNow(true);else arm();});
    }else{
      lastBackAt=now;
      toast(LANGEN?"Press Back again to exit":"اضغط رجوع مرة أخرى لعرض تأكيد الخروج");
