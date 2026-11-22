@@ -91,6 +91,26 @@ def main() -> None:
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
             company_a = conn.execute("SELECT (public.create_company('مصنع ألف')).id").fetchone()[0]
+            owner_membership_id = conn.execute(
+                "SELECT id FROM public.memberships WHERE company_id=%s AND user_id=%s AND role='owner' AND is_active",
+                (company_a,profile_a),
+            ).fetchone()[0]
+            for statement in (
+                "UPDATE public.memberships SET is_active=FALSE WHERE id=%s",
+                "DELETE FROM public.memberships WHERE id=%s",
+            ):
+                try:
+                    with conn.transaction():
+                        conn.execute(statement,(owner_membership_id,))
+                except psycopg.Error as exc:
+                    assert exc.sqlstate=="23514"
+                else:
+                    raise AssertionError("The last active company owner could be removed")
+            assert conn.execute(
+                "SELECT count(*) FROM public.memberships WHERE company_id=%s AND role='owner' AND is_active",
+                (company_a,),
+            ).fetchone()[0] == 1
+
             contact = unpack_json(conn.execute(
                 "SELECT public.create_contact(%s,%s::jsonb)",
                 (company_a,json.dumps({
