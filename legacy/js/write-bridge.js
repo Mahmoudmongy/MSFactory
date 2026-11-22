@@ -311,9 +311,18 @@ export function installWriteBridge() {
           lines: invoiceLines(doc, items),
           idempotency_key: 'invoice:' + String(doc.id),
         };
-        return existingIds.has(String(doc.id))
-          ? { entity: doc, request: () => json(`/invoices/${serverRef(doc)}`, 'PATCH', payload) }
-          : { entity: doc, request: () => json('/invoices', 'POST', payload) };
+        return {
+          entity: doc,
+          request: async () => {
+            const draft = existingIds.has(String(doc.id))
+              ? await json(`/invoices/${serverRef(doc)}`, 'PATCH', payload)
+              : await json('/invoices', 'POST', payload);
+            if (draft.error) return draft;
+            const invoiceId = Number(draft.data?.id || serverRef(doc));
+            if (!invoiceId) return { data: null, error: new Error('تعذر تحديد رقم الفاتورة المحفوظة') };
+            return json(`/invoices/${invoiceId}/issue`, 'POST', {});
+          },
+        };
       };
 
       return created
