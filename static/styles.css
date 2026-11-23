@@ -87,6 +87,12 @@ body {
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--brand-500);
+  outline-offset: 2px;
+}
+:where(button, input, select, textarea) { accent-color: var(--brand-600); }
+main[id], .screen { scroll-margin-top: 84px; }
 
 /* ---------- Numbers stay LTR inside RTL text ---------- */
 .num, .amount, table td.num {
@@ -100,6 +106,23 @@ button { cursor: pointer; }
    Two shells share one markup: a dark sidebar beside the content on wide
    screens, and the same sidebar as a slide-in drawer on phones. The bottom
    tabbar is kept for phones because it is the fastest one-thumb control. */
+ .skip-link {
+  position: fixed;
+  z-index: 1000;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--brand-700);
+  border: 2px solid var(--brand-600);
+  box-shadow: var(--shadow);
+  transform: translateY(-160%);
+  text-decoration: none;
+  font-weight: 700;
+}
+.skip-link:focus { transform: translateY(0); }
+
 .app-shell {
   min-height: 100dvh;
   display: flex;
@@ -179,7 +202,7 @@ button { cursor: pointer; }
 /* Content column */
 .content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
-.screen { flex: 1; padding: 16px; width: 100%; max-width: 1150px; margin: 0 auto; padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 24px); }
+ .screen { flex: 1; padding: 16px; width: 100%; max-width: 1400px; margin: 0 auto; padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 24px); }
 .screen--plain { padding-bottom: 24px; }
 
 .appbar {
@@ -418,19 +441,20 @@ button { cursor: pointer; }
 .chip--on { background: var(--brand-600); border-color: var(--brand-600); color: #fff; }
 
 /* Sticky action bar so the primary action is always reachable by thumb. */
-.action-bar {
+ .action-bar {
   position: sticky;
   bottom: calc(var(--nav-height) + var(--safe-bottom) + 8px);
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 10px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(8px);
+  background: var(--surface);
+  border: 1px solid var(--ink-200);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   margin-top: 16px;
 }
-.action-bar .btn { flex: 1; }
+.action-bar .btn { flex: 1 1 150px; min-width: 0; }
 
 /* ---------- Auth screens ---------- */
 .auth {
@@ -462,7 +486,13 @@ button { cursor: pointer; }
 .auth__switch button { background: none; border: 0; color: var(--brand-700); font-weight: 700; text-decoration: underline; }
 
 /* ---------- Tables (reports) ---------- */
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+ .table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
 table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 th, td { padding: 10px 12px; text-align: start; border-bottom: 1px solid var(--ink-100); white-space: nowrap; }
 th { background: var(--ink-50); font-weight: 700; color: var(--ink-700); font-size: 0.78rem; }
@@ -529,19 +559,27 @@ td.num, th.num { text-align: left; }
   align-items: flex-end;
   justify-content: center;
 }
-.sheet {
+ .sheet {
   width: 100%;
   max-width: 720px;
-  max-height: 88dvh;
+  max-height: min(88dvh, 900px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
+  border: 1px solid var(--ink-200);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   padding: 8px 16px calc(24px + var(--safe-bottom));
+  box-shadow: var(--shadow-lg);
   animation: slide-up 0.22s ease-out;
 }
 @keyframes slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
-.sheet__handle { width: 44px; height: 4px; border-radius: 2px; background: var(--ink-200); margin: 8px auto 16px; }
-.sheet__title { font-size: 1.1rem; font-weight: 800; margin: 0 0 16px; }
+.sheet__handle { width: 44px; height: 4px; border-radius: 2px; background: var(--ink-200); margin: 8px auto 12px; }
+.sheet__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.sheet__title { font-size: 1.1rem; font-weight: 800; margin: 0; min-width: 0; }
+.sheet__close { flex: 0 0 40px; min-width: 40px; min-height: 40px; background: var(--ink-100); color: var(--ink-700); }
+.sheet__message { margin: 4px 0 20px; line-height: 1.8; }
+.sheet__actions { display: flex; gap: 10px; }
+.sheet__actions .btn { flex: 1; }
 
 /* ---------- Segmented control ---------- */
 .segment {
@@ -612,6 +650,22 @@ td.num, th.num { text-align: left; }
    bottom tabbar stays; from 861px up the sidebar is always visible and the
    tabbar is hidden. The breakpoint matches the old app so both feel the same. */
 @media (max-width: 860px) {
+  .tabbar {
+    display: flex;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline mandatory;
+    scrollbar-width: none;
+  }
+  .tabbar::-webkit-scrollbar { display: none; }
+  .tabbar__item {
+    flex: 0 0 clamp(68px, 17vw, 92px);
+    min-width: 68px;
+    scroll-snap-align: start;
+    padding-inline: 3px;
+  }
   .sidebar {
     position: fixed;
     inset-block: 0;
@@ -630,6 +684,17 @@ td.num, th.num { text-align: left; }
 }
 
 @media (min-width: 861px) {
+  .sheet-backdrop { align-items: center; padding: 24px; }
+  .sheet {
+    border-radius: var(--radius-lg);
+    max-height: 85dvh;
+    padding: 18px 22px 22px;
+    animation: dialog-enter 0.16s ease-out;
+  }
+  @keyframes dialog-enter {
+    from { opacity: 0; transform: translateY(8px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
   .sidebar { display: flex; flex-direction: column; }
   .sidebar-overlay { display: none !important; }
   .tabbar { display: none; }
@@ -736,3 +801,23 @@ tr.row--negative td { background: var(--danger-bg); color: var(--danger-fg); fon
 }
 .period-filter .field { margin: 0; }
 .period-filter__clear { flex: 0 0 auto; }
+
+
+/* ---------- Final usability and accessibility refinements ---------- */
+@media (max-width: 380px) {
+  .screen { padding-inline: 10px; }
+  .line-editor__row { grid-template-columns: minmax(0, 1fr); }
+  .action-bar { gap: 8px; padding: 8px; }
+  .action-bar .btn { flex-basis: 100%; }
+  .appbar { gap: 6px; padding-inline: 8px; }
+  .appbar__title { font-size: 0.96rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
