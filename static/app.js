@@ -4597,11 +4597,11 @@ async function renderImport() {
           <div class="list__meta">${row.match === "exact" ? `سيُعاد استخدام الحساب ${escapeHtml(row.account_code)} — ${escapeHtml(row.account_name)}` : "مطابقة غير محسومة — تحتاج مراجعة"}</div></div></li>`).join("");
         output.innerHTML = `<div class="card" style="margin-top:12px">
           <div class="badge">فحص سليم: ${escapeHtml(source.integrity || "—")}</div>
-          <p>سجلات Manager: <strong>${fmt(source.objects || 0)}</strong> · التغييرات: <strong>${fmt(source.changes || 0)}</strong> · الصور: <strong>${fmt(source.images || 0)}</strong></p>
-          <p>سطور Excel: <strong>${fmt(workbook.row_count || 0)}</strong> · معاملات مرجعية: <strong>${fmt(workbook.transaction_count || 0)}</strong></p>
+          <p>سجلات Manager: <strong>${Number(source.objects || 0).toLocaleString("en-US")}</strong> · التغييرات: <strong>${Number(source.changes || 0).toLocaleString("en-US")}</strong> · الصور: <strong>${Number(source.images || 0).toLocaleString("en-US")}</strong></p>
+          <p>سطور Excel: <strong>${Number(workbook.row_count || 0).toLocaleString("en-US")}</strong> · معاملات مرجعية: <strong>${Number(workbook.transaction_count || 0).toLocaleString("en-US")}</strong></p>
           <h3>أنواع المعاملات</h3><ul class="list">${operations || "<li class='list__item'>لم يتم إرفاق Excel</li>"}</ul>
           <h3>الحسابات التي يمكن ربطها بالحسابات التأسيسية</h3>
-          <p>مطابقات مؤكدة: <strong>${fmt(mapping.matched_count || 0)}</strong> · غير محسومة: <strong>${fmt(mapping.ambiguous_count || 0)}</strong> · حسابات غير موجودة: <strong>${fmt((mapping.unmatched || []).length)}</strong></p>
+          <p>مطابقات مؤكدة: <strong>${Number(mapping.matched_count || 0).toLocaleString("en-US")}</strong> · غير محسومة: <strong>${Number(mapping.ambiguous_count || 0).toLocaleString("en-US")}</strong> · حسابات غير موجودة: <strong>${Number((mapping.unmatched || []).length).toLocaleString("en-US")}</strong></p>
           <ul class="list">${matches || "<li class='list__item'>لا توجد مطابقات مؤكدة</li>"}</ul>
           <p style="color:var(--ink-600);font-size:.85rem">${escapeHtml(payload.message || "")}</p>
           <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.75rem;max-height:220px;overflow:auto">${escapeHtml(JSON.stringify(source.protobuf_schema_hints || source.content_type_counts || {}, null, 2))}</pre>
