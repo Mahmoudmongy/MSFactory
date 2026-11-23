@@ -225,7 +225,8 @@ def inspect_manager_backup(manager_data: bytes, workbook_data: bytes = b"") -> d
                 "changes": change_count,
                 "images": image_count,
                 "blobs": blob_count,
-                "content_type_counts": type_counts,\n                "protobuf_schema_hints": _schema_hints(connection),
+                "content_type_counts": type_counts,
+                "protobuf_schema_hints": _schema_hints(connection),
             }
         finally:
             connection.close()
