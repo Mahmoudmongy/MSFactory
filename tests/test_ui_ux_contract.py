@@ -15,6 +15,7 @@ LEGACY_JS = (STATIC.parent / "legacy" / "js" / "app.js").read_text(encoding="utf
 LEGACY_CSS = (STATIC.parent / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (STATIC.parent / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (STATIC.parent / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
+LEGACY_DASHBOARD_JS = (STATIC.parent / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
 
 
 def test_every_primary_screen_is_reachable_from_the_router() -> None:
@@ -219,13 +220,16 @@ def test_legacy_first_column_headers_override_sticky_preview_styles() -> None:
     assert "background-color: var(--pr) !important;" in LEGACY_TABLES_CSS
 
 
-def test_date_panels_stay_open_when_clicking_inside_the_panel_card() -> None:
-    dismiss_start = LEGACY_JS.index("function dismissDatePanels(event)")
-    dismiss_end = LEGACY_JS.index("document.addEventListener(\"pointerdown\",dismissDatePanels)", dismiss_start)
-    dismiss = LEGACY_JS[dismiss_start:dismiss_end]
-    assert ".home-period-card" in dismiss
-    assert ".filter-card.date-range-open" in dismiss
-    assert ".dash-period-bar" in dismiss
+def test_date_filter_panels_remember_the_last_user_selected_state() -> None:
+    assert 'const FILTER_DATE_UI_KEY="msfactory.filter-date-ui.v1";' in LEGACY_JS
+    assert 'localStorage.getItem(FILTER_DATE_UI_KEY)' in LEGACY_JS
+    assert 'localStorage.setItem(FILTER_DATE_UI_KEY,JSON.stringify(saved))' in LEGACY_JS
+    assert 'persistFilterDateUi(key,open);' in LEGACY_JS
+    assert "function dismissDatePanels" not in LEGACY_JS
+    assert 'document.addEventListener("pointerdown",dismissDatePanels)' not in LEGACY_JS
+    start = LEGACY_JS.index("function commitFilterDateGroup(key)")
+    end = LEGACY_JS.index('document.addEventListener("input",event=>', start)
+    assert '_dateOpen=false' not in LEGACY_JS[start:end]
 
 
 def test_dashboard_date_range_requires_explicit_apply() -> None:
@@ -247,10 +251,13 @@ def test_dashboard_filter_selected_state_uses_program_color() -> None:
 
 
 
-def test_applying_home_period_does_not_collapse_date_controls() -> None:
+def test_applying_home_period_preserves_the_user_selected_open_state() -> None:
     start = LEGACY_JS.index("function commitHomePeriod(card)")
     end = LEGACY_JS.index('document.addEventListener("input"', start)
-    assert "HOME_PERIOD_OPEN=true" in LEGACY_JS[start:end]
+    commit = LEGACY_JS[start:end]
+    assert "HOME_PERIOD_OPEN=false" not in commit
+    assert "closeHomePeriod(card)" not in commit
+    assert "Keep the panel in the exact state selected by the user" in commit
 
 
 
@@ -314,3 +321,48 @@ def test_login_boot_loader_uses_short_arabic_message() -> None:
 
 def test_recovery_email_validation_uses_whitespace_and_dot_escapes() -> None:
     assert r"/^[^\s@]+@[^\s@]+\.[^\s@]+$/" in LEGACY_AUTH_JS
+
+
+def test_quick_periods_remain_visible_outside_collapsible_date_fields() -> None:
+    start = LEGACY_JS.index("function factoryFbar(k,cfg)")
+    end = LEGACY_JS.index("function filterAdvancedToggle", start)
+    builder = LEGACY_JS[start:end]
+    actions = builder[builder.index("const actions="):builder.index("const advPanel=")]
+    assert "periods" in actions
+    assert "filter-quick-period" in builder
+    assert 'class="filter-date-panel"' in builder
+
+
+def test_statement_and_timeline_date_ranges_use_the_shared_collapsible_panel() -> None:
+    statements = LEGACY_JS[LEGACY_JS.index("function vStatements()"):LEGACY_JS.index("function updateStatements()")]
+    timeline = LEGACY_JS[LEGACY_JS.index("function vTl()"):LEGACY_JS.index("function vJe()")]
+    for screen in (statements, timeline):
+        assert 'class="filter-date-panel"' in screen
+        assert 'class="filter-date-toggle"' in screen
+        assert 'data-filter-group=' in screen
+
+
+def test_home_and_dashboard_period_panel_states_persist_across_sessions() -> None:
+    assert 'localStorage.getItem("msfactory.home-period-open.v1")' in LEGACY_JS
+    assert 'localStorage.setItem("msfactory.home-period-open.v1"' in LEGACY_JS
+    assert "msfactory.dashboard-period-open.v1" in LEGACY_DASHBOARD_JS
+    bar = LEGACY_DASHBOARD_JS[
+        LEGACY_DASHBOARD_JS.index("function periodBar()"):
+        LEGACY_DASHBOARD_JS.index("function wirePeriodBar()")
+    ]
+    assert bar.index("dash-period-presets") < bar.index("dash-period-fields")
+    assert "DASH_PERIOD_OPEN = !fields.hidden" in LEGACY_DASHBOARD_JS
+
+
+def test_financial_statements_hide_zero_balance_accounts() -> None:
+    income = LEGACY_JS[LEGACY_JS.index("function isHtml("):LEGACY_JS.index("function hpr(")]
+    balance = LEGACY_JS[LEGACY_JS.index("function bsHtml("):LEGACY_JS.index("function vStatements(")]
+    assert 'Math.abs(B(a))>.005' in income
+    assert 'Math.abs(B(a))>.005' in balance
+
+
+def test_filter_date_fields_have_a_single_non_overlapping_responsive_layout() -> None:
+    assert ".filter-date-panel .filter-date-field" in LEGACY_CSS
+    assert "grid-template-columns:minmax(0,1fr)" in LEGACY_CSS
+    assert "direction:ltr;text-align:center" in LEGACY_CSS
+    assert ".filter-actions{grid-column:1/-1" in LEGACY_CSS
