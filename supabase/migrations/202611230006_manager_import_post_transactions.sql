@@ -34,7 +34,10 @@ returns numeric
 language sql immutable parallel safe
 set search_path = public
 as $$
-  select coalesce(nullif(regexp_replace(coalesce(p_value,''), '[^0-9.-]', '', 'g'), '')::numeric, 0::numeric)
+  select coalesce(
+    nullif(replace(substring(coalesce(p_value,'') from '(-?[0-9][0-9,]*(\\.[0-9]+)?)'), ',', ''), '')::numeric,
+    0::numeric
+  )
 $$;
 
 create or replace function public.import_manager_transactions(p_job_id integer)
