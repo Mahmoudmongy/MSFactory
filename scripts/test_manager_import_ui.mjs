@@ -19,7 +19,7 @@ test("Manager import UI runs the four safe posting stages in order", () => {
 test("Manager import UI refreshes authenticated application data after posting", () => {
   assert.match(source, /window\.__factoryDatabaseSyncNow\?\.\(\)/);
   assert.match(source, /renderOperationalLinks\(box\)/);
-  for (const page of ["sale", "pur", "py", "je", "stock", "prod", "bank"]) {
+  for (const page of ["sale", "pur", "sret", "pret", "py", "je", "stock", "prod", "bank"]) {
     assert.ok(source.includes('["' + ({
       sale: "فواتير المبيعات", pur: "فواتير المشتريات", py: "السندات",
       je: "القيود اليومية", stock: "حركة المخزون", prod: "أوامر الإنتاج", bank: "البنوك",
