@@ -40,6 +40,7 @@ function ensurePanel(){
 }
 function mountButton(){
  if(mounted||!jobs.length)return;
+ const misplaced=$("#top #manager-history-open");if(misplaced)misplaced.remove();
  const button=document.createElement("button");
  button.id="manager-history-open";button.type="button";button.className="g factory-history-icon";
  button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
