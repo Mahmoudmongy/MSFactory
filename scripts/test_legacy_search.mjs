@@ -5,15 +5,67 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../legacy/js/app.js", import.meta.url), "utf8");
 const start = source.indexOf("function factorySearchNormalize(value){");
-const end = source.indexOf("function factorySearchApply(input){", start);
-assert.ok(start >= 0 && end > start, "legacy search matcher must exist");
+const end = source.indexOf("function clearFactoryFilters(k){", start);
+assert.ok(start >= 0 && end > start, "legacy search functions must exist");
 
-const context = {};
+const rows = [
+  makeRow("فاتورة إبراهيم للملابس"),
+  makeRow("فاتورة شراء قميص رجالي"),
+];
+const root = {
+  querySelectorAll(selector) {
+    return selector === "table.l tr" ? rows : [];
+  },
+};
+const stored = new Map();
+const context = {
+  ACT: root,
+  CUR: { sid: "test-company" },
+  tab: "sale",
+  sessionStorage: { setItem: (key, value) => stored.set(key, value) },
+  HTMLInputElement: class {
+    constructor(value, scope = "sale") {
+      this.value = value;
+      this.dataset = { searchScope: scope };
+    }
+    matches(selector) {
+      return selector === "[data-factory-global-search]";
+    }
+  },
+};
 vm.runInNewContext(
-  `${source.slice(start, end)}; globalThis.match = factorySearchMatch;`,
+  `${source.slice(start, end)};
+   globalThis.match = factorySearchMatch;
+   globalThis.apply = factorySearchApply;
+   globalThis.handle = factoryHandleGlobalSearchEvent;`,
   context,
 );
 const match = context.match;
+
+function makeRow(textContent) {
+  const style = {
+    value: "",
+    priority: "",
+    removeProperty(property) {
+      if (property === "display") {
+        this.value = "";
+        this.priority = "";
+      }
+    },
+    setProperty(property, value, priority) {
+      if (property === "display") {
+        this.value = value;
+        this.priority = priority;
+      }
+    },
+  };
+  return {
+    textContent,
+    hidden: false,
+    style,
+    querySelector: (selector) => (selector === "td" ? {} : null),
+  };
+}
 
 test("contains search matches Arabic text regardless of hamza spelling", () => {
   assert.equal(match("فاتورة إبراهيم للملابس", "ابراهيم"), true);
@@ -35,6 +87,23 @@ test("AND requires every term and OR accepts either group", () => {
 test("numeric comparisons continue to use numeric values in the row", () => {
   assert.equal(match("الإجمالي 1,250.50 جنيه", "> 1000"), true);
   assert.equal(match("الإجمالي 1,250.50 جنيه", "< 1000"), false);
+});
+
+test("mobile global-search event filters matching table rows immediately", () => {
+  const input = new context.HTMLInputElement("ابراهيم");
+  context.handle({ target: input });
+  assert.equal(rows[0].hidden, false);
+  assert.equal(rows[1].hidden, true);
+  assert.equal(rows[1].style.value, "none");
+  assert.equal(rows[1].style.priority, "important");
+  assert.equal(stored.get("factory-search:test-company:sale"), "ابراهيم");
+});
+
+test("clearing the search restores rows hidden by the previous query", () => {
+  context.handle({ target: new context.HTMLInputElement("") });
+  assert.equal(rows[0].hidden, false);
+  assert.equal(rows[1].hidden, false);
+  assert.equal(rows[1].style.value, "");
 });
 
 test("empty queries show all rows and unmatched text stays hidden", () => {
