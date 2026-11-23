@@ -386,6 +386,14 @@ main[id], .screen { scroll-margin-top: 84px; }
   border-color: var(--brand-600);
   box-shadow: 0 0 0 3px var(--brand-100);
 }
+/* Native date controls use segmented fields in Chromium. Avoid the blue
+   browser glow so the focused segment stays readable while typing. */
+.input[type="date"]:focus,
+.input[type="date"]:focus-visible {
+  outline: none;
+  border-color: var(--brand-600);
+  box-shadow: none;
+}
 .input--error { border-color: var(--danger-fg); }
 .input.num { text-align: left; }
 .textarea { min-height: 88px; resize: vertical; }
@@ -495,7 +503,7 @@ main[id], .screen { scroll-margin-top: 84px; }
 }
 table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 th, td { padding: 10px 12px; text-align: start; border-bottom: 1px solid var(--ink-100); white-space: nowrap; }
-th { background: var(--ink-50); font-weight: 700; color: var(--ink-700); font-size: 0.78rem; }
+th { background: var(--brand-700); font-weight: 700; color: #fff; font-size: 0.78rem; border-bottom-color: var(--brand-800); }
 tr.total-row td { font-weight: 800; background: var(--brand-50); border-top: 2px solid var(--brand-200); }
 td.num, th.num { text-align: left; }
 
@@ -834,4 +842,13 @@ tr.row--negative td { background: var(--danger-bg); color: var(--danger-fg); fon
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Selected filter tabs remain visibly tied to the program brand. */
+.subtabs__btn[aria-pressed="true"],
+.filter-card .btn[aria-pressed="true"],
+.filter-card .btn.is-active {
+  background: var(--brand-700);
+  border-color: var(--brand-700);
+  color: #fff;
 }
