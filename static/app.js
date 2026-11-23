@@ -280,6 +280,30 @@ export function emptyState(icon, title, text) {
     <div class="empty__text">${escapeHtml(text)}</div></div>`;
 }
 
+/** Bind a consistent, forgiving search box to the visible rows of a list screen. */
+function bindListSearch(root) {
+  const input = root?.querySelector("[data-list-search]");
+  if (!input) return;
+  const rows = [...root.querySelectorAll("[data-search-row]")];
+  const empty = root.querySelector("[data-search-empty]");
+  const normalize = (value) => String(value ?? "")
+    .normalize("NFKC")
+    .toLocaleLowerCase("ar")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي");
+  input.addEventListener("input", () => {
+    const term = normalize(input.value.trim());
+    let visible = 0;
+    rows.forEach((row) => {
+      const match = !term || normalize(row.textContent).includes(term);
+      row.hidden = !match;
+      if (match) visible += 1;
+    });
+    if (empty) empty.hidden = visible > 0;
+  });
+}
+
 /**
  * Shared accessible dialog behavior for sheets and confirmations:
  * keyboard dismissal, a contained tab sequence, scroll locking and focus return.
@@ -851,7 +875,7 @@ async function renderDashboard() {
         ${recent.length
           ? `<ul class="list">${recent
               .map(
-                (invoice) => `<li><a class="list__item" href="#/invoices/${invoice.id}">
+                (invoice) => `<li data-search-row><a class="list__item" href="#/invoices/${invoice.id}">
                 <div class="list__main">
                   <div class="list__title">${escapeHtml(contactName(invoice.contact_id))}</div>
                   <div class="list__meta"><span class="num">${escapeHtml(invoice.number)}</span> · ${date(invoice.issue_date)}</div>
@@ -934,9 +958,11 @@ async function renderInvoices() {
           view
         )}
         ${periodFilter("inv", start, end)}
+        ${shown.length ? `<div class="card list-search"><label class="field"><span class="field__label">بحث في الفواتير</span>
+          <input class="input" type="search" data-list-search placeholder="اسم العميل أو رقم الفاتورة أو الحالة" autocomplete="off" /></label></div>` : ""}
         <div class="card card--flush">
           ${shown.length
-            ? `<ul class="list">${rows}</ul>`
+            ? `<ul class="list">${rows}</ul><div class="list__empty" data-search-empty hidden>لا توجد نتائج مطابقة للبحث</div>`
             : emptyState(
                 "🧾",
                 "لا توجد مستندات",
@@ -951,6 +977,7 @@ async function renderInvoices() {
       { appbar: appbar({ title: "الفواتير والمرتجعات" }), tabbar: tabbar() }
     );
 
+    bindListSearch(document.querySelector(".screen"));
     document.querySelector("[data-export-invoices]").onclick = async (event) => {
       const button = event.currentTarget;
       button.disabled = true;
@@ -1534,7 +1561,7 @@ async function renderProduction() {
     const orders = await api("/production/work-orders");
     const rows = orders
       .map(
-        (order) => `<li><a class="list__item" href="#/production/${order.id}">
+        (order) => `<li data-search-row><a class="list__item" href="#/production/${order.id}">
         <div class="list__main">
           <div class="list__title">${escapeHtml(order.number)}</div>
           <div class="list__meta">الكمية ${Number(order.quantity)} · ${date(order.start_date)}</div>
@@ -1548,8 +1575,10 @@ async function renderProduction() {
 
     setScreen(
       el(`<div>
+        ${orders.length ? `<div class="card list-search"><label class="field"><span class="field__label">بحث في أوامر الإنتاج</span>
+          <input class="input" type="search" data-list-search placeholder="رقم الأمر أو الحالة" autocomplete="off" /></label></div>` : ""}
         <div class="card card--flush">
-          ${orders.length ? `<ul class="list">${rows}</ul>` : emptyState("🏭", "لا توجد أوامر إنتاج", "أنشئ أمر إنتاج لتحويل الخامات إلى منتج تام")}
+          ${orders.length ? `<ul class="list">${rows}</ul><div class="list__empty" data-search-empty hidden>لا توجد نتائج مطابقة للبحث</div>` : emptyState("🏭", "لا توجد أوامر إنتاج", "أنشئ أمر إنتاج لتحويل الخامات إلى منتج تام")}
         </div>
         <div class="action-bar"><a class="btn" href="#/production/new">＋ أمر إنتاج</a></div>
       </div>`),
@@ -1823,7 +1852,7 @@ async function renderPayments({ autoNew } = {}) {
 
     const rows = shown
       .map(
-        (payment) => `<li><div class="list__item">
+        (payment) => `<li data-search-row><div class="list__item">
         <div class="list__main">
           <div class="list__title">${escapeHtml(contactName(payment.contact_id))}</div>
           <div class="list__meta">${escapeHtml(payment.number)} · ${date(payment.date)}
@@ -1847,9 +1876,11 @@ async function renderPayments({ autoNew } = {}) {
           kind
         )}
         ${periodFilter("pay", start, end)}
+        ${shown.length ? `<div class="card list-search"><label class="field"><span class="field__label">بحث في السندات</span>
+          <input class="input" type="search" data-list-search placeholder="اسم العميل أو المورد أو رقم السند" autocomplete="off" /></label></div>` : ""}
         <div class="card card--flush">
           ${shown.length
-            ? `<ul class="list">${rows}</ul>`
+            ? `<ul class="list">${rows}</ul><div class="list__empty" data-search-empty hidden>لا توجد نتائج مطابقة للبحث</div>`
             : emptyState(
                 "💵",
                 isPaymentsTab ? "لا توجد سندات دفع" : "لا توجد سندات قبض",
@@ -1865,6 +1896,7 @@ async function renderPayments({ autoNew } = {}) {
       { appbar: appbar({ title: "المقبوضات والمدفوعات" }), tabbar: tabbar() }
     );
 
+    bindListSearch(document.querySelector(".screen"));
     document.querySelectorAll("[data-new]").forEach((button) => {
       button.onclick = () => startNewPayment(button.dataset.new, cashAccounts);
     });
@@ -1982,7 +2014,7 @@ async function renderContacts() {
     );
     const rows = shown
       .map(
-        (contact) => `<li><a class="list__item" href="#/contacts/${contact.id}">
+        (contact) => `<li data-search-row><a class="list__item" href="#/contacts/${contact.id}">
         <div class="list__main">
           <div class="list__title">${escapeHtml(contact.name)}</div>
           <div class="list__meta">${contact.kind === "supplier" ? "مورد" : contact.kind === "both" ? "عميل ومورد" : "عميل"}
@@ -2001,9 +2033,11 @@ async function renderContacts() {
           ],
           kind
         )}
+        ${shown.length ? `<div class="card list-search"><label class="field"><span class="field__label">بحث في الجهات</span>
+          <input class="input" type="search" data-list-search placeholder="اسم العميل أو المورد أو رقم الهاتف" autocomplete="off" /></label></div>` : ""}
         <div class="card card--flush">
           ${shown.length
-            ? `<ul class="list">${rows}</ul>`
+            ? `<ul class="list">${rows}</ul><div class="list__empty" data-search-empty hidden>لا توجد نتائج مطابقة للبحث</div>`
             : emptyState("👥", isSupplierTab ? "لا يوجد موردون" : "لا يوجد عملاء", "أضف عميلاً أو مورداً للبدء")}
         </div>
         <div class="action-bar"><button class="btn" data-add>＋ جهة جديدة</button></div>
@@ -2011,6 +2045,7 @@ async function renderContacts() {
       { appbar: appbar({ title: "العملاء والموردون" }), tabbar: tabbar() }
     );
 
+    bindListSearch(document.querySelector(".screen"));
     document.querySelector("[data-add]").onclick = () => {
       const form = el(`<form novalidate>
         <div class="segment">
