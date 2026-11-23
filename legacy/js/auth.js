@@ -177,7 +177,7 @@ async function handleRecoverySubmit(event) {
   event.preventDefault();
   if (recoverySendButton?.disabled) return;
   const email = String(recoveryEmail?.value || '').trim();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     setRecoveryError('اكتب بريدًا إلكترونيًا صحيحًا.');
     recoveryEmail?.focus();
     return;
