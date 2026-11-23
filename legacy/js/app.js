@@ -977,15 +977,15 @@ function closeTab(t,force){if(!t)return;if(!force&&t.dirty){askClose(t);return}c
 function tryClose(){closeTab(CUR)}
 const cl=()=>{if(CUR&&CUR.kind=="page")closeTab(CUR,1);else render()};
 function askClose(t){
- const d=document.createElement("div"),previous=document.activeElement;
+ const d=document.createElement("div"),previous=document.activeElement,previousOverflow=document.body.style.overflow;
  d.id="cfm";d.innerHTML=`<section class="cb" role="dialog" aria-modal="true" aria-labelledby="cfm-title" aria-describedby="cfm-desc" tabindex="-1">
  <h3 id="cfm-title">تغييرات غير محفوظة</h3><p id="cfm-desc">هذه الصفحة بها تغييرات غير محفوظة. هل تريد إغلاقها بدون حفظ؟</p>
  <div class="row"><button type="button" class="rd" id="cf1">إغلاق بدون حفظ</button><button type="button" class="g" id="cf2">متابعة التعديل</button></div></section>`;
  let closed=false;
- const finish=discard=>{if(closed)return;closed=true;document.removeEventListener("keydown",key,true);d.remove();if(discard)closeTab(t,1);else actTab(t,1);if(previous?.isConnected)previous.focus({preventScroll:true});};
+ const finish=discard=>{if(closed)return;closed=true;document.removeEventListener("keydown",key,true);d.remove();document.body.style.overflow=previousOverflow;if(discard)closeTab(t,1);else actTab(t,1);if(previous?.isConnected)previous.focus({preventScroll:true});};
  const key=e=>{if(e.key==="Escape"){e.preventDefault();finish(false);return;}if(e.key==="Tab"){const buttons=[...d.querySelectorAll("button:not([disabled])")],first=buttons[0],last=buttons[buttons.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
  d.addEventListener("click",e=>{if(e.target===d)finish(false);});
- document.addEventListener("keydown",key,true);document.body.appendChild(d);
+ document.body.style.overflow="hidden";document.addEventListener("keydown",key,true);document.body.appendChild(d);
  d.querySelector("#cf1").onclick=()=>finish(true);d.querySelector("#cf2").onclick=()=>finish(false);
  d.querySelector("#cf2").focus({preventScroll:true});
 }
@@ -1911,8 +1911,8 @@ async function promptInstall(){
  }
 }
 function isStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone}
-function closeSB(){ try{ const sb=$g('#sb'); if(sb){ sb.classList.remove('open'); } const ov=$g('#sb-overlay'); if(ov) ov.style.display='none'; document.body.style.overflow=''; if(isMobile())$g('#bg')?.focus({preventScroll:true}); }catch(e){} }
-function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open'); const ov=$g('#sb-overlay'); if(ov) ov.style.display='block'; if(isMobile()){document.body.style.overflow='hidden';requestAnimationFrame(()=>sb.querySelector('a[href]')?.focus({preventScroll:true}));} }catch(e){} }
+function closeSB(){ try{ const sb=$g('#sb'); if(sb){ sb.classList.remove('open');sb.inert=isMobile();sb.setAttribute('aria-hidden',String(isMobile())); } const ov=$g('#sb-overlay'); if(ov) ov.style.display='none'; document.body.style.overflow=''; const button=$g('#bg');button?.setAttribute('aria-expanded','false');if(isMobile())button?.focus({preventScroll:true}); }catch(e){} }
+function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open');sb.inert=false;sb.setAttribute('aria-hidden','false'); const ov=$g('#sb-overlay'); if(ov) ov.style.display='block'; const button=$g('#bg');button?.setAttribute('aria-expanded','true');if(isMobile()){document.body.style.overflow='hidden';requestAnimationFrame(()=>sb.querySelector('a[href]')?.focus({preventScroll:true}));} }catch(e){} }
 
 /* Edge swipe opens the sidebar on phones. The drawer is anchored to the inline
    start edge, so the gesture starts there: right edge in RTL, left in LTR. */
@@ -1941,6 +1941,11 @@ function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open'); const ov=$
 
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&isMobile()&&$g("#sb")?.classList.contains("open"))closeSB();});
 document.addEventListener('DOMContentLoaded', function(){
+  // Keep the closed mobile drawer out of the keyboard and screen-reader order.
+  const initialSidebar=$g('#sb');
+  if(initialSidebar&&isMobile()){initialSidebar.inert=true;initialSidebar.setAttribute('aria-hidden','true');}
+  const menuButton=$g('#bg');
+  if(menuButton){menuButton.setAttribute('aria-label','فتح القائمة');menuButton.setAttribute('aria-expanded','false');}
   // Create overlay
   let overlay = document.getElementById('sb-overlay');
   if(!overlay){
