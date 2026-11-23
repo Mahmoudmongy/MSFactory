@@ -350,13 +350,16 @@
   function referenceSavedSearch(key){
     try{return sessionStorage.getItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+key)||"";}catch(_){return "";}
   }
+  /* Reference screens used to hide rows with a plain inline display:none. On a
+     phone each row is styled `display:grid !important` so it renders as a card,
+     and an inline declaration without !important loses to that rule: the filter
+     ran but nothing disappeared. Delegate to the shared implementation, which
+     sets display with !important and honours the row's data-factory-search-text. */
   const referenceBaseSearchApply=factorySearchApply;
   factorySearchApply=function(input){
     const query=input?.value||"",scope=input?.dataset?.searchScope||"all";
     try{sessionStorage.setItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+scope,query);}catch(_){}
-    (ACT||document).querySelectorAll("table.l tr").forEach(row=>{
-      if(row.querySelector("td"))row.style.display=factorySearchMatch(row.dataset.factorySearchText||row.textContent,query)?"":"none";
-    });
+    referenceBaseSearchApply(input);
   };
   function referenceVoucherSearchText(v){
     const accountText=voucherAccounts(v).map(x=>an(x.a)+" "+cur_(x.a)).join(" ");
