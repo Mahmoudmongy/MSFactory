@@ -70,6 +70,7 @@ async function uploadFiles(){
   const counts=payload.counts||{};
   result.innerHTML='<div class="card"><h3>تم تجهيز نسخة المصدر — عملية رقم '+esc(lastJob)+'</h3><p>'+esc(payload.message)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'+Object.entries(counts).map(([k,v])=>'<div class="card"><b>'+esc(entityLabels[k]||k)+'</b><div style="font-size:22px;font-weight:700">'+money(v)+'</div></div>').join("")+'</div><p>إجمالي المدين: <b>'+money(payload.totals?.debit)+' ج.م</b> — إجمالي الدائن: <b>'+money(payload.totals?.credit)+' ج.م</b></p><p class="mu">تم حفظ الملف الأصلي في التخزين الخاص. لم يتم إنشاء فواتير أو قيود أو أرصدة تشغيلية.</p><button id="manager-local-show-data" class="b">عرض البيانات على الشاشة</button></div>';
   renderApprovalButton(result, lastJob, false);
+  const deleteCopy=document.createElement("button");deleteCopy.type="button";deleteCopy.className="g";deleteCopy.textContent="حذف النسخة والاحتفاظ بالعدادات فقط";deleteCopy.style.marginTop="10px";deleteCopy.onclick=()=>archiveImportCopy(lastJob,deleteCopy);result.appendChild(deleteCopy);
   $("#manager-local-show-data").onclick=()=>{const browser=$("#manager-local-browser");browser.style.display="block";populateEntities(counts);entity="transaction";$("#manager-local-entity").value=entity;offset=0;query="";$("#manager-local-search").value="";loadRows();browser.scrollIntoView({behavior:"smooth"});};
   $("#manager-local-db").value="";$("#manager-local-xlsx").value="";
   window.dispatchEvent(new Event("factory-manager-history-refresh"));
