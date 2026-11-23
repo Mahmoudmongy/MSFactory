@@ -13,7 +13,9 @@ declare
   v_role text;
   v_pay record;
   v_inv record;
-  v_control_id integer;
+  v_customer_account_id integer;
+  v_supplier_account_id integer;
+  v_allocation_id integer;
   v_target_kind text;
   v_remaining numeric;
   v_allocation numeric;
@@ -51,9 +53,13 @@ begin
       'allocations',v_existing);
   end if;
 
-  select account_id into v_control_id from public.manager_import_account_maps
+  select account_id into v_customer_account_id from public.manager_import_account_maps
   where job_id=p_job_id and source_name='العملاء';
-  if v_control_id is null then raise exception 'حساب العملاء غير مربوط في الاستيراد'; end if;
+  select account_id into v_supplier_account_id from public.manager_import_account_maps
+  where job_id=p_job_id and source_name='الموردون';
+  if v_customer_account_id is null or v_supplier_account_id is null then
+    raise exception 'حساب العملاء أو الموردين غير مربوط في الاستيراد';
+  end if;
 
   for v_pay in
     select p.*,mp.staging_id
@@ -65,14 +71,12 @@ begin
     v_target_kind:=null;
     if v_pay.kind='receive' then
       if exists(select 1 from public.journal_lines
-        where entry_id=v_pay.journal_entry_id and account_id=v_control_id and credit>0) then
+        where entry_id=v_pay.journal_entry_id and account_id=v_customer_account_id and credit>0) then
         v_target_kind:='sales';
       end if;
     elsif v_pay.kind='pay' then
-      select account_id into v_control_id from public.manager_import_account_maps
-      where job_id=p_job_id and source_name='الموردون';
       if exists(select 1 from public.journal_lines
-        where entry_id=v_pay.journal_entry_id and account_id=v_control_id and debit>0) then
+        where entry_id=v_pay.journal_entry_id and account_id=v_supplier_account_id and debit>0) then
         v_target_kind:='purchase';
       end if;
     end if;
@@ -100,7 +104,8 @@ begin
       v_allocation:=least(v_remaining,v_inv.total-v_inv.amount_paid);
       if v_allocation<=0 then continue; end if;
       insert into public.payment_allocations(payment_id,invoice_id,amount,company_id)
-      values(v_pay.id,v_inv.id,v_allocation,v_company_id);
+      values(v_pay.id,v_inv.id,v_allocation,v_company_id)
+      returning id into v_allocation_id;
       update public.invoices set amount_paid=amount_paid+v_allocation,updated_at=now()
       where id=v_inv.id and company_id=v_company_id;
       v_remaining:=v_remaining-v_allocation;
@@ -110,7 +115,7 @@ begin
       insert into public.manager_import_postings(company_id,job_id,staging_id,
         source_line_no,record_type,record_id)
       values(v_company_id,p_job_id,v_pay.staging_id,v_line_no,
-        'payment_allocation',currval('payment_allocations_id_seq'));
+        'payment_allocation',v_allocation_id);
     end loop;
     v_unallocated_total:=v_unallocated_total+greatest(v_remaining,0);
   end loop;
