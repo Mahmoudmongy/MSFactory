@@ -66,7 +66,7 @@ function mapAccounts(rows) {
     name_en: a.name,
     t: { asset: 'A', liability: 'L', equity: 'Q', income: 'I', expense: 'X' }[a.type] || 'A',
     k: KIND_BY_CODE[Number(a.code)] || '',
-    cash: Number(a.code) === 1010 || Number(a.code) === 1020 ? 1 : 0,
+    cash: Number(a.code) === 1010 || Number(a.code) === 1020 || String(a.code || '').startsWith('MGR5-CASH-') ? 1 : 0,
     cur: a.currency || 'EGP',
     parentId: a.parent_id ?? null,
     isGroup: !!a.is_group,
