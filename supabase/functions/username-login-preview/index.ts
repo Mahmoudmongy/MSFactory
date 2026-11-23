@@ -103,10 +103,9 @@ Deno.serve(async (request: Request) => {
     // PostgREST returns many-to-one relations as an object, while some schema
     // shapes/configurations may return an array. Accept both forms; treating
     // the normal object response as an array incorrectly rejected valid users.
-    const relatedCompany = membership.company;
-    const company = Array.isArray(relatedCompany)
-      ? (relatedCompany[0] || null)
-      : (relatedCompany || null);
+    const company = Array.isArray(membership.company)
+      ? (membership.company[0] || null)
+      : (membership.company || null);
     return company && company.is_active !== false ? [{ ...membership, company }] : [];
   });
   const email = authUserResult.data?.user?.email || "";
