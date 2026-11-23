@@ -1709,8 +1709,92 @@ function vSet(){
 let managerImportState={businesses:[],selected:null,lastResult:null};
 function managerImportForm(){
  if(!can("settings"))return;
- sh(`<h3>استيراد بيانات Manager.io</h3><p class="mu">الاتصال الحالي يدعم Manager Cloud فقط. مفتاح API يُستخدم أثناء الطلب ولا يُحفظ في قاعدة البيانات أو التخزين المحلي. المرحلة الحالية تجلب نسخة مصدر للمعاينة والسجل التاريخي، ولا ترحّل الأرصدة إلى دفاتر MSFactory التشغيلية.</p><label>مفتاح Manager API</label><input id="manager-api-key" type="password" dir="ltr" autocomplete="off" placeholder="Manager API Key"><div class="row"><button onclick="loadManagerBusinesses()">جلب الشركات المتاحة</button></div><label>الشركة المصدر</label><select id="manager-business"><option value="">جلب الشركات أولًا</option></select><div id="manager-import-status" class="mu" role="status"></div><div class="row"><button class="g" onclick="runManagerImport('preview')">معاينة الأعداد والعينات</button><button onclick="runManagerImport('stage')">تحميل نسخة للمراجعة</button></div><p class="mu">التحميل يحفظ بيانات المصدر الخام بصورة خاصة لكل شركة. لا ينشئ فواتير أو قيودًا أو أرصدة مخزون تشغيلية قبل استكمال قواعد التحويل والمطابقة.</p>`+bk);
+ sh(`<h3>استيراد بيانات Manager.io</h3><p class="mu">يمكنك معاينة نسخة Manager المحلية وملف الحركات Excel من جهازك قبل اتخاذ قرار النقل. المعاينة محلية للقراءة فقط ولا تحفظ أي بيانات. استيراد Manager Cloud يظل متاحًا بالأسفل.</p>
+ <section class="card" style="padding:12px;margin:12px 0">
+  <h4>معاينة نسخة من جهازك</h4>
+  <label>ملف قاعدة البيانات Manager (.manager)</label><input id="manager-local-db" type="file" accept=".manager,application/octet-stream">
+  <label>ملف الحركات Excel (.xlsx)</label><input id="manager-local-xlsx" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+  <div class="row"><button class="g" type="button" onclick="previewLocalManagerFiles()">عرض البيانات على المعاينة</button></div>
+  <div id="manager-local-preview" aria-live="polite"></div>
+ </section>
+ <hr><h4>استيراد Manager Cloud</h4><p class="mu">مفتاح API يُستخدم أثناء الطلب ولا يُحفظ في قاعدة البيانات أو التخزين المحلي. المرحلة الحالية تجلب نسخة مصدر للمعاينة والسجل التاريخي، ولا ترحّل الأرصدة إلى دفاتر MSFactory التشغيلية.</p><label>مفتاح Manager API</label><input id="manager-api-key" type="password" dir="ltr" autocomplete="off" placeholder="Manager API Key"><div class="row"><button onclick="loadManagerBusinesses()">جلب الشركات المتاحة</button></div><label>الشركة المصدر</label><select id="manager-business"><option value="">جلب الشركات أولًا</option></select><div id="manager-import-status" class="mu" role="status"></div><div class="row"><button class="g" onclick="runManagerImport('preview')">معاينة الأعداد والعينات</button><button onclick="runManagerImport('stage')">تحميل نسخة للمراجعة</button></div><p class="mu">التحميل يحفظ بيانات المصدر الخام بصورة خاصة لكل شركة. لا ينشئ فواتير أو قيودًا أو أرصدة مخزون تشغيلية قبل استكمال قواعد التحويل والمطابقة.</p>`+bk);
 }
+
+function managerPreviewNumber(value){
+ if(value==null||value==="")return 0;
+ if(typeof value==="number")return value;
+ const match=String(value).replace(/,/g,"").replace(/[\u200e\u200f]/g,"").match(/[-+]?(?:\d+\.?\d*|\.\d+)/);
+ return match?Number(match[0]):0;
+}
+function managerPreviewLabel(value){return value==null?"":String(value).trim()}
+function managerPreviewNormal(value){
+ return managerPreviewLabel(value).toLocaleLowerCase().replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[^\p{L}\p{N}]+/gu,"");
+}
+async function previewLocalManagerFiles(){
+ const box=$("#manager-local-preview"),dbFile=$("#manager-local-db")?.files?.[0],excelFile=$("#manager-local-xlsx")?.files?.[0];
+ if(!dbFile||!excelFile){if(box)box.innerHTML='<div class="notice">اختر ملف Manager وملف Excel معًا لعرض المعاينة.</div>';return}
+ if(!dbFile.name.toLowerCase().endsWith(".manager")||!excelFile.name.toLowerCase().endsWith(".xlsx")){if(box)box.innerHTML='<div class="notice">تأكد أن ملف قاعدة البيانات امتداده .manager وملف الحركات .xlsx.</div>';return}
+ if(box)box.innerHTML='<p class="mu">جارٍ قراءة الملفين محليًا على جهازك...</p>';
+ try{
+  const signature=new TextDecoder().decode(await dbFile.slice(0,16).arrayBuffer());
+  if(signature!=="SQLite format 3\u0000")throw new Error("ملف .manager لا يحمل ترويسة SQLite صحيحة.");
+  await ld("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+  const workbook=XLSX.read(await excelFile.arrayBuffer(),{type:"array",cellDates:true});
+  const sheetName=workbook.SheetNames[0],sheet=workbook.Sheets[sheetName];
+  if(!sheet)throw new Error("ملف Excel لا يحتوي على ورقة بيانات.");
+  const rows=XLSX.utils.sheet_to_json(sheet,{header:1,blankrows:false,defval:"",raw:false});
+  if(rows.length<2)throw new Error("ورقة Excel فارغة ولا تحتوي على حركات.");
+  const headers=rows[0].map(x=>String(x||"").trim()),pos={};headers.forEach((h,i)=>{if(h)pos[h]=i});
+  for(const required of ["التاريخ","العملية","المرجع"])if(pos[required]==null)throw new Error("عمود مطلوب غير موجود في Excel: "+required);
+  const get=(row,name)=>pos[name]==null?"":managerPreviewLabel(row[pos[name]]);
+  const groups=new Map();let lineCount=0;
+  rows.slice(1).forEach(row=>{
+   if(!row||!row.some(v=>v!==""&&v!=null))return;
+   const operation=get(row,"العملية");if(!operation)return;
+   const reference=get(row,"المرجع")||"بدون مرجع",date=get(row,"التاريخ"),timestamp=get(row,"الطابع الزمني");
+   const key=[operation,reference,date,timestamp].join("|");
+   let tx=groups.get(key);
+   if(!tx){tx={operation,reference,date,timestamp,customer:get(row,"العميل"),supplier:get(row,"المورد"),employee:get(row,"موظف"),cashAccount:get(row,"حساب بنكي أو نقدي"),description:get(row,"البيان"),items:[],lines:[],debit:0,credit:0};groups.set(key,tx)}
+   const item=get(row,"البند"),debit=managerPreviewNumber(row[pos["مدين"]]),credit=managerPreviewNumber(row[pos["دائن"]]);
+   tx.lines.push({item,account:get(row,"الحساب"),balanceAccount:get(row,"حساب قائمة مركز مالي"),incomeAccount:get(row,"حساب قائمة دخل"),lineDescription:get(row,"بيان السطر"),quantity:row[pos["الكمية"]]==null?"":get(row,"الكمية"),unitPrice:row[pos["سعر الوحدة"]]==null?"":managerPreviewNumber(row[pos["سعر الوحدة"]]),debit,credit});
+   tx.debit+=debit;tx.credit+=credit;if(item&&!tx.items.includes(item))tx.items.push(item);lineCount++;
+  });
+  const transactions=[...groups.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.reference).localeCompare(String(a.reference)));
+  transactions.forEach(tx=>{tx.lineCount=tx.lines.length;tx.balanced=Math.abs(tx.debit-tx.credit)<.011;tx.hasAmounts=tx.debit!==0||tx.credit!==0});
+  const summary={};transactions.forEach(tx=>{const v=summary[tx.operation]||(summary[tx.operation]={operation:tx.operation,count:0,lines:0,debit:0,credit:0});v.count++;v.lines+=tx.lineCount;v.debit+=tx.debit;v.credit+=tx.credit});
+  const accountNames=[...new Set(rows.slice(1).flatMap(row=>["الحساب","حساب قائمة مركز مالي","حساب قائمة دخل"].map(name=>get(row,name)).filter(Boolean)))];
+  const existing=(S.accts||[]).filter(a=>a&&!a.group);
+  const accountMatches=accountNames.map(name=>{const key=managerPreviewNormal(name),found=existing.filter(a=>[a.name,a.n,a.name_ar,a.code].some(v=>managerPreviewNormal(v)===key));return {name,found}});
+  const matched=accountMatches.filter(x=>x.found.length===1).length,ambiguous=accountMatches.filter(x=>x.found.length>1).length,unmatched=accountMatches.filter(x=>x.found.length===0).length;
+  const report={transactions,lineCount,summary:Object.values(summary).sort((a,b)=>a.operation.localeCompare(b.operation)),accountMatches,matched,ambiguous,unmatched,dbFileName:dbFile.name,dbSize:dbFile.size,excelFileName:excelFile.name};
+  managerLocalPreviewReport(report);
+ }catch(error){if(box)box.innerHTML='<div class="notice">'+factoryEsc(error?.message||"تعذر قراءة الملفات")+'</div>'}
+}
+function managerLocalPreviewReport(report){
+ const box=$("#manager-local-preview");if(!box)return;
+ const money=n=>Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});
+ box.innerHTML='<div class="mu">قاعدة Manager: '+factoryEsc(report.dbFileName)+' · '+(report.dbSize/1024/1024).toFixed(2)+' MB · ترويسة SQLite سليمة. بيانات المعاملات أدناه مستخرجة من Excel؛ لم يتم فك ترميز سجلات Manager الداخلية بعد.</div>'+
+ '<div class="g2"><div class="card"><b>'+report.transactions.length.toLocaleString("en-US")+'</b><small>معاملة مجمعة</small></div><div class="card"><b>'+report.lineCount.toLocaleString("en-US")+'</b><small>سطر حركة</small></div><div class="card"><b>'+report.matched+'</b><small>حساب مطابق</small></div><div class="card"><b>'+report.ambiguous+' / '+report.unmatched+'</b><small>ملتبس / غير موجود</small></div></div>'+
+ '<h4>ملخص أنواع العمليات</h4><div class="table-wrap"><table class="l"><tr><th>العملية</th><th>المعاملات</th><th>السطور</th><th>مدين</th><th>دائن</th></tr>'+report.summary.map(x=>'<tr><td>'+factoryEsc(x.operation)+'</td><td>'+x.count+'</td><td>'+x.lines+'</td><td>'+money(x.debit)+'</td><td>'+money(x.credit)+'</td></tr>').join("")+'</table></div>'+
+ '<h4>مطابقة الحسابات مع الدليل الحالي</h4><div class="table-wrap"><table class="l"><tr><th>حساب Manager</th><th>النتيجة</th><th>حساب MSFactory</th></tr>'+report.accountMatches.map(x=>'<tr><td>'+factoryEsc(x.name)+'</td><td>'+(x.found.length===1?'مطابقة دقيقة':x.found.length>1?'أكثر من احتمال':'غير موجود')+'</td><td>'+factoryEsc(x.found.length===1?(x.found[0].name||x.found[0].n||x.found[0].code):x.found.map(a=>a.name||a.n||a.code).join("، "))+'</td></tr>').join("")+'</table></div>'+
+ '<h4>تفاصيل المعاملات</h4><input id="manager-preview-search" placeholder="ابحث برقم المرجع أو العميل أو المورد أو نوع العملية"><div class="row"><button class="g" id="manager-preview-prev" type="button">السابق</button><span id="manager-preview-page" class="mu"></span><button class="g" id="manager-preview-next" type="button">التالي</button></div><div id="manager-preview-list"></div>'+
+ '<p class="mu">هذه معاينة فقط. لا يوجد زر ترحيل من هذه الشاشة، ولم يتم تعديل قاعدة البيانات.</p>';
+ let page=0;const size=20,search=$("#manager-preview-search");
+ const render=()=>{
+  const q=search.value.trim().toLocaleLowerCase(),filtered=report.transactions.filter(tx=>[tx.operation,tx.reference,tx.customer,tx.supplier,tx.employee,tx.description,tx.cashAccount,...tx.items].filter(Boolean).join(" ").toLocaleLowerCase().includes(q));
+  const pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,pages-1);
+  $("#manager-preview-page").textContent="صفحة "+(page+1)+" من "+pages+" — "+filtered.length+" معاملة";
+  $("#manager-preview-prev").disabled=page===0;$("#manager-preview-next").disabled=page>=pages-1;
+  $("#manager-preview-list").innerHTML=filtered.slice(page*size,(page+1)*size).map(tx=>{
+   const lines=tx.lines.map(line=>'<tr><td>'+factoryEsc(line.item||"—")+'</td><td>'+factoryEsc(line.account||"—")+'</td><td>'+factoryEsc(line.quantity)+'</td><td>'+money(line.unitPrice)+'</td><td>'+money(line.debit)+'</td><td>'+money(line.credit)+'</td></tr>').join("");
+   const party=tx.customer||tx.supplier||tx.employee||tx.cashAccount||tx.description||"—";
+   const status=!tx.hasAmounts?"بدون مبالغ محاسبية":tx.balanced?"متوازنة":"فرق مدين/دائن";
+   return '<details class="card" style="padding:10px;margin:8px 0"><summary><b>'+factoryEsc(tx.operation)+' #'+factoryEsc(tx.reference)+'</b><small class="mu">'+factoryEsc(tx.date)+' · '+factoryEsc(party)+' · '+tx.lineCount+' سطر · '+status+'</small><small class="mu">مدين '+money(tx.debit)+' — دائن '+money(tx.credit)+'</small></summary><p>'+factoryEsc(tx.description)+'</p><div class="table-wrap"><table class="l"><tr><th>البند</th><th>الحساب</th><th>الكمية</th><th>سعر الوحدة</th><th>مدين</th><th>دائن</th></tr>'+lines+'</table></div></details>';
+  }).join("")||'<p class="mu">لا توجد نتائج.</p>';
+ };
+ search.addEventListener("input",()=>{page=0;render()});$("#manager-preview-prev").onclick=()=>{page--;render()};$("#manager-preview-next").onclick=()=>{page++;render()};render();
+}
+
 async function loadManagerBusinesses(){
  const status=$("#manager-import-status"),apiKey=$("#manager-api-key")?.value.trim();
  if(!apiKey){if(status)status.textContent="أدخل مفتاح Manager API أولًا.";return}
