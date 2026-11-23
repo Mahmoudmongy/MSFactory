@@ -608,7 +608,12 @@
     const oldTogTheme=togTheme;togTheme=function(){oldTogTheme();};
     if(CUR&&CUR.kind==='screen'&&CUR.sid==='home')render();
     const oldRender=render;render=function(){oldRender();if(LANGEN)trTree(document.getElementById('m'));if(CUR?.kind==='screen'&&['home','set'].includes(CUR.sid)){refreshSummarySettings();document.querySelectorAll('#m [data-factory-accent]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.factoryAccent===(uiPrefs.accent||'teal'))));}};
-    window.addEventListener('factory-database-ready',()=>{S.per={...(S.per||{}),from:fsState.from,to:fsState.to};cachePublicFactoryBranding();nav();render();},{once:true});
+    window.addEventListener('factory-database-ready',()=>{
+      fsState.from=S.per?.from||fsState.from;
+      fsState.to=S.per?.to||fsState.to;
+      try{localStorage.setItem('ms-factory-financial-period-v1',JSON.stringify({from:fsState.from,to:fsState.to,kind:fsState.kind||'income'}));}catch(_){}
+      cachePublicFactoryBranding();nav();render();
+    },{once:true});
     window.addEventListener('factory-language-changed',()=>{applyAccent(uiPrefs.accent||'teal',uiPrefs.customColor||colors[uiPrefs.accent||'teal']?.color,false);});
     document.addEventListener('click',e=>{const mode=e.target.closest('[data-factory-theme]');if(mode&&!mode.closest('#factory-theme-popover'))setThemeMode(mode.dataset.factoryTheme);const accent=e.target.closest('[data-factory-accent]');if(accent&&!accent.closest('#factory-theme-popover'))applyAccent(accent.dataset.factoryAccent,colors[accent.dataset.factoryAccent]?.color);if(e.target.closest('#factory-open-theme-inline')){const p=document.getElementById('factory-theme-popover');if(p)p.hidden=false;}});
     document.addEventListener('input',e=>{if(e.target.matches('[data-factory-custom-color]'))applyAccent('custom',e.target.value);});
