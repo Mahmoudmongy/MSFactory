@@ -77,4 +77,8 @@ CREATE POLICY manager_import_source_objects_delete ON storage.objects
   USING (bucket_id='manager-import-source'
     AND private.has_permission(((storage.foldername(name))[1])::integer,'settings:manage'));
 
+-- The import job sequence is created by the earlier core migration.
+-- Edge Function service_role must be able to allocate job IDs during staging.
+GRANT USAGE,SELECT ON SEQUENCE public.import_jobs_id_seq TO service_role;
+
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.manager_import_staging TO service_role;
