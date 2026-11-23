@@ -268,7 +268,9 @@ begin
       v_parent_id := case v_account_class
         when 'asset' then 1 when 'liability' then 2 when 'equity' then 3
         when 'income' then 4 else 5 end;
-      v_code := 'MGR5-'||upper(substr(md5(v_account.source_name),1,10));
+      v_code := case when v_account.source_name in ('فودافون كاش','نقدي','CIB Bank')
+        then 'MGR5-CASH-'||upper(substr(md5(v_account.source_name),1,8))
+        else 'MGR5-'||upper(substr(md5(v_account.source_name),1,10)) end;
       insert into public.accounts(code,name,name_ar,type,parent_id,is_group,is_active,
         currency,description,company_id)
       values(v_code,left(v_account.source_name,200),left(v_account.source_name,200),
