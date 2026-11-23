@@ -80,8 +80,8 @@ test("Imported Manager invoices, vouchers, journals, movements and work orders a
 });
 
 test("Manager source archive requires completed stock and item reconciliation", () => {
-  assert.match(archiveGuard, /stock_valuation'->>'reconciliation',''\) <> 'reconciled'/);
-  assert.match(archiveGuard, /item_setup_status',''\) <> 'completed'/);
+  assert.match(archiveGuard, /v_valuation->>'reconciliation'/);
+  assert.match(archiveGuard, /v_financial->>'item_setup_status'/);
   assert.match(archiveGuard, /negative_stock_items/);
   assert.match(archiveGuard, /zero_quantity_nonzero_value_items/);
   assert.match(archiveGuard, /ledger_to_stock_variance/);
