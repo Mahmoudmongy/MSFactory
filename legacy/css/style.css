@@ -811,7 +811,7 @@ button,input,select,table,textarea{font-family:inherit}
 
 /* Keyboard and touch refinements for the tabbed legacy workspace. */
 #tabs .tb-group{display:flex;align-items:center;gap:4px;flex:none;min-width:0;max-width:min(280px,72vw)}
-#tabs .tb{appearance:none;font:inherit;text-align:start;min-width:0;flex:1 1 auto}
+#tabs .tb{appearance:none;font:inherit;color:var(--tx);text-align:start;min-width:0;flex:1 1 auto;cursor:pointer}
 #tabs .tb-close{appearance:none;flex:none;min-width:32px;min-height:32px;padding:4px 7px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--rd);font:inherit}
 #tabs .tb:focus-visible,#tabs .tb-close:focus-visible,#sb a:focus-visible{outline:3px solid var(--accent);outline-offset:2px;position:relative;z-index:2}
 #cfm{padding:16px;overflow-y:auto}
