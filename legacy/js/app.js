@@ -274,11 +274,6 @@ function commitHomePeriod(card){
 }
 document.addEventListener("input",event=>{const el=event.target;if(el instanceof HTMLInputElement&&el.hasAttribute("data-home-period-field"))stageHomePeriod(el);});
 document.addEventListener("change",event=>{const el=event.target;if(el instanceof HTMLInputElement&&el.hasAttribute("data-home-period-field"))stageHomePeriod(el);});
-document.addEventListener("focusout",event=>{
- const el=event.target;if(!(el instanceof HTMLInputElement)||!el.hasAttribute("data-home-period-field"))return;
- const card=el.closest(".home-period-card"),panel=card?.querySelector(".home-period-fields");
- if(card&&panel&&!panel.contains(event.relatedTarget))commitHomePeriod(card);
-},true);
 document.addEventListener("keydown",event=>{
  if(event.key!=="Enter")return;const el=event.target;
  if(el instanceof HTMLInputElement&&el.hasAttribute("data-home-period-field")){event.preventDefault();commitHomePeriod(el.closest(".home-period-card"));}
@@ -295,6 +290,7 @@ function vHome(){
     '<div><label for="'+fromId+'">من تاريخ</label><input id="'+fromId+'" type="date" value="'+p.from+'" data-home-period-field="from"></div>'+
     '<div><label for="'+toId+'">إلى تاريخ</label><input id="'+toId+'" type="date" value="'+p.to+'" data-home-period-field="to"></div>'+
    '</div>'+
+   '<div class="home-period-actions"><button type="button" class="g home-period-apply" onclick="commitHomePeriod(this.closest(\'.home-period-card\'))">تطبيق الفترة</button></div>'+
   '</section>'+
   '<div class="g2"><div>'+bsHtml(p.to)+'</div><div>'+isHtml(p.from,p.to)+'</div></div>';
 }
