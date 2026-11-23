@@ -1199,7 +1199,7 @@ function docLb(id){const d=S.docs.find(x=>x.id==id);labels(d.lines.filter(l=>l.i
 
 /* ================= V2 PATCH 2: filters, vouchers, production, item movement ================= */
 function resetPeriodFiltersForScreen(sid){
- if(typeof FL!=="undefined"&&FL[sid]){delete FL[sid].from;delete FL[sid].to;delete FL[sid]._quickPeriod;}
+ if(typeof FL!=="undefined")Object.values(FL).forEach(state=>{if(state){delete state.from;delete state.to;delete state._quickPeriod;}});
  if(typeof HOME_PERIOD_OVERRIDE!=="undefined")HOME_PERIOD_OVERRIDE=null;
  window.factoryResetDashboardPeriod?.();
  if(sid==="rep"&&typeof R!=="undefined"){R.from=S.per?.from||"";R.to=S.per?.to||td();}
