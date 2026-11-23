@@ -268,7 +268,7 @@ function commitHomePeriod(card){
  const from=card?.querySelector('[data-home-period-field="from"]')?.value??HOME_PERIOD_PENDING.from??S.per.from;
  const to=card?.querySelector('[data-home-period-field="to"]')?.value??HOME_PERIOD_PENDING.to??S.per.to;
  if(from&&to&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
- S.per={...S.per,from,to};HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=false;sv();
+ S.per={...S.per,from,to};HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=true;sv();
  // Refresh only the figures so the date inputs keep their focus and value.
  if(!window.factorySummaryRefresh||!window.factorySummaryRefresh())render();
 }
