@@ -195,3 +195,8 @@ def test_legacy_date_filters_allow_native_keyboard_entry_and_explicit_apply() ->
     focusout_end = LEGACY_JS.index('document.addEventListener("keydown",event=>', focusout_start)
     assert 'commitFilterDateGroup(key);' not in LEGACY_JS[focusout_start:focusout_end]
     assert 'button.filter-quick-period.on' in LEGACY_CSS
+
+
+def test_legacy_quick_period_button_tracks_the_selected_filter() -> None:
+    assert 'FL[k]._quickPeriod===x[0]?' in LEGACY_JS
+    assert 'aria-pressed="true"' in LEGACY_JS
