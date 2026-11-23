@@ -276,6 +276,9 @@ def test_login_uses_preview_fast_path_and_caches_verified_context() -> None:
     assert "edgeFunctionMs" in LEGACY_AUTH_JS
     assert "msfactory.preview-auth-context" in LEGACY_SUPABASE_JS
     assert "ageMs < 120000" in LEGACY_SUPABASE_JS
+    assert "Promise.all([" in PREVIEW_LOGIN_FUNCTION
+    assert "auth.admin.getUserById" in PREVIEW_LOGIN_FUNCTION
+    assert "signInWithPassword" in PREVIEW_LOGIN_FUNCTION
 
 
 def test_password_recovery_uses_supabase_pkce_and_change_password_page() -> None:
