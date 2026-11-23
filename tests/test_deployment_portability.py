@@ -253,6 +253,28 @@ def test_wrangler_is_static_assets_only():
     assert "hyperdrive" not in config
 
 
+def test_wrangler_keeps_directory_index_serving():
+    """`html_handling: "none"` makes / and /app/ return 404.
+
+    The build publishes dist/index.html (a redirect to ./app/index.html) and
+    dist/app/index.html. With html_handling set to "none", Workers Static Assets
+    stops resolving a directory to its index.html, so both entry points returned
+    a blank 404 and the app could not be opened at all. The default
+    auto-trailing-slash handling serves them; leave it in place.
+    """
+    config = _wrangler_config()
+    assert config["assets"].get("html_handling", "auto-trailing-slash") != "none"
+
+
+def test_public_entry_point_resolves_to_a_real_document():
+    """The redirect page and the app shell must both exist in the build output."""
+    root = Path(__file__).resolve().parents[1]
+    build = (root / "scripts" / "build_static.sh").read_text()
+
+    assert "dist/index.html" in build
+    assert "./app/index.html" in build
+
+
 def test_supabase_stock_view_uses_its_natural_key_not_a_missing_id():
     """stock_on_hand is a view; ordering it by id breaks the whole bootstrap."""
     root = Path(__file__).resolve().parents[1]
