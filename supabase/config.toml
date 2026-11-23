@@ -32,7 +32,7 @@ verify_jwt = true
 
 [functions.manager-import]
 verify_jwt = true
-}
+
 [functions.username-login]
 verify_jwt = false
 
