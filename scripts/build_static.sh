@@ -13,11 +13,11 @@ dist="${DIST:-$root/dist}"
 rm -rf "$dist"
 mkdir -p "$dist"
 
-cp -r "$root/static" "$dist/static"
+# Publish one application only: the Supabase-backed factory UI under /app.
+# The former FastAPI SPA in /static is retired and is intentionally kept out
+# of the Cloudflare Static Assets bundle so users cannot enter a second app.
 cp -r "$root/legacy" "$dist/app"
 cp "$root/legacy/api-config.js" "$dist/api-config.js"
-cp "$root/static/sw.js" "$dist/sw.js"
-cp "$root/static/showcase.html" "$dist/showcase.html"
 
 # The legacy screens live under /app/ but must read the one config file at the
 # host root, so their relative reference climbs one level.
