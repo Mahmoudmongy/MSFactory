@@ -40,3 +40,8 @@ test("Completed import summary exposes inventory variance and unallocated vouche
   assert.match(source, /unallocated_total/);
   assert.match(source, /renderFinancialImportSummary/);
 });
+
+test("Manager import summary discloses SQLite decode and item-setup limitations", () => {
+  assert.match(source, /manager_database_note/);
+  assert.match(source, /item_setup_note/);
+});
