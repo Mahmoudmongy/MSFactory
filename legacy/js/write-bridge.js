@@ -179,6 +179,31 @@ function invoiceLines(doc, items, codes) {
  * use ``wrapSave``. The screen is the only writer of these fields, so wrapping
  * it directly keeps name and logo in the database with everything else.
  */
+function wrapStatementsPeriod() {
+  const original = window.updateStatements;
+  if (typeof original !== 'function' || original.__factoryWrapped) return;
+  const wrapped = function (...args) {
+    const result = original.apply(this, args);
+    const state = window.__factoryGetState?.() || {};
+    const period = state.per || {};
+    if (period.from && period.to) {
+      const work = [{
+        entity: null,
+        request: () => json('/settings', 'PATCH', {
+          settings: {
+            report_period_from: period.from,
+            report_period_to: period.to,
+          },
+        }),
+      }];
+      void writeQueue.enqueue('updateStatementsPeriod', work, runWork).catch(() => {});
+    }
+    return result;
+  };
+  wrapped.__factoryWrapped = true;
+  window.updateStatements = wrapped;
+}
+
 function wrapBizSave() {
   const original = window.saveBiz;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
@@ -771,15 +796,24 @@ export function installWriteBridge() {
 
   wrapSave('saveAccName', {
     watch: ['accts'],
-    plan: ({ state, created }) => {
+    plan: ({ state, args }) => {
       const accts = state.accts || [];
-      return created
-        .filter((c) => c.key === 'accts')
-        .map(({ row }) => ({
-          entity: row,
-          request: () =>
-            json(`/accounts/${serverRef(row)}`, 'PATCH', { name: row.name, name_ar: row.name }),
-        }));
+      const row = accts.find((account) => String(account.id) === String(args[0]));
+      if (!row) return [];
+      const parent = row.parentId
+        ? accts.find((account) => String(account.id) === String(row.parentId))
+        : null;
+      return [{
+        entity: row,
+        request: () => json(`/accounts/${serverRef(row)}`, 'PATCH', {
+          name: row.name,
+          name_ar: row.name,
+          parent_id: parent ? serverRef(parent) : null,
+          is_group: !!row.isGroup,
+          is_active: row.active !== false,
+          currency: row.cur || 'EGP',
+        }),
+      }];
     },
   });
 
@@ -881,4 +915,6 @@ export function installWriteBridge() {
 
   wrapBizSave();
   wrapDocumentDelete();
+  wrapStatementsPeriod();
+  window.__factoryWriteBridgeReady = true;
 }
