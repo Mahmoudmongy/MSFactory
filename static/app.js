@@ -4491,6 +4491,20 @@ async function renderImport() {
         </button>
       </div>
 
+      <div class="card" style="margin-top:12px">
+        <div class="section-title" style="margin-top:0">استيراد نسخة Manager من جهازك</div>
+        <p style="margin:0 0 12px;color:var(--ink-600);font-size:.88rem;line-height:1.6">
+          اختر نسخة قاعدة البيانات بامتداد .manager، ومعها ملف Excel لحركات البرنامج إن وجد.
+          سنفحص الملفين ونقترح ربط الحسابات الموجودة بالحسابات التأسيسية قبل أي نقل.
+        </p>
+        <div class="field"><label class="field__label" for="local-manager-file">ملف قاعدة البيانات (.manager)</label>
+          <input class="input" id="local-manager-file" type="file" accept=".manager,application/octet-stream" /></div>
+        <div class="field"><label class="field__label" for="local-workbook-file">ملف حركات Excel (.xlsx) — اختياري</label>
+          <input class="input" id="local-workbook-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" /></div>
+        <button class="btn btn--ghost btn--block" id="local-manager-inspect" type="button">فحص الملفات ومطابقة الحسابات</button>
+        <div id="local-manager-report" aria-live="polite"></div>
+      </div>
+
       <div class="section-title">اللي عايز تنقله</div>
       <div class="card" id="options">
         ${[
@@ -4551,6 +4565,56 @@ async function renderImport() {
         الاستيراد آمن للتكرار: لو شغّلته تاني، هيتحدّث اللي موجود مش هيتكرر.
       </p>
     </div>`);
+
+    view.querySelector("#local-manager-inspect").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      const managerFile = view.querySelector("#local-manager-file").files[0];
+      const workbookFile = view.querySelector("#local-workbook-file").files[0];
+      const output = view.querySelector("#local-manager-report");
+      if (!managerFile) return toast("اختر ملف قاعدة بيانات Manager أولاً", "error");
+      if (!managerFile.name.toLowerCase().endsWith(".manager")) return toast("امتداد الملف يجب أن يكون .manager", "error");
+      if (workbookFile && !workbookFile.name.toLowerCase().endsWith(".xlsx")) return toast("ملف الحركات يجب أن يكون .xlsx", "error");
+      const form = new FormData();
+      form.append("manager_file", managerFile);
+      if (workbookFile) form.append("workbook_file", workbookFile);
+      button.disabled = true;
+      button.textContent = "جاري فحص الملفات...";
+      output.innerHTML = "";
+      try {
+        const headers = {};
+        if (store.accessToken) headers.Authorization = `Bearer ${store.accessToken}`;
+        if (store.companyId) headers["X-Company-Id"] = String(store.companyId);
+        const response = await fetch(`${API_BASE}/imports/manager/local/inspect`, { method: "POST", headers, body: form });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || "تعذر فحص الملفات");
+        const source = payload.source || {};
+        const workbook = payload.workbook || {};
+        const mapping = payload.account_mapping || {};
+        const operations = Object.entries(workbook.operation_line_counts || {}).map(([name, count]) =>
+          `<li class="list__item"><span>${escapeHtml(name)}</span><strong>${fmt(count)}</strong></li>`).join("");
+        const matches = (mapping.matches || []).map(row =>
+          `<li class="list__item"><div class="list__main"><div class="list__title">${escapeHtml(row.source_name)}</div>
+          <div class="list__meta">${row.match === "exact" ? `سيُعاد استخدام الحساب ${escapeHtml(row.account_code)} — ${escapeHtml(row.account_name)}` : "مطابقة غير محسومة — تحتاج مراجعة"}</div></div></li>`).join("");
+        output.innerHTML = `<div class="card" style="margin-top:12px">
+          <div class="badge">فحص سليم: ${escapeHtml(source.integrity || "—")}</div>
+          <p>سجلات Manager: <strong>${fmt(source.objects || 0)}</strong> · التغييرات: <strong>${fmt(source.changes || 0)}</strong> · الصور: <strong>${fmt(source.images || 0)}</strong></p>
+          <p>سطور Excel: <strong>${fmt(workbook.row_count || 0)}</strong> · معاملات مرجعية: <strong>${fmt(workbook.transaction_count || 0)}</strong></p>
+          <h3>أنواع المعاملات</h3><ul class="list">${operations || "<li class='list__item'>لم يتم إرفاق Excel</li>"}</ul>
+          <h3>الحسابات التي يمكن ربطها بالحسابات التأسيسية</h3>
+          <p>مطابقات مؤكدة: <strong>${fmt(mapping.matched_count || 0)}</strong> · غير محسومة: <strong>${fmt(mapping.ambiguous_count || 0)}</strong> · حسابات غير موجودة: <strong>${fmt((mapping.unmatched || []).length)}</strong></p>
+          <ul class="list">${matches || "<li class='list__item'>لا توجد مطابقات مؤكدة</li>"}</ul>
+          <p style="color:var(--ink-600);font-size:.85rem">${escapeHtml(payload.message || "")}</p>
+          <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.75rem;max-height:220px;overflow:auto">${escapeHtml(JSON.stringify(source.content_type_counts || {}, null, 2))}</pre>
+        </div>`;
+        toast("انتهى الفحص — لم يتم نقل أي بيانات", "success");
+      } catch (error) {
+        output.innerHTML = `<div class="notice notice--danger">${escapeHtml(error.message)}</div>`;
+        toast(error.message, "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = "فحص الملفات ومطابقة الحسابات";
+      }
+    });
 
     const credentials = () => ({
       api_key: view.querySelector("#api-key").value.trim(),
