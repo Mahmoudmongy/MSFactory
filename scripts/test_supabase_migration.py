@@ -75,6 +75,24 @@ def main() -> None:
             conn.execute(migration_sql, prepare=False)
         conn.commit()
 
+        # Preview username login uses the service-role client for these
+        # read-only lookups. BYPASSRLS does not replace SQL table grants.
+        auth_lookup_tables = (
+            "profiles", "companies", "memberships",
+            "membership_permissions", "employee_profiles",
+        )
+        missing_service_reads = [
+            table for table in auth_lookup_tables
+            if not conn.execute(
+                "SELECT has_table_privilege('service_role', %s, 'SELECT')",
+                (f"public.{table}",),
+            ).fetchone()[0]
+        ]
+        assert not missing_service_reads, (
+            "service_role is missing SELECT grants for auth lookups: "
+            + ", ".join(missing_service_reads)
+        )
+
         user_a, user_b, user_c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
         conn.execute(
             "INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES (%s,%s,%s::jsonb),(%s,%s,%s::jsonb),(%s,%s,%s::jsonb)",
