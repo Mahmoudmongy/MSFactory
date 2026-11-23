@@ -91,3 +91,26 @@ def test_action_bar_uses_theme_surface_instead_of_forcing_white() -> None:
     block = CSS[start : CSS.index("}", start)]
     assert "background: var(--surface)" in block
     assert "rgba(255, 255, 255" not in block
+
+
+def test_high_volume_operational_lists_have_live_search() -> None:
+    screens = (
+        ("async function renderInvoices()", "async function openReturnSheet"),
+        ("async function renderPayments(", "async function printDocument"),
+        ("async function renderContacts()", "async function renderContactDetail"),
+        ("async function renderProduction()", "async function renderWorkOrderForm"),
+    )
+    for start_marker, end_marker in screens:
+        start = APP_JS.index(start_marker)
+        end = APP_JS.index(end_marker, start)
+        screen = APP_JS[start:end]
+        assert "data-list-search" in screen
+        assert "data-search-row" in screen
+        assert "bindListSearch(document.querySelector(\".screen\"))" in screen
+
+
+def test_list_search_normalizes_common_arabic_variants() -> None:
+    helper = APP_JS[APP_JS.index("function bindListSearch(") : APP_JS.index("/**", APP_JS.index("function bindListSearch("))]
+    assert '.normalize("NFKC")' in helper
+    assert "replace(/[أإآ]/g, \"ا\")" in helper
+    assert "replace(/ى/g, \"ي\")" in helper
