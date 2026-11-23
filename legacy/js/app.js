@@ -1734,7 +1734,7 @@ function managerPreviewNumber(value){
 }
 function managerPreviewLabel(value){return value==null?"":String(value).trim()}
 function managerPreviewNormal(value){
- return managerPreviewLabel(value).toLocaleLowerCase().replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[\s\W_]+/gu,"");
+ return managerPreviewLabel(value).toLocaleLowerCase().replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[^\p{L}\p{N}]+/gu,"");
 }
 async function previewLocalManagerFiles(){
  const box=$("#manager-local-preview"),dbFile=$("#manager-local-db")?.files?.[0],excelFile=$("#manager-local-xlsx")?.files?.[0];
