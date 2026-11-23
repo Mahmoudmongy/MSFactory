@@ -145,3 +145,34 @@ test("imported Manager credit and debit notes map to native return screens", () 
 test("Manager cash and bank accounts are exposed to the legacy bank screen", () => {
   assert.match(readBridge, /String\(a\.code \|\| ''\)\.startsWith\('MGR5-CASH-'\)/);
 });
+
+test("each large table gets its own searchable toolbar even when a screen has another search box", () => {
+  assert.match(source, /data-search-table-id=/);
+  assert.match(source, /factorySearchApply\(inp\)/);
+  assert.match(source, /t\.dataset\.factorySearchId/);
+});
+test("all dropdowns can be filtered by a search field above the select", () => {
+  assert.match(source, /function factoryInstallSelectSearch\(root\)/);
+  assert.match(source, /اكتب هنا لتصفية القائمة/);
+  assert.match(source, /option\.hidden=!!q/);
+});
+test("supplier statement display sign is positive for purchases and negative for payments", () => {
+  assert.match(source, /function partnerStatementSign\(pid,kind\)/);
+  assert.match(source, /if\(kind==="supplier"\)return 1/);
+  assert.match(source, /delta=row\.delta\*sign/);
+});
+test("zipper 15 cm entries resolve to the canonical zipper item", () => {
+  assert.match(source, /function canonicalItemName\(name\)/);
+  assert.match(source, /سوستة\(\?:15\)\?/);
+  assert.match(source, /name=canonicalItemName\(name\)/);
+});
+test("financial date panels stay collapsed when hidden and collapse after applying", () => {
+  assert.match(source, /HOME_PERIOD_OPEN=false;\s*closeHomePeriod\(card\)/);
+  assert.match(source, /home-period-actions.*hidden/);
+});
+test("assistant account lookup is a native Arabic customer or supplier picker", () => {
+  assert.match(source, /assistant-partner-kind/);
+  assert.match(source, /assistant-partner-id/);
+  assert.match(source, /فتح كشف الحساب/);
+  assert.match(source, /function openAssistantPartnerStatement\(\)/);
+});
