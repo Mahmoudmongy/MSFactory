@@ -163,6 +163,7 @@ async function runManagerFinancialImport(jobId,button,container){
   window.dispatchEvent(new Event("factory-database-ready"));
   window.dispatchEvent(new Event("factory-manager-history-refresh"));
   renderFinancialImportButton(container,jobId,report);
+  await loadAccountMappings();
   status.textContent="تم الترحيل وتحديث بيانات الشاشات.";
  }catch(error){
   status.textContent=error.message||"تعذر إكمال ترحيل الحركات. يمكنك إعادة المحاولة؛ الخطوات مكتوبة بطريقة تمنع التكرار.";
@@ -258,7 +259,9 @@ async function saveAccountMappings(){
   const {data,error}=await supabase.rpc("save_manager_import_account_maps",{p_job_id:Number(lastJob),p_mappings:mappings});
   if(error)throw error;
   if(!data?.success)throw new Error(data?.message||"لم تكتمل إعادة المطابقة.");
-  status.textContent="تم الحفظ. الحسابات: "+money(data.maps_updated)+" — سطور القيود المعاد ربطها: "+money(data.journal_lines_updated)+" — السندات: "+money(data.payments_updated)+".";
+  const synced=await window.__factoryDatabaseSyncNow?.();
+  if(synced===false)throw new Error("تم حفظ المطابقة لكن تعذر تحديث الشاشات؛ أعد تحميل البرنامج قبل المتابعة.");
+  status.textContent="تم الحفظ وإعادة الربط. الحسابات: "+money(data.maps_updated)+" — سطور القيود: "+money(data.journal_lines_updated)+" — السندات: "+money(data.payments_updated)+".";
   window.dispatchEvent(new Event("factory-manager-history-refresh"));
  }catch(error){status.textContent=error.message||"تعذر حفظ المطابقة.";}
  finally{save.disabled=false;}
