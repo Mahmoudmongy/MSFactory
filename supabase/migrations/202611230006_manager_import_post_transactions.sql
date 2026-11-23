@@ -77,6 +77,7 @@ declare
   v_kind text;
   v_account_name text;
   v_account_class text;
+  v_has_income boolean;
   v_parent_id integer;
   v_code text;
   v_line_no integer;
@@ -235,7 +236,7 @@ begin
           coalesce(sum(public.manager_import_amount(l->>'مدين')),0),
           coalesce(sum(public.manager_import_amount(l->>'دائن')),0),
           bool_or(coalesce(l->>'حساب قائمة دخل','')=v_account.source_name)
-        into v_debit,v_credit,v_total
+        into v_debit,v_credit,v_has_income
         from public.manager_import_staging s
         cross join lateral jsonb_array_elements(s.payload->'lines') l
         where s.job_id=p_job_id and s.company_id=v_company_id and s.entity='transaction'
@@ -254,7 +255,7 @@ begin
           or v_account.source_name like '%دعايه%' or v_account.source_name like '%خصومات المبيعات%'
           or v_account.source_name='المخزون - تكلفة' then
           v_account_class := 'expense';
-        elsif coalesce(v_total,false) then
+        elsif coalesce(v_has_income,false) then
           v_account_class := case when v_credit>=v_debit then 'income' else 'expense' end;
         else
           v_account_class := case when v_debit>=v_credit then 'asset' else 'liability' end;
