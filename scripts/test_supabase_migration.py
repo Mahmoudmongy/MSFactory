@@ -81,8 +81,26 @@ def main() -> None:
               SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
             $$
         """)
-        for migration_sql in migration_sqls:
+        for migration_path, migration_sql in zip(MIGRATIONS, migration_sqls, strict=True):
             conn.execute(migration_sql, prepare=False)
+            if migration_path.name == "202611220001_supabase_auth_schema_rls.sql":
+                # Later Manager.io data migrations are intentionally scoped to
+                # the already-existing company 1 in the target project. Seed
+                # that tenant in this disposable database before replaying
+                # those migrations; production data is never touched here.
+                conn.execute("""
+                    INSERT INTO public.companies(
+                      id,name,legal_name,tax_number,commercial_register,
+                      country,base_currency,timezone,is_active
+                    ) VALUES (
+                      1,'MS Factory Test','MS Factory Test','','',
+                      'EG','EGP','Africa/Cairo',TRUE
+                    ) ON CONFLICT(id) DO NOTHING
+                """)
+                conn.execute(
+                    "SELECT setval(pg_get_serial_sequence('public.companies','id'),"
+                    "GREATEST((SELECT COALESCE(MAX(id),1) FROM public.companies),1),TRUE)"
+                )
         conn.commit()
 
         # Preview username login uses the service-role client for these
