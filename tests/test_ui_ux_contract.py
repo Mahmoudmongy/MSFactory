@@ -248,13 +248,21 @@ def test_native_date_inputs_have_no_overlaid_duplicate_date_text() -> None:
     assert "dd/mm/yyyy" not in LEGACY_JS
 
 
-def test_selects_are_native_with_no_search_box_injected_above_them() -> None:
-    """A search field above every select doubled form height and overflowed phones."""
+def test_selects_are_typed_into_in_place_not_a_second_box_above_them() -> None:
+    """One field per select that filters its own options, plus no duplicate box."""
     assert "factoryInstallSelectSearch" not in LEGACY_JS
     assert "اكتب هنا لتصفية القائمة" not in LEGACY_JS
     assert "factory-select-search-control" not in LEGACY_JS
     assert ".factory-select-search-control" not in LEGACY_CSS
     assert ".filter-card>.filter-controls>.filter-actions{grid-column:1/-1}" in LEGACY_CSS
+
+
+def test_combobox_keeps_the_native_select_for_existing_callers() -> None:
+    """Callers read and assign select.value; the enhancement must not break that."""
+    assert "function factoryEnhanceCombos(root)" in LEGACY_JS
+    assert 'select.classList.add("fc-native")' in LEGACY_JS
+    assert ".fc>.fc-native{" in LEGACY_CSS
+    assert "factoryEnhanceCombos(root);" in LEGACY_JS
 
 
 def test_form_controls_cannot_overflow_their_cell() -> None:

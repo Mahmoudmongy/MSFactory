@@ -151,13 +151,24 @@ test("each large table gets its own searchable toolbar even when a screen has an
   assert.match(source, /factorySearchApply\(inp\)/);
   assert.match(source, /t\.dataset\.factorySearchId/);
 });
-test("dropdowns are native selects with no search box injected above them", () => {
-  // A second search field above every select doubled the height of each form
-  // row and pushed the layout past the viewport on a phone. Dropdowns use the
-  // native select picker instead.
+test("no extra search box is injected above a select", () => {
+  // A separate box above every select doubled the height of each form row and
+  // pushed the layout past the viewport on a phone.
   assert.doesNotMatch(source, /factoryInstallSelectSearch/);
   assert.doesNotMatch(source, /اكتب هنا لتصفية القائمة/);
   assert.doesNotMatch(source, /factory-select-search-control/);
+});
+test("every select can be typed into to filter its own options", () => {
+  assert.match(source, /function factoryEnhanceCombos\(root\)/);
+  // Filtering must reuse the Arabic normaliser so hamza/alef variants match.
+  assert.match(source, /factorySearchNormalize\(entry\.text\)\.includes\(q\)/);
+  // The native select stays in the DOM so existing value reads keep working.
+  assert.match(source, /select\.classList\.add\("fc-native"\)/);
+  // Picking an option must notify existing callers through a change event.
+  assert.match(source, /select\.dispatchEvent\(new Event\("change",\{bubbles:true\}\)\)/);
+  // Callers rebuild innerHTML in place, so the visible label has to follow.
+  assert.match(source, /new MutationObserver/);
+  assert.match(source, /factoryEnhanceCombos\(root\);/);
 });
 test("supplier statement display sign is positive for purchases and negative for payments", () => {
   assert.match(source, /function partnerStatementSign\(pid,kind\)/);

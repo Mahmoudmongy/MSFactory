@@ -2320,7 +2320,116 @@ document.addEventListener("focusout",factoryHandleGlobalSearchEvent,true);
 
 fbar=factoryFbar;
 
-function factoryEnh(){const root=ACT||document;root.querySelectorAll("td:not([data-factory-date-checked])").forEach(c=>{c.dataset.factoryDateChecked="1";if(/^\d{4}-\d{2}-\d{2}$/.test(c.textContent.trim())){c.dataset.v=c.textContent.trim();c.textContent=dfm(c.dataset.v)}});root.querySelectorAll("table.l").forEach((t,ti)=>{if(t.dataset.factoryEnhanced==="1")return;const all=[...t.querySelectorAll("tr")],hd=all.find(r=>r.querySelector("th"))||all[0],rows=all.filter(r=>r.querySelector("td"));if(!hd)return;t.dataset.factoryEnhanced="1";const headers=[...hd.children],sig=((CUR&&CUR.sid)||tab)+"|"+headers.map(x=>x.textContent.trim()).join("|")+"|"+ti,storageKey="factory-table-prefs:"+sig,searchKey="factory-table-search:"+sig;let pref={};try{pref=JSON.parse(localStorage.getItem(storageKey)||"{}")}catch(_){}let q="";try{q=sessionStorage.getItem(searchKey)||""}catch(_){}if(!t.dataset.factorySearchId)t.dataset.factorySearchId="factory-table-"+(ti+1)+"-"+Math.random().toString(36).slice(2,8);if(!t.previousElementSibling?.querySelector('[data-search-table-id="'+t.dataset.factorySearchId+'"]')){const bar=document.createElement("div");bar.className="row factory-table-tools";bar.innerHTML='<input type="search" data-factory-global-search="1" data-search-scope="table-'+t.dataset.factorySearchId+'" data-search-table-id="'+t.dataset.factorySearchId+'" placeholder="بحث (يحتوي على...)"><button type="button" class="g" aria-label="تصدير Excel">Excel</button>';t.parentNode.insertBefore(bar,t);const inp=bar.querySelector("input");try{inp.value=sessionStorage.getItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+inp.dataset.searchScope)||q}catch(_){inp.value=q}inp.addEventListener("input",()=>{try{sessionStorage.setItem(searchKey,inp.value)}catch(_){}factorySearchApply(inp)});bar.querySelector("button").onclick=()=>xl(t,rows)}const sort=(ci,dir,save=true)=>{const body=rows[0]?.parentNode;if(!body)return;const foot=all.filter(r=>r!==hd&&!r.querySelector("td"));[...rows].sort((a,b)=>{const x=key(a.children[ci]||a),y=key(b.children[ci]||b);return(typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"ar"))*dir}).forEach(r=>body.appendChild(r));foot.forEach(r=>body.appendChild(r));headers.forEach((h,i)=>h.dataset.d=i===ci?(dir===-1?"-1":"1"):"");if(save){pref.sort={ci,dir};try{localStorage.setItem(storageKey,JSON.stringify(pref))}catch(_){}}};headers.forEach((h,i)=>{if(h.colSpan>1||!h.textContent.trim())return;h.style.cursor="pointer";h.title="اضغط للترتيب";h.onclick=()=>sort(i,h.dataset.d==="1"?-1:1)});if(pref.sort&&pref.sort.ci<headers.length)sort(pref.sort.ci,pref.sort.dir,false);const visible=Array.isArray(pref.columns)?pref.columns:headers.map((_,i)=>i),apply=()=>[...t.querySelectorAll("tr")].forEach(r=>[...r.children].forEach((c,i)=>{if(c.colSpan<=1)c.hidden=!visible.includes(i)}));apply();const chooser=document.createElement("details");chooser.className="factory-column-chooser";chooser.innerHTML='<summary>'+(LANGEN?'Choose visible columns and save':'اختيار الأعمدة الظاهرة وحفظها')+'</summary><div class="factory-column-options">'+headers.map((h,i)=>'<label><input type="checkbox" data-col="'+i+'" '+(visible.includes(i)?"checked":"")+'> '+factoryEsc(h.textContent.trim()||(LANGEN?("Column "+(i+1)):("عمود "+(i+1))))+'</label>').join("")+'</div>';chooser.onchange=e=>{const b=e.target;if(!(b instanceof HTMLInputElement)||!b.dataset.col)return;const i=+b.dataset.col;if(b.checked&&!visible.includes(i))visible.push(i);else if(!b.checked){const x=visible.indexOf(i);if(x>=0)visible.splice(x,1)}if(!visible.length){b.checked=true;visible.push(i)}pref.columns=[...visible];try{localStorage.setItem(storageKey,JSON.stringify(pref))}catch(_){}apply()};t.parentNode.insertBefore(chooser,t.nextSibling);if(!t.closest(".factory-table-scroll")){const w=document.createElement("div");w.className="factory-table-scroll";t.parentNode.insertBefore(w,t);w.appendChild(t)}});if(root.querySelector("#assistant-partner-kind")&&typeof fillAssistantPartners==="function")fillAssistantPartners();root.querySelectorAll(".summary-details").forEach((d,i)=>{const title=d.querySelector("summary")?.textContent.trim()||"details",k="factory-summary-open:"+((CUR&&CUR.sid)||tab)+":"+i+":"+title;d.dataset.factoryDetailKey=k;try{d.open=localStorage.getItem(k)==="1"}catch(_){}});root.querySelectorAll("[data-factory-global-search]").forEach(factorySearchApply);}
+/**
+ * Turn a native select into a type-to-filter combobox.
+ *
+ * The select stays in the DOM, visually clipped, so every existing caller keeps
+ * working unchanged: reading `select.value`, assigning `select.value`, replacing
+ * `select.innerHTML` and dispatching `change` all behave exactly as before. Only
+ * the presentation changes - the visible field is a text input that filters the
+ * option list as the user types.
+ */
+function factoryEnhanceCombos(root){
+ if(!root?.querySelectorAll)return;
+ root.querySelectorAll("select:not(#who):not([multiple])").forEach(select=>{
+  if(select.dataset.factoryCombo==="1")return;
+  if(select.disabled||select.closest("table")||select.closest("#top"))return;
+  if(select.options.length<2)return;
+  select.dataset.factoryCombo="1";
+
+  const wrap=document.createElement("div");wrap.className="fc";
+  const input=document.createElement("input");
+  input.type="text";input.className="fc-input";input.autocomplete="off";input.spellcheck=false;
+  input.setAttribute("role","combobox");input.setAttribute("aria-expanded","false");
+  const list=document.createElement("ul");
+  list.className="fc-list";list.setAttribute("role","listbox");list.hidden=true;
+
+  const parent=select.parentNode;
+  parent.insertBefore(wrap,select);
+  wrap.append(input,list,select);
+  select.classList.add("fc-native");
+
+  let open=false,active=-1,picked=false;
+  const label=()=>{const opt=select.options[select.selectedIndex];return opt?(opt.textContent||"").trim():""};
+  const syncInput=()=>{input.value=label()};
+
+  const options=()=>[...select.options];
+  const matches=query=>{
+   const q=factorySearchNormalize(query.trim());
+   return options().map((opt,index)=>({opt,index,text:(opt.textContent||"").trim()}))
+    .filter(entry=>!q||factorySearchNormalize(entry.text).includes(q));
+  };
+  const highlight=next=>{
+   const items=[...list.querySelectorAll(".fc-option")];
+   if(!items.length){active=-1;return}
+   active=Math.max(0,Math.min(items.length-1,next));
+   items.forEach((el,i)=>el.classList.toggle("is-active",i===active));
+   items[active]?.scrollIntoView({block:"nearest"});
+  };
+  const render=query=>{
+   const rows=matches(query);
+   list.innerHTML="";
+   if(!rows.length){
+    const empty=document.createElement("li");
+    empty.className="fc-empty";empty.textContent="لا توجد نتائج";
+    list.appendChild(empty);active=-1;return;
+   }
+   rows.forEach(({index,text})=>{
+    const li=document.createElement("li");
+    li.className="fc-option"+(index===select.selectedIndex?" is-selected":"");
+    li.setAttribute("role","option");
+    li.dataset.index=String(index);
+    li.textContent=text;
+    li.addEventListener("pointerdown",e=>{e.preventDefault();choose(index)});
+    li.addEventListener("click",e=>{e.preventDefault();choose(index)});
+    list.appendChild(li);
+   });
+   highlight(rows.findIndex(row=>row.index===select.selectedIndex));
+  };
+  const choose=index=>{
+   if(picked)return;
+   picked=true;
+   select.selectedIndex=index;
+   syncInput();
+   close();
+   select.dispatchEvent(new Event("change",{bubbles:true}));
+   setTimeout(()=>{picked=false},0);
+  };
+  const openList=()=>{
+   if(open)return;
+   open=true;list.hidden=false;input.setAttribute("aria-expanded","true");
+   render(input.value===label()?"":input.value);
+  };
+  const close=()=>{
+   if(!open)return;
+   open=false;list.hidden=true;input.setAttribute("aria-expanded","false");
+   active=-1;syncInput();
+  };
+
+  input.addEventListener("focus",()=>{openList();input.select()});
+  input.addEventListener("click",openList);
+  input.addEventListener("input",()=>{if(!open)openList();render(input.value)});
+  input.addEventListener("keydown",event=>{
+   if(event.key==="ArrowDown"){event.preventDefault();if(!open)openList();highlight(active+1)}
+   else if(event.key==="ArrowUp"){event.preventDefault();if(!open)openList();highlight(active-1)}
+   else if(event.key==="Enter"){
+    const items=[...list.querySelectorAll(".fc-option")];
+    if(open&&items.length){event.preventDefault();choose(Number(items[Math.max(0,active)].dataset.index))}
+   }
+   else if(event.key==="Escape"){if(open){event.preventDefault();close();input.blur()}}
+  });
+  input.addEventListener("blur",()=>{setTimeout(()=>{if(!picked)close()},120)});
+
+  // Callers rebuild `select.innerHTML` in place; keep the visible field in step.
+  new MutationObserver(()=>{if(!open)syncInput();else render(input.value)})
+   .observe(select,{childList:true,subtree:true});
+  select.addEventListener("change",()=>{if(!open)syncInput()});
+
+  syncInput();
+ });
+}
+
+function factoryEnh(){const root=ACT||document;root.querySelectorAll("td:not([data-factory-date-checked])").forEach(c=>{c.dataset.factoryDateChecked="1";if(/^\d{4}-\d{2}-\d{2}$/.test(c.textContent.trim())){c.dataset.v=c.textContent.trim();c.textContent=dfm(c.dataset.v)}});root.querySelectorAll("table.l").forEach((t,ti)=>{if(t.dataset.factoryEnhanced==="1")return;const all=[...t.querySelectorAll("tr")],hd=all.find(r=>r.querySelector("th"))||all[0],rows=all.filter(r=>r.querySelector("td"));if(!hd)return;t.dataset.factoryEnhanced="1";const headers=[...hd.children],sig=((CUR&&CUR.sid)||tab)+"|"+headers.map(x=>x.textContent.trim()).join("|")+"|"+ti,storageKey="factory-table-prefs:"+sig,searchKey="factory-table-search:"+sig;let pref={};try{pref=JSON.parse(localStorage.getItem(storageKey)||"{}")}catch(_){}let q="";try{q=sessionStorage.getItem(searchKey)||""}catch(_){}if(!t.dataset.factorySearchId)t.dataset.factorySearchId="factory-table-"+(ti+1)+"-"+Math.random().toString(36).slice(2,8);if(!t.previousElementSibling?.querySelector('[data-search-table-id="'+t.dataset.factorySearchId+'"]')){const bar=document.createElement("div");bar.className="row factory-table-tools";bar.innerHTML='<input type="search" data-factory-global-search="1" data-search-scope="table-'+t.dataset.factorySearchId+'" data-search-table-id="'+t.dataset.factorySearchId+'" placeholder="بحث (يحتوي على...)"><button type="button" class="g" aria-label="تصدير Excel">Excel</button>';t.parentNode.insertBefore(bar,t);const inp=bar.querySelector("input");try{inp.value=sessionStorage.getItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+inp.dataset.searchScope)||q}catch(_){inp.value=q}inp.addEventListener("input",()=>{try{sessionStorage.setItem(searchKey,inp.value)}catch(_){}factorySearchApply(inp)});bar.querySelector("button").onclick=()=>xl(t,rows)}const sort=(ci,dir,save=true)=>{const body=rows[0]?.parentNode;if(!body)return;const foot=all.filter(r=>r!==hd&&!r.querySelector("td"));[...rows].sort((a,b)=>{const x=key(a.children[ci]||a),y=key(b.children[ci]||b);return(typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"ar"))*dir}).forEach(r=>body.appendChild(r));foot.forEach(r=>body.appendChild(r));headers.forEach((h,i)=>h.dataset.d=i===ci?(dir===-1?"-1":"1"):"");if(save){pref.sort={ci,dir};try{localStorage.setItem(storageKey,JSON.stringify(pref))}catch(_){}}};headers.forEach((h,i)=>{if(h.colSpan>1||!h.textContent.trim())return;h.style.cursor="pointer";h.title="اضغط للترتيب";h.onclick=()=>sort(i,h.dataset.d==="1"?-1:1)});if(pref.sort&&pref.sort.ci<headers.length)sort(pref.sort.ci,pref.sort.dir,false);const visible=Array.isArray(pref.columns)?pref.columns:headers.map((_,i)=>i),apply=()=>[...t.querySelectorAll("tr")].forEach(r=>[...r.children].forEach((c,i)=>{if(c.colSpan<=1)c.hidden=!visible.includes(i)}));apply();const chooser=document.createElement("details");chooser.className="factory-column-chooser";chooser.innerHTML='<summary>'+(LANGEN?'Choose visible columns and save':'اختيار الأعمدة الظاهرة وحفظها')+'</summary><div class="factory-column-options">'+headers.map((h,i)=>'<label><input type="checkbox" data-col="'+i+'" '+(visible.includes(i)?"checked":"")+'> '+factoryEsc(h.textContent.trim()||(LANGEN?("Column "+(i+1)):("عمود "+(i+1))))+'</label>').join("")+'</div>';chooser.onchange=e=>{const b=e.target;if(!(b instanceof HTMLInputElement)||!b.dataset.col)return;const i=+b.dataset.col;if(b.checked&&!visible.includes(i))visible.push(i);else if(!b.checked){const x=visible.indexOf(i);if(x>=0)visible.splice(x,1)}if(!visible.length){b.checked=true;visible.push(i)}pref.columns=[...visible];try{localStorage.setItem(storageKey,JSON.stringify(pref))}catch(_){}apply()};t.parentNode.insertBefore(chooser,t.nextSibling);if(!t.closest(".factory-table-scroll")){const w=document.createElement("div");w.className="factory-table-scroll";t.parentNode.insertBefore(w,t);w.appendChild(t)}});factoryEnhanceCombos(root);if(root.querySelector("#assistant-partner-kind")&&typeof fillAssistantPartners==="function")fillAssistantPartners();root.querySelectorAll(".summary-details").forEach((d,i)=>{const title=d.querySelector("summary")?.textContent.trim()||"details",k="factory-summary-open:"+((CUR&&CUR.sid)||tab)+":"+i+":"+title;d.dataset.factoryDetailKey=k;try{d.open=localStorage.getItem(k)==="1"}catch(_){}});root.querySelectorAll("[data-factory-global-search]").forEach(factorySearchApply);}
 enh=factoryEnh;
 
 document.addEventListener("toggle",e=>{const d=e.target;if(d instanceof HTMLDetailsElement&&d.classList.contains("summary-details")&&d.dataset.factoryDetailKey){try{localStorage.setItem(d.dataset.factoryDetailKey,d.open?"1":"0")}catch(_){}}},true);
