@@ -807,3 +807,17 @@ button,input,select,table,textarea{font-family:inherit}
  .factory-confirm-overlay,.factory-confirm-dialog{animation:none}
  .factory-confirm-actions button{transition:none}
 }
+
+
+/* Keyboard and touch refinements for the tabbed legacy workspace. */
+#tabs .tb-group{display:flex;align-items:center;gap:4px;flex:none;min-width:0;max-width:min(280px,72vw)}
+#tabs .tb{appearance:none;font:inherit;text-align:start;min-width:0;flex:1 1 auto}
+#tabs .tb-close{appearance:none;flex:none;min-width:32px;min-height:32px;padding:4px 7px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--rd);font:inherit}
+#tabs .tb:focus-visible,#tabs .tb-close:focus-visible,#sb a:focus-visible{outline:3px solid var(--accent);outline-offset:2px;position:relative;z-index:2}
+#cfm{padding:16px;overflow-y:auto}
+#cfm .cb{width:min(460px,100%);max-width:100%;box-shadow:var(--shadow-lg)}
+#cfm .cb h3{margin:0 0 8px;font-size:18px}
+#cfm .cb p{line-height:1.8}
+#cfm .cb .row{display:flex;flex-wrap:wrap;gap:10px}
+#cfm .cb button{flex:1 1 140px;min-height:46px}
+@media(prefers-reduced-motion:reduce){#sb,#tabs .tb,#tabs .tb-close{transition:none!important}#sb .nav-ico{transition:none!important}}
