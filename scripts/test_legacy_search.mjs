@@ -4,6 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 const source = await readFile(new URL("../legacy/js/app.js", import.meta.url), "utf8");
+const tableCss = await readFile(new URL("../legacy/css/tables.css", import.meta.url), "utf8");
 const start = source.indexOf("function factorySearchNormalize(value){");
 const end = source.indexOf("function clearFactoryFilters(k){", start);
 assert.ok(start >= 0 && end > start, "legacy search functions must exist");
@@ -109,4 +110,20 @@ test("clearing the search restores rows hidden by the previous query", () => {
 test("empty queries show all rows and unmatched text stays hidden", () => {
   assert.equal(match("أي نص", ""), true);
   assert.equal(match("فاتورة شراء", "فاتورة بيع"), false);
+});
+
+test("mobile search has direct input handlers and keyboard fallback", () => {
+  assert.match(source, /oninput="factorySearchApply\(this\)"/);
+  assert.match(source, /onsearch="factorySearchApply\(this\)"/);
+  assert.match(source, /document\.addEventListener\("keyup",factoryHandleGlobalSearchEvent,true\)/);
+  assert.doesNotMatch(
+    source.slice(source.indexOf("function factoryHandleGlobalSearchEvent"), source.indexOf("function clearFactoryFilters")),
+    /instanceof HTMLInputElement/,
+  );
+});
+
+test("first-column header overrides the LTR static reset and shares the sticky summary offset", () => {
+  assert.match(tableCss, /html\[dir="ltr"\] \.factory-table-scroll table\.l > thead > tr > th\.factory-col-sticky/);
+  assert.match(tableCss, /top: var\(--factory-table-summary-height, 0px\) !important/);
+  assert.match(tableCss, /inset-inline-start: 0 !important/);
 });
