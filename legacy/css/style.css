@@ -825,3 +825,19 @@ button,input,select,table,textarea{font-family:inherit}
 /* Filter controls: selected quick periods and apply actions use the brand color. */
 button.filter-quick-period.on,button.filter-quick-period[aria-pressed="true"],button.filter-date-apply,button.home-period-apply{background:var(--pr)!important;color:#fff!important;border-color:var(--pr)!important}
 .filter-date-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+
+
+/* MSFactory mobile drawer interaction guard: the drawer must sit above its dimmer. */
+@media(max-width:860px){
+ #sb{z-index:100701!important;pointer-events:auto!important;}
+ #sb:not(.open){pointer-events:none!important;}
+ #sb.open{pointer-events:auto!important;transform:none!important;}
+ #sb-overlay{z-index:100700!important;pointer-events:auto;}
+ #factory-history-toolbar,#factory-audit-launcher{position:relative;z-index:6;display:flex;align-items:center;gap:6px;min-height:34px;padding:3px 8px;}
+ .factory-history-icon{display:inline-grid!important;place-items:center;width:32px!important;min-width:32px!important;height:30px!important;min-height:30px!important;padding:4px!important;border:1px solid var(--bd,#d8dee8)!important;border-radius:7px!important;}
+ .factory-history-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+}
+@media(min-width:861px){
+ .factory-history-icon{display:inline-grid;place-items:center;width:32px;min-width:32px;height:30px;min-height:30px;padding:4px}
+ .factory-history-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+}
