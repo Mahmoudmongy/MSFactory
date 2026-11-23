@@ -204,3 +204,8 @@ def test_legacy_date_filters_allow_native_keyboard_entry_and_explicit_apply() ->
 def test_legacy_quick_period_button_tracks_the_selected_filter() -> None:
     assert 'FL[k]._quickPeriod===x[0]?' in LEGACY_JS
     assert 'aria-pressed="true"' in LEGACY_JS
+
+
+def test_open_date_filter_controls_are_visibly_active() -> None:
+    assert '.home-period-card.is-open .home-period-toggle' in LEGACY_TABLES_CSS
+    assert '.filter-date-toggle[aria-expanded="true"]' in LEGACY_TABLES_CSS
