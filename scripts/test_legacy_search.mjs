@@ -166,8 +166,11 @@ test("zipper 15 cm entries resolve to the canonical zipper item", () => {
   assert.match(source, /سوستة\(\?:15\)\?/);
   assert.match(source, /name=canonicalItemName\(name\)/);
 });
-test("financial date panels stay collapsed when hidden and collapse after applying", () => {
-  assert.match(source, /HOME_PERIOD_OPEN=false;\s*closeHomePeriod\(card\)/);
+test("financial date panels stay collapsed when hidden and stay open after applying", () => {
+  // Applying a period must not force the panel shut: the user's chosen open
+  // state is kept so the figures refresh in place. Closing is the user's call.
+  assert.match(source, /Keep the panel in the exact state selected by the user/);
+  assert.doesNotMatch(source, /HOME_PERIOD_OPEN=false;\s*closeHomePeriod\(card\)/);
   assert.match(source, /home-period-actions.*hidden/);
 });
 test("assistant account lookup is a native Arabic customer or supplier picker", () => {
