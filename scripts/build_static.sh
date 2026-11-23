@@ -26,9 +26,6 @@ for page in "$dist"/app/index.html "$dist"/app/auth.html "$dist"/app/change-pass
 done
 rm -f "$dist/app/api-config.js"
 
-# A file host has no server to substitute the cache-buster, so stamp it here.
-version="$(date -u +%Y%m%d%H%M%S)"
-
 # The Supabase Auth + RLS application lives under /app. The previous root
 # shell loaded the retired FastAPI SPA from /static/app.js, which cannot work on
 # Workers Static Assets. Route the public entry point to the Supabase app.
@@ -49,21 +46,5 @@ cat > "$dist/index.html" <<'HTML'
 </body>
 </html>
 HTML
-
-sed -e 's#"/static/#"./static/#g' \
-    -e 's#"/api-config.js"#"./api-config.js"#g' \
-    "$root/static/showcase.html" > "$dist/showcase.html"
-
-# The manifest is fetched relative to the page, so its own paths must be too.
-python3 - "$root/static/manifest.webmanifest" "$dist/static/manifest.webmanifest" <<'PYMANIFEST'
-import json, sys
-source, target = sys.argv[1], sys.argv[2]
-data = json.load(open(source, encoding="utf-8"))
-data["start_url"] = "./"
-data["scope"] = "./"
-for icon in data.get("icons", []):
-    icon["src"] = icon["src"].replace("/static/", "./")
-json.dump(data, open(target, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-PYMANIFEST
 
 echo "dist/ ready — deploy with: npx wrangler deploy --config cloudflare/wrangler.jsonc"
