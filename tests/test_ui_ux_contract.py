@@ -244,3 +244,10 @@ def test_chromium_date_segments_do_not_keep_blue_focus_highlight() -> None:
 
 def test_dashboard_filter_selected_state_uses_program_color() -> None:
     assert ".dash-period-bar .dash-period-chip.is-on" in LEGACY_DASHBOARD_CSS
+
+
+
+def test_applying_home_period_does_not_collapse_date_controls() -> None:
+    start = LEGACY_JS.index("function commitHomePeriod(card)")
+    end = LEGACY_JS.index('document.addEventListener("input"', start)
+    assert "HOME_PERIOD_OPEN=true" in LEGACY_JS[start:end]
