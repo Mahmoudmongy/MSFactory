@@ -141,3 +141,7 @@ test("filter clearing does not depend on cross-realm HTMLInputElement checks", (
 test("imported Manager credit and debit notes map to native return screens", () => {
   assert.match(readBridge, /!!inv\.return_of_id\s*\|\|\s*\['sales_return', 'purchase_return'\]\.includes\(inv\.kind\)/);
 });
+
+test("Manager cash and bank accounts are exposed to the legacy bank screen", () => {
+  assert.match(readBridge, /String\(a\.code \|\| ''\)\.startsWith\('MGR5-CASH-'\)/);
+});
