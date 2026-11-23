@@ -24,11 +24,11 @@ settle.
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-import re
-import unicodedata
 from typing import Any
 
 from sqlalchemy import select
@@ -761,7 +761,14 @@ def _normalise_account_name(value: Any) -> str:
         char for char in unicodedata.normalize("NFKD", text)
         if not unicodedata.combining(char)
     )
-    for source, target in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ة", "ه")):
+    # Unicode escapes keep intentional Arabic character mappings clear to Ruff.
+    for source, target in (
+        ("\u0623", "\u0627"),
+        ("\u0625", "\u0627"),
+        ("\u0622", "\u0627"),
+        ("\u0649", "\u064a"),
+        ("\u0629", "\u0647"),
+    ):
         text = text.replace(source, target)
     return re.sub(r"[\W_]+", "", text, flags=re.UNICODE)
 
