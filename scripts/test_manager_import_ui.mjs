@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const source = await readFile(new URL("../legacy/js/manager-local-import.js", import.meta.url), "utf8");
+
+test("Manager import UI runs the four safe posting stages in order", () => {
+  const steps = [
+    "import_manager_transactions",
+    "value_manager_import_stock",
+    "allocate_manager_import_payments",
+    "reconcile_manager_import_stock",
+  ];
+  const positions = steps.map((name) => source.indexOf(name));
+  assert.ok(positions.every((position) => position >= 0));
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+});
+
+test("Manager import UI refreshes authenticated application data after posting", () => {
+  assert.match(source, /window\.__factoryDatabaseSyncNow\?\.\(\)/);
+  assert.match(source, /renderOperationalLinks\(box\)/);
+  for (const page of ["sale", "pur", "py", "je", "stock", "prod", "bank"]) {
+    assert.ok(source.includes('["' + ({
+      sale: "فواتير المبيعات", pur: "فواتير المشتريات", py: "السندات",
+      je: "القيود اليومية", stock: "حركة المخزون", prod: "أوامر الإنتاج", bank: "البنوك",
+    }[page]) + '","' + page + '"]'));
+  }
+});
+
+test("Manager source copies cannot be deleted while source transactions exist", () => {
+  const archiveStart = source.indexOf("async function archiveImportCopy");
+  const archiveEnd = source.indexOf("function ensurePanel", archiveStart);
+  const archive = source.slice(archiveStart, archiveEnd);
+  assert.match(archive, /if\(transactionCount>0\)/);
+  assert.match(archive, /لا تحذف نسخة Manager/);
+});
+
+test("Completed import summary exposes inventory variance and unallocated vouchers", () => {
+  assert.match(source, /ledger_to_stock_variance/);
+  assert.match(source, /unallocated_total/);
+  assert.match(source, /renderFinancialImportSummary/);
+});
