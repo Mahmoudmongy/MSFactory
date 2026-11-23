@@ -272,8 +272,12 @@
   function applyFinancialPeriod(from,to,options){
     from=String(from||'');to=String(to||'');
     if(from&&to&&from>to){toast('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية');return false;}
+    const changed=String(S.per?.from||'')!==from||String(S.per?.to||'')!==to;
     fsState.from=from;fsState.to=to;S.per={...(S.per||{}),from,to};
     try{localStorage.setItem('ms-factory-financial-period-v1',JSON.stringify({from,to,kind:fsState.kind||'income'}));}catch(_){}
+    if(changed&&typeof window.__factoryPersistReportingPeriod==='function'){
+      void window.__factoryPersistReportingPeriod(from,to).catch(error=>toast(error?.message||'تعذر حفظ الفترة المعتمدة في قاعدة البيانات'));
+    }
     window.dispatchEvent(new CustomEvent('factory-period-changed',{detail:{from,to}}));
     const periodLabel=document.querySelector('.factory-fin-period-heading span');if(periodLabel)periodLabel.textContent='الفترة المعتمدة لجميع تقارير البرنامج: '+dfm(from)+' إلى '+dfm(to);
     if(options&&options.partial)refreshFinancialBody();
