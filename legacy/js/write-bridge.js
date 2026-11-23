@@ -88,9 +88,13 @@ async function runWork(name, work) {
     }
     if (data && entity && data.id != null) entity.cloudId = String(data.id);
   }
-  if (!(await refreshFromServer())) {
-    throw new Error('تم الحفظ لكن تعذر تحديث الشاشة من قاعدة البيانات. أعد تحميل الصفحة قبل متابعة العمل.');
-  }
+  // The legacy handler has already updated the in-memory state, and the
+  // server response above supplies the canonical id. Re-hydrating the entire
+  // company (including thousands of historical ledger lines) after every
+  // successful write caused noticeable UI stalls and could close an open form.
+  // The database remains authoritative on startup and on explicit sync; failed
+  // writes still trigger a full reconciliation in write-bridge-queue.mjs.
+  return true;
 }
 
 /**
