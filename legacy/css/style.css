@@ -315,7 +315,9 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .filter-card input,.filter-card select{width:100%;min-width:0;margin:1px 0 4px}
 .filter-card input[type=date]{font-size:13px;padding:6px 5px}
 .filter-card input::placeholder{color:var(--mu);opacity:.72}
-input::placeholder,textarea::placeholder{color:var(--mu);opacity:.72}
+input::placeholder,textarea::placeholder{color:var(--mu);opacity:.92}
+/* An empty field tints so the hint reads as guidance, not as entered text. */
+input:placeholder-shown:not([type=checkbox]):not([type=radio]),textarea:placeholder-shown{background:color-mix(in srgb,var(--pr) 5%,var(--bg))}
 @media(min-width:861px){
  #top{grid-template-columns:34px 30px 30px minmax(120px,1fr) 30px 32px minmax(90px,125px) 32px 32px}
  #top h1{font-size:14px}

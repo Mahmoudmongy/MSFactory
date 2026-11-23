@@ -466,3 +466,41 @@ def test_boot_branding_is_not_overwritten_by_the_seed_before_hydration() -> None
 
     replace = LEGACY_JS[LEGACY_JS.index("window.__factoryReplaceArrays=") : LEGACY_JS.index("const sv=")]
     assert "S.__hydrated=true" in replace, "hydration must set the flag the guard reads"
+
+
+def test_new_document_and_production_forms_do_not_preselect_choices() -> None:
+    """Both screens opened with values already chosen the user never picked.
+
+    A free invoice line defaulted to the first revenue/expense account, and the
+    production material picker defaulted to the first item of the warehouse, so
+    a line could be posted to an account nobody selected.
+    """
+    doc_start = LEGACY_JS.index("function docForm(")
+    doc_block = LEGACY_JS[doc_start : LEGACY_JS.index("function fillIt()", doc_start)]
+    assert '<select id="fa"><option value="">— اختر حساب البند —</option>' in doc_block
+
+    add_f = LEGACY_JS[LEGACY_JS.index("function addF()") : LEGACY_JS.index("async function scanCam()")]
+    assert 'if(!a){toast("اختر حساب البند أولًا");return}' in add_f, "a line with no account must be refused"
+
+    fill = LEGACY_JS[LEGACY_JS.index("function fillProductionMaterialItems()") : LEGACY_JS.index("function addProductionMaterial()")]
+    assert "'<option value=\"\">— اختر المادة —</option>'" in fill, "the material picker must start empty"
+
+    po_start = LEGACY_JS.index("function poForm(")
+    po_block = LEGACY_JS[po_start : LEGACY_JS.index("function applyG()", po_start)]
+    assert '<select id="xa"><option value="">— اختر حساب التكلفة —</option>' in po_block
+    add_x = LEGACY_JS[LEGACY_JS.index("function addX()") : LEGACY_JS.index("function drawP()")]
+    assert 'if(!a){toast("اختر حساب التكلفة أولًا");return}' in add_x
+    save_x = LEGACY_JS[LEGACY_JS.index("async function saveX(") : LEGACY_JS.index("async function saveX(")+900]
+    assert 'if(!a){toast("اختر حساب التكلفة أولًا");return}' in save_x, "saving must not post to account 0"
+
+
+def test_combobox_proxies_inherit_the_select_prompt_as_their_hint() -> None:
+    """The visible field of every picker was a bare empty box.
+
+    Selects are replaced by a text input for type-to-filter; the proxy carried
+    no placeholder, so a picker the user had not touched showed nothing at all.
+    """
+    start = LEGACY_JS.index("function factoryEnhanceCombos(")
+    block = LEGACY_JS[start : start + 3000]
+    assert "input.placeholder=(promptOption.textContent||\"\").trim()" in block
+    assert 'promptOption.value===""' in block, "only an empty prompt value should become the hint"
