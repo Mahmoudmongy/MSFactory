@@ -96,6 +96,11 @@ begin
         'journal_reconciliation','passed',
         'inventory_reconciliation',v_result,
         'reconciliation',case when v_result='reconciled' then 'passed' else 'passed_with_stock_variance' end,
+        'transaction_source','Book1.xlsx — Excel transaction workbook',
+        'manager_database_semantic_decode','not_performed',
+        'manager_database_note','ملف MS-Factory.manager محفوظ كمصدر؛ تم ترحيل الحركات من ملف Excel المصاحب لأن كائنات SQLite الداخلية لم يتم فك ترميزها دلالياً.',
+        'item_setup_status','pending',
+        'item_setup_note','الأصناف الـ71 المستوردة ما زالت سجلات تعريفية مؤقتة track_inventory=false؛ يجب ربط الوحدات والمتغيرات والأسعار قبل استخدامها في حركات تشغيل جديدة.',
         'stock_valuation',
         coalesce(report->'financial_import'->'stock_valuation','{}'::jsonb) ||
         jsonb_build_object(
