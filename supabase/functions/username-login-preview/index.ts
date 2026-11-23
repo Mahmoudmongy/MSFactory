@@ -1,13 +1,34 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 
-const PREVIEW_ORIGIN = "https://msfactory-static-preview.mahmoud-mongi86.workers.dev";
-const ALLOWED_ORIGINS = new Set([PREVIEW_ORIGIN, "http://localhost:8788", "http://127.0.0.1:8788"]);
+const PREVIEW_HOST = "msfactory-static-preview.mahmoud-mongi86.workers.dev";
+const PREVIEW_ORIGIN = "https://" + PREVIEW_HOST;
+
+// Workers Version URLs prepend an 8-character hexadecimal version ID to the
+// stable workers.dev hostname. Accept only this exact Worker namespace; do not
+// allow arbitrary workers.dev origins or use wildcard CORS.
+function isAllowedOrigin(origin: string) {
+  if (!origin) return true;
+  try {
+    const url = new URL(origin);
+    if (url.origin !== origin) return false;
+    if (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)) {
+      return ["localhost:8788", "127.0.0.1:8788"].includes(url.host);
+    }
+    if (url.protocol !== "https:") return false;
+    return url.hostname === PREVIEW_HOST ||
+      /^[a-f0-9]{8}-msfactory-static-preview\\.mahmoud-mongi86\\.workers\\.dev$/i.test(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function headersFor(request: Request) {
   const origin = request.headers.get("Origin") || "";
   return {
-    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : PREVIEW_ORIGIN,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Origin": origin && isAllowedOrigin(origin) ? origin : PREVIEW_ORIGIN,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version, x-requested-with, x-sb-client-platform, x-sb-client-version, x-sb-client-runtime, x-sb-client-runtime-version",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
     "Content-Type": "application/json",
   };
@@ -21,11 +42,11 @@ Deno.serve(async (request: Request) => {
   const headers = headersFor(request);
   const origin = request.headers.get("Origin") || "";
   if (request.method === "OPTIONS") {
-    if (origin && !ALLOWED_ORIGINS.has(origin)) return new Response("Forbidden", { status: 403 });
+    if (origin && !isAllowedOrigin(origin)) return new Response("Forbidden", { status: 403 });
     return new Response("ok", { headers });
   }
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers });
-  if (origin && !ALLOWED_ORIGINS.has(origin)) return new Response("Forbidden", { status: 403 });
+  if (origin && !isAllowedOrigin(origin)) return new Response("Forbidden", { status: 403 });
 
   const startedAt = performance.now();
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
