@@ -151,10 +151,13 @@ test("each large table gets its own searchable toolbar even when a screen has an
   assert.match(source, /factorySearchApply\(inp\)/);
   assert.match(source, /t\.dataset\.factorySearchId/);
 });
-test("all dropdowns can be filtered by a search field above the select", () => {
-  assert.match(source, /function factoryInstallSelectSearch\(root\)/);
-  assert.match(source, /اكتب هنا لتصفية القائمة/);
-  assert.match(source, /option\.hidden=!!q/);
+test("dropdowns are native selects with no search box injected above them", () => {
+  // A second search field above every select doubled the height of each form
+  // row and pushed the layout past the viewport on a phone. Dropdowns use the
+  // native select picker instead.
+  assert.doesNotMatch(source, /factoryInstallSelectSearch/);
+  assert.doesNotMatch(source, /اكتب هنا لتصفية القائمة/);
+  assert.doesNotMatch(source, /factory-select-search-control/);
 });
 test("supplier statement display sign is positive for purchases and negative for payments", () => {
   assert.match(source, /function partnerStatementSign\(pid,kind\)/);

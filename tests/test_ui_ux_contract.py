@@ -248,11 +248,19 @@ def test_native_date_inputs_have_no_overlaid_duplicate_date_text() -> None:
     assert "dd/mm/yyyy" not in LEGACY_JS
 
 
-def test_searchable_selects_stay_inside_their_filter_field() -> None:
-    assert 'className="factory-select-search-control"' in LEGACY_JS
-    assert 'control.append(wrap,select)' in LEGACY_JS
-    assert ".factory-select-search-control" in LEGACY_CSS
+def test_selects_are_native_with_no_search_box_injected_above_them() -> None:
+    """A search field above every select doubled form height and overflowed phones."""
+    assert "factoryInstallSelectSearch" not in LEGACY_JS
+    assert "اكتب هنا لتصفية القائمة" not in LEGACY_JS
+    assert "factory-select-search-control" not in LEGACY_JS
+    assert ".factory-select-search-control" not in LEGACY_CSS
     assert ".filter-card>.filter-controls>.filter-actions{grid-column:1/-1}" in LEGACY_CSS
+
+
+def test_form_controls_cannot_overflow_their_cell() -> None:
+    """min-width:auto on a grid child lets a long value push the control off-screen."""
+    assert ".row>*,.filter-card .filter-controls>*{min-width:0}" in LEGACY_CSS
+    assert "input,select,textarea{font-size:15px;width:100%;max-width:100%;min-width:0" in LEGACY_CSS
 
 
 def test_dashboard_filter_selected_state_uses_program_color() -> None:
