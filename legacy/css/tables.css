@@ -1479,8 +1479,7 @@ main .dash-period-field input[type="date"]:focus,
 main .dash-period-field input[type="date"]:focus-visible {
   outline: none !important;
   box-shadow: none !important;
-  -webkit-appearance: none;
-  appearance: none;
+  background-color: var(--bg) !important;
   accent-color: var(--pr) !important;
 }
 main input[type="date"]::-webkit-datetime-edit,
@@ -1495,11 +1494,12 @@ main input[type="date"]::-webkit-clear-button {
   outline: none !important;
   box-shadow: none !important;
 }
+main input[type="date"]::-webkit-datetime-edit-fields-wrapper:focus,
 main input[type="date"]::-webkit-datetime-edit-day-field:focus,
 main input[type="date"]::-webkit-datetime-edit-month-field:focus,
 main input[type="date"]::-webkit-datetime-edit-year-field:focus {
   background: transparent !important;
   background-color: transparent !important;
-  color: inherit !important;
+  color: transparent !important;
   text-shadow: none !important;
 }
