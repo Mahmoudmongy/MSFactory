@@ -2178,7 +2178,9 @@ function factorySearchApply(input){
 }
 function factoryHandleGlobalSearchEvent(event){
  const input=event.target;
- if(!(input instanceof HTMLInputElement)||!input.matches("[data-factory-global-search]"))return;
+ // Avoid instanceof checks: embedded mobile WebViews can expose input
+ // elements from a different JS realm while still dispatching valid events.
+ if(!input||input.tagName!=="INPUT"||!input.matches("[data-factory-global-search]"))return;
  factorySearchApply(input);
 }
 function clearFactoryFilters(k){
@@ -2204,7 +2206,7 @@ function factoryFbar(k,cfg){
  };
  const textFields=mainCfg.filter(c=>c[1]==="text");
  let q="";try{q=sessionStorage.getItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+k)||""}catch(_){}
- const search=textFields.length?'<div class="filter-value-field factory-global-search"><input type="search" data-factory-global-search="1" data-search-scope="'+k+'" data-filter-key="'+k+'" data-filter-id="'+textFields[0][0]+'" placeholder="بحث (يحتوي على...) — AND / OR / > / <" value="'+esc(q)+'"></div>':"";
+ const search=textFields.length?'<div class="filter-value-field factory-global-search"><input type="search" data-factory-global-search="1" data-search-scope="'+k+'" data-filter-key="'+k+'" data-filter-id="'+textFields[0][0]+'" oninput="factorySearchApply(this)" onsearch="factorySearchApply(this)" onkeyup="factorySearchApply(this)" onfocusout="factorySearchApply(this)" placeholder="بحث (يحتوي على...) — AND / OR / > / <" value="'+esc(q)+'"></div>':"";
  const fields=mainCfg.filter(c=>c[1]==="sel").map(field).join("");
  const dateFields=mainCfg.filter(c=>c[1]==="date").map(field).join("");
  const periods=hasD?[["d","اليوم"],["w","هذا الأسبوع"],["m","هذا الشهر"]].map(x=>'<button type="button" class="g filter-quick-period" onclick="fpr(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>').join(""):"";
@@ -2218,10 +2220,10 @@ function filterAdvancedToggle(d){const card=d?.closest?.(".filter-card[data-filt
 document.addEventListener("input",factoryHandleGlobalSearchEvent,true);
 document.addEventListener("search",factoryHandleGlobalSearchEvent,true);
 document.addEventListener("change",factoryHandleGlobalSearchEvent,true);
-document.addEventListener("keyup",event=>{
- if(event.key==="Enter"||event.key==="Backspace"||event.key==="Delete")factoryHandleGlobalSearchEvent(event);
-},true);
+// Fallback for mobile keyboards/WebViews that omit the native input event.
+document.addEventListener("keyup",factoryHandleGlobalSearchEvent,true);
 document.addEventListener("compositionend",factoryHandleGlobalSearchEvent,true);
+document.addEventListener("focusout",factoryHandleGlobalSearchEvent,true);
 
 fbar=factoryFbar;
 
