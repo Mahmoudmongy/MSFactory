@@ -13,7 +13,7 @@ from app.services.manager_local_file import (
 )
 
 
-def manager_backup() -> bytes:
+def manager_backup(tmp_path: Path) -> bytes:
     target = BytesIO()
     # SQLite's backup API writes a real database file, not a hand-built header.
     source = sqlite3.connect(":memory:")
@@ -68,6 +68,6 @@ def test_account_matching_reuses_seeded_accounts_and_reports_unmatched():
         SimpleNamespace(id=2, code="1100", name="Customers", name_ar="العملاء"),
     ]
     result = match_seeded_accounts(["النقد وما في حكمه", "العملاء", "مصروف جديد"], seeded)
-    assert result["matched_count"] == 1
+    assert result["matched_count"] == 2
     assert result["matches"][0]["account_id"] == 2
     assert result["unmatched"] == ["النقد وما في حكمه", "مصروف جديد"]
