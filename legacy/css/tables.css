@@ -292,15 +292,22 @@ table.l th {
     overflow-wrap: anywhere;
   }
 
-  /* A cell holding only buttons should not claim a label line. */
+  /* A cell holding only buttons should not claim a label line. The buttons are
+     sometimes wrapped in .factory-row-actions, so match that shape too;
+     otherwise the cell keeps the label/value grid and the icons land in the
+     value track, which sits on the left in RTL. */
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-icon-action):not(:has(*:not(.factory-icon-action))),
-  .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-icon-action):not(:has(*:not(.factory-icon-action))) {
+  .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-icon-action):not(:has(*:not(.factory-icon-action))),
+  .factory-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-row-actions),
+  .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-row-actions) {
     grid-template-columns: minmax(0, 1fr);
     text-align: start;
   }
 
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-icon-action):not(:has(*:not(.factory-icon-action)))::before,
-  .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-icon-action):not(:has(*:not(.factory-icon-action)))::before {
+  .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-icon-action):not(:has(*:not(.factory-icon-action)))::before,
+  .factory-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-row-actions)::before,
+  .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-row-actions)::before {
     display: none;
   }
 

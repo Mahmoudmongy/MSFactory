@@ -3145,7 +3145,6 @@ function factoryOrderRowActions(root){
   const actions=[...group.children].filter(node=>node.matches('button,a'));
   const ordered=[...actions].sort((a,b)=>(rank[a.dataset.factoryActionKind||'']??6)-(rank[b.dataset.factoryActionKind||'']??6));
   if(actions.some((node,index)=>node!==ordered[index]))ordered.forEach(node=>group.appendChild(node));
-  if(group.style.direction!=='ltr')group.style.direction='ltr';
  });
 }
 // Keep in sync with the stacked-card breakpoint in tables.css.
