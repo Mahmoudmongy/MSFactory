@@ -4,8 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - refactor/supabase-auth-cloudflare-free
-      - fix/username-auth-local-manager-import
+      - preview/msfactory-mainline-2026-11-23
 
 permissions:
   contents: read
