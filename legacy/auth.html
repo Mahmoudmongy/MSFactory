@@ -164,6 +164,16 @@
   .auth-recovery-content { padding: 25px; }
   .auth-recovery-content h2 { margin: 0 0 8px; font-size: 19px; }
   .auth-recovery-content p { margin: 0 0 18px; color: var(--mu); font-size: 13.5px; line-height: 1.75; }
+  .auth-recovery-error {
+    margin: 12px 0 0 !important;
+    padding: 9px 11px;
+    border: 1px solid var(--err-bd);
+    border-radius: 9px;
+    background: var(--err-bg);
+    color: var(--err);
+    font-size: 12.5px !important;
+  }
+  .auth-recovery-error[hidden] { display: none !important; }
   .auth-recovery-content label { display: block; margin: 0 0 7px; font-size: 14px; font-weight: 700; }
   .auth-recovery-content input {
     width: 100%; min-height: 48px; padding: 10px 13px;
@@ -301,12 +311,13 @@
   </section>
 </main>
 <dialog id="auth-recovery-dialog" class="auth-recovery-dialog" aria-labelledby="auth-recovery-title">
-  <form id="auth-recovery-form" class="auth-recovery-content" novalidate>
+  <form id="auth-recovery-form" class="auth-recovery-content">
     <h2 id="auth-recovery-title">استعادة كلمة المرور</h2>
     <p>اكتب البريد الإلكتروني المرتبط بحسابك، وسنرسل إليه رابطًا آمنًا لإنشاء كلمة مرور جديدة.</p>
     <label for="auth-recovery-email">البريد الإلكتروني</label>
     <input id="auth-recovery-email" name="email" type="email" dir="ltr" inputmode="email"
            autocomplete="email" maxlength="254" required placeholder="name@example.com">
+    <p id="auth-recovery-error" class="auth-recovery-error" role="alert" hidden></p>
     <div class="auth-recovery-actions">
       <button type="submit" id="auth-recovery-send">إرسال رابط الاستعادة</button>
       <button type="button" id="auth-recovery-cancel">إلغاء</button>
