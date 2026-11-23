@@ -61,3 +61,9 @@ test("Manager settings directs users to the completed operational import instead
   assert.match(legacyApp, /نتيجة الترحيل، أو ارفع نسخة جديدة عند الحاجة/);
   assert.doesNotMatch(legacyApp, /المعاينة محلية للقراءة فقط ولا تحفظ أي بيانات/);
 });
+
+test("Manager import completion keeps unresolved stock valuation visible", () => {
+  assert.match(source, /zero_quantity_nonzero_value_items/);
+  assert.match(source, /تم الترحيل — مراجعة المخزون مطلوبة/);
+  assert.match(source, /مطابقة المخزون بحاجة إلى مراجعة/);
+});
