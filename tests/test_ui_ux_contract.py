@@ -14,6 +14,7 @@ CSS = (STATIC / "styles.css").read_text(encoding="utf-8")
 LEGACY_JS = (STATIC.parent / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
 LEGACY_CSS = (STATIC.parent / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (STATIC.parent / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
+LEGACY_DASHBOARD_CSS = (STATIC.parent / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
 
 
 def test_every_primary_screen_is_reachable_from_the_router() -> None:
@@ -209,3 +210,37 @@ def test_legacy_quick_period_button_tracks_the_selected_filter() -> None:
 def test_open_date_filter_controls_are_visibly_active() -> None:
     assert '.home-period-card.is-open .home-period-toggle' in LEGACY_TABLES_CSS
     assert '.filter-date-toggle[aria-expanded="true"]' in LEGACY_TABLES_CSS
+
+
+
+def test_legacy_first_column_headers_override_sticky_preview_styles() -> None:
+    assert "table.l > thead > tr > th:first-child" in LEGACY_TABLES_CSS
+    assert "th.factory-col-name:first-child" in LEGACY_TABLES_CSS
+    assert "background-color: var(--pr) !important;" in LEGACY_TABLES_CSS
+
+
+def test_date_panels_stay_open_when_clicking_inside_the_panel_card() -> None:
+    dismiss_start = LEGACY_JS.index("function dismissDatePanels(event)")
+    dismiss_end = LEGACY_JS.index("document.addEventListener(\"pointerdown\",dismissDatePanels)", dismiss_start)
+    dismiss = LEGACY_JS[dismiss_start:dismiss_end]
+    assert ".home-period-card" in dismiss
+    assert ".filter-card.date-range-open" in dismiss
+    assert ".dash-period-bar" in dismiss
+
+
+def test_dashboard_date_range_requires_explicit_apply() -> None:
+    assert "data-period-apply" in (STATIC.parent / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
+    dashboard = (STATIC.parent / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
+    assert "setPeriod({" in dashboard
+    assert "data-period-apply" in dashboard
+    assert "root.addEventListener('change'" not in dashboard[dashboard.index("function wirePeriodBar()"):dashboard.index("function setPeriod(next)")]
+
+
+def test_chromium_date_segments_do_not_keep_blue_focus_highlight() -> None:
+    assert "::-webkit-datetime-edit-day-field:focus" in LEGACY_TABLES_CSS
+    assert "::-webkit-datetime-edit-month-field:focus" in LEGACY_TABLES_CSS
+    assert "background-color: transparent !important;" in LEGACY_TABLES_CSS
+
+
+def test_dashboard_filter_selected_state_uses_program_color() -> None:
+    assert ".dash-period-bar .dash-period-chip.is-on" in LEGACY_DASHBOARD_CSS
