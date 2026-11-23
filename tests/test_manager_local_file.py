@@ -18,7 +18,7 @@ def manager_backup(tmp_path: Path) -> bytes:
     source = sqlite3.connect(":memory:")
     source.executescript("""
         CREATE TABLE Objects (Key TEXT PRIMARY KEY, ContentType TEXT, Content BLOB, Timestamp INTEGER);
-        CREATE TABLE Changes (Key TEXT PRIMARY KEY, Commit TEXT, Object TEXT, User TEXT, Timestamp INTEGER);
+        CREATE TABLE Changes (Key TEXT PRIMARY KEY, "Commit" TEXT, Object TEXT, User TEXT, Timestamp INTEGER);
         CREATE TABLE Images (Key TEXT PRIMARY KEY, ContentType TEXT, Content BLOB, Timestamp INTEGER);
         CREATE TABLE Blobs (Key TEXT PRIMARY KEY, Content BLOB, Name TEXT, ContentType TEXT);
         INSERT INTO Objects VALUES ('object-1', 'type-account', X'0A00', 1);
