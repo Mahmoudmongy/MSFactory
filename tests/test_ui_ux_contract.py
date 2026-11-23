@@ -266,7 +266,8 @@ def test_login_screen_has_compact_remember_and_password_recovery_actions() -> No
     assert "<span>تذكرني</span>" in LEGACY_AUTH_HTML
     assert "تذكرني على هذا الجهاز" not in LEGACY_AUTH_HTML
     assert 'id="auth-forgot"' in LEGACY_AUTH_HTML
-    assert "نسيت كلمة السر؟" in LEGACY_AUTH_HTML
+    assert "نسيت المرور" in LEGACY_AUTH_HTML
+    assert "width: 100%;\n    min-height: 44px;" not in LEGACY_AUTH_HTML
     assert "auth-options" in LEGACY_AUTH_HTML
 
 
