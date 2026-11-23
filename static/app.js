@@ -443,7 +443,7 @@ const NAV_SECTIONS = [
   { href: "#/team", icon: "♙", label: "الموظفون والصلاحيات", perm: "user.manage" },
   { href: "#/assistant", icon: "✦", label: "المساعد الذكي" },
   { href: "#/timeline", icon: "◷", label: "السجل الزمني", perm: "audit.view" },
-  { href: "#/settings", icon: "⚙", label: "الإعدادات", perm: "settings.manage" },
+  { href: "#/settings", icon: "⚙", label: "الإعدادات" },
 ];
 
 function currentSegment() {
