@@ -147,6 +147,35 @@
     font-size: 12.5px;
     line-height: 1.7;
   }
+  .auth-recovery-dialog {
+    width: min(calc(100% - 28px), 420px);
+    max-width: 420px;
+    padding: 0;
+    border: 1px solid var(--bd);
+    border-radius: 20px;
+    background: var(--card);
+    color: var(--tx);
+    box-shadow: 0 24px 70px rgba(12, 24, 38, .24);
+  }
+  .auth-recovery-dialog::backdrop {
+    background: rgba(12, 24, 38, .48);
+    backdrop-filter: blur(3px);
+  }
+  .auth-recovery-content { padding: 25px; }
+  .auth-recovery-content h2 { margin: 0 0 8px; font-size: 19px; }
+  .auth-recovery-content p { margin: 0 0 18px; color: var(--mu); font-size: 13.5px; line-height: 1.75; }
+  .auth-recovery-content label { display: block; margin: 0 0 7px; font-size: 14px; font-weight: 700; }
+  .auth-recovery-content input {
+    width: 100%; min-height: 48px; padding: 10px 13px;
+    border: 1px solid var(--bd); border-radius: 10px;
+    background: var(--bg); color: var(--tx); direction: ltr;
+  }
+  .auth-recovery-content input:focus { outline: none; border-color: var(--pr); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pr) 15%, transparent); }
+  .auth-recovery-actions { display: flex; gap: 9px; margin-top: 18px; }
+  .auth-recovery-actions button { flex: 1; min-height: 45px; margin: 0; border-radius: 10px; font-weight: 700; }
+  #auth-recovery-send { border: 1px solid var(--pr); background: var(--pr); color: #fff; }
+  #auth-recovery-cancel { border: 1px solid var(--bd); background: var(--bg); color: var(--tx); }
+  @media (max-width: 480px) { .auth-recovery-content { padding: 21px 18px; } }
   .remember-row input[type="checkbox"] {
     width: 18px;
     height: 18px;
@@ -265,12 +294,25 @@
         </label>
         <button type="button" id="auth-forgot">نسيت كلمة السر؟</button>
       </div>
-      <p class="auth-recovery-hint">سيتم إرسال رابط الاستعادة إلى البريد الإلكتروني المرتبط بالحساب. إذا لم يكن للحساب بريد صالح، تواصل مع مدير النظام.</p>
+      <p class="auth-recovery-hint">أدخل البريد الإلكتروني المسجل بالحساب عند طلب الاستعادة. الحسابات التي لا تملك بريدًا صالحًا تحتاج مساعدة مدير النظام.</p>
 
       <button type="submit" id="auth-login">تسجيل الدخول</button>
     </form>
   </section>
 </main>
+<dialog id="auth-recovery-dialog" class="auth-recovery-dialog" aria-labelledby="auth-recovery-title">
+  <form id="auth-recovery-form" class="auth-recovery-content" novalidate>
+    <h2 id="auth-recovery-title">استعادة كلمة المرور</h2>
+    <p>اكتب البريد الإلكتروني المرتبط بحسابك، وسنرسل إليه رابطًا آمنًا لإنشاء كلمة مرور جديدة.</p>
+    <label for="auth-recovery-email">البريد الإلكتروني</label>
+    <input id="auth-recovery-email" name="email" type="email" dir="ltr" inputmode="email"
+           autocomplete="email" maxlength="254" required placeholder="name@example.com">
+    <div class="auth-recovery-actions">
+      <button type="submit" id="auth-recovery-send">إرسال رابط الاستعادة</button>
+      <button type="button" id="auth-recovery-cancel">إلغاء</button>
+    </div>
+  </form>
+</dialog>
 <script src="./api-config.js"></script>
 <script src="./js/config.js"></script>
 <script type="module" src="./js/auth.js"></script>
