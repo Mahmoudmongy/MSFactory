@@ -821,3 +821,7 @@ button,input,select,table,textarea{font-family:inherit}
 #cfm .cb .row{display:flex;flex-wrap:wrap;gap:10px}
 #cfm .cb button{flex:1 1 140px;min-height:46px}
 @media(prefers-reduced-motion:reduce){#sb,#tabs .tb,#tabs .tb-close{transition:none!important}#sb .nav-ico{transition:none!important}}
+
+/* Filter controls: selected quick periods and apply actions use the brand color. */
+button.filter-quick-period.on,button.filter-quick-period[aria-pressed="true"],button.filter-date-apply,button.home-period-apply{background:var(--pr)!important;color:#fff!important;border-color:var(--pr)!important}
+.filter-date-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
