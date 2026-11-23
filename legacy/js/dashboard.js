@@ -607,9 +607,13 @@
       `data-period-preset="${p.id}">${esc(L(p.ar, p.en))}</button>`;
     return (
       '<div class="dash-period-bar">' +
-      '<div class="dash-period-presets">' +
-      PRESETS.map(chip).join('') +
-      '</div>' +
+      '<div class="dash-period-heading"><span>' +
+      esc(L('الفترة المعتمدة', 'Active period')) + ': ' +
+      esc(dayFmt(from || L('البداية', 'Start'))) + ' — ' + esc(dayFmt(to)) +
+      '</span><button type="button" class="g" data-period-toggle aria-expanded="false">' +
+      esc(L('تحديد الفترة', 'Set period')) + '</button></div>' +
+      '<div class="dash-period-fields" data-period-fields hidden>' +
+      '<div class="dash-period-presets">' + PRESETS.map(chip).join('') + '</div>' +
       '<label class="dash-period-field"><span>' +
       esc(L('من', 'From')) +
       '</span><input type="date" data-period-from value="' +
@@ -626,7 +630,7 @@
       '<button type="button" class="dash-period-reset" data-period-reset>' +
       esc(L('إعادة ضبط', 'Reset')) +
       '</button>' +
-      '</div>'
+      '</div></div>'
     );
   }
 
@@ -636,6 +640,17 @@
     if (root.__dashPeriodWired) return;
     root.__dashPeriodWired = true;
     root.addEventListener('click', (e) => {
+      const toggle = e.target.closest('[data-period-toggle]');
+      if (toggle) {
+        const bar = toggle.closest('.dash-period-bar');
+        const fields = bar?.querySelector('[data-period-fields]');
+        if (fields) {
+          fields.hidden = !fields.hidden;
+          toggle.setAttribute('aria-expanded', String(!fields.hidden));
+          toggle.textContent = fields.hidden ? L('تحديد الفترة', 'Set period') : L('إخفاء الفترة', 'Hide period');
+        }
+        return;
+      }
       if (e.target.closest('[data-period-apply]')) {
         const bar = e.target.closest('.dash-period-bar');
         if (!bar) return;
