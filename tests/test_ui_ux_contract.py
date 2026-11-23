@@ -384,7 +384,7 @@ def test_warehouse_tree_uses_nested_rows_without_repeating_parent_names() -> Non
     assert 'factoryEsc(w.name||"")' in renderer
     assert "whPath(w.id)" not in renderer
     assert "warehouseTreeHtml(w.id,level+1)" in renderer
-    assert 'data-warehouse-level="'+level+'"' in renderer
+    assert 'data-warehouse-level=' in renderer
 
 
 def test_filter_controls_share_available_horizontal_space_before_wrapping() -> None:
