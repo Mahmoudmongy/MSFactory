@@ -16,7 +16,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("LEGACY_BASE", "http://127.0.0.1:12000/app")
-USERNAME = os.environ.get("MSFACTORY_DEMO_USERNAME") or os.environ.get("MSFACTORY_DEMO_EMAIL", "").split("@")[0]
+USERNAME = os.environ["MSFACTORY_DEMO_USERNAME"]
 PASSWORD = os.environ["MSFACTORY_DEMO_PASSWORD"]
 
 SCREENS = [
