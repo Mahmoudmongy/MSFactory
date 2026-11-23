@@ -2264,7 +2264,7 @@ function factorySearchApply(input){
  const root=(ACT&&(!("isConnected" in ACT)||ACT.isConnected))?ACT:document,tableId=input.dataset.searchTableId;
  const applyRows=rows=>rows.forEach(row=>{
   if(!row.querySelector("td"))return;
-  const searchableText=row.dataset.factorySearchText||(row.dataset.factorySearchText=row.textContent||"");const visible=factorySearchMatch(searchableText,query);
+  const cachedText=row.dataset&&row.dataset.factorySearchText,searchableText=cachedText||row.textContent||"";if(row.dataset&&!cachedText)row.dataset.factorySearchText=searchableText;const visible=factorySearchMatch(searchableText,query);
   row.hidden=!visible;
   if(visible)row.style.removeProperty("display");
   else row.style.setProperty("display","none","important");
