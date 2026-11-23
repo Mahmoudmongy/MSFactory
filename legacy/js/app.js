@@ -55,7 +55,15 @@ function ledgerByAccount(){
  return idx;
 }
 const bal=(id,fr,to)=>(ledgerByAccount().get(String(id))||[]).filter(l=>(!fr||l.d>=fr)&&(!to||l.d<=to)).reduce((s,l)=>s+l.dr-l.cr,0)*nat(ac_(id));
-const it_=id=>S.items.find(i=>i.id==id),tq=i=>Object.values(i.st||{}).reduce((a,b)=>a+(+b||0),0),av=i=>tq(i)>0?i.val/tq(i):i.buy,stockAt=(i,wh)=>S.mv.filter(m=>m.iid==i.id&&(m.wh||i.wh)==wh).reduce((a,m)=>a+(+m.q||0),0),stockValueAt=(i,wh)=>S.mv.filter(m=>m.iid==i.id&&(m.wh||i.wh)==wh).reduce((a,m)=>a+(+m.val||0),0),avAt=(i,wh)=>stockAt(i,wh)>0?stockValueAt(i,wh)/stockAt(i,wh):av(i),pn=id=>(S.partners.find(p=>p.id==id)||{}).name||"",whn=id=>whPath(id);
+const it_=id=>S.items.find(i=>i.id==id);
+let stockMoveSrc=null,stockMoveLen=-1,stockMoveGen=-1,stockMoveIdx=new Map();
+function stockMovementIndex(){
+ if(stockMoveSrc===S.mv&&stockMoveLen===S.mv.length&&stockMoveGen===RENDER_GEN)return stockMoveIdx;
+ const index=new Map();
+ for(const m of S.mv||[]){const item=it_(m.iid),warehouse=m.wh||item?.wh,key=String(m.iid)+"|"+String(warehouse);let row=index.get(key);if(!row){row={qty:0,value:0};index.set(key,row);}row.qty+=Number(m.q)||0;row.value+=Number(m.val)||0;}
+ stockMoveSrc=S.mv;stockMoveLen=S.mv.length;stockMoveGen=RENDER_GEN;stockMoveIdx=index;return index;
+}
+const tq=i=>Object.values(i.st||{}).reduce((a,b)=>a+(+b||0),0),av=i=>tq(i)>0?i.val/tq(i):i.buy,stockAt=(i,wh)=>stockMovementIndex().get(String(i.id)+"|"+String(wh))?.qty||0,stockValueAt=(i,wh)=>stockMovementIndex().get(String(i.id)+"|"+String(wh))?.value||0,avAt=(i,wh)=>stockAt(i,wh)>0?stockValueAt(i,wh)/stockAt(i,wh):av(i),pn=id=>(S.partners.find(p=>p.id==id)||{}).name||"",whn=id=>whPath(id);
 function rev(rid,src){const match=x=>x.rid==rid&&(!src||x.src==src);S.L=S.L.filter(l=>!match(l));S.mv=S.mv.filter(m=>{if(match(m)){const i=it_(m.iid);if(i){i.st[m.v]-=m.q;i.val-=m.val}return false}return true})}
 function ensureItem(name,wh,unit,buy){let i=S.items.find(x=>x.name==name&&x.wh==wh)||S.items.find(x=>x.name==name);if(!i){const itemId=uid();i={id:itemId,cloudId:String(itemId),name,sku:"IT"+itemId.toString(36).toUpperCase(),wh,unit:unit||"قطعة",buy:buy||0,retail:0,wholesale:0,img:"",st:{},val:0};S.items.push(i)}return i}
 /* Partner balances are read once per row per render, so the ledger is indexed
@@ -210,10 +218,11 @@ function markGridTables(scope){
 }
 function enh(){tableSync(ACT||document);
  (ACT||document).querySelectorAll("td").forEach(c=>{if(/^\d{4}-\d{2}-\d{2}$/.test(c.textContent.trim())){c.dataset.v=c.textContent.trim();c.textContent=dfm(c.dataset.v)}});
- (ACT||document).querySelectorAll("table.l").forEach((t,ti)=>{if(t.dataset.e)return;t.dataset.e=1;const all=[...t.querySelectorAll("tr")],rows=all.filter(r=>r.querySelector("td")),hd=all[0];if(rows.length&&!t.closest(".factory-table-scroll")&&!t.closest("#pr")){const wrap=document.createElement("div");wrap.className="factory-table-scroll factory-universal-table-scroll";t.parentNode.insertBefore(wrap,t);wrap.appendChild(t);}if(rows.length<2)return;
+ (ACT||document).querySelectorAll("table.l").forEach((t,ti)=>{if(t.dataset.e)return;t.dataset.e=1;const all=[...t.querySelectorAll("tr")],rows=all.filter(r=>r.querySelector("td")),hd=all[0];if(rows.length&&!t.closest(".factory-table-scroll")&&!t.closest("#pr")){const wrap=document.createElement("div");wrap.className="factory-table-scroll factory-universal-table-scroll";t.parentNode.insertBefore(wrap,t);wrap.appendChild(t);}if(!rows.length)return;
  const sig=(N[tab]||tab)+"|"+[...hd.children].map(x=>x.textContent.trim()).join("|")+"|"+ti,storeKey="factory-table:"+sig;let saved={};try{saved=JSON.parse(localStorage.getItem(storeKey)||"{}")}catch{}
- const bar=document.createElement("div");bar.className="row";bar.style.margin="4px 0";bar.innerHTML='<input placeholder="🔎 بحث (يحتوي على...)" style="max-width:260px;margin:0"><button class="g">⬇️ تصدير Excel</button>';t.before(bar);
- const inp=bar.querySelector("input");inp.value=saved.q||"";const filter=()=>{const q=typeof factorySearchNormalize==="function"?factorySearchNormalize(inp.value.trim()):inp.value.trim().toLowerCase();rows.forEach(r=>{const text=typeof factorySearchNormalize==="function"?factorySearchNormalize(r.textContent):r.textContent.toLowerCase();const visible=!q||text.includes(q);r.hidden=!visible;r.style.setProperty("display",visible?"":"none",visible?"":"important");});saved.q=inp.value.trim();try{localStorage.setItem(storeKey,JSON.stringify(saved))}catch{}};["input","search","change","keyup","compositionend"].forEach(type=>inp.addEventListener(type,filter));filter();bar.querySelector("button").onclick=()=>xl(t,rows);
+ if(!t.dataset.factorySearchId)t.dataset.factorySearchId="factory-table-"+(ti+1)+"-"+Math.random().toString(36).slice(2,8);
+ const bar=document.createElement("div");bar.className="row factory-table-tools";bar.style.margin="4px 0";bar.innerHTML='<input data-factory-global-search="1" data-search-scope="table-'+t.dataset.factorySearchId+'" data-search-table-id="'+t.dataset.factorySearchId+'" placeholder="🔎 بحث (يحتوي على...)" style="max-width:260px;margin:0"><button class="g">⬇️ تصدير Excel</button>';t.before(bar);
+ const inp=bar.querySelector("input");inp.value=saved.q||"";const filter=()=>{factorySearchApply(inp);saved.q=inp.value.trim();try{localStorage.setItem(storeKey,JSON.stringify(saved))}catch{}};["input","search","change","keyup","compositionend"].forEach(type=>inp.addEventListener(type,filter));filter();bar.querySelector("button").onclick=()=>xl(t,rows);
  const applySort=(ci,dir,save=true)=>{const body=rows[0].parentNode,foot=all.filter(r=>r!==hd&&!r.querySelector("td"));[...rows].sort((a,b)=>{const x=key(a.children[ci]||a),y=key(b.children[ci]||b);return(typeof x=="number"&&typeof y=="number"?x-y:String(x).localeCompare(String(y),"ar"))*dir}).forEach(r=>body.appendChild(r));foot.forEach(r=>body.appendChild(r));[...hd.children].forEach((th,i)=>{th.dataset.d=i===ci?(dir===-1?"-1":"1"):""});if(save){saved.sort={ci,dir};try{localStorage.setItem(storeKey,JSON.stringify(saved))}catch{}}};
  [...hd.children].forEach((th,ci)=>{if(th.colSpan>1||!th.textContent.trim())return;th.style.cursor="pointer";th.title="اضغط للترتيب";th.onclick=()=>applySort(ci,th.dataset.d==="1"?-1:1)});
  let sort=saved.sort;if(!sort){const di=[...hd.children].findIndex(x=>/التاريخ|الوقت|date/i.test(x.textContent));if(di>=0)sort={ci:di,dir:-1}}if(sort&&sort.ci<hd.children.length)applySort(sort.ci,sort.dir,false);
@@ -246,7 +255,7 @@ const card=(t,tot,rows)=>`<div class="sc"><div class="row sp sh"><b>${t}</b><b>$
 function isHtml(fr,to){const B=a=>bal(a.id,fr,to),I_=S.accts.filter(a=>a.t=="I"&&Math.abs(B(a))>.005),X_=S.accts.filter(a=>a.t=="X"&&Math.abs(B(a))>.005),row=a=>lr(accountLabel(a),B(a),`drillAcct(${a.id},'${fr}','${to}')`),iT=I_.reduce((s,a)=>s+B(a),0),xT=X_.reduce((s,a)=>s+B(a),0);
  return `<h4 class="mu">قائمة الدخل — للفترة من ${fr?dfm(fr):"البداية"} إلى ${dfm(to)}</h4>`+card("الدخل",iT,U(I_,row))+card("يخصم المصروفات",xT,U(X_.filter(a=>B(a)),row))+card("صافي الربح (الخسارة)",iT-xT,"")}
 let HOME_PERIOD_OVERRIDE=null;
-function hpr(k){const [from,to]=rng(k);HOME_PERIOD_OVERRIDE={from,to};render()}
+function hpr(k){const [from,to]=rng(k);if(window.factorySetFinancialPeriod)window.factorySetFinancialPeriod(from,to);else{S.per={...(S.per||{}),from,to};}HOME_PERIOD_OVERRIDE=null;render()}
 let HOME_PERIOD_OPEN=false,HOME_PERIOD_PENDING=null;
 function toggleHomePeriod(btn){
  const card=btn?.closest(".home-period-card"),panel=card?.querySelector(".home-period-fields");
@@ -271,7 +280,8 @@ function commitHomePeriod(card){
  const from=card?.querySelector('[data-home-period-field="from"]')?.value??HOME_PERIOD_PENDING.from??base.from;
  const to=card?.querySelector('[data-home-period-field="to"]')?.value??HOME_PERIOD_PENDING.to??base.to;
  if(from&&to&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
- HOME_PERIOD_OVERRIDE={from,to};HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=true;
+ if(window.factorySetFinancialPeriod){if(!window.factorySetFinancialPeriod(from,to))return;}else{S.per={...(S.per||{}),from,to};}
+ HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=false;
  // Refresh only the figures so the date inputs keep their focus and value.
  if(!window.factorySummaryRefresh||!window.factorySummaryRefresh())render();
 }
@@ -315,7 +325,7 @@ function queueCloudEffectTombstone(src,id){
 }
 function delGo(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}const cp=cloudProfile(),effectPermission=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];if(cp&&!cp.is_admin&&((src!=="vch"&&cp.permissions?.inventory!==true)||cp.permissions?.[effectPermission]!==true)){toast("حذف الحركة يتطلب صلاحية القسم المرتبط بها"+(src==="vch"?"":" وصلاحية المخزون"));return}queueCloudEffectTombstone(src,id);rev(id,src);if(src=="doc")S.docs=S.docs.filter(x=>x.id!=id);else if(src=="vch")S.vch=S.vch.filter(x=>x.id!=id);else if(src=="po")S.po=S.po.filter(x=>x.id!=id);else if(src=="je")S.je=S.je.filter(x=>x.id!=id);else if(src=="wo"){const w=S.wo.find(x=>x.id==id);if(w&&w.po){const o=S.po.find(x=>x.id==w.po);if(o)o.wc-=w.c}S.wo=S.wo.filter(x=>x.id!=id)}sv();toast("تم الحذف");cl()}
 function tpr(k){[TL.from,TL.to]=rng(k);render()}
-function vTl(){const l=[];S.docs.forEach(d=>l.push({ts:d.ts,s:"doc",id:d.id,t:TN[d.t],ref:d.no,w:pn(d.pid),amt:d.total,desc:d.note}));S.vch.forEach(v=>l.push({ts:v.ts,s:"vch",id:v.id,t:v.title,ref:v.no,w:v.who,amt:v.total,desc:v.desc}));S.po.forEach(o=>l.push({ts:o.ts,s:"po",id:o.id,t:"أمر إنتاج",ref:o.no,w:"",amt:poCost(o),desc:o.desc}));S.je.filter(j=>j.id).forEach(j=>l.push({ts:j.ts,s:"je",id:j.id,t:"قيد يومية",ref:j.no,w:"",amt:S.L.filter(x=>x.rid==j.id).reduce((a,x)=>a+x.dr,0),desc:j.desc}));S.wo.forEach(w=>l.push({ts:w.ts,s:"wo",id:w.id,t:"هالك مخزون",ref:w.ref,w:"",amt:w.c,desc:w.desc}));
+function vTl(){const l=[],journalTotals=new Map();for(const line of S.L||[]){if(line.rid){const key=String(line.rid);journalTotals.set(key,(journalTotals.get(key)||0)+(Number(line.dr)||0));}}S.docs.forEach(d=>l.push({ts:d.ts,s:"doc",id:d.id,t:TN[d.t],ref:d.no,w:pn(d.pid),amt:d.total,desc:d.note}));S.vch.forEach(v=>l.push({ts:v.ts,s:"vch",id:v.id,t:v.title,ref:v.no,w:v.who,amt:v.total,desc:v.desc}));S.po.forEach(o=>l.push({ts:o.ts,s:"po",id:o.id,t:"أمر إنتاج",ref:o.no,w:"",amt:poCost(o),desc:o.desc}));S.je.filter(j=>j.id).forEach(j=>l.push({ts:j.ts,s:"je",id:j.id,t:"قيد يومية",ref:j.no,w:"",amt:journalTotals.get(String(j.id))||0,desc:j.desc}));S.wo.forEach(w=>l.push({ts:w.ts,s:"wo",id:w.id,t:"هالك مخزون",ref:w.ref,w:"",amt:w.c,desc:w.desc}));
  S.L.filter(x=>x.src==="undo"&&x.undoOf&&!l.some(y=>y.s==="undo"&&String(y.id)===String(x.rid))).forEach(x=>l.push({ts:x.ts,s:"undo",id:x.rid,t:"تراجع آمن",ref:x.ref,w:"",amt:Number(x.dr)||Number(x.cr)||0,desc:x.desc}));
  const q=String(TL.q||"").toLocaleLowerCase("ar"),rows=l.filter(x=>x.ts&&(!TL.from||lday(new Date(x.ts))>=TL.from)&&(!TL.to||lday(new Date(x.ts))<=TL.to)&&(!TL.k||x.s==TL.k)&&(!q||[x.t,x.ref,x.w,x.desc,x.amt].join(" ").toLocaleLowerCase("ar").includes(q))).sort((a,b)=>b.ts-a.ts);
  return ph(N.tl,prs("tpr"))+`<div class="card row"><div><label>بحث في السجل</label><input type="search" aria-label="Search (contains)" placeholder="بحث (يحتوي على المرجع أو الطرف أو البيان)" value="${String(TL.q||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")}" onchange="TL.q=this.value;render()"></div><div><label>من تاريخ</label><input type="date" value="${TL.from}" onchange="TL.from=this.value;render()"></div><div><label>إلى تاريخ</label><input type="date" value="${TL.to}" onchange="TL.to=this.value;render()"></div><div><label>النوع</label><select onchange="TL.k=this.value;render()">${sel(TL.k,[["","الكل"],["doc","الفواتير والمرتجعات"],["vch","السندات"],["po","أوامر الإنتاج"],["je","القيود"],["wo","الهالك"]])}</select></div></div><table class="l"><tr><th>التاريخ</th><th>النوع</th><th>المرجع</th><th>الطرف</th><th>البيان</th><th>المبلغ</th><th></th></tr>${U(rows,x=>`<tr><td>${fts(x.ts)}</td><td>${x.t}</td><td>${x.ref}</td><td>${x.w||""}</td><td>${x.desc||""}</td><td>${f(x.amt)}</td><td><button class="g" onclick="openRef('${x.s}',${x.id})">عرض</button> ${can("edit")&&x.s!="wo"?`<button class="g" onclick="editRef('${x.s}',${x.id})">تعديل</button> `:""}${can("del")?`<button class="d" onclick="delRef('${x.s}',${x.id})">🗑 حذف</button>`:""}</td></tr>`)}</table>`}
@@ -1214,10 +1224,8 @@ function docLb(id){const d=S.docs.find(x=>x.id==id);labels(d.lines.filter(l=>l.i
 
 /* ================= V2 PATCH 2: filters, vouchers, production, item movement ================= */
 function resetPeriodFiltersForScreen(sid){
- if(typeof FL!=="undefined")Object.values(FL).forEach(state=>{if(state){delete state.from;delete state.to;delete state._quickPeriod;}});
- if(typeof HOME_PERIOD_OVERRIDE!=="undefined")HOME_PERIOD_OVERRIDE=null;
- window.factoryResetDashboardPeriod?.();
- if(sid==="rep"&&typeof R!=="undefined"){R.from=S.per?.from||"";R.to=S.per?.to||td();}
+ // Screen-level date filters are temporary overrides of S.per. Keep them while
+ // navigating; signOutNow clears them so the next session starts from S.per.
 }
 const fv=(k,i)=>{const state=FL[k]||{};if(Object.prototype.hasOwnProperty.call(state,i))return state[i]||"";return i==="from"?(S.per?.from||""):i==="to"?(S.per?.to||td()):"";},ci=(s,q)=>!q||String(s||"").toLowerCase().includes(String(q).toLowerCase()),fin=(k,d)=>(!fv(k,"from")||d>=fv(k,"from"))&&(!fv(k,"to")||d<=fv(k,"to"));
 function fpr(k,x){FL[k]=FL[k]||{};[FL[k].from,FL[k].to]=rng(x);FL[k]._quickPeriod=x;render()}
@@ -1757,7 +1765,7 @@ function importGo(){if(WZ.t==="all"){prepareFullImport();return;}const ok=WZ.out
 function vSet(){
  const groups=[
   {title:"إعدادات الشركة",items:[["company","بيانات الشركة","bizForm()"],["language","اللغة: عربي / English","togLang()"]]},
-  {title:"إدارة الحسابات والموارد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"],["customize","شاشات القائمة الجانبية","go('screens')"],["layout","ترتيب العرض","layoutForm()"]]},
+  {title:"إدارة الحسابات والموارد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"],["customize","شاشات القائمة الجانبية","go('screens')"],["sidebar","ترتيب القائمة الجانبية","sidebarOrderForm()"],["layout","ترتيب العرض","layoutForm()"]]},
   {title:"الأدوات والتشغيل",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"],["margin","هامش الربح المقترح","pctForm()"]]}
  ];
  if(can("settings"))groups[1].items.push(["period","الفترات المحاسبية","periodForm()"]);
@@ -1946,6 +1954,23 @@ function layoutForm(){
  <section class="factory-layout-group"><h4>مؤشرات الملخص</h4>${summaryRows||"<p class=\"mu\">غير متاح.</p>"}</section>
  <section class="factory-layout-group"><h4>لوحة المعلومات</h4>${dashRows||"<p class=\"mu\">غير متاح.</p>"}</section>
  <div class="row"><button type="button" onclick="cl()">تم</button></div>`);
+}
+let SIDEBAR_ORDER_DRAFT=[];
+const SIDEBAR_GROUP_TITLES={dash:"لوحة المعلومات",home:"الملخص",invoices:"الفواتير والمرتجعات",vouchers:"المقبوضات والمدفوعات",partners:"العملاء والموردون",bank:"الحسابات النقدية والبنوك",inventory:"الأصناف والمخازن",production:"أوامر الإنتاج",reports:"التقارير",statements:"القوائم المالية",journal:"قيود اليومية",employees:"الموظفون والصلاحيات",timeline:"السجل الزمني",assistant:"مساعد العمل",settings:"الإعدادات"};
+function sidebarOrderForm(){
+ SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);
+ const rows=SIDEBAR_ORDER_DRAFT.map((key,index)=>'<div class="factory-layout-row"><span class="factory-layout-name">'+factoryEsc(SIDEBAR_GROUP_TITLES[key]||key)+'</span><span class="factory-layout-actions"><button type="button" class="g" onclick="moveSidebarOrder('+JSON.stringify(key)+',-1)" '+(index===0?'disabled':'')+'>▲</button><button type="button" class="g" onclick="moveSidebarOrder('+JSON.stringify(key)+',1)" '+(index===SIDEBAR_ORDER_DRAFT.length-1?'disabled':'')+'>▼</button></span></div>').join('');
+ sh('<h3>ترتيب القائمة الجانبية</h3><p class="mu">حرّك أقسام القائمة لأعلى أو لأسفل. الترتيب محفوظ كتفضيل عرض لهذا المستخدم ولا يغيّر صلاحيات الشاشات أو بياناتها.</p><section class="factory-layout-group">'+rows+'</section><div class="row"><button type="button" onclick="saveSidebarOrder()">حفظ الترتيب</button>'+bk+'</div>');
+}
+function moveSidebarOrder(key,direction){
+ const index=SIDEBAR_ORDER_DRAFT.indexOf(key),next=index+Number(direction);
+ if(index<0||next<0||next>=SIDEBAR_ORDER_DRAFT.length)return;
+ [SIDEBAR_ORDER_DRAFT[index],SIDEBAR_ORDER_DRAFT[next]]=[SIDEBAR_ORDER_DRAFT[next],SIDEBAR_ORDER_DRAFT[index]];
+ sidebarOrderForm();
+}
+function saveSidebarOrder(){
+ if(!window.factorySetSidebarOrder?.(SIDEBAR_ORDER_DRAFT)){toast("تعذر حفظ ترتيب القائمة");return;}
+ toast("تم حفظ ترتيب القائمة الجانبية");cl();
 }
 function cust(){sh(`<h3>تخصيص التبويبات</h3><p class="mu">اختر الشاشات التي تظهر في قائمة البرنامج، ويمكنك أيضًا ترتيب مؤشرات الملخص.</p><button type="button" id="factory-summary-customize-open" class="g">تخصيص مؤشرات الملخص</button><div class="factory-tab-customize-list">${U(T.filter(t=>t[0]!="home"&&t[0]!="set"),t=>`<label><input type="checkbox" class="cz" value="${t[0]}" ${S.hide.includes(t[0])?"":"checked"}> <span>${t[1]}</span> <small>${t[2]}</small></label>`)}</div><div class="row"><button onclick="saveCust()">حفظ</button>${bk}</div>`)}
 function saveCust(){S.hide=[...ACT.querySelectorAll(".cz:not(:checked)")].map(x=>x.value);sv();nav();cl()}
@@ -2168,6 +2193,11 @@ function factoryConfirmSignOut(){
 
 async function signOutNow(skipConfirm=false){
  if(!skipConfirm&&!await factoryConfirmSignOut())return;
+ if(typeof FL!=="undefined")Object.values(FL).forEach(state=>{if(state){delete state.from;delete state.to;delete state._quickPeriod;}});
+ if(typeof FILTER_DATE_PENDING!=="undefined")FILTER_DATE_PENDING=Object.create(null);
+ if(typeof HOME_PERIOD_OVERRIDE!=="undefined")HOME_PERIOD_OVERRIDE=null;
+ if(typeof HOME_PERIOD_PENDING!=="undefined")HOME_PERIOD_PENDING=null;
+ if(typeof R!=="undefined"){R.from=S.per?.from||"2025-01-01";R.to=S.per?.to||td();}
  try{const {supabase}=await import("./supabase.js");if(supabase)await supabase.auth.signOut();}
  catch(e){console.error("Sign out failed",e)}
  location.replace("auth.html")
@@ -2225,15 +2255,18 @@ function factorySearchMatch(text,query){
 function factorySearchApply(input){
  const query=input.value||"",scope=input.dataset.searchScope||"all";
  try{sessionStorage.setItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+scope,query)}catch(_){}
- const root=ACT||document;
- root.querySelectorAll("table.l tr").forEach(row=>{
-  if(!row.querySelector("td"))return;
-  const visible=factorySearchMatch(row.textContent,query);
-  row.hidden=!visible;
-  if(visible)row.style.removeProperty("display");
-  else row.style.setProperty("display","none","important");
+ const root=ACT||document,tableId=input.dataset.searchTableId;
+ const tables=tableId?[...root.querySelectorAll('table.l[data-factory-search-id="'+tableId+'"]')]:[...root.querySelectorAll("table.l")];
+ tables.forEach(table=>{
+  table.querySelectorAll("tbody tr,tr").forEach(row=>{
+   if(!row.querySelector("td"))return;
+   const visible=factorySearchMatch(row.textContent,query);
+   row.hidden=!visible;
+   if(visible)row.style.removeProperty("display");
+   else row.style.setProperty("display","none","important");
+  });
+  if(typeof factoryUpdateTableSummary==="function")factoryUpdateTableSummary(table);
  });
- if(typeof factoryUpdateTableSummary==="function")root.querySelectorAll("table.l").forEach(factoryUpdateTableSummary);
 }
 function factoryHandleGlobalSearchEvent(event){
  const input=event.target;
