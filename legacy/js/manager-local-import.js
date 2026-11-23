@@ -46,7 +46,7 @@ async function uploadFiles(){
   status.textContent="تم حفظ الملفات والبيانات للمراجعة.";
   const counts=payload.counts||{};
   result.innerHTML='<div class="card"><h3>تم تجهيز نسخة المصدر — عملية رقم '+esc(lastJob)+'</h3><p>'+esc(payload.message)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'+Object.entries(counts).map(([k,v])=>'<div class="card"><b>'+esc(entityLabels[k]||k)+'</b><div style="font-size:22px;font-weight:700">'+money(v)+'</div></div>').join("")+'</div><p>إجمالي المدين: <b>'+money(payload.totals?.debit)+' ج.م</b> — إجمالي الدائن: <b>'+money(payload.totals?.credit)+' ج.م</b></p><p class="mu">تم حفظ الملف الأصلي في التخزين الخاص. لم يتم إنشاء فواتير أو قيود أو أرصدة تشغيلية.</p><button id="manager-local-show-data" class="b">عرض البيانات على الشاشة</button></div>';
-  $("#manager-local-show-data").onclick=()=>{const browser=$("#manager-local-browser");browser.style.display="block";populateEntities(counts);entity="transaction";$("#manager-local-entity").value=entity;offset=0;query="";$("#manager-local-search").value="";loadRows();browser.scrollIntoView({behavior:"smooth"});};
+  renderApprovalButton(result, lastJob, false);\n  $("#manager-local-show-data").onclick=()=>{const browser=$("#manager-local-browser");browser.style.display="block";populateEntities(counts);entity="transaction";$("#manager-local-entity").value=entity;offset=0;query="";$("#manager-local-search").value="";loadRows();browser.scrollIntoView({behavior:"smooth"});};
   $("#manager-local-db").value="";$("#manager-local-xlsx").value="";
   window.dispatchEvent(new Event("factory-manager-history-refresh"));
  }catch(error){status.textContent=error.message||"حدث خطأ أثناء الاستيراد.";result.innerHTML='<div class="card" style="border-color:#dc2626;color:#b91c1c">'+esc(status.textContent)+'</div>';}
@@ -62,7 +62,7 @@ async function refreshLastJob(){
   ctx=ctx||await getCurrentContext();
   const {data,error}=await supabase.from("import_jobs").select("id,report,status,created_at").eq("company_id",ctx.company.id).eq("source","manager_local_file").order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(error)throw error;
-  if(data){lastJob=data.id;const counts=data.report?.counts||{};const result=$("#manager-local-result");if(result&&!result.innerHTML)result.innerHTML='<div class="card"><h3>آخر عملية استيراد — #'+esc(data.id)+'</h3><p>'+esc(data.report?.message||data.status)+'</p><button id="manager-local-reopen-data" class="g">استعراض السجلات المحفوظة</button></div>';$("#manager-local-reopen-data")?.addEventListener("click",()=>{const b=$("#manager-local-browser");b.style.display="block";populateEntities(counts);loadRows();});}
+  if(data){lastJob=data.id;const counts=data.report?.counts||{};const result=$("#manager-local-result");if(result&&!result.innerHTML)result.innerHTML='<div class="card"><h3>آخر عملية استيراد — #'+esc(data.id)+'</h3><p>'+esc(data.report?.message||data.status)+'</p><button id="manager-local-reopen-data" class="g">استعراض السجلات المحفوظة</button></div>';$("#manager-local-reopen-data")?.addEventListener("click",()=>{const b=$("#manager-local-browser");b.style.display="block";populateEntities(counts);loadRows();});renderApprovalButton(result,lastJob,data.status==="completed");}
  }catch(e){console.warn("تعذر تحميل آخر عملية استيراد محلية",e);}
 }
 async function loadRows(){
@@ -79,3 +79,34 @@ async function loadRows(){
 window.addEventListener("factory-database-ready",()=>{if(window.__factoryAuthReady===true&&window.__factoryOfflineMode!==true)mountButton();});
 if(window.__factoryAuthReady===true&&window.__factoryOfflineMode!==true)mountButton();
 window.addEventListener("factory-manager-local-import-open",openPanel);
+
+function renderApprovalButton(container,jobId,approved=false){
+ if(!container||!jobId)return;
+ const box=document.createElement("div");
+ box.className="card";
+ box.style.cssText="margin-top:12px;border:1px solid var(--line,#d1d5db)";
+ box.innerHTML='<h3 style="margin-top:0">3 ـ اعتماد البيانات في البرنامج</h3><p>سيتم إنشاء أو مطابقة العملاء والموردين والأصناف في شاشات البرنامج. لن يتم ترحيل القيود أو الحركات المالية أو تغيير أرصدة المخزون أو الحسابات في هذه المرحلة.</p><button type="button" class="b" id="manager-local-approve" '+(approved?'disabled':'')+'>'+(approved?'تم اعتماد البيانات الأساسية':'اعتماد البيانات الأساسية')+'</button><span id="manager-local-approve-status" class="mu" style="margin-inline-start:10px"></span><div id="manager-local-approve-report" style="margin-top:10px"></div>';
+ container.appendChild(box);
+ const button=$("#manager-local-approve",box);
+ if(approved){$("#manager-local-approve-status",box).textContent="هذه العملية معتمدة بالفعل.";}
+ button?.addEventListener("click",async()=>{
+  if(!confirm("تأكيد اعتماد العملاء والموردين والأصناف التعريفية؟ لن يتم ترحيل الحركات المالية أو تغيير الأرصدة."))return;
+  button.disabled=true;
+  const status=$("#manager-local-approve-status",box);
+  status.textContent="جارٍ الاعتماد...";
+  try{
+   const {data,error}=await supabase.rpc("approve_manager_import",{p_job_id:Number(jobId)});
+   if(error)throw error;
+   if(!data?.success)throw new Error(data?.message||"لم يكتمل الاعتماد.");
+   status.textContent=data.message||"تم الاعتماد بنجاح.";
+   button.textContent="تم اعتماد البيانات الأساسية";
+   const report=$("#manager-local-approve-report",box);
+   report.innerHTML='<div class="card"><b>ملخص الاعتماد</b><p>عملاء جدد: '+money(data.customers_created)+' — موردون جدد: '+money(data.suppliers_created)+' — أصناف جديدة: '+money(data.items_created)+'</p><p>سجلات تمت مطابقتها مع بيانات موجودة: '+money(data.existing_matched)+' — سجلات مستبعدة: '+money(data.skipped_or_rejected)+'</p><p>الحركات المالية المرحلة: 0 — الحسابات المالية المرحلة: 0</p></div>';
+   window.dispatchEvent(new Event("factory-manager-history-refresh"));
+   window.dispatchEvent(new Event("factory-database-ready"));
+  }catch(error){
+   status.textContent=error.message||"تعذر اعتماد البيانات.";
+   button.disabled=false;
+  }
+ });
+}
