@@ -1246,7 +1246,7 @@ function fbarType(k,id,el){
  window.__fbarTimers[key]=setTimeout(()=>{
   const active=el,selectionStart=active.selectionStart,selectionEnd=active.selectionEnd;
   render();
-  const replacement=(ACT||document).querySelector('[data-filter-key="'+CSS.escape(k)+'"][data-filter-id="'+CSS.escape(id)+'"][data-filter-search]');
+  const replacement=[...(ACT||document).querySelectorAll('[data-filter-search]')].find(node=>node.dataset.filterKey===k&&node.dataset.filterId===id);
   if(replacement){replacement.focus({preventScroll:true});try{replacement.setSelectionRange(selectionStart,selectionEnd)}catch(_){}}
   delete window.__fbarTimers[key];
  },220);
