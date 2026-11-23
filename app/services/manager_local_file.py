@@ -1,0 +1,183 @@
+"""Read-only inspection of a local Manager.io .manager SQLite backup.
+
+This module intentionally does not mutate the uploaded database or import records.
+Manager stores domain objects as protobuf payloads; until a type schema is known,
+we inventory those payloads and use the companion transaction workbook to build
+an auditable account-matching preview rather than guessing at field meanings.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from datetime import datetime
+from io import BytesIO
+import os
+import sqlite3
+import tempfile
+from typing import Any
+
+from openpyxl import load_workbook
+
+MAX_MANAGER_BYTES = 100 * 1024 * 1024
+MAX_WORKBOOK_BYTES = 25 * 1024 * 1024
+REQUIRED_MANAGER_TABLES = {"Objects", "Changes"}
+
+
+class ManagerFileError(ValueError):
+    pass
+
+
+def _normalise_label(value: Any) -> str:
+    text = str(value or "").strip().casefold()
+    text = text.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ى", "ي")
+    return " ".join(text.split())
+
+
+def _read_workbook(data: bytes) -> dict[str, Any]:
+    if not data:
+        return {"provided": False, "transaction_counts": {}, "account_names": []}
+    if len(data) > MAX_WORKBOOK_BYTES:
+        raise ManagerFileError("ملف Excel أكبر من الحد المسموح (25 ميجابايت).")
+    try:
+        workbook = load_workbook(BytesIO(data), read_only=True, data_only=True)
+    except Exception as exc:
+        raise ManagerFileError("تعذر قراءة ملف Excel المرفق.") from exc
+    try:
+        if not workbook.worksheets:
+            raise ManagerFileError("ملف Excel لا يحتوي على أوراق عمل.")
+        sheet = workbook.worksheets[0]
+        rows = sheet.iter_rows(values_only=True)
+        headers = next(rows, None)
+        if not headers:
+            raise ManagerFileError("ورقة Excel الأولى فارغة.")
+        positions = {str(value).strip(): index for index, value in enumerate(headers) if value is not None}
+        operation_col = positions.get("العملية")
+        account_columns = [positions[name] for name in ("الحساب", "حساب قائمة مركز مالي", "حساب قائمة دخل") if name in positions]
+        if operation_col is None:
+            raise ManagerFileError("لم أجد عمود «العملية» في ملف Excel.")
+        operations: Counter[str] = Counter()
+        accounts: set[str] = set()
+        transaction_refs: set[tuple[str, str]] = set()
+        for row in rows:
+            if not row:
+                continue
+            operation = str(row[operation_col] or "").strip()
+            if operation:
+                operations[operation] += 1
+                ref_col = positions.get("المرجع")
+                if ref_col is not None and row[ref_col] is not None:
+                    transaction_refs.add((operation, str(row[ref_col]).strip()))
+            for index in account_columns:
+                label = str(row[index] or "").strip()
+                if label:
+                    accounts.add(label)
+        return {
+            "provided": True,
+            "sheet": sheet.title,
+            "row_count": sum(operations.values()),
+            "operation_line_counts": dict(sorted(operations.items())),
+            "transaction_count": len(transaction_refs),
+            "account_names": sorted(accounts),
+        }
+    finally:
+        workbook.close()
+
+
+def inspect_manager_backup(manager_data: bytes, workbook_data: bytes = b"") -> dict[str, Any]:
+    """Validate and inventory a Manager backup without writing to its contents."""
+    if not manager_data or len(manager_data) > MAX_MANAGER_BYTES:
+        raise ManagerFileError("ملف Manager فارغ أو أكبر من الحد المسموح (100 ميجابايت).")
+    if not manager_data.startswith(b"SQLite format 3\x00"):
+        raise ManagerFileError("الملف ليس قاعدة SQLite بصيغة Manager .manager معروفة.")
+    path = ""
+    try:
+        with tempfile.NamedTemporaryFile(prefix="msfactory-manager-", suffix=".manager", delete=False) as temp:
+            temp.write(manager_data)
+            path = temp.name
+        connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        connection.row_factory = sqlite3.Row
+        try:
+            integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
+            if integrity != "ok":
+                raise ManagerFileError("فشل فحص سلامة قاعدة Manager: " + str(integrity)[:200])
+            tables = {
+                row["name"] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                )
+            }
+            if not REQUIRED_MANAGER_TABLES.issubset(tables):
+                raise ManagerFileError("قاعدة البيانات لا تحتوي على جداول Manager الأساسية Objects وChanges.")
+            object_columns = {row["name"] for row in connection.execute('PRAGMA table_info("Objects")')}
+            if not {"Key", "ContentType", "Content"}.issubset(object_columns):
+                raise ManagerFileError("تركيب جدول Objects غير متوافق مع نسخة Manager المدعومة.")
+            type_counts = {
+                str(row["ContentType"] or "غير محدد"): int(row["n"])
+                for row in connection.execute(
+                    'SELECT ContentType, COUNT(*) AS n FROM "Objects" GROUP BY ContentType ORDER BY n DESC'
+                )
+            }
+            object_count = int(connection.execute('SELECT COUNT(*) FROM "Objects"').fetchone()[0])
+            change_count = int(connection.execute('SELECT COUNT(*) FROM "Changes"').fetchone()[0])
+            image_count = int(connection.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='Images'"
+            ).fetchone()[0])
+            if image_count:
+                image_count = int(connection.execute('SELECT COUNT(*) FROM "Images"').fetchone()[0])
+            blob_count = 0
+            if "Blobs" in tables:
+                blob_count += int(connection.execute('SELECT COUNT(*) FROM "Blobs"').fetchone()[0])
+            if "Blobs2" in tables:
+                blob_count += int(connection.execute('SELECT COUNT(*) FROM "Blobs2"').fetchone()[0])
+            source_info = {
+                "integrity": integrity,
+                "tables": sorted(tables),
+                "objects": object_count,
+                "changes": change_count,
+                "images": image_count,
+                "blobs": blob_count,
+                "content_type_counts": type_counts,
+            }
+        finally:
+            connection.close()
+    except ManagerFileError:
+        raise
+    except sqlite3.DatabaseError as exc:
+        raise ManagerFileError("تعذر فتح قاعدة Manager أو قراءة جداولها.") from exc
+    finally:
+        if path and os.path.exists(path):
+            os.unlink(path)
+
+    workbook_info = _read_workbook(workbook_data)
+    return {
+        "source": source_info,
+        "workbook": workbook_info,
+        "imported": False,
+        "message": "تم فحص الملفات للقراءة فقط. لم يتم إنشاء أو تعديل أي سجل في MSFactory.",
+    }
+
+
+def match_seeded_accounts(source_names: list[str], seeded_accounts: list[Any]) -> dict[str, Any]:
+    """Suggest reuse of existing accounts by exact normalized Arabic/Latin name."""
+    index: dict[str, list[Any]] = {}
+    for account in seeded_accounts:
+        for candidate in (getattr(account, "name", ""), getattr(account, "name_ar", "")):
+            key = _normalise_label(candidate)
+            if key:
+                index.setdefault(key, []).append(account)
+    matches = []
+    unmatched = []
+    for name in source_names:
+        candidates = index.get(_normalise_label(name), [])
+        unique = {int(row.id): row for row in candidates if getattr(row, "id", None) is not None}
+        if len(unique) == 1:
+            account = next(iter(unique.values()))
+            matches.append({"source_name": name, "account_id": account.id, "account_code": account.code,
+                            "account_name": account.name_ar or account.name, "match": "exact"})
+        elif len(unique) > 1:
+            matches.append({"source_name": name, "match": "ambiguous", "candidates": [
+                {"id": row.id, "code": row.code, "name": row.name_ar or row.name} for row in unique.values()
+            ]})
+        else:
+            unmatched.append(name)
+    return {"matches": matches, "unmatched": unmatched,
+            "matched_count": sum(row["match"] == "exact" for row in matches),
+            "ambiguous_count": sum(row["match"] == "ambiguous" for row in matches)}
