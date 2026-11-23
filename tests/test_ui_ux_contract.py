@@ -166,3 +166,22 @@ def test_legacy_tab_renderer_does_not_join_the_joined_html_string() -> None:
     assert '$g("#tabs").innerHTML=U(TB,t=>{' in draw_tabs
     assert '}).join("")' not in draw_tabs
     assert 'U=(a,fn)=>a.map(fn).join("")' in LEGACY_JS
+
+
+def test_table_headers_use_the_program_brand_color_in_both_interfaces() -> None:
+    assert "th { background: var(--brand-700)" in CSS
+    assert "table th{background:var(--pr);color:#fff}" in LEGACY_CSS
+
+
+def test_selected_filter_controls_use_the_program_brand_color() -> None:
+    assert '.subtabs__btn[aria-pressed="true"]' in CSS
+    assert 'button.g.on,button.g[aria-pressed="true"]' in LEGACY_CSS
+    assert '.filter-card button[aria-pressed="true"]' in LEGACY_CSS
+
+
+def test_date_inputs_do_not_use_blue_focus_glow_and_home_period_requires_apply() -> None:
+    assert '.input[type="date"]:focus-visible' in CSS
+    assert 'box-shadow: none;' in CSS[CSS.index('.input[type="date"]:focus,'):]
+    assert 'box-shadow:none!important' in LEGACY_CSS
+    assert 'home-period-apply' in LEGACY_JS
+    assert 'document.addEventListener("focusout",event=>' not in LEGACY_JS
