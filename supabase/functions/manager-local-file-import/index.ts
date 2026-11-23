@@ -98,7 +98,9 @@ Deno.serve(async (request:Request) => {
     const sheet=book.Sheets[sheetName];
     const rawRows=XLSX.utils.sheet_to_json<Record<string,unknown>>(sheet,{defval:null,raw:false});
     if(!rawRows.length) throw new Error("ورقة Excel فارغة.");
-    const headers=Object.keys(rawRows[0]||{});
+    const headers=Object.keys(rawRows[0]||{}).map(safeUnicode);
+    const managerName=safeUnicode(manager.name);
+    const workbookName=safeUnicode(workbook.name);
     const required=["التاريخ","العملية","المرجع","العميل","المورد","البند","الحساب","مدين","دائن"];
     const missing=required.filter(h=>!headers.includes(h));
     if(missing.length) throw new Error("أعمدة Excel المطلوبة غير موجودة: "+missing.join("، "));
@@ -126,8 +128,8 @@ Deno.serve(async (request:Request) => {
     }
     phase="register_source_files";
     const {data:fileRows,error:fileError}=await admin.from("manager_import_source_files").insert([
-      {company_id:companyId,job_id:jobId,file_role:"manager_database",original_filename:manager.name,content_type:"application/octet-stream",byte_size:manager.size,sha256:managerHash,storage_path:managerPath,parse_status:"inspected",metadata:{sqlite_header:sqliteHeader,semantic_decode:"not_performed"}},
-      {company_id:companyId,job_id:jobId,file_role:"transactions_workbook",original_filename:workbook.name,content_type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",byte_size:workbook.size,sha256:workbookHash,storage_path:workbookPath,parse_status:"staged",metadata:{sheet_name:sheetName,source_rows:rawRows.length,columns:headers}}
+      {company_id:companyId,job_id:jobId,file_role:"manager_database",original_filename:managerName,content_type:"application/octet-stream",byte_size:manager.size,sha256:managerHash,storage_path:managerPath,parse_status:"inspected",metadata:{sqlite_header:sqliteHeader,semantic_decode:"not_performed"}},
+      {company_id:companyId,job_id:jobId,file_role:"transactions_workbook",original_filename:workbookName,content_type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",byte_size:workbook.size,sha256:workbookHash,storage_path:workbookPath,parse_status:"staged",metadata:{sheet_name:sheetName,source_rows:rawRows.length,columns:headers}}
     ]).select("id,file_role");
     if(fileError||!fileRows) throw fileError||new Error("تعذر تسجيل ملفات المصدر.");
     const workbookFileId=Number(fileRows.find(x=>x.file_role==="transactions_workbook")?.id);
@@ -190,7 +192,7 @@ Deno.serve(async (request:Request) => {
     for(const row of staged) entityCounts[String(row.entity)]=(entityCounts[String(row.entity)]||0)+1;
     const report={
       phase:"staged",message:"تم حفظ نسخة المصدر وسطور Excel في منطقة مراجعة معزولة. لم يتم تعديل الأرصدة أو الفواتير أو المخزون التشغيلي.",
-      counts:entityCounts,source:{manager_file:manager.name,manager_bytes:manager.size,manager_sha256:managerHash,manager_sqlite_header_valid:true,workbook_file:workbook.name,workbook_rows:rawRows.length,workbook_sheet:sheetName,workbook_sha256:workbookHash,manager_semantic_decode:"not_performed"},
+      counts:entityCounts,source:{manager_file:managerName,manager_bytes:manager.size,manager_sha256:managerHash,manager_sqlite_header_valid:true,workbook_file:workbookName,workbook_rows:rawRows.length,workbook_sheet:sheetName,workbook_sha256:workbookHash,manager_semantic_decode:"not_performed"},
       debit_total:rawRows.reduce((sum,r)=>sum+Number(String(r["مدين"]??"0").replace(/,/g,"")||0),0),
       credit_total:rawRows.reduce((sum,r)=>sum+Number(String(r["دائن"]??"0").replace(/,/g,"")||0),0)
     };
