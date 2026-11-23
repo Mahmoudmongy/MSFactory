@@ -4,6 +4,7 @@ import test from "node:test";
 
 const source = await readFile(new URL("../legacy/js/manager-local-import.js", import.meta.url), "utf8");
 const history = await readFile(new URL("../legacy/js/manager-history.js", import.meta.url), "utf8");
+const legacyApp = await readFile(new URL("../legacy/js/app.js", import.meta.url), "utf8");
 
 test("Manager import UI runs the four safe posting stages in order", () => {
   const steps = [
@@ -53,4 +54,10 @@ test("Manager history distinguishes saved source files from posted operational r
   assert.match(history, /stock_valuation\?\.reconciliation===\"variance_requires_review\"/);
   assert.match(history, /ledger_to_stock_variance/);
   assert.doesNotMatch(history, /لا تمثل قيودًا أو أرصدة مرحّلة/);
+});
+
+test("Manager settings directs users to the completed operational import instead of claiming it is preview-only", () => {
+  assert.match(legacyApp, /افتح لوحة الاستيراد لمراجعة آخر عملية وروابط الحركات المرحّلة/);
+  assert.match(legacyApp, /نتيجة الترحيل، أو ارفع نسخة جديدة عند الحاجة/);
+  assert.doesNotMatch(legacyApp, /المعاينة محلية للقراءة فقط ولا تحفظ أي بيانات/);
 });
