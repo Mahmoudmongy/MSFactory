@@ -110,13 +110,13 @@ function renderFinancialImportSummary(report){
  const warning=valuation.reconciliation&&valuation.reconciliation!=="reconciled"
   ?'<p style="color:#b45309;font-weight:700">مراجعة المخزون مطلوبة: فرق '+money(Math.abs(variance))+' ج.م بين قيمة المخزون ودفتر الأستاذ، وعدد الأصناف ذات الرصيد السالب: '+money(valuation.negative_stock_items||0)+'.</p>'
   :'<p style="color:#15803d;font-weight:700">مطابقة المخزون مع دفتر الأستاذ مكتملة.</p>';
- return '<div class="card" style="margin-top:10px"><h4>نتيجة الترحيل إلى شاشات البرنامج</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px">'+cards.map(([label,value])=>'<div class="card"><span class="mu">'+label+'</span><div style="font-size:20px;font-weight:800">'+money(value||0)+'</div></div>').join("")+'</div><p>المدين والدائن: '+money(fi.source_debit_total)+' ج.م — '+money(fi.source_credit_total)+' ج.م.</p>'+warning+(allocation.unallocated_total>0?'<p class="mu">سندات لم تُخصص على فواتير مفتوحة: '+money(allocation.unallocated_total)+' ج.م؛ تم إبقاؤها كسندات مستقلة دون تحميلها على فاتورة غير مطابقة.</p>':'')+'<p class="mu">ملفات المصدر وسجلات المراجعة محفوظة لأغراض التدقيق.</p></div>';
+ return '<div class="card" style="margin-top:10px"><h4>نتيجة الترحيل إلى شاشات البرنامج</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px">'+cards.map(([label,value])=>'<div class="card"><span class="mu">'+label+'</span><div style="font-size:20px;font-weight:800">'+money(value||0)+'</div></div>').join("")+'</div><p>المدين والدائن: '+money(fi.source_debit_total)+' ج.م — '+money(fi.source_credit_total)+' ج.م.</p>'+warning+(allocation.unallocated_total>0?'<p class="mu">سندات لم تُخصص على فواتير مفتوحة: '+money(allocation.unallocated_total)+' ج.م؛ تم إبقاؤها كسندات مستقلة دون تحميلها على فاتورة غير مطابقة.</p>':'')+'<p class="mu">'+esc(fi.manager_database_note||'ملفات المصدر محفوظة لأغراض التدقيق.')+'</p><p class="mu">'+esc(fi.item_setup_note||'')+'</p></div>';
 }
 function renderOperationalLinks(container){
  const box=document.createElement("div");
  box.className="row";
  box.style.cssText="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px";
- const links=[["فواتير المبيعات","sale"],["فواتير المشتريات","pur"],["السندات","py"],["القيود اليومية","je"],["حركة المخزون","stock"],["أوامر الإنتاج","prod"],["البنوك","bank"]];
+ const links=[["فواتير المبيعات","sale"],["فواتير المشتريات","pur"],["مرتجعات المبيعات","sret"],["مرتجعات المشتريات","pret"],["السندات","py"],["القيود اليومية","je"],["حركة المخزون","stock"],["أوامر الإنتاج","prod"],["البنوك","bank"]];
  for(const [label,page] of links){
   const button=document.createElement("button");button.type="button";button.className="g";button.textContent=label;
   button.addEventListener("click",()=>{closePanel();if(typeof window.go==="function")window.go(page);});
