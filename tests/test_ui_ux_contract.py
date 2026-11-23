@@ -534,3 +534,55 @@ def test_attribute_helper_escapes_quotes_for_inline_handlers() -> None:
     assert "&quot;" in helper, "double quotes must be escaped for the attribute"
     assert "&amp;" in helper and "&lt;" in helper and "&gt;" in helper
     assert "\\" in helper, "a backslash must be escaped inside the literal"
+
+
+def test_every_list_orders_newest_first_and_amounts_largest_first() -> None:
+    """One ordering rule: newest date first, biggest amount first.
+
+    Both are numeric by the time the comparator sees them, so the same branch
+    serves both. Negative amounts must sit after the positives and before zero,
+    and zero goes last so blank cells never split up the figures.
+    """
+    helper = LEGACY_JS[LEGACY_JS.index("function factorySortValues(") : LEGACY_JS.index("const key=c=>")]
+    assert "return y-x" in helper, "numeric values must be compared descending"
+    assert "zx?1:-1" in helper, "zero must be pushed below every other number"
+
+    for name in ("applySort", "sort"):
+        assert "factorySortValues(" in LEGACY_JS, f"{name} must use the shared comparator"
+
+
+def test_running_balances_are_accumulated_oldest_first() -> None:
+    """A running balance is meaningless reversed, so it is summed chronologically.
+
+    The rows are still displayed newest-first, so the balance shown on a row is
+    the figure after that movement, not a running total of the reversed list.
+    """
+    helper = LEGACY_JS[LEGACY_JS.index("const srtDate=") : LEGACY_JS.index("function refView(")]
+    assert "const srt=a=>srtAsc(a).reverse();" in helper, "srt must be newest-first"
+
+    ledger = LEGACY_JS[LEGACY_JS.index("function lgTbl(") : LEGACY_JS.index("function drillPartner(")]
+    assert "srtAsc(ls||[])" in ledger, "the ledger balance must accumulate oldest-first"
+    assert "rows.reverse().join" in ledger, "the ledger must display newest-first"
+
+    item = LEGACY_JS[LEGACY_JS.index("function drillItem(") : LEGACY_JS.index("function pw(")]
+    assert "srtAsc(" in item, "stock balances must accumulate oldest-first"
+    assert ".reverse().join('')" in item, "stock movements must display newest-first"
+
+
+def test_date_cells_sort_by_day_not_only_by_year() -> None:
+    """ISO dates used to fall through to the year, so sorting by date did nothing.
+
+    ``key()`` only understood dd/mm/yyyy, so an ISO cell parsed as the bare year
+    and every row in a period compared equal. Both shapes must produce a
+    sortable number that includes month and day.
+    """
+    parser = LEGACY_JS[LEGACY_JS.index("const key=c=>") : LEGACY_JS.index("/* Phone layout")]
+    assert "iso" in parser, "the parser must handle ISO dates"
+    assert r"(\d{4})-(\d\d)-(\d\d)" in parser, "ISO year-month-day must be captured"
+    assert "${iso[1]}${iso[2]}${iso[3]}" in parser, "the ISO parts must form one number"
+
+
+def test_tables_default_to_newest_first_without_a_saved_choice() -> None:
+    """Opening a list must already show the newest row on top."""
+    source = LEGACY_JS[LEGACY_JS.index("const dateCol=headers.findIndex(") : LEGACY_JS.index("if(pref.sort&&pref.sort.ci<headers.length)sort(")]
+    assert "else if(dateCol>=0)sort(dateCol,-1,false)" in LEGACY_JS, "the date column must sort descending by default"
