@@ -1236,10 +1236,24 @@ function dismissDatePanels(event){
 }
 document.addEventListener("pointerdown",dismissDatePanels);
 document.addEventListener("keydown",dismissDatePanels);
-function fbarType(k,id,el){FL[k]=FL[k]||{};FL[k][id]=el.value;}
+function fbarType(k,id,el){
+ FL[k]=FL[k]||{};FL[k][id]=el.value;
+ const key=k+":"+id;
+ window.__fbarTimers=window.__fbarTimers||{};
+ if(window.__fbarTimers[key])clearTimeout(window.__fbarTimers[key]);
+ // Re-render the filtered rows while keeping the search input focused. This
+ // avoids relying on mobile WebView focusout/Enter behavior to apply filters.
+ window.__fbarTimers[key]=setTimeout(()=>{
+  const active=el,selectionStart=active.selectionStart,selectionEnd=active.selectionEnd;
+  render();
+  const replacement=(ACT||document).querySelector('[data-filter-key="'+CSS.escape(k)+'"][data-filter-id="'+CSS.escape(id)+'"][data-filter-search]');
+  if(replacement){replacement.focus({preventScroll:true});try{replacement.setSelectionRange(selectionStart,selectionEnd)}catch(_){}}
+  delete window.__fbarTimers[key];
+ },220);
+}
 function fbarCommit(k,id,el){
  FL[k]=FL[k]||{};FL[k][id]=el.value;const key=k+":"+id;
- if(window.__fbarTimers&&window.__fbarTimers[key])clearTimeout(window.__fbarTimers[key]);
+ if(window.__fbarTimers&&window.__fbarTimers[key]){clearTimeout(window.__fbarTimers[key]);delete window.__fbarTimers[key];}
  render();
 }
 let FILTER_DATE_PENDING=Object.create(null);
