@@ -47,10 +47,7 @@ def main() -> None:
             LANGUAGE sql
             IMMUTABLE
             STRICT
-            AS $
-                SELECT string_to_array(object_name, '/')
-                    [1:array_length(string_to_array(object_name, '/'), 1) - 1]
-            $
+            AS 'SELECT string_to_array(object_name, ''/'')'
         """)
         conn.execute("""
             CREATE TABLE storage.buckets (
