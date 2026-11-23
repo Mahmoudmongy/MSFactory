@@ -60,7 +60,8 @@ let stockMoveSrc=null,stockMoveLen=-1,stockMoveGen=-1,stockMoveIdx=new Map();
 function stockMovementIndex(){
  if(stockMoveSrc===S.mv&&stockMoveLen===S.mv.length&&stockMoveGen===RENDER_GEN)return stockMoveIdx;
  const index=new Map();
- for(const m of S.mv||[]){const item=it_(m.iid),warehouse=m.wh||item?.wh,key=String(m.iid)+"|"+String(warehouse);let row=index.get(key);if(!row){row={qty:0,value:0};index.set(key,row);}row.qty+=Number(m.q)||0;row.value+=Number(m.val)||0;}
+ const itemWarehouse=new Map((S.items||[]).map(item=>[String(item.id),item.wh]));
+ for(const m of S.mv||[]){const warehouse=m.wh||itemWarehouse.get(String(m.iid)),key=String(m.iid)+"|"+String(warehouse);let row=index.get(key);if(!row){row={qty:0,value:0};index.set(key,row);}row.qty+=Number(m.q)||0;row.value+=Number(m.val)||0;}
  stockMoveSrc=S.mv;stockMoveLen=S.mv.length;stockMoveGen=RENDER_GEN;stockMoveIdx=index;return index;
 }
 const tq=i=>Object.values(i.st||{}).reduce((a,b)=>a+(+b||0),0),av=i=>tq(i)>0?i.val/tq(i):i.buy,stockAt=(i,wh)=>stockMovementIndex().get(String(i.id)+"|"+String(wh))?.qty||0,stockValueAt=(i,wh)=>stockMovementIndex().get(String(i.id)+"|"+String(wh))?.value||0,avAt=(i,wh)=>stockAt(i,wh)>0?stockValueAt(i,wh)/stockAt(i,wh):av(i),pn=id=>(S.partners.find(p=>p.id==id)||{}).name||"",whn=id=>whPath(id);
