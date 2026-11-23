@@ -33,6 +33,34 @@ function safeUnicode(value:string) {
   // JSONB interprets a literal backslash-u0000 escape as U+0000 too.
   return out.replace(/\\\\u0000/gi, "");
 }
+function parseMoney(value:unknown):number {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  if (value === null || value === undefined || value === "") return 0;
+  let raw = String(value).trim();
+  const negative = /^\\s*\\(.*\\)\\s*$/.test(raw) || /^\\s*-/.test(raw);
+  raw = raw
+    .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\u00a0\\u202f]/g, "")
+    .replace(/[٬]/g, ",")
+    .replace(/[٫]/g, ".")
+    .replace(/\\b(?:ج\\.?م|EGP|LE|دائن|مدين)\\b/gi, "")
+    .replace(/ج\\.?م/gi, "")
+    .replace(/دائن|مدين/g, "")
+    .replace(/[^0-9,.-]/g, "");
+  if (!raw || !/[0-9]/.test(raw)) return 0;
+  const comma = raw.lastIndexOf(",");
+  const dot = raw.lastIndexOf(".");
+  if (comma >= 0 && dot >= 0) {
+    raw = comma > dot ? raw.replace(/\\./g, "").replace(",", ".") : raw.replace(/,/g, "");
+  } else if (comma >= 0) {
+    const tail = raw.length - comma - 1;
+    raw = tail > 0 && tail <= 2 ? raw.replace(",", ".") : raw.replace(/,/g, "");
+  }
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return 0;
+  return negative ? -Math.abs(parsed) : parsed;
+}
 function text(v:unknown) { return v == null ? "" : safeUnicode(String(v)).trim(); }
 function clean(v:unknown):unknown {
   if (v instanceof Date) return v.toISOString();
@@ -148,7 +176,7 @@ Deno.serve(async (request:Request) => {
       });
     }
     const transactionGroups=new Map<string,{date:string,operation:string,reference:string,timestamp:string,rows:Record<string,unknown>[],debit:number,credit:number,firstRow:number}>();
-    const amount=(value:unknown)=>Number(String(value??"0").replace(/,/g,""))||0;
+    const amount=parseMoney;
     for(let i=0;i<rawRows.length;i++) {
       const row=rawRows[i];
       const date=text(row["التاريخ"]),operation=text(row["العملية"]),reference=text(row["المرجع"]),timestamp=text(row["الطابع الزمني"]);
@@ -194,8 +222,8 @@ Deno.serve(async (request:Request) => {
     const report={
       phase:"staged",message:"تم حفظ نسخة المصدر وسطور Excel في منطقة مراجعة معزولة. لم يتم تعديل الأرصدة أو الفواتير أو المخزون التشغيلي.",
       counts:entityCounts,source:{manager_file:managerName,manager_bytes:manager.size,manager_sha256:managerHash,manager_sqlite_header_valid:true,workbook_file:workbookName,workbook_rows:rawRows.length,workbook_sheet:sheetName,workbook_sha256:workbookHash,manager_semantic_decode:"not_performed"},
-      debit_total:rawRows.reduce((sum,r)=>sum+Number(String(r["مدين"]??"0").replace(/,/g,"")||0),0),
-      credit_total:rawRows.reduce((sum,r)=>sum+Number(String(r["دائن"]??"0").replace(/,/g,"")||0),0)
+      debit_total:rawRows.reduce((sum,r)=>sum+parseMoney(r["مدين"]),0),
+      credit_total:rawRows.reduce((sum,r)=>sum+parseMoney(r["دائن"]),0)
     };
     const {error:updateError}=await admin.from("import_jobs").update({status:"staged",finished_at:new Date().toISOString(),report}).eq("id",jobId).eq("company_id",companyId);
     if(updateError) throw updateError;
