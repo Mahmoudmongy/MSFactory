@@ -1432,3 +1432,74 @@ main button.home-period-apply {
   border-color: var(--pr) !important;
   color: #fff !important;
 }
+
+
+/* ---------- definitive brand + date focus overrides ----------
+ * These rules intentionally come last: preview-ui.css contains sticky first
+ * column headers with their own !important background, and Chromium paints
+ * focused native date segments independently of the input's outer shadow.
+ */
+.factory-table-scroll table.l > thead > tr > th:first-child,
+.factory-universal-table-scroll table.l > thead > tr > th:first-child,
+table.l > thead > tr > th:first-child,
+.factory-table-scroll table.l > thead > tr > th.factory-col-name:first-child,
+.factory-universal-table-scroll table.l > thead > tr > th.factory-col-name:first-child,
+table.l > thead > tr > th.factory-col-name:first-child,
+.factory-summary-mini-table thead th:first-child,
+.factory-summary-vouchers thead th:first-child,
+.factory-cash-movements thead th:first-child {
+  background: var(--pr) !important;
+  background-color: var(--pr) !important;
+  color: #fff !important;
+}
+
+/* Every filter choice has a persistent selected state, not only a hover state. */
+main .filter-card button.filter-quick-period.on,
+main .filter-card button.filter-quick-period[aria-pressed="true"],
+main .filter-card button.filter-date-toggle[aria-expanded="true"],
+main .filter-card button[aria-selected="true"],
+main .filter-card button.is-active,
+main .dash-period-bar button.dash-period-chip.is-on,
+main .dash-period-bar button[aria-pressed="true"] {
+  background: var(--pr) !important;
+  background-color: var(--pr) !important;
+  border-color: var(--pr) !important;
+  color: #fff !important;
+}
+
+/* Remove Chromium's blue segmented-field highlight as well as the outer glow. */
+main input[type="date"],
+main input[type="date"]:focus,
+main input[type="date"]:focus-visible,
+main .factory-date-wrap > input[type="date"],
+main .factory-date-wrap > input[type="date"]:focus,
+main .factory-date-wrap > input[type="date"]:focus-visible,
+main .dash-period-field input[type="date"],
+main .dash-period-field input[type="date"]:focus,
+main .dash-period-field input[type="date"]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  -webkit-appearance: none;
+  appearance: none;
+  accent-color: var(--pr) !important;
+}
+main input[type="date"]::-webkit-datetime-edit,
+main input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+main input[type="date"]::-webkit-datetime-edit-text,
+main input[type="date"]::-webkit-datetime-edit-month-field,
+main input[type="date"]::-webkit-datetime-edit-day-field,
+main input[type="date"]::-webkit-datetime-edit-year-field,
+main input[type="date"]::-webkit-calendar-picker-indicator,
+main input[type="date"]::-webkit-inner-spin-button,
+main input[type="date"]::-webkit-clear-button {
+  outline: none !important;
+  box-shadow: none !important;
+}
+main input[type="date"]::-webkit-datetime-edit-day-field:focus,
+main input[type="date"]::-webkit-datetime-edit-month-field:focus,
+main input[type="date"]::-webkit-datetime-edit-year-field:focus {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: inherit !important;
+  text-shadow: none !important;
+}
