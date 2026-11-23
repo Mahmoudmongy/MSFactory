@@ -7,12 +7,12 @@ an auditable account-matching preview rather than guessing at field meanings.
 """
 from __future__ import annotations
 
-from collections import Counter
-from io import BytesIO
 import os
 import re
 import sqlite3
 import tempfile
+from collections import Counter
+from io import BytesIO
 from typing import Any
 
 from openpyxl import load_workbook
@@ -28,8 +28,15 @@ class ManagerFileError(ValueError):
 
 def _normalise_label(value: Any) -> str:
     text = str(value or "").strip().casefold()
-    text = (text.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-            .replace("ى", "ي").replace("ة", "ه"))
+    # Unicode escapes preserve the intentional Arabic letter folding without
+    # triggering confusable-character lint warnings.
+    text = (
+        text.replace("\u0623", "\u0627")
+        .replace("\u0625", "\u0627")
+        .replace("\u0622", "\u0627")
+        .replace("\u0649", "\u064a")
+        .replace("\u0629", "\u0647")
+    )
     return re.sub(r"[\W_]+", "", text, flags=re.UNICODE)
 
 
@@ -52,7 +59,11 @@ def _read_workbook(data: bytes) -> dict[str, Any]:
             raise ManagerFileError("ورقة Excel الأولى فارغة.")
         positions = {str(value).strip(): index for index, value in enumerate(headers) if value is not None}
         operation_col = positions.get("العملية")
-        account_columns = [positions[name] for name in ("الحساب", "حساب قائمة مركز مالي", "حساب قائمة دخل") if name in positions]
+        account_columns = [
+            positions[name]
+            for name in ("الحساب", "حساب قائمة مركز مالي", "حساب قائمة دخل")
+            if name in positions
+        ]
         if operation_col is None:
             raise ManagerFileError("لم أجد عمود «العملية» في ملف Excel.")
         operations: Counter[str] = Counter()
@@ -158,11 +169,18 @@ def _schema_hints(connection: sqlite3.Connection) -> list[dict[str, Any]]:
                     except UnicodeDecodeError:
                         continue
                     if (
-                        text and len(text) <= 160 and all(ch.isprintable() for ch in text)
-                        and not re.search(r"\$2[aby]\$|\$argon2|password|secret|bearer|access.?token", text, re.I)
+                        text
+                        and len(text) <= 160
+                        and all(ch.isprintable() for ch in text)
+                        and not re.search(
+                            r"\$2[aby]\$|\$argon2|password|secret|bearer|access.?token",
+                            text,
+                            re.I,
+                        )
+                        and text not in field["text_samples"]
+                        and len(field["text_samples"]) < 2
                     ):
-                        if text not in field["text_samples"] and len(field["text_samples"]) < 2:
-                            field["text_samples"].append(text)
+                        field["text_samples"].append(text)
         summaries.append({
             "content_type": content_type,
             "record_count": int(type_row["n"]),
@@ -224,8 +242,12 @@ def _transaction_preview(data: bytes) -> dict[str, Any]:
             key = (operation, reference, date_value, timestamp or "")
             transaction = grouped.get(key)
             if transaction is None:
-                def get(name: str):
-                    return _cell_text(row[pos[name]]) if name in pos and pos[name] < len(row) else None
+                def get(name: str, current_row=row):
+                    return (
+                        _cell_text(current_row[pos[name]])
+                        if name in pos and pos[name] < len(current_row)
+                        else None
+                    )
                 transaction = {
                     "operation": operation, "reference": reference, "date": date_value,
                     "timestamp": timestamp, "customer": get("العميل"), "supplier": get("المورد"),
@@ -234,8 +256,12 @@ def _transaction_preview(data: bytes) -> dict[str, Any]:
                     "credit_total": 0.0, "items": [],
                 }
                 grouped[key] = transaction
-            def raw(name: str):
-                return row[pos[name]] if name in pos and pos[name] < len(row) else None
+            def raw(name: str, current_row=row):
+                return (
+                    current_row[pos[name]]
+                    if name in pos and pos[name] < len(current_row)
+                    else None
+                )
             debit, credit = _number(raw("مدين")), _number(raw("دائن"))
             item = _cell_text(raw("البند"))
             line = {
