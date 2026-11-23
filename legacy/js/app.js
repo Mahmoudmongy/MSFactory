@@ -2326,10 +2326,12 @@ function factoryInstallSelectSearch(root){
   if(select.dataset.factorySelectSearch==="1"||select.closest("table")||select.closest("#top"))return;
   if(select.options.length<2)return;
   select.dataset.factorySelectSearch="1";
+  const control=document.createElement("div");control.className="factory-select-search-control";
   const wrap=document.createElement("div");wrap.className="factory-select-search";
   const input=document.createElement("input");input.type="search";input.className="factory-select-search-input";
   input.placeholder="اكتب هنا لتصفية القائمة...";input.autocomplete="off";input.spellcheck=false;
-  wrap.appendChild(input);select.parentNode.insertBefore(wrap,select);
+  wrap.appendChild(input);
+  const parent=select.parentNode;parent.insertBefore(control,select);control.append(wrap,select);
   const apply=()=>{const q=factorySearchNormalize(input.value.trim());for(const option of select.options)option.hidden=!!q&&!factorySearchNormalize(option.textContent).includes(q);};
   input.addEventListener("input",apply);
   select.addEventListener("change",()=>{input.value="";apply();});
@@ -2523,35 +2525,7 @@ document.addEventListener("pointerdown",e=>{if(!e.target.closest(".factory-searc
    no matter what the page asks for. So the input keeps its ISO value (and the
    native picker) but its own digits are hidden, and a formatted label is drawn
    on top. Everything that reads .value still sees YYYY-MM-DD. */
-function factoryDateFormat(iso){
- if(!iso)return "";
- const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
- return m?`${m[3]}/${m[2]}/${m[1]}`:"";
-}
-function factorySyncDateDisplay(input){
- const label=input.parentElement&&input.parentElement.querySelector(".factory-date-display");
- if(label)label.textContent=factoryDateFormat(input.value)||"dd/mm/yyyy";
-}
-function factoryEnhanceDateInputs(root){
- (root||document).querySelectorAll('input[type="date"]:not([data-date-display])').forEach(input=>{
-  input.dataset.dateDisplay="1";
-  const wrap=document.createElement("span");
-  wrap.className="factory-date-wrap";
-  input.parentNode.insertBefore(wrap,input);
-  wrap.appendChild(input);
-  const label=document.createElement("span");
-  label.className="factory-date-display";
-  label.setAttribute("aria-hidden","true");
-  wrap.appendChild(label);
-  factorySyncDateDisplay(input);
-  ["input","change","blur"].forEach(ev=>input.addEventListener(ev,()=>factorySyncDateDisplay(input)));
- });
-}
-const factoryDateObserver=new MutationObserver(records=>{
- if(records.some(r=>r.addedNodes.length))factoryEnhanceDateInputs(document);
-});
-factoryDateObserver.observe(document.body,{childList:true,subtree:true});
-setTimeout(()=>factoryEnhanceDateInputs(document),0);
+// Native date inputs are kept untouched so the browser renders one unambiguous date value.
 const factorySelectObserver=new MutationObserver(records=>{if(records.some(r=>r.addedNodes.length))factoryEnhanceNameSelects(document)});
 factorySelectObserver.observe(document.body,{childList:true,subtree:true});
 setTimeout(()=>factoryEnhanceNameSelects(document),0);
