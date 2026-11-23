@@ -53,9 +53,22 @@ function ensurePanel(){
  const panel=document.createElement("section");
  panel.id="manager-local-import-panel";
  panel.style.cssText="position:fixed;inset:0;z-index:100700;background:var(--bg,#f7f8fa);color:var(--tx,#17212b);display:none;overflow:auto;padding:clamp(10px,2vw,24px)";
- panel.innerHTML='<div style="max-width:1500px;margin:auto;display:grid;gap:14px"><header class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0">استيراد نسخة Manager.io</h2><p class="mu" style="margin:6px 0 0">رفع نسخة المصدر إلى منطقة مراجعة منفصلة دون التأثير على أرصدة المصنع أو فواتيره التشغيلية. لا يمكن حذف نسخة المصدر إلا بعد اكتمال الترحيل والمطابقة.</p></div><button id="manager-local-close" class="g">إغلاق</button></header><section class="card"><h3>1 ـ ملفات المصدر</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px"><label>قاعدة بيانات Manager (.manager)<input id="manager-local-db" type="file" accept=".manager,.db,application/octet-stream" style="display:block;width:100%;margin-top:8px"></label><label>ملف الحركات Excel (.xlsx)<input id="manager-local-xlsx" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:block;width:100%;margin-top:8px"></label></div><p class="mu">الملفان يُحفظان في تخزين خاص. يتم تحليل ورقة Excel الأولى وحفظ سطورها مع أرقام الصفوف الأصلية. ملف Manager الأصلي يُحفظ كما هو مع التحقق من ترويسة SQLite.</p><button id="manager-local-upload" class="b" type="button">رفع الملفات وتجهيز البيانات للمراجعة</button><span id="manager-local-status" class="mu" style="margin-inline-start:10px"></span></section><section id="manager-local-result"></section><section id="manager-local-browser" class="card" style="display:none"><h3>2 ـ استعراض البيانات المحفوظة</h3><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="manager-local-entity" class="g"></select><input id="manager-local-search" type="search" placeholder="بحث في السجلات..." style="min-width:220px;flex:1"><button id="manager-local-search-btn" class="g">بحث</button></div><div id="manager-local-grid" style="overflow:auto;margin-top:12px"></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><button id="manager-local-prev" class="g">السابق</button><span id="manager-local-page" class="mu"></span><button id="manager-local-next" class="g">التالي</button></div></section></div>';
+ panel.innerHTML='<div style="max-width:1500px;margin:auto;display:grid;gap:14px"><header class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0">استيراد نسخة Manager.io</h2><p class="mu" style="margin:6px 0 0">رفع نسخة المصدر إلى منطقة مراجعة منفصلة دون التأثير على أرصدة المصنع أو فواتيره التشغيلية. لا يمكن حذف نسخة المصدر إلا بعد اكتمال الترحيل والمطابقة.</p></div><button id="manager-local-close" class="g">إغلاق</button></header><section class="card"><h3>1 ـ ملفات المصدر</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px"><label>قاعدة بيانات Manager (.manager)<input id="manager-local-db" type="file" accept=".manager,.db,application/octet-stream" style="display:block;width:100%;margin-top:8px"></label><label>ملف الحركات Excel (.xlsx)<input id="manager-local-xlsx" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:block;width:100%;margin-top:8px"></label></div><p class="mu">الملفان يُحفظان في تخزين خاص. يتم تحليل ورقة Excel الأولى وحفظ سطورها مع أرقام الصفوف الأصلية. ملف Manager الأصلي يُحفظ كما هو مع التحقق من ترويسة SQLite.</p><button id="manager-local-upload" class="b" type="button">رفع الملفات وتجهيز البيانات للمراجعة</button><span id="manager-local-status" class="mu" style="margin-inline-start:10px"></span></section><section id="manager-local-result"></section><section id="manager-local-account-maps" class="card">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+  <div><h3 style="margin:0">مطابقة حسابات Manager بحسابات المصنع</h3>
+  <p class="mu" style="margin:6px 0">غيّر الحساب المقابل لكل اسم مصدر. الحفظ يعيد ربط القيود والسندات المرحلة مع الحفاظ على قيم المدين والدائن.</p></div>
+  <button id="manager-local-map-refresh" type="button" class="g">تحديث المطابقة</button>
+ </div>
+ <div id="manager-local-map-grid" style="overflow:auto;margin-top:12px">جارٍ تحميل المطابقة...</div>
+ <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px">
+  <button id="manager-local-map-save" type="button" class="b" disabled>حفظ المطابقة وإعادة ربط الحركات</button>
+  <span id="manager-local-map-status" class="mu"></span>
+ </div>
+</section><section id="manager-local-browser" class="card" style="display:none"><h3>2 ـ استعراض البيانات المحفوظة</h3><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="manager-local-entity" class="g"></select><input id="manager-local-search" type="search" placeholder="بحث في السجلات..." style="min-width:220px;flex:1"><button id="manager-local-search-btn" class="g">بحث</button></div><div id="manager-local-grid" style="overflow:auto;margin-top:12px"></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><button id="manager-local-prev" class="g">السابق</button><span id="manager-local-page" class="mu"></span><button id="manager-local-next" class="g">التالي</button></div></section></div>';
  document.body.appendChild(panel);
  $("#manager-local-close",panel).onclick=closePanel;
+ $("#manager-local-map-refresh",panel).onclick=loadAccountMappings;
+ $("#manager-local-map-save",panel).onclick=saveAccountMappings;
  $("#manager-local-upload",panel).onclick=uploadFiles;
  $("#manager-local-search-btn",panel).onclick=()=>{query=$("#manager-local-search").value.trim();offset=0;loadRows();};
  $("#manager-local-search",panel).addEventListener("keydown",e=>{if(e.key==="Enter"){$("#manager-local-search-btn").click();}});
@@ -205,8 +218,50 @@ async function refreshLastJob(){
      if(data.status==="completed")renderFinancialImportButton(result,lastJob,data.report||{});
     }
    }
+   void loadAccountMappings();
   }
  }catch(e){console.warn("تعذر تحميل آخر عملية استيراد محلية",e);}
+}
+async function loadAccountMappings(){
+ const grid=$("#manager-local-map-grid"),status=$("#manager-local-map-status"),save=$("#manager-local-map-save");
+ if(!grid||!lastJob)return;
+ grid.textContent="جارٍ تحميل حسابات المصدر والحسابات المقابلة...";
+ try{
+  ctx=ctx||await getCurrentContext();
+  const [mapsResult,accountsResult]=await Promise.all([
+   supabase.from("manager_import_account_maps").select("source_name,account_id,account_class").eq("company_id",ctx.company.id).eq("job_id",Number(lastJob)).order("source_name"),
+   supabase.from("accounts").select("id,code,name_ar,name,type,is_group,is_active").eq("company_id",ctx.company.id).eq("is_active",true).eq("is_group",false).order("code")
+  ]);
+  if(mapsResult.error)throw mapsResult.error;
+  if(accountsResult.error)throw accountsResult.error;
+  const maps=mapsResult.data||[],accounts=accountsResult.data||[];
+  if(!maps.length){grid.innerHTML='<p class="mu">لم يتم إنشاء خريطة الحسابات بعد. اعتمد مراجعة Manager ثم نفّذ ترحيل الحركات أولاً.</p>';save.disabled=true;return;}
+  grid.innerHTML='<table class="l"><thead><tr><th>اسم الحساب في Manager</th><th>نوع الحساب</th><th>الحساب المقابل في MSFactory</th></tr></thead><tbody>'+
+   maps.map(m=>{
+    const options=accounts.filter(a=>a.type===m.account_class);
+    const select='<select class="g" data-manager-map-source="'+esc(m.source_name)+'" style="min-width:240px;max-width:100%">'+
+     options.map(a=>'<option value="'+a.id+'" '+(Number(a.id)===Number(m.account_id)?'selected':'')+'>'+esc(a.code)+' — '+esc(a.name_ar||a.name)+'</option>').join('')+
+     '</select>';
+    return '<tr><td>'+esc(m.source_name)+'</td><td>'+esc(m.account_class)+'</td><td>'+select+'</td></tr>';
+   }).join('')+'</tbody></table>';
+  save.disabled=false;
+  status.textContent='تم تحميل '+maps.length+' حساب مصدر. راجع الاختيارات ثم احفظ.';
+ }catch(error){grid.textContent=error.message||"تعذر تحميل مطابقة الحسابات.";save.disabled=true;}
+}
+async function saveAccountMappings(){
+ const save=$("#manager-local-map-save"),status=$("#manager-local-map-status");
+ const selects=[...document.querySelectorAll("#manager-local-account-maps [data-manager-map-source]")];
+ if(!lastJob||!selects.length){status.textContent="لا توجد مطابقة لحفظها.";return;}
+ const mappings=selects.map(el=>({source_name:el.dataset.managerMapSource,account_id:Number(el.value)}));
+ save.disabled=true;status.textContent="جارٍ حفظ المطابقة وإعادة ربط القيود والسندات...";
+ try{
+  const {data,error}=await supabase.rpc("save_manager_import_account_maps",{p_job_id:Number(lastJob),p_mappings:mappings});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.message||"لم تكتمل إعادة المطابقة.");
+  status.textContent="تم الحفظ. الحسابات: "+money(data.maps_updated)+" — سطور القيود المعاد ربطها: "+money(data.journal_lines_updated)+" — السندات: "+money(data.payments_updated)+".";
+  window.dispatchEvent(new Event("factory-manager-history-refresh"));
+ }catch(error){status.textContent=error.message||"تعذر حفظ المطابقة.";}
+ finally{save.disabled=false;}
 }
 async function loadRows(){
  if(!lastJob)return;
