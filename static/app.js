@@ -4713,6 +4713,16 @@ async function renderSettings() {
     const taxAccounts = accounts.filter((a) => ["2200", "2300", "1300"].includes(a.code));
 
     const view = el(`<div>
+      <div class="section-title">استيراد البيانات والنسخ الاحتياطي</div>
+      <div class="card" style="padding:18px;margin-bottom:18px">
+        <div class="list__title" style="font-size:1.05rem">استيراد بياناتك من Manager.io</div>
+        <div class="list__meta" style="margin:8px 0 14px;line-height:1.8">
+          افتح شاشة مخصصة لمراجعة نسخة قاعدة بيانات Manager وملف Excel، ومعاينة الحركات
+          ومطابقة الحسابات قبل تنفيذ أي استيراد. الفحص والمعاينة لا يحفظان أي بيانات في النظام.
+        </div>
+        <a class="btn btn--block" href="#/import">فتح شاشة الاستيراد والمعاينة</a>
+      </div>
+
       <div class="section-title">بيانات الشركة والضرائب</div>
       <form class="card" data-settings-form>
         ${SETTING_FIELDS.map(
