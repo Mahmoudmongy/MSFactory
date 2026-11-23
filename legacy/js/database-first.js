@@ -11,7 +11,7 @@
  * data on startup so every screen shows this company's records.
  */
 import { hydrateLegacyState } from './read-bridge.js?v=4';
-import { installWriteBridge } from './write-bridge.js?v=4';
+import { installWriteBridge } from './write-bridge.js?v=5';
 
 window.__factoryDatabaseFirst = true;
 window.__factoryDatabaseFirstFailed = false;
