@@ -11,6 +11,13 @@ const recoveryDialog = $('auth-recovery-dialog');
 const recoveryForm = $('auth-recovery-form');
 const recoveryEmail = $('auth-recovery-email');
 const recoverySendButton = $('auth-recovery-send');
+const recoveryError = $('auth-recovery-error');
+
+function setRecoveryError(text) {
+  if (!recoveryError) return;
+  recoveryError.textContent = text || '';
+  recoveryError.hidden = !text;
+}
 
 function applyFactoryBranding() {
   const nameNode = $('auth-brand-name');
@@ -160,6 +167,7 @@ function openRecoveryDialog() {
   if (!recoveryDialog) return;
   const email = localStorage.getItem('factory-login-email') || '';
   if (recoveryEmail && email) recoveryEmail.value = email;
+  setRecoveryError('');
   if (typeof recoveryDialog.showModal === 'function') recoveryDialog.showModal();
   else recoveryDialog.setAttribute('open', '');
   setTimeout(() => recoveryEmail?.focus(), 40);
@@ -170,26 +178,32 @@ async function handleRecoverySubmit(event) {
   if (recoverySendButton?.disabled) return;
   const email = String(recoveryEmail?.value || '').trim();
   if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
-    setStatus('اكتب بريدًا إلكترونيًا صحيحًا.', true);
+    setRecoveryError('اكتب بريدًا إلكترونيًا صحيحًا.');
     recoveryEmail?.focus();
     return;
   }
   if (!navigator.onLine) {
-    setStatus('استعادة كلمة المرور تحتاج اتصالًا بالإنترنت.', true);
+    setRecoveryError('استعادة كلمة المرور تحتاج اتصالًا بالإنترنت.');
     return;
   }
 
+  setRecoveryError('');
   if (recoverySendButton) recoverySendButton.disabled = true;
   setStatus('جارٍ إرسال رابط الاستعادة...');
   try {
     const redirectTo = new URL('./change-password.html', location.href).toString();
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-    if (error) throw error;
+    if (error) {
+      if (error.status === 429 || error.code === 'over_email_send_rate_limit') {
+        throw new Error('تم طلب إرسال رابط مؤخرًا. انتظر قليلًا ثم حاول مرة أخرى.');
+      }
+      throw new Error('تعذر إرسال رابط الاستعادة. تحقق من البريد وحاول مرة أخرى.');
+    }
     recoveryDialog?.close();
     setStatus('إذا كان البريد الإلكتروني مرتبطًا بحساب نشط، فستصلك رسالة تحتوي على رابط الاستعادة. راجع صندوق الوارد والرسائل غير المرغوب فيها.');
   } catch (error) {
     console.error('Password recovery request failed:', error);
-    setStatus(error?.message || 'تعذر إرسال رابط الاستعادة. حاول مرة أخرى لاحقًا.', true);
+    setRecoveryError(error?.message || 'تعذر إرسال رابط الاستعادة. حاول مرة أخرى لاحقًا.');
   } finally {
     if (recoverySendButton) recoverySendButton.disabled = false;
   }
