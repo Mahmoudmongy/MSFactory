@@ -5,6 +5,7 @@ import test from "node:test";
 const source = await readFile(new URL("../legacy/js/manager-local-import.js", import.meta.url), "utf8");
 const history = await readFile(new URL("../legacy/js/manager-history.js", import.meta.url), "utf8");
 const legacyApp = await readFile(new URL("../legacy/js/app.js", import.meta.url), "utf8");
+const readBridge = await readFile(new URL("../legacy/js/read-bridge.js", import.meta.url), "utf8");
 
 test("Manager import UI runs the four safe posting stages in order", () => {
   const steps = [
@@ -66,4 +67,12 @@ test("Manager import completion keeps unresolved stock valuation visible", () =>
   assert.match(source, /zero_quantity_nonzero_value_items/);
   assert.match(source, /تم الترحيل — مراجعة المخزون مطلوبة/);
   assert.match(source, /مطابقة المخزون بحاجة إلى مراجعة/);
+});
+
+test("Imported Manager invoices, vouchers, journals, movements and work orders are read-only in the legacy UI", () => {
+  assert.match(readBridge, /manager_read_only: inv\.source_type === 'manager_import'/);
+  assert.match(readBridge, /manager_read_only: String\(p\.batch_key \|\| ''\)\.startsWith\('manager-import:'\)/);
+  assert.match(readBridge, /manager_read_only: entry\.source_type === 'manager_import'/);
+  assert.match(readBridge, /manager_read_only: m\.source_type === 'manager_import'/);
+  assert.match(readBridge, /manager_read_only: String\(o\.number \|\| ''\)\.startsWith\('MGR-WO-'\)/);
 });
