@@ -810,6 +810,7 @@ export function installWriteBridge() {
           name_ar: row.name,
           parent_id: parent ? serverRef(parent) : null,
           is_group: !!row.isGroup,
+          is_group: !!row.isGroup,
           is_active: row.active !== false,
           currency: row.cur || 'EGP',
         }),
