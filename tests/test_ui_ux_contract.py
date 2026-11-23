@@ -114,7 +114,7 @@ def test_high_volume_operational_lists_have_live_search() -> None:
 def test_list_search_normalizes_common_arabic_variants() -> None:
     helper = APP_JS[APP_JS.index("function bindListSearch(") : APP_JS.index("/**", APP_JS.index("function bindListSearch("))]
     assert '.normalize("NFKC")' in helper
-    assert "replace(/[أإآ]/g, \"ا\")" in helper
+    assert "replace(/[أإآ]/g, \"ا\")" in helper  # noqa: RUF001 - Arabic normalization is intentional
     assert "replace(/ى/g, \"ي\")" in helper
 
 
