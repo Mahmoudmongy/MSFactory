@@ -229,12 +229,19 @@ class IdempotencyRepository:
         self.db = db
         self.company_id = company_id
 
-    def find(self, key: str) -> IdempotencyKey | None:
-        return self.db.scalar(
-            select(IdempotencyKey).where(
-                IdempotencyKey.company_id == self.company_id, IdempotencyKey.key == key
-            )
+    def find(self, key: str, endpoint: str = "") -> IdempotencyKey | None:
+        """Look up a processed key.
+
+        The endpoint is part of the lookup: a client that reuses one key for a
+        different endpoint would otherwise replay an unrelated document's
+        response, and the later insert would collide on the unique key.
+        """
+        stmt = select(IdempotencyKey).where(
+            IdempotencyKey.company_id == self.company_id, IdempotencyKey.key == key
         )
+        if endpoint:
+            stmt = stmt.where(IdempotencyKey.endpoint == endpoint)
+        return self.db.scalar(stmt)
 
     def store(self, key: str, endpoint: str, status: int, body: str) -> IdempotencyKey:
 

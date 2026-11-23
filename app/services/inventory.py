@@ -381,7 +381,11 @@ class InventoryService:
             )
 
         consumed, cost_total = self.layers.consume(
-            item.id, variant.id, quantity, method=self.costing_method()
+            item.id,
+            variant.id,
+            quantity,
+            method=self.costing_method(),
+            warehouse_id=warehouse_id,
         )
 
         movement = StockMovement(

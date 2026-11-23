@@ -347,7 +347,8 @@ def test_statement_and_timeline_date_ranges_use_the_shared_collapsible_panel() -
     timeline = LEGACY_JS[LEGACY_JS.index("function vTl()"):LEGACY_JS.index("function vJe()")]
     for screen in (statements, timeline):
         assert 'class="filter-date-panel"' in screen
-        assert 'class="filter-date-toggle"' in screen
+        # The toggle also carries the shared button class, so match the token.
+        assert 'filter-date-toggle"' in screen
         assert 'data-filter-group=' in screen
 
 
