@@ -2140,9 +2140,9 @@ migrate();applyPref();netUp();go("home");
 function factoryEsc(v){return String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 function factorySearchNormalize(value){
  return String(value??"").normalize("NFKD")
-  .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,"")
-  .replace(/[\\u0623\\u0625\\u0622\\u0671]/g,"\\u0627")
-  .replace(/\\u0649/g,"\\u064a")
+  .replace(/[\u064B-\u065F\u0670\u0640]/g,"")
+  .replace(/[\u0623\u0625\u0622\u0671]/g,"\u0627")
+  .replace(/\u0649/g,"\u064a")
   .toLocaleLowerCase("ar");
 }
 function factorySearchMatch(text,query){
@@ -2150,13 +2150,13 @@ function factorySearchMatch(text,query){
  if(!raw)return true;
  const original=String(text||"");
  const row=factorySearchNormalize(original);
- return raw.split(/\\s+(?:OR|أو)\\s+/i).some(group=>
-  group.split(/\\s+(?:AND|و)\\s+/i).map(x=>x.trim()).filter(Boolean).every(term=>{
+ return raw.split(/\s+(?:OR|أو)\s+/i).some(group=>
+  group.split(/\s+(?:AND|و)\s+/i).map(x=>x.trim()).filter(Boolean).every(term=>{
    const clean=term.replace(/^["']|["']$/g,"");
-   const numeric=clean.match(/^(>=|<=|>|<|=)\\s*(-?\\d+(?:\\.\\d+)?)$/);
+   const numeric=clean.match(/^(>=|<=|>|<|=)\s*(-?\d+(?:\.\d+)?)$/);
    if(numeric){
     const target=Number(numeric[2]);
-    const values=(original.match(/-?\\d[\\d,]*(?:\\.\\d+)?/g)||[]).map(value=>Number(value.replace(/,/g,"")));
+    const values=(original.match(/-?\d[\d,]*(?:\.\d+)?/g)||[]).map(value=>Number(value.replace(/,/g,"")));
     return values.some(value=>numeric[1]==">="?value>=target:numeric[1]=="<="?value<=target:numeric[1]==">"?value>target:numeric[1]=="<"?value<target:Math.abs(value-target)<.000001);
    }
    return row.includes(factorySearchNormalize(clean));
