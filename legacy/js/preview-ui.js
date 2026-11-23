@@ -264,7 +264,7 @@
   }
   function renderFinancialStatements(){
     const from=fsState.from||'',to=fsState.to||td();
-    return ph('القوائم المالية','<button class="g" type="button" onclick="go(\\'rep\\');R.rep=\\'tb\\';render()">ميزان المراجعة</button>')+
+    return ph('القوائم المالية','<button class="g" type="button" onclick="go(\'rep\');R.rep=\'tb\';render()">ميزان المراجعة</button>')+
       '<section class="factory-fin-period-card"><div class="factory-fin-period-heading"><span>الفترة المعتمدة لجميع تقارير البرنامج: '+dfm(from)+' إلى '+dfm(to)+'</span><button type="button" class="g" data-fs-period-toggle aria-expanded="false">▾ إظهار الفترة</button></div><div class="factory-fin-filters" data-fs-period-fields hidden><label>من تاريخ<input id="factory-fs-from" type="date" value="'+esc(from)+'" max="'+esc(to)+'"></label><label>إلى تاريخ<input id="factory-fs-to" type="date" value="'+esc(to)+'" min="'+esc(from)+'"></label><button type="button" data-fs-apply>تطبيق الفترة</button><span class="factory-auto-period-note">هذه الفترة هي الأساس المحاسبي لباقي الشاشات والتقارير</span></div></section>'+
       '<div id="factory-fin-body">'+financialBodyHtml()+'</div>';
   }
@@ -275,6 +275,7 @@
     fsState.from=from;fsState.to=to;S.per={...(S.per||{}),from,to};
     try{localStorage.setItem('ms-factory-financial-period-v1',JSON.stringify({from,to,kind:fsState.kind||'income'}));}catch(_){}
     window.dispatchEvent(new CustomEvent('factory-period-changed',{detail:{from,to}}));
+    const periodLabel=document.querySelector('.factory-fin-period-heading span');if(periodLabel)periodLabel.textContent='الفترة المعتمدة لجميع تقارير البرنامج: '+dfm(from)+' إلى '+dfm(to);
     if(options&&options.partial)refreshFinancialBody();
     return true;
   }
@@ -603,7 +604,7 @@
     const oldTogTheme=togTheme;togTheme=function(){oldTogTheme();};
     if(CUR&&CUR.kind==='screen'&&CUR.sid==='home')render();
     const oldRender=render;render=function(){oldRender();if(LANGEN)trTree(document.getElementById('m'));if(CUR?.kind==='screen'&&['home','set'].includes(CUR.sid)){refreshSummarySettings();document.querySelectorAll('#m [data-factory-accent]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.factoryAccent===(uiPrefs.accent||'teal'))));}};
-    window.addEventListener('factory-database-ready',()=>{cachePublicFactoryBranding();nav();render();},{once:true});
+    window.addEventListener('factory-database-ready',()=>{S.per={...(S.per||{}),from:fsState.from,to:fsState.to};cachePublicFactoryBranding();nav();render();},{once:true});
     window.addEventListener('factory-language-changed',()=>{applyAccent(uiPrefs.accent||'teal',uiPrefs.customColor||colors[uiPrefs.accent||'teal']?.color,false);});
     document.addEventListener('click',e=>{const mode=e.target.closest('[data-factory-theme]');if(mode&&!mode.closest('#factory-theme-popover'))setThemeMode(mode.dataset.factoryTheme);const accent=e.target.closest('[data-factory-accent]');if(accent&&!accent.closest('#factory-theme-popover'))applyAccent(accent.dataset.factoryAccent,colors[accent.dataset.factoryAccent]?.color);if(e.target.closest('#factory-open-theme-inline')){const p=document.getElementById('factory-theme-popover');if(p)p.hidden=false;}});
     document.addEventListener('input',e=>{if(e.target.matches('[data-factory-custom-color]'))applyAccent('custom',e.target.value);});
