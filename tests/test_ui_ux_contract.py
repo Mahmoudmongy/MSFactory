@@ -150,3 +150,10 @@ def test_legacy_menu_screens_have_registered_renderers() -> None:
     for screen in screens:
         assert f'["{screen}"' in menu, f"legacy menu entry {screen} is missing"
         assert f"{screen}:" in registry, f"legacy renderer {screen} is missing"
+
+
+def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
+    smoke = (STATIC.parent / "scripts" / "check_legacy.py").read_text(encoding="utf-8")
+    assert 'os.environ["MSFACTORY_DEMO_USERNAME"]' in smoke
+    assert 'page.fill("#auth-username", USERNAME)' in smoke
+    assert '("ai", "المساعد الذكي")' in smoke
