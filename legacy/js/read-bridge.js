@@ -214,6 +214,7 @@ function mapInvoices(rows, items, codes) {
       paid: num(inv.amount_paid),
       note: inv.notes || '',
       st: inv.status,
+      manager_read_only: inv.source_type === 'manager_import' || String(inv.notes || '').startsWith('مستورد من Manager.io'),
       originalId: inv.return_of_id ?? 0,
       lines: (inv.lines || []).map((l) => {
         const item = l.item_id ? itemById.get(l.item_id) : null;
@@ -247,6 +248,7 @@ function mapPayments(rows) {
         id: p.id,
         cloudId: String(p.id),
         batchKey: p.batch_key || '',
+        manager_read_only: String(p.batch_key || '').startsWith('manager-import:'),
         no: p.reference || p.number,
         dir: p.kind === 'receive' ? 'in' : 'out',
         title: p.kind === 'receive' ? 'سند قبض' : 'سند دفع',
@@ -287,6 +289,7 @@ function mapJournal(rows) {
       src: entry.source_type || 'je',
       // Lets the UI match an auto-generated entry to the document that made it.
       sourceId: entry.source_id ?? 0,
+      manager_read_only: entry.source_type === 'manager_import',
     });
     for (const line of entry.lines || []) {
       L.push({
@@ -331,6 +334,7 @@ function mapMovements(rows) {
     ref: m.reference || '',
     pid: 0,
     kind: m.kind,
+    manager_read_only: m.source_type === 'manager_import',
   }));
 }
 
@@ -341,6 +345,7 @@ function mapWorkOrders(rows) {
     id: o.id,
     cloudId: String(o.id),
     no: o.number,
+    manager_read_only: String(o.number || '').startsWith('MGR-WO-') || String(o.notes || '').startsWith('مستورد من Manager.io'),
     date: day(o.start_date),
     ts: o.start_date ? new Date(o.start_date).getTime() : Date.now(),
     due: day(o.due_date),
