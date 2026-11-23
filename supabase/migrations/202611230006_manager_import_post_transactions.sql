@@ -86,6 +86,12 @@ declare
   v_line_no integer;
   v_lines_count integer;
   v_groups_count integer;
+  v_expected_lines integer;
+  v_source_debit_total numeric := 0;
+  v_source_credit_total numeric := 0;
+  v_posted_debit_total numeric := 0;
+  v_posted_credit_total numeric := 0;
+  v_warehouse_code text;
   v_journals integer := 0;
   v_journal_lines integer := 0;
   v_invoices integer := 0;
@@ -140,12 +146,16 @@ begin
     );
   end if;
 
-  select count(*) into v_groups_count
+  select count(*),
+    coalesce(sum(jsonb_array_length(coalesce(payload->'lines','[]'::jsonb))),0),
+    coalesce(sum(coalesce((payload->>'debit_total')::numeric,0)),0),
+    coalesce(sum(coalesce((payload->>'credit_total')::numeric,0)),0)
+  into v_groups_count,v_expected_lines,v_source_debit_total,v_source_credit_total
   from public.manager_import_staging
-  where job_id = p_job_id and company_id = v_company_id and entity = 'transaction';
+  where job_id=p_job_id and company_id=v_company_id and entity='transaction';
 
-  if v_groups_count <> 962 then
-    raise exception 'عدد مجموعات المعاملات غير مطابق للنسخة المعتمدة: المتوقع 962 والموجود %', v_groups_count;
+  if v_groups_count=0 or v_expected_lines=0 then
+    raise exception 'لا توجد مجموعات معاملات أو سطور صالحة للترحيل';
   end if;
 
   if exists (
@@ -184,11 +194,12 @@ begin
   end if;
 
   -- Isolated warehouse keeps historical movements separate from live physical stock.
+  v_warehouse_code:=case when p_job_id=5 then 'MGR-IMP' else 'MGR-IMP-'||p_job_id::text end;
   select id into v_warehouse_id from public.warehouses
-  where company_id=v_company_id and code='MGR-IMP' limit 1;
+  where company_id=v_company_id and code=v_warehouse_code limit 1;
   if v_warehouse_id is null then
     insert into public.warehouses(code,name,name_ar,parent_id,is_group,address,notes,is_active,company_id,kind)
-    values('MGR-IMP','Manager Import Warehouse','مخزن حركات Manager المستوردة',1,false,'',
+    values(v_warehouse_code,'Manager Import Warehouse','مخزن حركات Manager المستوردة # '||p_job_id,1,false,'',
       'مخزن منفصل لحركات Manager التاريخية؛ يلزم مراجعته قبل دمجه مع المخزون التشغيلي.',
       true,v_company_id,'manager_import')
     returning id into v_warehouse_id;
@@ -229,6 +240,14 @@ begin
       select type into v_account_class from public.accounts
       where id=v_existing_id and company_id=v_company_id;
       if v_account_class is null then v_existing_id:=null; end if;
+    end if;
+
+    if v_existing_id is null then
+      select id into v_existing_id from public.accounts
+      where company_id=v_company_id and is_group=false
+        and (name_ar=v_account.source_name or name=v_account.source_name)
+        and type=v_account_class
+      order by id limit 1;
     end if;
 
     if v_existing_id is null then
@@ -663,21 +682,18 @@ begin
   join public.journal_entries je on je.id=p.record_id
   join public.journal_lines jl on jl.entry_id=je.id
   where p.job_id=p_job_id and p.record_type='journal';
-  if v_lines_count<>2659 then
-    raise exception 'عدد سطور القيود بعد الترحيل غير مطابق: % بدلاً من 2659',v_lines_count;
+  if v_lines_count<>v_expected_lines then
+    raise exception 'عدد سطور القيود بعد الترحيل غير مطابق للمصدر: % بدلاً من %',v_lines_count,v_expected_lines;
   end if;
 
-  if exists (
-    select 1
-    from (
-      select sum(jl.debit) debit_total,sum(jl.credit) credit_total
-      from public.manager_import_postings p
-      join public.journal_lines jl on jl.entry_id=p.record_id
-      where p.job_id=p_job_id and p.record_type='journal'
-    ) totals
-    where abs(coalesce(debit_total,0)-13922576.56)>0.01
-       or abs(coalesce(credit_total,0)-13922576.56)>0.01
-  ) then
+  select coalesce(sum(jl.debit),0),coalesce(sum(jl.credit),0)
+  into v_posted_debit_total,v_posted_credit_total
+  from public.manager_import_postings p
+  join public.journal_lines jl on jl.entry_id=p.record_id
+  where p.job_id=p_job_id and p.record_type='journal';
+
+  if abs(v_posted_debit_total-v_source_debit_total)>0.01
+     or abs(v_posted_credit_total-v_source_credit_total)>0.01 then
     raise exception 'فشل تطابق إجمالي المدين والدائن مع ملف Excel؛ تم التراجع عن العملية';
   end if;
 
@@ -694,8 +710,8 @@ begin
       'journal_lines',v_lines_count,'invoices',v_invoices,'payments',v_payments,
       'work_orders',v_work_orders,'stock_movements',v_movements,
       'accounts_created',v_accounts_created,'unmatched_items',v_items_unmatched,
-      'source_debit_total',13922576.56,'source_credit_total',13922576.56,
-      'posted_debit_total',13922576.56,'posted_credit_total',13922576.56,
+      'source_debit_total',round(v_source_debit_total,2),'source_credit_total',round(v_source_credit_total,2),
+      'posted_debit_total',round(v_posted_debit_total,2),'posted_credit_total',round(v_posted_credit_total,2),
       'reconciliation','passed',
       'note','تم ترحيل القيود والمستندات والسندات وأوامر الإنتاج وحركات المخزون. تم حفظ السطور الصفرية في دفتر اليومية، والاحتفاظ بملفات المصدر. الحركات المخزنية في مخزن Manager منفصل للمراجعة.'
     )),
@@ -707,7 +723,7 @@ begin
     'journal_lines',v_lines_count,'invoices',v_invoices,'payments',v_payments,
     'work_orders',v_work_orders,'stock_movements',v_movements,
     'accounts_created',v_accounts_created,'unmatched_items',v_items_unmatched,
-    'debit_total',13922576.56,'credit_total',13922576.56,
+    'debit_total',round(v_posted_debit_total,2),'credit_total',round(v_posted_credit_total,2),
     'reconciliation','passed'
   );
 end;
