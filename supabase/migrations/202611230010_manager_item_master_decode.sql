@@ -155,10 +155,12 @@ set report=coalesce(report,'{}'::jsonb) ||
   'financial_import',coalesce(report->'financial_import','{}'::jsonb) ||
    jsonb_build_object(
     'item_setup_status','partially_completed',
+    'manager_database_semantic_decode','partial_inventory_items_only',
+    'manager_database_note','تم فك 67 كائن InventoryItem من قاعدة MS-Factory.manager لتحديث الاسم والكود ووحدة القياس؛ بقية أنواع الكائنات والأسعار والباركود ومتغيرات اللون والمقاس لم تُفك دلالياً. الحركات المالية رُحّلت من Book1.xlsx.',
     'item_master_source_items',(select count(*) from public.manager_import_item_master where job_id=5),
     'item_master_matched_items',(select count(*) from public.manager_import_item_master where job_id=5 and item_id is not null),
     'item_master_unmatched_items',(select count(*) from public.manager_import_item_master where job_id=5 and item_id is null),
-    'item_setup_note','تم ربط كود ووحدة القياس وتفعيل تتبع المخزون للأصناف المطابقة من قاعدة Manager. الأصناف غير المطابقة وأسعار الشراء/البيع ومتغيرات اللون والمقاس ما زالت تحتاج مراجعة قبل استخدامها بالكامل.'
+    'item_setup_note','تم ربط 67 صنفاً من أصل 71 بكود ووحدة القياس من Manager وتفعيل تتبعها. 4 أصناف ما زالت مؤقتة؛ منها سوستة في Excel مقابل سوستة 15سم في Manager ولم يتم دمجهما تلقائياً. الأسعار والباركود ومتغيرات اللون والمقاس لم تُفك بعد.'
    )
  ),
  updated_at=now()
