@@ -4591,7 +4591,7 @@ async function renderImport() {
         const workbook = payload.workbook || {};
         const mapping = payload.account_mapping || {};
         const operations = Object.entries(workbook.operation_line_counts || {}).map(([name, count]) =>
-          `<li class="list__item"><span>${escapeHtml(name)}</span><strong>${fmt(count)}</strong></li>`).join("");
+          `<li class="list__item"><span>${escapeHtml(name)}</span><strong>${Number(count).toLocaleString("en")}</strong></li>`).join("");
         const matches = (mapping.matches || []).map(row =>
           `<li class="list__item"><div class="list__main"><div class="list__title">${escapeHtml(row.source_name)}</div>
           <div class="list__meta">${row.match === "exact" ? `سيُعاد استخدام الحساب ${escapeHtml(row.account_code)} — ${escapeHtml(row.account_name)}` : "مطابقة غير محسومة — تحتاج مراجعة"}</div></div></li>`).join("");
@@ -4604,7 +4604,7 @@ async function renderImport() {
           <p>مطابقات مؤكدة: <strong>${fmt(mapping.matched_count || 0)}</strong> · غير محسومة: <strong>${fmt(mapping.ambiguous_count || 0)}</strong> · حسابات غير موجودة: <strong>${fmt((mapping.unmatched || []).length)}</strong></p>
           <ul class="list">${matches || "<li class='list__item'>لا توجد مطابقات مؤكدة</li>"}</ul>
           <p style="color:var(--ink-600);font-size:.85rem">${escapeHtml(payload.message || "")}</p>
-          <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.75rem;max-height:220px;overflow:auto">${escapeHtml(JSON.stringify(source.content_type_counts || {}, null, 2))}</pre>
+          <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.75rem;max-height:220px;overflow:auto">${escapeHtml(JSON.stringify(source.protobuf_schema_hints || source.content_type_counts || {}, null, 2))}</pre>
         </div>`;
         toast("انتهى الفحص — لم يتم نقل أي بيانات", "success");
       } catch (error) {
