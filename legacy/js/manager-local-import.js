@@ -86,7 +86,7 @@ function renderApprovalButton(container,jobId,approved=false){
  const box=document.createElement("div");
  box.className="card";
  box.style.cssText="margin-top:12px;border:1px solid var(--line,#d1d5db)";
- box.innerHTML='<h3 style="margin-top:0">3 ـ اعتماد البيانات في البرنامج</h3><p>سيتم إنشاء أو مطابقة العملاء والموردين والأصناف في شاشات البرنامج. لن يتم ترحيل القيود أو الحركات المالية أو تغيير أرصدة المخزون أو الحسابات في هذه المرحلة.</p><button type="button" class="b" id="manager-local-approve" '+(approved?'disabled':'')+'>'+(approved?'تم اعتماد البيانات الأساسية':'اعتماد البيانات الأساسية')+'</button><span id="manager-local-approve-status" class="mu" style="margin-inline-start:10px"></span><div id="manager-local-approve-report" style="margin-top:10px"></div>';
+ box.innerHTML='<h3 style="margin-top:0">3 ـ اعتماد البيانات في البرنامج</h3><p>سيتم إنشاء أو مطابقة العملاء والموردين والأصناف في شاشات البرنامج. لن يتم ترحيل القيود أو الحركات المالية أو تغيير أرصدة المخزون أو الحسابات في هذه المرحلة.</p><button type="button" class="b" id="manager-local-approve" '+(approved?'disabled':'')+'>'+(approved?'تم اعتماد المراجعة':'اعتماد المراجعة')+'</button><span id="manager-local-approve-status" class="mu" style="margin-inline-start:10px"></span><div id="manager-local-approve-report" style="margin-top:10px"></div>';
  container.appendChild(box);
  const button=$("#manager-local-approve",box);
  if(approved){$("#manager-local-approve-status",box).textContent="هذه العملية معتمدة بالفعل.";}
@@ -100,7 +100,7 @@ function renderApprovalButton(container,jobId,approved=false){
    if(error)throw error;
    if(!data?.success)throw new Error(data?.message||"لم يكتمل الاعتماد.");
    status.textContent=data.message||"تم الاعتماد بنجاح.";
-   button.textContent="تم اعتماد البيانات الأساسية";
+   button.textContent="تم اعتماد المراجعة";
    const report=$("#manager-local-approve-report",box);
    report.innerHTML='<div class="card"><b>ملخص الاعتماد</b><p>عملاء جدد: '+money(data.customers_created)+' — موردون جدد: '+money(data.suppliers_created)+' — أصناف جديدة: '+money(data.items_created)+'</p><p>سجلات تمت مطابقتها مع بيانات موجودة: '+money(data.existing_matched)+' — سجلات مستبعدة: '+money(data.skipped_or_rejected)+'</p><p>الحركات المالية المرحلة: 0 — الحسابات المالية المرحلة: 0</p></div>';
    window.dispatchEvent(new Event("factory-manager-history-refresh"));
