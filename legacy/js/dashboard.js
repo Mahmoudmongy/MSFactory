@@ -574,6 +574,8 @@
 
   /** Preset ranges offered above the dashboard, keyed to a day count. */
   const PRESETS = [
+    { id: 'today', ar: 'اليوم', en: 'Today' },
+    { id: 'week', ar: 'هذا الأسبوع', en: 'This week' },
     { id: 'month', ar: 'هذا الشهر', en: 'This month' },
     { id: 'q', ar: 'هذا الربع', en: 'This quarter' },
     { id: 'year', ar: 'هذه السنة', en: 'This year' },
@@ -585,6 +587,12 @@
 
   function presetRange(id) {
     const now = new Date(today() + 'T12:00:00');
+    if (id === 'today') return { from: isoDay(now), to: isoDay(now) };
+    if (id === 'week') {
+      const start = new Date(now);
+      start.setDate(start.getDate() - ((start.getDay() + 1) % 7));
+      return { from: isoDay(start), to: isoDay(now) };
+    }
     if (id === 'month') return { from: isoDay(new Date(now.getFullYear(), now.getMonth(), 1)), to: isoDay(now) };
     if (id === 'q') {
       const q = Math.floor(now.getMonth() / 3) * 3;
