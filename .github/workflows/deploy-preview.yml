@@ -25,6 +25,12 @@ jobs:
       - name: Install Wrangler
         run: npm ci --prefix cloudflare
 
+      - name: Validate frontend and Python syntax
+        run: |
+          node --check legacy/js/app.js
+          node --input-type=module --check < static/app.js
+          python -m compileall -q app tests
+
       - name: Build Supabase-backed static application
         run: npm run build
 
