@@ -293,3 +293,7 @@ def test_password_recovery_uses_supabase_pkce_and_change_password_page() -> None
 def test_login_boot_loader_uses_short_arabic_message() -> None:
     assert "setBootPhase('جاري التحميل')" in LEGACY_DATABASE_FIRST
     assert "جارٍ تحميل بيانات الشركة..." not in LEGACY_DATABASE_FIRST
+
+
+def test_recovery_email_validation_uses_whitespace_and_dot_escapes() -> None:
+    assert r"/^[^\s@]+@[^\s@]+\.[^\s@]+$/" in LEGACY_AUTH_JS
