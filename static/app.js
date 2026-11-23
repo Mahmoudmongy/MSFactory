@@ -459,7 +459,14 @@ function toggleSidebar(open) {
 
 function setScreen(content, { appbar: topbar, tabbar: bottomNav, plain } = {}) {
   app.innerHTML = "";
-  app.appendChild(el('<a class="skip-link" href="#main-content">تخطي إلى المحتوى</a>'));
+  const skipLink = el('<a class="skip-link" href="#main-content">تخطي إلى المحتوى</a>');
+  skipLink.addEventListener("click", (event) => {
+    event.preventDefault();
+    const target = app.querySelector("#main-content");
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start", behavior: "smooth" });
+  });
+  app.appendChild(skipLink);
   // Auth screens are a single centred column: no sidebar, no drawer, no nav.
   if (!plain) app.appendChild(sidebar());
   const column = el(`<div class="content"></div>`);
