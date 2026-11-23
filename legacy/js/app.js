@@ -1957,16 +1957,20 @@ function layoutForm(){
 }
 let SIDEBAR_ORDER_DRAFT=[];
 const SIDEBAR_GROUP_TITLES={dash:"لوحة المعلومات",home:"الملخص",invoices:"الفواتير والمرتجعات",vouchers:"المقبوضات والمدفوعات",partners:"العملاء والموردون",bank:"الحسابات النقدية والبنوك",inventory:"الأصناف والمخازن",production:"أوامر الإنتاج",reports:"التقارير",statements:"القوائم المالية",journal:"قيود اليومية",employees:"الموظفون والصلاحيات",timeline:"السجل الزمني",assistant:"مساعد العمل",settings:"الإعدادات"};
+function sidebarOrderRows(){
+ return SIDEBAR_ORDER_DRAFT.map((key,index)=>'<div class="factory-layout-row"><span class="factory-layout-name">'+factoryEsc(SIDEBAR_GROUP_TITLES[key]||key)+'</span><span class="factory-layout-actions"><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',-1)" '+(index===0?'disabled':'')+'>▲</button><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',1)" '+(index===SIDEBAR_ORDER_DRAFT.length-1?'disabled':'')+'>▼</button></span></div>').join('');
+}
 function sidebarOrderForm(){
  SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);
- const rows=SIDEBAR_ORDER_DRAFT.map((key,index)=>'<div class="factory-layout-row"><span class="factory-layout-name">'+factoryEsc(SIDEBAR_GROUP_TITLES[key]||key)+'</span><span class="factory-layout-actions"><button type="button" class="g" onclick="moveSidebarOrder('+JSON.stringify(key)+',-1)" '+(index===0?'disabled':'')+'>▲</button><button type="button" class="g" onclick="moveSidebarOrder('+JSON.stringify(key)+',1)" '+(index===SIDEBAR_ORDER_DRAFT.length-1?'disabled':'')+'>▼</button></span></div>').join('');
- sh('<h3>ترتيب القائمة الجانبية</h3><p class="mu">حرّك أقسام القائمة لأعلى أو لأسفل. الترتيب محفوظ كتفضيل عرض لهذا المستخدم ولا يغيّر صلاحيات الشاشات أو بياناتها.</p><section class="factory-layout-group">'+rows+'</section><div class="row"><button type="button" onclick="saveSidebarOrder()">حفظ الترتيب</button>'+bk+'</div>');
+ sh('<h3>ترتيب القائمة الجانبية</h3><p class="mu">حرّك أقسام القائمة لأعلى أو لأسفل. الترتيب محفوظ كتفضيل عرض لهذا المستخدم ولا يغيّر صلاحيات الشاشات أو بياناتها.</p><section class="factory-layout-group" id="sidebar-order-rows">'+sidebarOrderRows()+'</section><div class="row"><button type="button" onclick="saveSidebarOrder()">حفظ الترتيب</button><button type="button" class="g" onclick="cl()">إلغاء</button></div>');
 }
 function moveSidebarOrder(key,direction){
  const index=SIDEBAR_ORDER_DRAFT.indexOf(key),next=index+Number(direction);
  if(index<0||next<0||next>=SIDEBAR_ORDER_DRAFT.length)return;
  [SIDEBAR_ORDER_DRAFT[index],SIDEBAR_ORDER_DRAFT[next]]=[SIDEBAR_ORDER_DRAFT[next],SIDEBAR_ORDER_DRAFT[index]];
- sidebarOrderForm();
+ // Redraw the list in place: opening the form again would add a second tab.
+ const rows=document.getElementById("sidebar-order-rows");
+ if(rows)rows.innerHTML=sidebarOrderRows();
 }
 function saveSidebarOrder(){
  if(!window.factorySetSidebarOrder?.(SIDEBAR_ORDER_DRAFT)){toast("تعذر حفظ ترتيب القائمة");return;}
@@ -2228,6 +2232,7 @@ try{migrate();applyPref();netUp();go("home");}catch(err){console.error("Startup 
 
 
 /* ===== MS Factory UX, hierarchy and persistent view preferences ===== */
+function factoryAttr(v){return "'"+String(v??"").replace(/[\\'"&<>]/g,c=>({"\\":"\\\\","'":"\\'",'"':"&quot;","&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+"'";}
 function factoryEsc(v){return String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 function factorySearchNormalize(value){
  return String(value??"").normalize("NFKD")

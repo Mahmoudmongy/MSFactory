@@ -504,3 +504,33 @@ def test_combobox_proxies_inherit_the_select_prompt_as_their_hint() -> None:
     block = LEGACY_JS[start : start + 3000]
     assert "input.placeholder=(promptOption.textContent||\"\").trim()" in block
     assert 'promptOption.value===""' in block, "only an empty prompt value should become the hint"
+
+
+def test_sidebar_order_controls_are_clickable_and_keep_the_draft() -> None:
+    """Both reorder arrows were dead, and a move would have been lost anyway.
+
+    ``JSON.stringify`` produced double quotes inside an ``onclick="..."``
+    attribute, which truncated the handler, so pressing an arrow threw
+    "Unexpected end of input" and nothing moved. Re-rendering the form through
+    ``sh()`` opened a second tab, so the list doubled and later clicks hit stale
+    rows; the list must redraw in place instead.
+    """
+    rows = LEGACY_JS[LEGACY_JS.index("function sidebarOrderRows(") : LEGACY_JS.index("function sidebarOrderForm(")]
+    assert "JSON.stringify(key)" not in rows, "a JSON literal breaks the attribute"
+    assert rows.count("factoryAttr(key)") == 2, "both arrows must use the attribute-safe helper"
+
+    move = LEGACY_JS[LEGACY_JS.index("function moveSidebarOrder(") : LEGACY_JS.index("function saveSidebarOrder()")]
+    assert "sidebarOrderForm(" not in move, "re-rendering through sh() would open a second tab"
+    assert 'getElementById("sidebar-order-rows")' in move, "the list must redraw in place"
+
+
+def test_attribute_helper_escapes_quotes_for_inline_handlers() -> None:
+    """Inline handlers need a JS literal, not a JSON one.
+
+    The helper wraps the value in single quotes and escapes the characters that
+    would end the literal or the surrounding double-quoted HTML attribute.
+    """
+    helper = LEGACY_JS[LEGACY_JS.index("function factoryAttr(") : LEGACY_JS.index("function factoryEsc(")]
+    assert "&quot;" in helper, "double quotes must be escaped for the attribute"
+    assert "&amp;" in helper and "&lt;" in helper and "&gt;" in helper
+    assert "\\" in helper, "a backslash must be escaped inside the literal"
