@@ -1503,3 +1503,18 @@ main input[type="date"]::-webkit-datetime-edit-year-field:focus {
   color: transparent !important;
   text-shadow: none !important;
 }
+
+
+/* First-column header must participate in both vertical and horizontal sticky scrolling.
+   preview-ui.css resets .factory-col-sticky to static for body cells; this narrowly
+   restores sticky behaviour for the header cell only. */
+.factory-table-scroll table.l > thead > tr > th.factory-col-sticky,
+.factory-universal-table-scroll table.l > thead > tr > th.factory-col-sticky {
+  position: sticky !important;
+  top: 25px !important;
+  inset-inline-start: 0 !important;
+  z-index: 9 !important;
+  background: var(--pr) !important;
+  color: #fff !important;
+  box-shadow: 1px 1px 0 var(--bd, #ddd);
+}
