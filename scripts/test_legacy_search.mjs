@@ -5,6 +5,7 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../legacy/js/app.js", import.meta.url), "utf8");
 const tableCss = await readFile(new URL("../legacy/css/tables.css", import.meta.url), "utf8");
+const readBridge = await readFile(new URL("../legacy/js/read-bridge.js", import.meta.url), "utf8");
 const start = source.indexOf("function factorySearchNormalize(value){");
 const end = source.indexOf("function clearFactoryFilters(k){", start);
 assert.ok(start >= 0 && end > start, "legacy search functions must exist");
@@ -127,4 +128,16 @@ test("first-column header overrides the LTR static reset and shares the sticky s
   assert.match(tableCss, /html\[dir="ltr"\] \.factory-table-scroll table\.l > thead > tr > th\.factory-col-sticky/);
   assert.match(tableCss, /top: var\(--factory-table-summary-height, 0px\) !important/);
   assert.match(tableCss, /inset-inline-start: 0 !important/);
+});
+
+test("filter clearing does not depend on cross-realm HTMLInputElement checks", () => {
+  const clearStart = source.indexOf("function clearFactoryFilters(k){");
+  const clearEnd = source.indexOf("function factoryFbar(", clearStart);
+  const clearCode = source.slice(clearStart, clearEnd);
+  assert.match(clearCode, /el\.tagName==="INPUT"\|\|el\.tagName==="SELECT"/);
+  assert.doesNotMatch(clearCode, /instanceof HTMLInputElement|instanceof HTMLSelectElement/);
+});
+
+test("imported Manager credit and debit notes map to native return screens", () => {
+  assert.match(readBridge, /!!inv\.return_of_id\s*\|\|\s*\['sales_return', 'purchase_return'\]\.includes\(inv\.kind\)/);
 });
