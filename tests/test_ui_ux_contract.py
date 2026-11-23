@@ -11,6 +11,8 @@ from pathlib import Path
 STATIC = Path(__file__).resolve().parent.parent / "static"
 APP_JS = (STATIC / "app.js").read_text(encoding="utf-8")
 CSS = (STATIC / "styles.css").read_text(encoding="utf-8")
+LEGACY_JS = (STATIC.parent / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+LEGACY_CSS = (STATIC.parent / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 
 
 def test_every_primary_screen_is_reachable_from_the_router() -> None:
@@ -114,3 +116,27 @@ def test_list_search_normalizes_common_arabic_variants() -> None:
     assert '.normalize("NFKC")' in helper
     assert "replace(/[أإآ]/g, \"ا\")" in helper
     assert "replace(/ى/g, \"ي\")" in helper
+
+
+def test_legacy_workspace_tabs_are_keyboard_operable() -> None:
+    assert 'class="tb ${active?"on":""}" aria-pressed="${active}"' in LEGACY_JS
+    assert 'class="tb-close" aria-label="إغلاق تبويب' in LEGACY_JS
+    assert 'class="tb-group"' in LEGACY_JS
+    assert "#tabs .tb-group" in LEGACY_CSS
+    assert "#tabs .tb:focus-visible" in LEGACY_CSS
+
+
+def test_legacy_sidebar_links_are_real_keyboard_links() -> None:
+    assert 'href="#" class="${t[0]==cs?"on":""}' in LEGACY_JS
+    assert 'aria-current="page"' in LEGACY_JS
+    assert 'if(e)e.preventDefault();go(sid);' in LEGACY_JS
+    assert "sb.inert=true" in LEGACY_JS
+    assert "sb.inert=false" in LEGACY_JS
+    assert 'e.key==="Escape"&&isMobile()' in LEGACY_JS
+
+
+def test_legacy_unsaved_change_confirmation_is_accessible() -> None:
+    assert 'role="dialog" aria-modal="true" aria-labelledby="cfm-title"' in LEGACY_JS
+    assert 'e.key==="Escape"' in LEGACY_JS
+    assert 'd.querySelector("#cf2").focus' in LEGACY_JS
+    assert 'document.body.style.overflow="hidden"' in LEGACY_JS
