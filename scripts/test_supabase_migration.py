@@ -39,6 +39,19 @@ def main() -> None:
         conn.execute("CREATE SCHEMA auth")
         conn.execute("GRANT USAGE ON SCHEMA auth TO authenticated")
         conn.execute("CREATE SCHEMA storage")
+        # Supabase Storage provides this helper in production; mirror its
+        # folder-segment behavior in the disposable PostgreSQL test database.
+        conn.execute("""
+            CREATE FUNCTION storage.foldername(object_name text)
+            RETURNS text[]
+            LANGUAGE sql
+            IMMUTABLE
+            STRICT
+            AS $
+                SELECT string_to_array(object_name, '/')
+                    [1:array_length(string_to_array(object_name, '/'), 1) - 1]
+            $
+        """)
         conn.execute("""
             CREATE TABLE storage.buckets (
               id text PRIMARY KEY,
