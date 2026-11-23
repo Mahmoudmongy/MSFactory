@@ -416,10 +416,12 @@ function mapSettings(settings) {
     },
     // The financial-statements screen owns the company's default reporting
     // period. Other screens may use temporary filters without mutating it.
-    per: {
-      from: String(settings.report_period_from || '').slice(0, 10),
-      to: String(settings.report_period_to || '').slice(0, 10),
-    },
+    ...(settings.report_period_from && settings.report_period_to ? {
+      per: {
+        from: String(settings.report_period_from).slice(0, 10),
+        to: String(settings.report_period_to).slice(0, 10),
+      },
+    } : {}),
   };
 }
 
