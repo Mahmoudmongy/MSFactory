@@ -92,7 +92,11 @@ begin
   set report=coalesce(report,'{}'::jsonb) ||
     jsonb_build_object('financial_import',
       coalesce(report->'financial_import','{}'::jsonb) ||
-      jsonb_build_object('stock_valuation',
+      jsonb_build_object(
+        'journal_reconciliation','passed',
+        'inventory_reconciliation',v_result,
+        'reconciliation',case when v_result='reconciled' then 'passed' else 'passed_with_stock_variance' end,
+        'stock_valuation',
         coalesce(report->'financial_import'->'stock_valuation','{}'::jsonb) ||
         jsonb_build_object(
           'ledger_inventory_balance',round(v_gl_balance,2),
