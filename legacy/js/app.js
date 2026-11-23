@@ -2261,7 +2261,7 @@ function factorySearchMatch(text,query){
 function factorySearchApply(input){
  const query=input.value||"",scope=input.dataset.searchScope||"all";
  try{sessionStorage.setItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+scope,query)}catch(_){}
- const root=ACT&&ACT.isConnected?ACT:document,tableId=input.dataset.searchTableId;
+ const root=(ACT&&(!("isConnected" in ACT)||ACT.isConnected))?ACT:document,tableId=input.dataset.searchTableId;
  const applyRows=rows=>rows.forEach(row=>{
   if(!row.querySelector("td"))return;
   const visible=factorySearchMatch(row.textContent,query);
