@@ -13,6 +13,7 @@ APP_JS = (STATIC / "app.js").read_text(encoding="utf-8")
 CSS = (STATIC / "styles.css").read_text(encoding="utf-8")
 LEGACY_JS = (STATIC.parent / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
 LEGACY_CSS = (STATIC.parent / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
+LEGACY_TABLES_CSS = (STATIC.parent / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 
 
 def test_every_primary_screen_is_reachable_from_the_router() -> None:
@@ -171,6 +172,8 @@ def test_legacy_tab_renderer_does_not_join_the_joined_html_string() -> None:
 def test_table_headers_use_the_program_brand_color_in_both_interfaces() -> None:
     assert "th { background: var(--brand-700)" in CSS
     assert "table th{background:var(--pr);color:#fff}" in LEGACY_CSS
+    assert "background: var(--pr) !important;" in LEGACY_TABLES_CSS
+    assert ".factory-voucher-split th" in LEGACY_TABLES_CSS
 
 
 def test_selected_filter_controls_use_the_program_brand_color() -> None:
@@ -195,6 +198,7 @@ def test_legacy_date_filters_allow_native_keyboard_entry_and_explicit_apply() ->
     focusout_end = LEGACY_JS.index('document.addEventListener("keydown",event=>', focusout_start)
     assert 'commitFilterDateGroup(key);' not in LEGACY_JS[focusout_start:focusout_end]
     assert 'button.filter-quick-period.on' in LEGACY_CSS
+    assert 'main button.g.on' in LEGACY_TABLES_CSS
 
 
 def test_legacy_quick_period_button_tracks_the_selected_filter() -> None:
