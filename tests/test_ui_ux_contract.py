@@ -260,7 +260,6 @@ LEGACY_DATABASE_FIRST = (STATIC.parent / "legacy" / "js" / "database-first.js").
 LEGACY_SUPABASE_JS = (STATIC.parent / "legacy" / "js" / "supabase.js").read_text(encoding="utf-8")
 LEGACY_CHANGE_PASSWORD_JS = (STATIC.parent / "legacy" / "js" / "change-password.js").read_text(encoding="utf-8")
 PREVIEW_LOGIN_FUNCTION = (STATIC.parent / "supabase" / "functions" / "username-login-preview" / "index.ts").read_text(encoding="utf-8")
-PASSWORD_RESET_FUNCTION = (STATIC.parent / "supabase" / "functions" / "request-password-reset" / "index.ts").read_text(encoding="utf-8")
 
 
 def test_login_screen_has_compact_remember_and_password_recovery_actions() -> None:
@@ -275,17 +274,15 @@ def test_login_uses_preview_fast_path_and_caches_verified_context() -> None:
     assert "username-login-preview" in LEGACY_AUTH_JS
     assert "msfactory.preview-auth-context" in LEGACY_AUTH_JS
     assert "edgeFunctionMs" in LEGACY_AUTH_JS
-    assert "request-password-reset" in LEGACY_AUTH_JS
     assert "msfactory.preview-auth-context" in LEGACY_SUPABASE_JS
     assert "ageMs < 120000" in LEGACY_SUPABASE_JS
 
 
-def test_password_recovery_is_username_based_and_uses_generic_response() -> None:
-    assert "auth.admin.getUserById" in PASSWORD_RESET_FUNCTION
-    assert "resetPasswordForEmail" in PASSWORD_RESET_FUNCTION
-    assert "msfactory-static-preview.mahmoud-mongi86.workers.dev" in PASSWORD_RESET_FUNCTION
-    assert "msfactory.mahmoud-mongi86.workers.dev" in PASSWORD_RESET_FUNCTION
-    assert "success: true" in PASSWORD_RESET_FUNCTION
+def test_password_recovery_uses_supabase_pkce_and_change_password_page() -> None:
+    assert 'id="auth-recovery-dialog"' in LEGACY_AUTH_HTML
+    assert 'id="auth-recovery-email"' in LEGACY_AUTH_HTML
+    assert "resetPasswordForEmail(email, { redirectTo })" in LEGACY_AUTH_JS
+    assert "change-password.html" in LEGACY_AUTH_JS
     assert "PASSWORD_RECOVERY" in LEGACY_CHANGE_PASSWORD_JS
     assert "updateUser({ password })" in LEGACY_CHANGE_PASSWORD_JS
 
