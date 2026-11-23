@@ -443,7 +443,6 @@ const NAV_SECTIONS = [
   { href: "#/team", icon: "♙", label: "الموظفون والصلاحيات", perm: "user.manage" },
   { href: "#/assistant", icon: "✦", label: "المساعد الذكي" },
   { href: "#/timeline", icon: "◷", label: "السجل الزمني", perm: "audit.view" },
-  { href: "#/import", icon: "⇧", label: "استيراد من Manager", perm: "settings.manage" },
   { href: "#/settings", icon: "⚙", label: "الإعدادات", perm: "settings.manage" },
 ];
 
@@ -4828,14 +4827,15 @@ async function renderSettings() {
 
     const view = el(`<div>
       <div class="section-title">استيراد البيانات والنسخ الاحتياطي</div>
-      <div class="card" style="padding:18px;margin-bottom:18px">
-        <div class="list__title" style="font-size:1.05rem">استيراد بياناتك من Manager.io</div>
-        <div class="list__meta" style="margin:8px 0 14px;line-height:1.8">
-          افتح شاشة مخصصة لمراجعة نسخة قاعدة بيانات Manager وملف Excel، ومعاينة الحركات
-          ومطابقة الحسابات قبل تنفيذ أي استيراد. الفحص والمعاينة لا يحفظان أي بيانات في النظام.
+      <a class="list__item card" href="#/import" style="justify-content:space-between;padding:18px;margin-bottom:18px">
+        <div class="list__main">
+          <div class="list__title" style="font-size:1.05rem">استيراد من Manager.io</div>
+          <div class="list__meta" style="margin-top:8px;line-height:1.8">
+            فحص نسخة قاعدة بيانات Manager وملف Excel، ومعاينة الحركات ومطابقة الحسابات قبل الاستيراد.
+          </div>
         </div>
-        <a class="btn btn--block" href="#/import">فتح شاشة الاستيراد والمعاينة</a>
-      </div>
+        <span style="color:var(--ink-400);font-size:1.3rem">‹</span>
+      </a>
 
       <div class="section-title">بيانات الشركة والضرائب</div>
       <form class="card" data-settings-form>
