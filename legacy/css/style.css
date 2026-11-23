@@ -877,3 +877,15 @@ button.filter-quick-period.on,button.filter-quick-period[aria-pressed="true"],bu
 .manager-history-nested{padding:8px;border:1px solid var(--bd);border-radius:7px;background:var(--card)}
 .manager-history-nested>.manager-history-fields{margin-top:7px}
 @media(max-width:600px){.manager-history-payload{min-width:0;max-width:calc(100vw - 48px)}.manager-history-fields{grid-template-columns:1fr}}
+
+/* Manager.io source import details and archive controls */
+.manager-local-details,.manager-history-payload{padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);max-width:100%;overflow:auto}
+.manager-local-fields,.manager-history-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0}
+.manager-local-fields>div,.manager-history-fields>div{min-width:0;padding:8px 10px;border:1px solid var(--bd);border-radius:7px;background:var(--card)}
+.manager-local-fields dt,.manager-history-fields dt{font-size:12px;color:var(--mu);margin-bottom:4px}
+.manager-local-fields dd,.manager-history-fields dd{margin:0;overflow-wrap:anywhere;line-height:1.5}
+.manager-local-nested{display:grid;gap:8px;margin-top:8px}
+.manager-local-detail-row>summary{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:5px 10px;border:1px solid var(--bd);border-radius:7px;background:var(--pr2);color:var(--pr);font-weight:700;cursor:pointer}
+.manager-history-job{gap:12px}
+.manager-history-job [data-job-delete]{border-color:#dc2626;color:#b91c1c}
+@media(max-width:600px){.manager-local-fields,.manager-history-fields{grid-template-columns:1fr}.manager-local-details,.manager-history-payload{max-width:calc(100vw - 36px)}}
