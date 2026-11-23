@@ -7,6 +7,7 @@ cross-origin response, and whether a threadless runtime can still serve startup.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -293,8 +294,12 @@ def test_auth_page_resumes_existing_session_and_disables_public_signup():
     assert "create_company" not in source
     assert "جاهز لتسجيل الدخول" not in source
     assert 'input[type="email"]' in page
-    assert 'rel="preconnect" href="https://cdn.jsdelivr.net"' in page
-    assert 'rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm"' in page
+    # The Supabase SDK is bundled and served from the app origin. Loading it
+    # from jsDelivr cost a phone nine extra round trips on every cold start,
+    # so the login page must not reference a third-party CDN at all.
+    assert "cdn.jsdelivr.net" not in page
+    assert "cdn.jsdelivr.net" not in Path(root, "legacy/js/supabase.js").read_text(encoding="utf-8")
+    assert Path(root, "legacy/vendor/supabase-js.mjs").is_file()
     assert "#auth-login" in page
     assert "#auth-forgot" in page
     assert '""    ' not in source
@@ -399,3 +404,42 @@ def test_damage_write_off_draws_layers_from_the_source_warehouse_only() -> None:
     draw = sql[sql.index("FOR v_layer IN") : sql.index("ORDER BY received_at,id FOR UPDATE")]
     assert "warehouse_id=v_source_wh" in draw, "the FIFO draw is not scoped to the source warehouse"
     assert "warehouse_id IS NULL" in draw, "layers written before warehouse scoping must stay usable"
+
+
+def test_live_screen_definitions_keep_their_entry_points():
+    """The live definition of a redefined screen must keep its entry points.
+
+    app.js defines several screen builders twice (vStock at ~583 and ~3344,
+    vBank at ~1238 and ~3248, and others) and only the last one runs. Adding a
+    button to the first definition therefore does nothing, which is how the
+    stock-movement form and the cash-transfer entry point both went missing.
+    These assertions pin the entry points to the definition that actually runs.
+    """
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "legacy" / "js" / "app.js").read_text()
+
+    def live_definition(name: str) -> str:
+        """Text of the last definition of `name`, up to the next top-level definition."""
+        starts = [
+            match.end()
+            for match in re.finditer(
+                rf"^(?:function\s+{name}\s*\(|{name}\s*=\s*function)", source, re.M
+            )
+        ]
+        assert starts, f"{name} is not defined"
+        following = re.search(r"^(?:function\s+v[A-Z]|v[A-Z]\w*\s*=\s*function)", source[starts[-1]:], re.M)
+        end = starts[-1] + following.start() if following else len(source)
+        return source[starts[-1]:end]
+
+    stock = live_definition("vStock")
+    assert "manualStockMoveForm()" in stock
+    assert "itemForm(" in stock
+
+    bank = live_definition("vBank")
+    assert "cashTransferForm()" in bank
+    assert "bForm()" in bank
+
+    # the transfer forms themselves must exist and post through the shared ledger
+    assert "function cashTransferForm()" in source
+    assert "function saveCashTransfer()" in source
+    assert 'post(date,reference||no,desc,lines,"je",id,ts)' in source

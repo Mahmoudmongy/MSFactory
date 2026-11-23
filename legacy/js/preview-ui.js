@@ -332,7 +332,7 @@
   function refActionsWrap(actions){return '<span class="factory-row-actions">'+actions+'</span>';}
   function refVoucherActions(v){
     const id=JSON.stringify(String(v.id));
-    let actions=refAction('عرض تفاصيل السند','refView('+id+')','view',false);
+    let actions=refAction('عرض تفاصيل السند','refView('+id+',\'vch\')','view',false);
     actions+=refAction('طباعة السند / معاينة PDF','vPrint('+id+')','print',false);
     if(can('edit'))actions+=refAction('تعديل السند','editV('+id+')','edit',false);
     if(can('del'))actions+=refAction('تراجع آمن عن السند',"delRef('vch',"+id+")",'delete',true);

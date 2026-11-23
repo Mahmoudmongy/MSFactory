@@ -107,7 +107,7 @@ const can=p=>{const cp=cloudProfile();if(cp&&!cp.is_admin){const key=CLOUD_SCREE
 const canManageManagerImport=()=>{const cp=cloudProfile();if(cp)return cp.is_admin===true||["owner","admin"].includes(String(cp.role||"").toLowerCase());return String(who)==="0";};
 /* ===== state + shell ===== */
 let SB_LAST="";try{SB_LAST=localStorage.getItem("factory-sidebar-last")||""}catch(e){}
-let tab="home",who="0",D,PS,V,J,IM="",idImg="",pe=0,dc="all",hs=[],hi=-1,TL={from:"",to:"",k:"",q:""},SF={wh:"",nm:"",b1:"",b2:"",q1:"",q2:""},R={rep:"",from:"",to:"",cat:"all",item:0,acct:0,pt:0,ds:"sale",gb:"الصنف",gc:"",ms:"amt",pa:-1,pc:-1,fields:["التاريخ","رقم الفاتورة","الطرف","الصنف","الكمية","الإجمالي"]};
+let tab="home",who="0",D,PS,V,J,IM="",idImg="",pe=0,dc="all",hs=[],hi=-1,TL={from:"",to:"",k:"",q:""},SF={wh:"",nm:"",b1:"",b2:"",q1:"",q2:"",grp:""},R={rep:"",from:"",to:"",cat:"all",item:0,acct:0,pt:0,ds:"sale",gb:"الصنف",gc:"",ms:"amt",pa:-1,pc:-1,fields:["التاريخ","رقم الفاتورة","الطرف","الصنف","الكمية","الإجمالي"]};
 const APP_ICONS={
  home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
  dashboard:'<path d="M4 3v17h17"/><path d="M7.5 17v-4M11.5 17v-7M15.5 17v-3"/><path d="M14 7.5 17.5 4 21 7.5"/><path d="M17.5 4v6"/>',
@@ -343,9 +343,16 @@ const srtAsc=a=>[...a].sort((x,y)=>{const p=srtDate(x),q=srtDate(y);return p<q?-
 /* Newest first: the order every list shows. */
 const srt=a=>srtAsc(a).reverse();
 /* ===== view / edit / delete of any record ===== */
-function openRef(src,id){if(src=="doc")inv(id);else if(src=="po")poView(id);else refView(id)}
+function openRef(src,id){if(src=="doc")inv(id);else if(src=="po")poView(id);else refView(id,src)}
 function editRef(src,id){if(!can("edit"))return;if(src=="doc")editDoc(id);else if(src=="vch")editV(id);else if(src=="po")editPO(id);else if(src=="je"||src=="manager_import")editJ(id)}
-function refView(id){sh(`<div class="ph"><h3>تفاصيل الحركة</h3>${bk}</div>${lgTbl(srt(S.L.filter(l=>l.rid==id)),1)}`)}
+// Ledger rows carry (src, rid), and the same numeric id exists in several
+// namespaces, so filtering on rid alone mixed a document with an unrelated
+// voucher that happened to share the id. Match both when the caller knows the
+// source, and fall back to the id only for legacy callers that do not.
+function refView(id,src){
+ const rows=(S.L||[]).filter(l=>l.rid==id&&(!src||l.src==src));
+ sh(`<div class="ph"><h3>تفاصيل الحركة</h3>${bk}</div>${lgTbl(srt(rows),1)}`);
+}
 function delRef(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}sh(`<h3>تأكيد الحذف</h3><p>سيتم حذف الحركة وعكس أثرها على الحسابات والمخزون. لا يمكن التراجع.</p><div class="row"><button class="rd" onclick="delGo('${src}',${id})">نعم، احذف</button>${bk}</div>`)}
 function queueCloudEffectTombstone(src,id){
  if(!["doc","po","vch","je","wo"].includes(src)||id==null)return;
@@ -369,6 +376,57 @@ const jt=k=>J.lines.reduce((a,l)=>a+l[k],0);
 function jAdd(){const dr=+$("#j2").value||0,cr=+$("#j3").value||0;if(!dr&&!cr)return;J.lines.push({a:+$("#j1").value,dr,cr,desc:$("#j4").value.trim()});$("#j2").value=$("#j3").value=$("#j4").value="";jDraw()}
 function jDraw(){$("#jl").innerHTML=`<table>${U(J.lines,(l,i)=>`<tr><td>${an(l.a)}</td><td>${l.desc||""}</td><td>${f(l.dr)}</td><td>${f(l.cr)}</td><td><button class="d" onclick="J.lines.splice(${i},1);jDraw()">✕</button></td></tr>`)}</table><b>مدين ${f(jt("dr"))} | دائن ${f(jt("cr"))} ${jt("dr")==jt("cr")&&jt("dr")?"✅":"⚠️"}</b>`}
 function saveJ(){if(!$("#j2").value&&!$("#j3").value||true){if(+$("#j2").value||+$("#j3").value)jAdd()}if(!J.lines.length||jt("dr")!=jt("cr"))return;const old=J.edit?S.je.find(x=>x.id==J.edit):null,d=$("#jd").value||td();if(old){rev(old.id,"je");S.je=S.je.filter(x=>x!==old)}const id=old?old.id:uid(),no=old?old.no:"JE-"+pad(S.je.length+1),ts=old?old.ts:Date.now();post(d,no,$("#j0").value,J.lines,"je",id,ts);S.je.push({id,no,date:d,ts,desc:$("#j0").value});sv();cl()}
+// Moving money between two of the company's own accounts (cash box -> bank, or
+// one bank -> another) is not a payment to anyone, so it cannot be a receipt or
+// payment voucher: those need a payer or payee. It is posted as a two-line
+// journal entry, which keeps it inside the existing ledger, reports and audit
+// trail instead of creating a second, parallel record type.
+function cashTransferForm(){
+ if(!can("edit"))return;
+ const accounts=(S.accts||[]).filter(a=>a.active!==false&&!a.isGroup);
+ if(accounts.length<2){toast(LANGEN?"Add at least two accounts first":"أضف حسابين على الأقل أولًا");return}
+ const opts=sel=>U(accounts,a=>`<option value="${a.id}"${String(sel||"")===String(a.id)?" selected":""}>${factoryEsc(a.code+" — "+a.name)}</option>`);
+ sh(`<h3>${LANGEN?"Cash transfer between accounts":"تحويل نقدي بين الحسابات"}</h3>
+ <p class="mu">${LANGEN?"Moves a balance from one account to another without a customer or supplier. It is recorded as a balanced journal entry.":"ينقل رصيدًا من حساب إلى آخر بدون عميل أو مورد، ويُسجّل كقيد يومية متوازن."}</p>
+ <label>${LANGEN?"From account":"من حساب"}</label><select id="ct-from">${opts()}</select>
+ <label>${LANGEN?"To account":"إلى حساب"}</label><select id="ct-to">${opts(accounts[1]&&accounts[1].id)}</select>
+ <label>${LANGEN?"Amount":"المبلغ"}</label><input id="ct-amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="${LANGEN?"e.g. 5000":"مثال: 5000"}">
+ <label>${LANGEN?"Transfer fee (optional)":"عمولة التحويل (اختياري)"}</label><input id="ct-fee" type="number" inputmode="decimal" min="0" step="0.01" placeholder="${LANGEN?"e.g. 10":"مثال: 10"}">
+ <label>${LANGEN?"Fee account":"حساب العمولة"}</label><select id="ct-fee-acct"><option value="">${LANGEN?"No fee":"بدون عمولة"}</option>${opts()}</select>
+ <label>${LANGEN?"Date":"التاريخ"}</label><input id="ct-date" type="date" value="${td()}">
+ <label>${LANGEN?"Reference":"رقم مرجعي"}</label><input id="ct-ref" maxlength="60" placeholder="${LANGEN?"Bank transfer number":"رقم التحويل البنكي"}">
+ <label>${LANGEN?"Notes":"ملاحظات"}</label><textarea id="ct-notes" rows="2"></textarea>
+ <p id="ct-error" class="mu" role="status"></p>
+ <div class="row"><button onclick="saveCashTransfer()">${LANGEN?"Save transfer":"حفظ التحويل"}</button>${bk}</div>`);
+}
+
+function saveCashTransfer(){
+ if(!can("edit"))return;
+ const err=node=>{const n=$("#ct-error");if(n)n.textContent=node};
+ const from=Number($("#ct-from")?.value),to=Number($("#ct-to")?.value);
+ const amount=Number($("#ct-amount")?.value),fee=Number($("#ct-fee")?.value)||0;
+ const feeAcct=Number($("#ct-fee-acct")?.value)||0;
+ if(!from||!to){err("اختر الحسابين.");return}
+ if(from===to){err("لا يمكن التحويل إلى نفس الحساب.");return}
+ if(!Number.isFinite(amount)||amount<=0){err("أدخل مبلغًا أكبر من صفر.");return}
+ if(fee<0){err("العمولة لا تكون سالبة.");return}
+ if(fee>0&&!feeAcct){err("اختر حساب العمولة.");return}
+ if(fee>0&&feeAcct===to){err("حساب العمولة يجب أن يختلف عن الحساب المستلم.");return}
+ const date=$("#ct-date")?.value||td();
+ const reference=$("#ct-ref")?.value.trim()||"";
+ const notes=$("#ct-notes")?.value.trim()||"";
+ const fromName=an(from),toName=an(to);
+ const desc=notes||`تحويل من ${fromName} إلى ${toName}`;
+ const lines=[{a:to,dr:amount,cr:0,desc:`استلام تحويل من ${fromName}`},
+              {a:from,dr:0,cr:amount,desc:`تحويل إلى ${toName}`}];
+ if(fee>0)lines.push({a:feeAcct,dr:fee,cr:0,desc:"عمولة تحويل"},
+                     {a:from,dr:0,cr:fee,desc:"عمولة تحويل"});
+ const id=uid(),no="JE-"+pad((S.je||[]).length+1),ts=Date.now();
+ if(!post(date,reference||no,desc,lines,"je",id,ts)){err("تعذر ترحيل التحويل؛ القيد غير متوازن.");return}
+ S.je.push({id,no,date,ts,desc});
+ sv();toast(`تم تحويل ${f(amount)} من ${fromName} إلى ${toName}`);cl();
+}
+
 function editJ(id){
  const j=S.je.find(x=>String(x.id)===String(id));if(!j)return;
  if(j.manager_read_only){
@@ -521,7 +579,7 @@ function voucherLines(v){return Array.isArray(v?.ln)?v.ln.filter(l=>l&&typeof l=
 
 function editV(id){if(!can("edit"))return;const v=S.vch.find(x=>x.id==id);if(!v)return;if(v.manager_read_only){toast("السندات المستوردة محفوظة كسجل تاريخي ولا يمكن تعديلها");return}vForm(v.dir,{...v,ln:voucherLines(v).map(l=>({...l})),ac:voucherAccounts(v).map(a=>({...a}))})}
 /* ===== inventory ===== */
-function resetStockFilters(){SF={wh:"",nm:"",b1:"",b2:"",q1:"",q2:""};render()}
+function resetStockFilters(){SF={wh:"",nm:"",b1:"",b2:"",q1:"",q2:"",grp:""};render()}
 function vStock(){
  const x=SF,wids=x.wh?[+x.wh,...whDescendants(+x.wh).map(w=>+w.id)]:null,qty=i=>wids?wids.reduce((n,w)=>n+stockAt(i,w),0):tq(i),value=i=>wids?wids.reduce((n,w)=>n+stockValueAt(i,w),0):i.val;
  const l=S.items.filter(i=>(!wids||qty(i)!==0||wids.includes(+i.wh))&&(!x.nm||i.name.toLowerCase().includes(x.nm.toLowerCase())||String(i.sku||"").toLowerCase().includes(x.nm.toLowerCase())||S.codes.some(c=>String(c.iid)===String(i.id)&&String(c.code||"").toLowerCase().includes(x.nm.toLowerCase())))&&(x.b1===""||i.buy>=+x.b1)&&(x.b2===""||i.buy<=+x.b2)&&(x.q1===""||qty(i)>=+x.q1)&&(x.q2===""||qty(i)<=+x.q2));
@@ -1154,7 +1212,7 @@ const tsh=(k,field)=>{const t=(TPO&&Array.isArray(TPO.hide)?TPO:(TPO&&TPO[k])||S
 function migrate(){S.curs=S.curs||["EGP","USD","EUR"];S.codes=S.codes||[];S.accts.forEach(a=>{if(!a.cur)a.cur="EGP"});S.items.forEach(i=>{if(i.model===undefined)i.model="";Object.keys(i.st).forEach(v=>codeFor(i.id,v))});if(!S.tpl)S.tpl=TPL0();else Object.values(S.tpl).forEach(t=>{if(t.fs===14)t.fs=12});S.pend=S.pend||0}
 /* ---- unified balance display: positive = due to company, negative = due to partner ---- */
 function pvh(v){const s=`${f(Math.abs(v))} ج.م`;return Math.abs(v)<.005?`${f(0)} ج.م`:v<0?`<span class="neg">-${s}</span>`:s}
-function lgTbl(ls,sg,pm){let b=0;const rows=srtAsc(ls||[]).map(l=>{b+=(l.dr-l.cr)*sg;const detail=l.rid?`refView(${JSON.stringify(String(l.rid))})`:"";return `<tr><td>${dfm(l.d||(l.ts?lday(new Date(l.ts)):""))}</td><td>${l.ref}</td><td>${l.desc||""}</td><td>${l.pid?pn(l.pid):""}</td><td>${l.dr?(l.rid?lk(f(l.dr),detail):f(l.dr)):""}</td><td>${l.cr?(l.rid?lk(f(l.cr),detail):f(l.cr)):""}</td><td>${pm?pvh(b):f(b)}</td><td>${rb(l)}</td></tr>`});return `<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>الطرف</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th></th></tr>${rows.reverse().join("")}</table>`}
+function lgTbl(ls,sg,pm){let b=0;const rows=srtAsc(ls||[]).map(l=>{b+=(l.dr-l.cr)*sg;const detail=l.rid?`refView(${JSON.stringify(String(l.rid))},${JSON.stringify(l.src||"")})`:"";return `<tr><td>${dfm(l.d||(l.ts?lday(new Date(l.ts)):""))}</td><td>${l.ref}</td><td>${l.desc||""}</td><td>${l.pid?pn(l.pid):""}</td><td>${l.dr?(l.rid?lk(f(l.dr),detail):f(l.dr)):""}</td><td>${l.cr?(l.rid?lk(f(l.cr),detail):f(l.cr)):""}</td><td>${pm?pvh(b):f(b)}</td><td>${rb(l)}</td></tr>`});return `<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>الطرف</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th></th></tr>${rows.reverse().join("")}</table>`}
 function drillPartner(id,kind){
  const rows=partnerStatementRows(id),sign=partnerStatementSign(id,kind);let balance=0;
  const partyLabel=kind==="supplier"?"المورد":kind==="customer"?"العميل":"العميل / المورد";
@@ -2245,12 +2303,37 @@ window.signOutNow=signOutNow;window.toggleSidebarMode=toggleSidebarMode;
 // further down this file (summary/period persistence) must still be installed.
 try{migrate();applyPref();netUp();go("home");}catch(err){console.error("Startup render failed",err);}
 
-// Mobile browser Back: require a deliberate second press and explicit confirmation before leaving the app.
+// Mobile browser Back walks the user's own trail before it offers to leave the
+// app: an open overlay closes, then a form or detail page closes, then the
+// previous screen is restored. Only at the very start of the trail does Back
+// ask to exit, so Back never traps the user and never exits by surprise.
 (function(){
- let lastBackAt=0,backGuardReady=false;
- function arm(){try{history.pushState({factoryGuard:true},"",location.href);backGuardReady=true;}catch(e){}}
+ let lastBackAt=0;
+ function arm(){try{history.pushState({factoryGuard:true},"",location.href);}catch(e){}}
+ function closeTopOverlay(){
+   const confirmBox=document.querySelector("#cfm");
+   if(confirmBox){const cancel=confirmBox.querySelector("#cf2");if(cancel){cancel.click();return true}confirmBox.remove();return true}
+   const dialog=document.querySelector("dialog[open]");
+   if(dialog){dialog.close();return true}
+   const sheet=document.querySelector("#sb.open");
+   if(sheet){closeSB();return true}
+   return false;
+ }
+ // Returns true when Back was consumed by the app itself.
+ function stepBack(){
+   if(closeTopOverlay())return true;
+   if(CUR&&CUR.kind==="page"){closeTab(CUR,1);return true}
+   // The screen trail records visited screens; walking it backwards is what the
+   // user expects from Back, so prefer it over the browser history entry.
+   if(typeof hs!=="undefined"&&Array.isArray(hs)&&hi>0){
+     const previous=hs.slice(0,hi).reverse().find(id=>TB.some(x=>x.id===id));
+     if(previous!=null){hi=hs.indexOf(previous);actTab(TB.find(x=>x.id===previous),1);return true}
+   }
+   return false;
+ }
  window.addEventListener("load",arm,{once:true});
  window.addEventListener("popstate",()=>{
+   if(stepBack()){arm();return}
    const now=Date.now();
    if(now-lastBackAt<1800){
      lastBackAt=0;
@@ -3211,7 +3294,7 @@ vBank=function(){
  }).join("");
  const totalsHtml=visibleTotalByCurrency.size?[...visibleTotalByCurrency.entries()].map(([c,value])=>'<div class="row sp"><span>'+factoryEsc(c)+'</span><b>'+f(value)+" "+(c==="EGP"?(LANGEN?"EGP":"ج.م"):factoryEsc(c))+'</b></div>').join(""):'<div class="mu">لا توجد حسابات نقدية مطابقة</div>';
  const accountsInFilter=cash.filter(a=>!hasCashAncestor(a));
- return ph(N.bank,(can("edit")?'<button type="button" class="new" onclick="bForm()">+ حساب نقدي / بنك جديد</button>':"")+'<button type="button" class="g" onclick="exportCashMovements()">تصدير حركة الحساب</button>')+
+ return ph(N.bank,(can("edit")?'<button type="button" class="new" onclick="bForm()">+ حساب نقدي / بنك جديد</button><button type="button" class="g" onclick="cashTransferForm()">تحويل بين الحسابات</button>':'')+'<button type="button" class="g" onclick="exportCashMovements()">تصدير حركة الحساب</button>')+
   fbar(key,[["q","text","اسم الحساب أو كوده"],["mv","text","المرجع أو البيان أو الطرف"],["cur","sel","العملة",["",...S.curs]],["acct","sel","الحساب",[["","كل الحسابات"],...accountsInFilter.map(a=>[String(a.id),accountLabel(a)+" ("+cur_(a)+")"])]],["from","date","من تاريخ"],["to","date","إلى تاريخ"],["dir","sel","نوع الحركة",[["","الكل"],["in","وارد (مدين)"],["out","صادر (دائن)"]],false,1],["bal1","num","الرصيد من",null,false,1],["bal2","num","الرصيد إلى",null,false,1]])+
   '<section class="card factory-cash-tree"><div class="factory-panel-head"><b>الأرصدة حسب الحساب الرئيسي</b><span>'+roots.length+' حسابات رئيسية</span></div><div class="factory-bank-tree">'+(roots.map(a=>row(a,0)).join("")||'<div class="mu">لا توجد حسابات نقدية مطابقة</div>')+'</div><div class="factory-cash-totals"><b>'+(LANGEN?"Totals by currency (kept separate)":"إجمالي كل عملة (لا تُجمع العملات المختلفة معًا)")+'</b>'+totalsHtml+(visibleTotalByCurrency.has("EGP")||!currency?'<div class="row sp"><span>'+(LANGEN?"Total EGP equivalent":"إجمالي المعادل بالجنيه المصري")+'</span><b>'+f(visibleTotalEgp)+' '+(LANGEN?"EGP":"ج.م")+'</b></div>':"")+'</div></section>'+
   '<section class="card factory-cash-movements"><div class="factory-panel-head"><b>حركة الحساب</b><span>حسب الفترة والحساب المحددين</span></div><div class="factory-table-scroll"><table class="l factory-custom-filtered factory-summary-cash-movements" data-summary-kind="cash-movements"><thead><tr><th>التاريخ</th><th>المرجع</th><th>الحساب</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th class="factory-action-column">التفاصيل</th></tr></thead><tbody>'+(movementRows||'<tr><td colspan="8" class="mu">لا توجد حركات نقدية مطابقة للفترة المحددة</td></tr>')+'</tbody></table></div></section>';
@@ -3263,7 +3346,8 @@ vStock=function(){
  const quantity=item=>wids?wids.reduce((n,id)=>n+stockAt(item,id),0):tq(item);
  const value=item=>wids?wids.reduce((n,id)=>n+stockValueAt(item,id),0):Number(item.val)||0;
  const matches=item=>!x.nm||ci(item.name,x.nm)||ci(item.sku,x.nm)||ci(item.model,x.nm)||(S.codes||[]).some(code=>String(code.iid)===String(item.id)&&ci(code.code,x.nm))||ci(item.barcode,x.nm);
- const items=(S.items||[]).filter(item=>(!wids||quantity(item)!==0||wids.includes(Number(item.wh)))&&matches(item)&&(x.b1===""||Number(item.buy)>=Number(x.b1))&&(x.b2===""||Number(item.buy)<=Number(x.b2))&&(x.q1===""||quantity(item)>=Number(x.q1))&&(x.q2===""||quantity(item)<=Number(x.q2))).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ar"));
+ const inGroup=item=>!x.grp||String(item.groupId||"")===String(x.grp);
+ const items=(S.items||[]).filter(item=>(!wids||quantity(item)!==0||wids.includes(Number(item.wh)))&&matches(item)&&inGroup(item)&&(x.b1===""||Number(item.buy)>=Number(x.b1))&&(x.b2===""||Number(item.buy)<=Number(x.b2))&&(x.q1===""||quantity(item)>=Number(x.q1))&&(x.q2===""||quantity(item)<=Number(x.q2))).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ar"));
  const locations=item=>{
   let found=(S.wh||[]).filter(warehouse=>(!wids||wids.includes(Number(warehouse.id)))&&stockAt(item,warehouse.id)>.0001);
   if(!found.length&&item.wh){const fallback=S.wh.find(warehouse=>Number(warehouse.id)===Number(item.wh));if(fallback)found=[fallback];}
@@ -3275,8 +3359,8 @@ vStock=function(){
   const search=[item.name,item.sku,item.model,item.barcode,...(S.codes||[]).filter(code=>String(code.iid)===String(item.id)).map(code=>code.code),location.main,location.sub].filter(Boolean).join(" ");
   return '<tr data-factory-search-text="'+factoryEsc(search)+'"><td>'+factoryEsc(item.name||"—")+'</td><td>'+factoryEsc(location.main)+'</td><td>'+factoryEsc(location.sub)+'</td><td>'+factoryEsc(item.unit||"—")+'</td><td class="factory-ledger-number">'+qf(qty)+'</td><td class="factory-ledger-number">'+f(unitCost)+'</td><td class="factory-ledger-number">'+f(amount)+'</td><td class="factory-row-actions"><button type="button" class="g" title="عرض توزيع المخزون" aria-label="عرض توزيع المخزون" onclick="showWarehouseBalances('+Number(item.id)+')">◉</button><button type="button" class="g" title="عرض حركة الصنف" aria-label="عرض حركة الصنف" onclick="drillItem('+Number(item.id)+')">↗</button>'+(can("edit")?'<button type="button" class="g" title="تعديل الصنف" aria-label="تعديل الصنف" onclick="itemForm('+Number(item.id)+')">✎</button>':'')+'</td></tr>';
  }).join("");
- const filter='<div class="card factory-stock-filter"><div class="factory-stock-filter-main"><label>بحث في الصنف أو الكود<input type="search" value="'+factoryEsc(x.nm||"")+'" placeholder="اسم الصنف أو الكود أو الباركود" onchange="SF.nm=this.value;render()"></label><label>المخزن<select onchange="SF.wh=this.value;render()"><option value="">كل المخازن</option>'+U(S.wh||[],warehouse=>'<option value="'+Number(warehouse.id)+'" '+(String(x.wh)===String(warehouse.id)?"selected":"")+'>'+factoryEsc(whPath(warehouse.id))+'</option>')+'</select></label><button type="button" class="g" onclick="resetStockFilters()">× مسح</button></div><details class="factory-stock-advanced"><summary>فلاتر إضافية (سعر الشراء والكمية)</summary><div class="factory-stock-filter-extra"><label>سعر الشراء من<input type="number" value="'+factoryEsc(x.b1)+'" onchange="SF.b1=this.value;render()"></label><label>سعر الشراء إلى<input type="number" value="'+factoryEsc(x.b2)+'" onchange="SF.b2=this.value;render()"></label><label>الكمية من<input type="number" value="'+factoryEsc(x.q1)+'" onchange="SF.q1=this.value;render()"></label><label>الكمية إلى<input type="number" value="'+factoryEsc(x.q2)+'" onchange="SF.q2=this.value;render()"></label></div></details></div>';
- return ph(N.stock,(can("edit")?'<button type="button" class="g" onclick="recalc()">إعادة احتساب المخزون</button><button type="button" class="g" onclick="woForm()">تسجيل هالك</button><button type="button" class="g" onclick="wForm()">+ مخزن فرعي</button><button type="button" class="new" onclick="itemForm(0)">+ صنف جديد</button>':'')+'<button type="button" class="g" onclick="printAllStockLabels()">طباعة ملصقات الباركود</button><button type="button" class="g" onclick="stockScanOpen()">مسح باركود</button><button type="button" class="g" onclick="stockMovementChooser()">عرض حركة الصنف</button>')+filter+
+ const filter='<div class="card factory-stock-filter"><div class="factory-stock-filter-main"><label>بحث في الصنف أو الكود<input type="search" value="'+factoryEsc(x.nm||"")+'" placeholder="اسم الصنف أو الكود أو الباركود" onchange="SF.nm=this.value;render()"></label><label>المخزن<select onchange="SF.wh=this.value;render()"><option value="">كل المخازن</option>'+U(S.wh||[],warehouse=>'<option value="'+Number(warehouse.id)+'" '+(String(x.wh)===String(warehouse.id)?"selected":"")+'>'+factoryEsc(whPath(warehouse.id))+'</option>')+'</select></label><label>مجموعة الأصناف<select onchange="SF.grp=this.value;render()"><option value="">كل المجموعات</option>'+U(S.itemGroups||[],group=>'<option value="'+Number(group.id)+'" '+(String(x.grp)===String(group.id)?"selected":"")+'>'+factoryEsc(group.name)+'</option>')+'</select></label><button type="button" class="g" onclick="resetStockFilters()">× مسح</button></div><details class="factory-stock-advanced"><summary>فلاتر إضافية (سعر الشراء والكمية)</summary><div class="factory-stock-filter-extra"><label>سعر الشراء من<input type="number" value="'+factoryEsc(x.b1)+'" onchange="SF.b1=this.value;render()"></label><label>سعر الشراء إلى<input type="number" value="'+factoryEsc(x.b2)+'" onchange="SF.b2=this.value;render()"></label><label>الكمية من<input type="number" value="'+factoryEsc(x.q1)+'" onchange="SF.q1=this.value;render()"></label><label>الكمية إلى<input type="number" value="'+factoryEsc(x.q2)+'" onchange="SF.q2=this.value;render()"></label></div></details></div>';
+ return ph(N.stock,(can("edit")?'<button type="button" class="g" onclick="recalc()">إعادة احتساب المخزون</button><button type="button" class="g" onclick="manualStockMoveForm()">حركة مخزون يدوية / تحويل بين مخزنين</button><button type="button" class="g" onclick="woForm()">تسجيل هالك</button><button type="button" class="g" onclick="wForm()">+ مخزن فرعي</button><button type="button" class="new" onclick="itemForm(0)">+ صنف جديد</button>':'')+'<button type="button" class="g" onclick="printAllStockLabels()">طباعة ملصقات الباركود</button><button type="button" class="g" onclick="stockScanOpen()">مسح باركود</button><button type="button" class="g" onclick="stockMovementChooser()">عرض حركة الصنف</button>')+filter+
  '<section class="card factory-stock-table-card"><div class="factory-panel-head"><b>رصيد المخزون</b><span>يظهر المخزن الرئيسي والفرعي الفعليان</span></div><div class="factory-table-scroll"><table class="l factory-custom-filtered factory-stock-table factory-summary-stock" data-summary-kind="stock"><thead><tr><th>الصنف</th><th>المخزن الرئيسي</th><th>المخزن الفرعي</th><th>الوحدة</th><th>الكمية</th><th>تكلفة الوحدة</th><th>قيمة المخزون</th><th>الإجراءات</th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" class="mu">لا توجد أصناف مطابقة لخيارات البحث</td></tr>')+'</tbody></table></div></section>';
 };
 Object.assign(EN,{

@@ -44,7 +44,11 @@ BEGIN
   v_code:=CASE WHEN p_payload ? 'code' THEN btrim(COALESCE(p_payload->>'code','')) ELSE v_item.code END;
   v_name:=CASE WHEN p_payload ? 'name' THEN btrim(COALESCE(p_payload->>'name','')) ELSE v_item.name END;
   v_name_ar:=CASE WHEN p_payload ? 'name_ar' THEN btrim(COALESCE(p_payload->>'name_ar','')) ELSE v_item.name_ar END;
-  v_type:=CASE WHEN p_payload ? 'item_type' THEN COALESCE(p_payload->>'item_type','') ELSE v_item.item_type END;
+  -- Older imports stored types outside the allowed set (e.g. 'product'), which
+  -- made every later edit fail on the stored value rather than the new one.
+  v_type:=CASE WHEN p_payload ? 'item_type' THEN COALESCE(p_payload->>'item_type','')
+   WHEN v_item.item_type IN ('purchased','manufactured','both','service') THEN v_item.item_type
+   ELSE 'purchased' END;
   v_group_id:=CASE WHEN p_payload ? 'item_group_id' THEN NULLIF(p_payload->>'item_group_id','')::integer ELSE v_item.item_group_id END;
   v_unit_id:=CASE WHEN p_payload ? 'base_unit_id' THEN NULLIF(p_payload->>'base_unit_id','')::integer ELSE v_item.base_unit_id END;
   v_tax_id:=CASE WHEN p_payload ? 'tax_code_id' THEN NULLIF(p_payload->>'tax_code_id','')::integer ELSE v_item.tax_code_id END;

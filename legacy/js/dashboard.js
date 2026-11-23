@@ -1297,6 +1297,16 @@
     if (typeof SCR === 'undefined' || typeof T === 'undefined') return false;
     if (typeof SCR.dash === 'function') return true;
 
+    // data-* attributes always read back as strings, but the records they point
+    // at are keyed by number, so normalise at the boundary: a string id silently
+    // matched nothing (or the wrong row) inside the numeric lookups.
+    function coerceRowId(value) {
+      const text = String(value ?? '').trim();
+      if (!text) return value;
+      const num = Number(text);
+      return Number.isFinite(num) && String(num) === text ? num : value;
+    }
+
     SCR.dash = dashboardHtml;
     wirePeriodBar();
 
@@ -1320,14 +1330,14 @@
         return;
       }
       const row = e.target.closest?.('.dash-table tr[data-open-source]');
-      if (row && typeof openRef === 'function') openRef(row.dataset.openSource, row.dataset.openId);
+      if (row && typeof openRef === 'function') openRef(row.dataset.openSource, coerceRowId(row.dataset.openId));
     });
 
     document.addEventListener('keydown', (e) => {
       const row = e.target.closest?.('.dash-table tr[data-open-source]');
       if (row && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
-        if (typeof openRef === 'function') openRef(row.dataset.openSource, row.dataset.openId);
+        if (typeof openRef === 'function') openRef(row.dataset.openSource, coerceRowId(row.dataset.openId));
       }
     });
 

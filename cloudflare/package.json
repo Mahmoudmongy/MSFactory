@@ -3,5 +3,8 @@
   "private": true,
   "devDependencies": {
     "wrangler": "^4.166.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2"
   }
 }

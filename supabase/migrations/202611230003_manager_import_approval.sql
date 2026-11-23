@@ -55,7 +55,7 @@ begin
      purchase_price,sale_price,reorder_level,image_url,notes,is_active,company_id)
     values('MGR-'||upper(substr(md5(v_row.external_key),1,12)),left(btrim(v_row.label),200),
      left(btrim(v_row.label),200),'مستورد من Manager.io — يلزم استكمال التصنيف والوحدة قبل استخدامه في المخزون',
-     'product',false,false,0,0,0,'','بيانات تعريفية مستوردة فقط؛ لم يتم إنشاء أرصدة مخزون.',true,v_company_id)
+     'purchased',false,false,0,0,0,'','بيانات تعريفية مستوردة فقط؛ لم يتم إنشاء أرصدة مخزون.',true,v_company_id)
     returning id into v_item_id;
     v_items:=v_items+1;
    else v_existing:=v_existing+1; end if;

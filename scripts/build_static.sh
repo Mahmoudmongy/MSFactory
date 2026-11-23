@@ -17,6 +17,9 @@ mkdir -p "$dist"
 # The former FastAPI SPA in /static is retired and is intentionally kept out
 # of the Cloudflare Static Assets bundle so users cannot enter a second app.
 cp -r "$root/legacy" "$dist/app"
+# The vendor bundle is generated, so never let a stale copy ship: it is
+# rebuilt from cloudflare/node_modules by scripts/vendor_supabase.sh.
+[ -f "$root/legacy/vendor/supabase-js.mjs" ] || { echo "missing legacy/vendor/supabase-js.mjs — run scripts/vendor_supabase.sh" >&2; exit 1; }
 cp "$root/legacy/api-config.js" "$dist/api-config.js"
 
 # The legacy screens live under /app/ but must read the one config file at the
