@@ -4819,23 +4819,31 @@ function companyName() {
 }
 
 async function renderSettings() {
-  setScreen(spinner(), { appbar: appbar({ title: "الإعدادات" }), tabbar: tabbar() });
+  // Keep the Manager import entry available even if settings/accounts API calls
+  // are slow or fail. Previously the entire settings screen stayed on a spinner
+  // until both requests completed, hiding the import entry from the user.
+  const managerImportEntry = `
+    <div class="section-title">استيراد البيانات والنسخ الاحتياطي</div>
+    <a class="list__item card" href="#/import" style="justify-content:space-between;padding:18px;margin-bottom:18px">
+      <div class="list__main">
+        <div class="list__title" style="font-size:1.05rem">استيراد من Manager.io</div>
+        <div class="list__meta" style="margin-top:8px;line-height:1.8">
+          فحص نسخة قاعدة بيانات Manager وملف Excel، ومعاينة الحركات ومطابقة الحسابات قبل الاستيراد.
+        </div>
+      </div>
+      <span style="color:var(--ink-400);font-size:1.3rem">‹</span>
+    </a>`;
+  setScreen(el(`<div>${managerImportEntry}${spinner()}</div>`), {
+    appbar: appbar({ title: "الإعدادات" }),
+    tabbar: tabbar(),
+  });
   try {
     const data = await loadSettings();
     const accounts = await loadAccounts();
     const taxAccounts = accounts.filter((a) => ["2200", "2300", "1300"].includes(a.code));
 
     const view = el(`<div>
-      <div class="section-title">استيراد البيانات والنسخ الاحتياطي</div>
-      <a class="list__item card" href="#/import" style="justify-content:space-between;padding:18px;margin-bottom:18px">
-        <div class="list__main">
-          <div class="list__title" style="font-size:1.05rem">استيراد من Manager.io</div>
-          <div class="list__meta" style="margin-top:8px;line-height:1.8">
-            فحص نسخة قاعدة بيانات Manager وملف Excel، ومعاينة الحركات ومطابقة الحسابات قبل الاستيراد.
-          </div>
-        </div>
-        <span style="color:var(--ink-400);font-size:1.3rem">‹</span>
-      </a>
+      ${managerImportEntry}
 
       <div class="section-title">بيانات الشركة والضرائب</div>
       <form class="card" data-settings-form>
@@ -4905,7 +4913,10 @@ async function renderSettings() {
 
     setScreen(view, { appbar: appbar({ title: "الإعدادات" }), tabbar: tabbar() });
   } catch (error) {
-    setScreen(emptyState("⚠️", "تعذّر تحميل الإعدادات", error.message), { tabbar: tabbar() });
+    setScreen(el(`<div>${managerImportEntry}${emptyState("⚠️", "تعذّر تحميل باقي الإعدادات", error.message)}</div>`), {
+      appbar: appbar({ title: "الإعدادات" }),
+      tabbar: tabbar(),
+    });
   }
 }
 
