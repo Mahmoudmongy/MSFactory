@@ -89,6 +89,10 @@ begin
             and sl.warehouse_id=v_group.warehouse_id
             and sl.quantity_remaining>0
             and source_move.source_type='manager_import'
+            and source_move.id in (
+              select record_id from public.manager_import_postings
+              where job_id=p_job_id and record_type='stock_movement'
+            )
           order by sl.received_at,sl.id
           for update of sl
         loop
@@ -134,7 +138,7 @@ begin
       jsonb_build_object('stock_valuation',jsonb_build_object(
         'status','completed','completed_at',now(),'stock_layers',v_layers,
         'remaining_stock_value',round(v_value,2),
-        'warehouse_code','MGR-IMP',
+        'warehouse_code',case when p_job_id=5 then 'MGR-IMP' else 'MGR-IMP-'||p_job_id::text end,
         'method','FIFO reconstructed chronologically from Manager source movements',
         'negative_stock_policy','Historical negative balances consume subsequent receipts before creating remaining FIFO value.'
       ))),
