@@ -1084,3 +1084,23 @@ html[dir="ltr"] .factory-universal-table-scroll table.l td.factory-col-sticky{ri
 .factory-layout-toggle{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
 .factory-layout-toggle input{margin:0}
 @media(max-width:560px){.factory-layout-row{align-items:flex-start}.factory-layout-actions{width:100%}}
+
+/* Settings layout: compact, balanced cards without large empty areas. */
+.factory-settings-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:start;margin:12px auto 0;max-width:1120px}
+.factory-settings-group{min-width:0;padding:15px;border:1px solid var(--bd);border-radius:13px;background:var(--card);box-shadow:var(--shadow-sm)}
+.factory-settings-group>h3{margin:0 0 12px;padding-bottom:9px;border-bottom:1px solid var(--bd);font-size:16px;color:var(--tx)}
+.factory-settings-group .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}
+.factory-settings-group .tile{min-width:0;min-height:76px;padding:10px;display:flex;align-items:center;justify-content:flex-start;gap:10px;text-align:right;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+.factory-settings-group .tile:hover{border-color:var(--pr);background:var(--pr2)}
+.factory-fin-period-card{margin:0 0 12px;padding:10px 12px;border:1px solid var(--bd);border-radius:11px;background:var(--card)}
+.factory-fin-period-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--mu);font-size:13px}
+.factory-fin-period-heading button{min-height:34px;padding:5px 10px;font-size:12px;white-space:nowrap}
+.factory-fin-period-card .factory-fin-filters{margin:10px 0 0;padding:10px;background:var(--bg)}
+.factory-fin-period-card [hidden]{display:none!important}
+.tb-group{position:relative;display:inline-flex;align-items:stretch;flex:none;max-width:240px}
+#tabs .tb-group .tb{padding-inline-end:30px;max-width:240px;min-width:92px}
+#tabs .tb-group .tb-close{position:absolute;inset-inline-end:4px;top:50%;transform:translateY(-50%);z-index:2;width:23px;min-width:23px;height:23px;min-height:23px;padding:0;border-radius:6px;background:transparent;color:var(--mu);display:grid;place-items:center;font-size:15px;line-height:1}
+#tabs .tb-group .tb.on+.tb-close{color:#fff}
+#tabs .tb-group .tb-close:hover{background:var(--err-bg);color:var(--err)}
+@media(max-width:860px){.factory-settings-groups{grid-template-columns:minmax(0,1fr);gap:10px}.factory-settings-group{padding:12px}.factory-settings-group .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.factory-settings-group .tiles{grid-template-columns:minmax(0,1fr)}.factory-fin-period-heading{align-items:flex-start;flex-direction:column}}
