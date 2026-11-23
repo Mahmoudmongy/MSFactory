@@ -103,7 +103,7 @@ function renderRows(){
  const q=searchText.toLowerCase();
  const rows=stagedRows.filter(row=>!q||[row.entity,row.external_key,row.label,JSON.stringify(row.payload)].join(" ").toLowerCase().includes(q));
  const grouped=[...new Set(rows.map(row=>row.entity))];
- root.innerHTML='<section class="card"><h3>العملية #'+activeJob.id+' — '+esc(activeJob.business_name||activeJob.business_key)+'</h3><p class="mu">'+esc(activeJob.report?.message||"نسخة مصدر محفوظة للمعاينة.")+'</p><p>إجمالي السجلات المحفوظة: <b>'+stagedRows.length.toLocaleString("en-US")+'</b> — المعروض بعد البحث: <b>'+rows.length.toLocaleString("en-US")+'</b></p><input id="manager-history-search" type="search" placeholder="بحث في البيانات التاريخية..." value="'+esc(searchText)+'"></section>'+
+ root.innerHTML='<section class="card"><h3>العملية #'+activeJob.id+' — '+esc(activeJob.business_name||activeJob.business_key)+'</h3><p class="mu">'+esc(activeJob.window.arError(report, "نسخة مصدر محفوظة للمعاينة."))+'</p><p>إجمالي السجلات المحفوظة: <b>'+stagedRows.length.toLocaleString("en-US")+'</b> — المعروض بعد البحث: <b>'+rows.length.toLocaleString("en-US")+'</b></p><input id="manager-history-search" type="search" placeholder="بحث في البيانات التاريخية..." value="'+esc(searchText)+'"></section>'+
  grouped.map(entity=>'<section class="card manager-history-group"><h3>'+esc(entity)+' ('+rows.filter(row=>row.entity===entity).length+')</h3><div style="overflow:auto"><table class="l"><thead><tr><th>المعرف الخارجي</th><th>الاسم / المرجع</th><th>التفاصيل</th></tr></thead><tbody>'+rows.filter(row=>row.entity===entity).slice(0,500).map(row=>'<tr><td dir="ltr">'+esc(row.external_key)+'</td><td>'+esc(row.label)+'</td><td><details class="manager-history-details"><summary>عرض التفاصيل</summary>'+renderPayload(row.payload,entity)+'</details></td></tr>').join("")+'</tbody></table></div></section>').join("");
  $("#manager-history-search")?.addEventListener("input",event=>{searchText=event.target.value;renderRows();const input=$("#manager-history-search");if(input){input.focus();input.setSelectionRange(searchText.length,searchText.length);}});
 }
@@ -113,14 +113,14 @@ async function selectJob(id){
  
  if(root)root.innerHTML='<div class="card mu">جارٍ تحميل السجلات...</div>';
  try{await readStaged(id);renderRows();}
- catch(error){if(root)root.innerHTML='<div class="card">'+esc(error.message||"تعذر تحميل السجلات")+'</div>';}
+ catch(error){if(root)root.innerHTML='<div class="card">'+esc(window.arError(error, "تعذر تحميل السجلات"))+'</div>';}
 }
 async function openPanel(){
  ensurePanel();const panel=$("#manager-history-panel");if(!panel)return;
  panel.style.display="block";document.body.style.overflow="hidden";
  const root=$("#manager-history-jobs");if(root)root.textContent="جارٍ تحديث قائمة عمليات الاستيراد...";
  try{await readJobs();renderJobs();renderRows();}
- catch(error){if(root)root.textContent=error.message||"تعذر قراءة سجل الاستيراد";}
+ catch(error){if(root)root.textContent=window.arError(error, "تعذر قراءة سجل الاستيراد");}
 }
 async function refresh(){
  try{await readJobs();mountButton();if($("#manager-history-panel")?.style.display==="block"){renderJobs();if(activeJob)await selectJob(activeJob.id);}}

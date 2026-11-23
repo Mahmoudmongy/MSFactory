@@ -24,7 +24,7 @@ const SYS_ACCOUNTS=(S.accts||[]).map(x=>({...x}));
 window.__factoryDatabaseFirst=true;
 window.__factoryGetState=()=>S;
 window.__factoryReplaceArrays=(data)=>{if(!data||typeof data!=="object")return;for(const [k,v] of Object.entries(data)){if(Array.isArray(v))S[k]=v;else if(k==="__meta"&&v&&typeof v==="object"){Object.assign(S,v);S.__hydrated=true;}}cachePublicFactoryBranding();try{render()}catch(e){}};
-const sv=()=>{try{S.pend=(S.pend||0)+1;if(window.__factoryDatabaseFirstFailed&&navigator.onLine){alert("تعذر الاتصال بقاعدة البيانات. لم يتم تأكيد حفظ العملية؛ حاول مرة أخرى بعد عودة الاتصال.");return Promise.resolve(false);}if(window.__factoryDatabaseFirstReady&&typeof window.__factoryPersistState==="function"){return Promise.resolve(window.__factoryPersistState(S)).then(result=>result!==false).catch(e=>{console.error("Database save failed:",e);alert(e.message||"تعذر حفظ التغييرات في قاعدة البيانات");return false;});}else if(!navigator.onLine){localStorage.setItem("mgr6",JSON.stringify(S));localStorage.setItem("mgr6-sync-pending",JSON.stringify({at:Date.now(),pend:S.pend}));return Promise.resolve(true);}else{alert("البرنامج لسه بيجهز الاتصال بقاعدة البيانات. انتظر لحظات ثم أعد المحاولة.");return Promise.resolve(false);}}catch(e){console.error("State save failed:",e);return Promise.resolve(false)}};
+const sv=()=>{try{S.pend=(S.pend||0)+1;if(window.__factoryDatabaseFirstFailed&&navigator.onLine){alert("تعذر الاتصال بقاعدة البيانات. لم يتم تأكيد حفظ العملية؛ حاول مرة أخرى بعد عودة الاتصال.");return Promise.resolve(false);}if(window.__factoryDatabaseFirstReady&&typeof window.__factoryPersistState==="function"){return Promise.resolve(window.__factoryPersistState(S)).then(result=>result!==false).catch(e=>{console.error("Database save failed:",e);alert(arError(e, "تعذر حفظ التغييرات في قاعدة البيانات"));return false;});}else if(!navigator.onLine){localStorage.setItem("mgr6",JSON.stringify(S));localStorage.setItem("mgr6-sync-pending",JSON.stringify({at:Date.now(),pend:S.pend}));return Promise.resolve(true);}else{alert("البرنامج لسه بيجهز الاتصال بقاعدة البيانات. انتظر لحظات ثم أعد المحاولة.");return Promise.resolve(false);}}catch(e){console.error("State save failed:",e);return Promise.resolve(false)}};
 const FACTORY_SAVE_LOCKS=new Set();
 function lockFactorySave(key){if(FACTORY_SAVE_LOCKS.has(key))return false;FACTORY_SAVE_LOCKS.add(key);return true}
 function unlockFactorySave(key){FACTORY_SAVE_LOCKS.delete(key)}
@@ -104,6 +104,46 @@ const CLOUD_SCREEN_PERMISSIONS={statements:"reports",sale:"invoices",sret:"invoi
 const cloudProfile=()=>window.__factoryAuthProfile||null;
 const cloudCan=(key)=>{const p=cloudProfile();if(!p)return null;if(p.is_admin===true)return true;return p.permissions?.[key]===true;};
 const can=p=>{const cp=cloudProfile();if(cp&&!cp.is_admin){const key=CLOUD_SCREEN_PERMISSIONS[tab];if(!key||cloudCan(key)!==true)return false;if(p==="edit")return cloudCan("edit")===true;if(p==="del")return cloudCan("delete")===true&&cloudCan("edit")===true;return key!=="reports";}const localPerm=(S.emp.find(e=>e.id==who)||{}).perm||[];if(p==="del")return who=="0"||(localPerm.includes("del")&&localPerm.includes("edit"));return who=="0"||localPerm.includes(p);};
+/* ===== user-facing error text =====
+   Backend and browser failures arrive in English ("JWT expired",
+   "Failed to fetch", "duplicate key value violates unique constraint").
+   Showing them raw is useless to an Arabic-speaking shop owner, so every
+   such message is mapped to Arabic here. The original text is appended in
+   brackets only when nothing matches, so a genuinely new failure is still
+   diagnosable instead of being hidden behind a generic apology. */
+const AR_ERRORS=[
+ [/jwt|token.*expired|session.*(expired|missing|not found)|refresh.?token/i,"انتهت صلاحية الجلسة. سجّل الدخول من جديد."],
+ [/invalid.*(login|credentials)|wrong.*password|password.*incorrect/i,"بيانات الدخول غير صحيحة."],
+ [/email.*not.*confirmed/i,"لم يتم تأكيد البريد الإلكتروني بعد. افتح رسالة التأكيد ثم أعد المحاولة."],
+ [/user.*already.*registered|already.*exists|duplicate key/i,"هذا السجل موجود بالفعل. حدّث الصفحة ثم أعد المحاولة."],
+ [/failed to fetch|networkerror|network request failed|err_internet|err_network|load failed/i,"تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة."],
+ [/timeout|timed out|etimedout/i,"انتهت مدة الاتصال بالخادم. أعد المحاولة."],
+ [/permission denied|row-level security|rls|not authorized|insufficient privilege/i,"لا تملك صلاحية تنفيذ هذه العملية."],
+ [/violates foreign key|foreign key constraint/i,"لا يمكن تنفيذ العملية لوجود سجلات مرتبطة بهذا العنصر."],
+ [/violates not-null|null value in column/i,"هناك حقل مطلوب لم يُدخل. أكمله ثم أعد المحاولة."],
+ [/value too long|string_data_right_truncation/i,"النص أطول من المسموح. اختصره ثم أعد المحاولة."],
+ [/invalid input syntax|invalid_text_representation|could not parse|invalid date/i,"القيمة المدخلة غير صحيحة. راجع الحقل ثم أعد المحاولة."],
+ [/division by zero/i,"لا يمكن القسمة على صفر."],
+ [/quota|storage.*full|disk/i,"المساحة المتاحة ممتلئة. احذف بيانات غير لازمة ثم أعد المحاولة."],
+ [/too many requests|rate limit/i,"عدد المحاولات كبير. انتظر قليلًا ثم أعد المحاولة."],
+ [/aborted|aborterror/i,"تم إلغاء العملية."],
+ [/offline/i,"لا يوجد اتصال بالإنترنت."],
+];
+const arError=(error,fallback)=>{
+ let raw="";
+ if(typeof error==="string")raw=error;
+ else if(error&&typeof error.message==="string")raw=error.message;
+ if(!raw&&error&&error.error_description)raw=String(error.error_description);
+ raw=raw.trim();
+ if(!raw)return fallback||"حدث خطأ غير متوقع. أعد المحاولة.";
+ for(const [re,ar] of AR_ERRORS){if(re.test(raw))return ar}
+ /* Anything already written in Arabic passes through untouched. */
+ if(/[\u0600-\u06FF]/.test(raw))return raw;
+ return (fallback?fallback+" ":"")+"("+raw+")";
+};
+/* ES modules (manager-history, manager-local-import) cannot see a classic
+   script's top-level const, so publish it explicitly. */
+window.arError=arError;
 const canManageManagerImport=()=>{const cp=cloudProfile();if(cp)return cp.is_admin===true||["owner","admin"].includes(String(cp.role||"").toLowerCase());return String(who)==="0";};
 /* ===== state + shell ===== */
 let SB_LAST="";try{SB_LAST=localStorage.getItem("factory-sidebar-last")||""}catch(e){}
@@ -242,6 +282,68 @@ function markGridTables(scope){
   if(inputs>0&&rows>0)t.dataset.tableMode="grid";
  });
 }
+// Forms used to stack one field per line, so a short date or amount wasted a
+// whole row and the document grew far taller and wider than its content. This
+// groups each loose label/field run into label+field pairs laid out in a grid,
+// and records how much room each field needs so short fields share a row.
+function compactFormFields(root){
+ if(!root)return;
+ const LONG_HINT=/(اسم|بيان|ملاحظ|عنوان|بحث|وصف|شرح|طرف|name|notes?|desc|address|search|title|ref)/i;
+ const spanFor=(field,label)=>{
+  const type=(field.getAttribute("type")||"").toLowerCase();
+  if(field.tagName==="TEXTAREA")return "full";
+  if(type==="date"||type==="number"||type==="time")return "1";
+  if(LONG_HINT.test(label||"")||LONG_HINT.test(field.getAttribute("placeholder")||""))return "full";
+  const options=field.tagName==="SELECT"?[...field.options].map(o=>o.textContent.trim().length):[];
+  const longest=Math.max((field.getAttribute("placeholder")||"").length,(field.value||"").length,...options,0);
+  if(longest>34)return "full";
+  if(longest>18)return "2";
+  return "1";
+ };
+ const pages=[...root.querySelectorAll(".fpage, dialog.ms-dialog")];
+ if(root.matches&&root.matches(".fpage, dialog.ms-dialog"))pages.unshift(root);
+ pages.forEach(page=>{
+  if(page.dataset.compact==="1")return;
+  page.dataset.compact="1";
+  const isField=el=>el.matches("input,select,textarea")&&!["checkbox","radio","hidden","file","submit","button","image","range"].includes((el.getAttribute("type")||"").toLowerCase());
+  const consumed=new Set();
+  let run=[],grid=null;
+  const flush=()=>{run=[];grid=null};
+  const ensureGrid=()=>{
+   if(grid)return grid;
+   grid=document.createElement("div");
+   grid.className="field-grid";
+   page.insertBefore(grid,run[0]);
+   return grid;
+  };
+  const pushPair=(label,field)=>{
+   const g=ensureGrid();
+   const pair=document.createElement("div");
+   pair.className="field-pair";
+   if(label)pair.appendChild(label);
+   pair.appendChild(field);
+   consumed.add(field);
+   if(label)consumed.add(label);
+   const span=spanFor(field,label?label.textContent:"");
+   if(span!=="1")pair.dataset.span=span;
+   g.appendChild(pair);
+   run.push(pair);
+  };
+  [...page.children].forEach(node=>{
+   if(consumed.has(node))return;
+   if(node.classList.contains("field-grid")){flush();return}
+   if(node.classList.contains("row")){flush();return}
+   if(node.tagName==="LABEL"){
+    const next=node.nextElementSibling;
+    if(next&&isField(next)){pushPair(node,next);return}
+    flush();return;
+   }
+   if(isField(node)){pushPair(null,node);return}
+   flush();
+  });
+ });
+}
+
 function enh(){tableSync(ACT||document);
  (ACT||document).querySelectorAll("td").forEach(c=>{if(/^\d{4}-\d{2}-\d{2}$/.test(c.textContent.trim())){c.dataset.v=c.textContent.trim();c.textContent=dfm(c.dataset.v)}});
  (ACT||document).querySelectorAll("table.l").forEach((t,ti)=>{if(t.dataset.e)return;t.dataset.e=1;const all=[...t.querySelectorAll("tr")],rows=all.filter(r=>r.querySelector("td")),hd=all[0];if(rows.length&&!t.closest(".factory-table-scroll")&&!t.closest("#pr")){const wrap=document.createElement("div");wrap.className="factory-table-scroll factory-universal-table-scroll";t.parentNode.insertBefore(wrap,t);wrap.appendChild(t);}if(!rows.length)return;
@@ -386,7 +488,10 @@ function cashTransferForm(){
  const accounts=(S.accts||[]).filter(a=>a.active!==false&&!a.isGroup);
  if(accounts.length<2){toast(LANGEN?"Add at least two accounts first":"أضف حسابين على الأقل أولًا");return}
  const opts=sel=>U(accounts,a=>`<option value="${a.id}"${String(sel||"")===String(a.id)?" selected":""}>${factoryEsc(a.code+" — "+a.name)}</option>`);
- sh(`<h3>${LANGEN?"Cash transfer between accounts":"تحويل نقدي بين الحسابات"}</h3>
+ const dlg=document.createElement("dialog");
+ dlg.className="ms-dialog";
+ dlg.setAttribute("aria-label",LANGEN?"Cash transfer between accounts":"تحويل نقدي بين الحسابات");
+ dlg.innerHTML=`<h3>${LANGEN?"Cash transfer between accounts":"تحويل نقدي بين الحسابات"}</h3>
  <p class="mu">${LANGEN?"Moves a balance from one account to another without a customer or supplier. It is recorded as a balanced journal entry.":"ينقل رصيدًا من حساب إلى آخر بدون عميل أو مورد، ويُسجّل كقيد يومية متوازن."}</p>
  <label>${LANGEN?"From account":"من حساب"}</label><select id="ct-from">${opts()}</select>
  <label>${LANGEN?"To account":"إلى حساب"}</label><select id="ct-to">${opts(accounts[1]&&accounts[1].id)}</select>
@@ -397,24 +502,32 @@ function cashTransferForm(){
  <label>${LANGEN?"Reference":"رقم مرجعي"}</label><input id="ct-ref" maxlength="60" placeholder="${LANGEN?"Bank transfer number":"رقم التحويل البنكي"}">
  <label>${LANGEN?"Notes":"ملاحظات"}</label><textarea id="ct-notes" rows="2"></textarea>
  <p id="ct-error" class="mu" role="status"></p>
- <div class="row"><button onclick="saveCashTransfer()">${LANGEN?"Save transfer":"حفظ التحويل"}</button>${bk}</div>`);
+ <div class="row"><button onclick="saveCashTransfer()">${LANGEN?"Save transfer":"حفظ التحويل"}</button><button class="g" onclick="closeCashTransfer()">${LANGEN?"Cancel":"إلغاء"}</button></div>`;
+ document.body.appendChild(dlg);
+ dlg.addEventListener("close",()=>dlg.remove());
+ dlg.addEventListener("click",event=>{if(event.target===dlg)closeCashTransfer()});
+ dlg.showModal();
+ compactFormFields(dlg);
 }
-
+function closeCashTransfer(){
+ const dlg=document.querySelector("dialog.ms-dialog");
+ if(dlg&&dlg.open)dlg.close();
+}
 function saveCashTransfer(){
  if(!can("edit"))return;
- const err=node=>{const n=$("#ct-error");if(n)n.textContent=node};
- const from=Number($("#ct-from")?.value),to=Number($("#ct-to")?.value);
- const amount=Number($("#ct-amount")?.value),fee=Number($("#ct-fee")?.value)||0;
- const feeAcct=Number($("#ct-fee-acct")?.value)||0;
+ const err=node=>{const n=$g("#ct-error");if(n)n.textContent=node};
+ const from=Number($g("#ct-from")?.value),to=Number($g("#ct-to")?.value);
+ const amount=Number($g("#ct-amount")?.value),fee=Number($g("#ct-fee")?.value)||0;
+ const feeAcct=Number($g("#ct-fee-acct")?.value)||0;
  if(!from||!to){err("اختر الحسابين.");return}
  if(from===to){err("لا يمكن التحويل إلى نفس الحساب.");return}
  if(!Number.isFinite(amount)||amount<=0){err("أدخل مبلغًا أكبر من صفر.");return}
  if(fee<0){err("العمولة لا تكون سالبة.");return}
  if(fee>0&&!feeAcct){err("اختر حساب العمولة.");return}
  if(fee>0&&feeAcct===to){err("حساب العمولة يجب أن يختلف عن الحساب المستلم.");return}
- const date=$("#ct-date")?.value||td();
- const reference=$("#ct-ref")?.value.trim()||"";
- const notes=$("#ct-notes")?.value.trim()||"";
+ const date=$g("#ct-date")?.value||td();
+ const reference=$g("#ct-ref")?.value.trim()||"";
+ const notes=$g("#ct-notes")?.value.trim()||"";
  const fromName=an(from),toName=an(to);
  const desc=notes||`تحويل من ${fromName} إلى ${toName}`;
  const lines=[{a:to,dr:amount,cr:0,desc:`استلام تحويل من ${fromName}`},
@@ -424,7 +537,7 @@ function saveCashTransfer(){
  const id=uid(),no="JE-"+pad((S.je||[]).length+1),ts=Date.now();
  if(!post(date,reference||no,desc,lines,"je",id,ts)){err("تعذر ترحيل التحويل؛ القيد غير متوازن.");return}
  S.je.push({id,no,date,ts,desc});
- sv();toast(`تم تحويل ${f(amount)} من ${fromName} إلى ${toName}`);cl();
+ sv();toast(`تم تحويل ${f(amount)} من ${fromName} إلى ${toName}`);closeCashTransfer();
 }
 
 function editJ(id){
@@ -441,7 +554,7 @@ async function saveManagerJournalContact(entryId,lineId,contactId){
  if(!can("edit"))return;
  if(typeof window.__factorySaveManagerJournalContact!=="function"){toast("أداة تعديل الحركات لم تجهز بعد؛ حدّث الصفحة");return}
  try{await window.__factorySaveManagerJournalContact(entryId,lineId,contactId?Number(contactId):null);toast("تم حفظ الطرف المرتبط بالحركة");}
- catch(error){toast(error.message||"تعذر حفظ التعديل");}
+ catch(error){toast(arError(error, "تعذر حفظ التعديل"));}
 }
 /* ===== address (governorate -> city) ===== */
 const addrF=(p)=>{p=p||{};return `<div class="row"><select id="gv" onchange="gvChg()"><option value="">المحافظة</option>${U(Object.keys(S.geo),g=>`<option ${p.gov==g?"selected":""}>${g}</option>`)}</select><select id="ct2"><option value="">المدينة</option></select></div><input id="adr" placeholder="العنوان بالتفصيل: شارع / عمارة / دور" value="${p.adr||""}"><div class="row"><input id="ngv" placeholder="إضافة محافظة جديدة"><input id="nct" placeholder="إضافة مدينة للمحافظة المختارة"><button class="g" onclick="geoAdd()">+ إضافة</button></div>`},gvChg=(c)=>{$("#ct2").innerHTML=`<option value="">المدينة</option>`+U(S.geo[$("#gv").value]||[],x=>`<option ${c==x?"selected":""}>${x}</option>`)};
@@ -654,7 +767,7 @@ async function saveManualStockMove(){
   cl();render();
  }catch(error){
   console.error("Manual stock movement failed:",error);
-  if(errorNode)errorNode.textContent=error?.message||"تعذر حفظ الحركة. لم يتم اعتمادها.";
+  if(errorNode)errorNode.textContent=arError(error, "تعذر حفظ الحركة. لم يتم اعتمادها.");
   if(button)button.disabled=false;
  }
 }
@@ -670,35 +783,35 @@ async function refreshInventoryMasters(){
 async function saveInventoryGroup(){
  const name=$("#ig-name")?.value.trim();if(!name)return toast("اكتب اسم المجموعة");
  try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/groups",{method:"POST",body:JSON.stringify({name,parent_id:Number($("#ig-parent")?.value)||null})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تمت إضافة المجموعة");}
- catch(e){toast(e.message||"تعذر حفظ المجموعة");}
+ catch(e){toast(arError(e, "تعذر حفظ المجموعة"));}
 }
 async function editInventoryGroup(id){
  const row=(S.itemGroups||[]).find(g=>Number(g.id)===Number(id));if(!row)return;
  const name=prompt("اسم مجموعة الأصناف",row.name);if(name===null)return;
  try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/groups/"+id,{method:"PATCH",body:JSON.stringify({name})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم تعديل المجموعة");}
- catch(e){toast(e.message||"تعذر تعديل المجموعة");}
+ catch(e){toast(arError(e, "تعذر تعديل المجموعة"));}
 }
 async function deleteInventoryGroup(id){
  if(!confirm("حذف مجموعة الأصناف؟ لا يمكن حذف مجموعة مرتبطة بأصناف أو مجموعات فرعية."))return;
  try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/groups/"+id,{method:"DELETE"});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم حذف المجموعة");}
- catch(e){toast(e.message||"تعذر حذف المجموعة");}
+ catch(e){toast(arError(e, "تعذر حذف المجموعة"));}
 }
 async function saveInventoryUnit(){
  const code=$("#iu-code")?.value.trim().toUpperCase(),name=$("#iu-name")?.value.trim(),nameEn=$("#iu-en")?.value.trim()||name;
  if(!code||!name)return toast("أدخل كود الوحدة واسمها");
  try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/units",{method:"POST",body:JSON.stringify({code,name:nameEn,name_ar:name})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تمت إضافة وحدة القياس");}
- catch(e){toast(e.message||"تعذر حفظ الوحدة");}
+ catch(e){toast(arError(e, "تعذر حفظ الوحدة"));}
 }
 async function editInventoryUnit(id){
  const row=(S.units||[]).find(u=>Number(u.id)===Number(id));if(!row)return;
  const name=prompt("اسم الوحدة بالعربية",row.name_ar||row.name);if(name===null)return;
  const code=prompt("كود الوحدة",row.code);if(code===null)return;
  try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/units/"+id,{method:"PATCH",body:JSON.stringify({name,name_ar:name,code})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم تعديل الوحدة");}
- catch(e){toast(e.message||"تعذر تعديل الوحدة");}
+ catch(e){toast(arError(e, "تعذر تعديل الوحدة"));}
 }
 async function toggleInventoryUnit(id,active){
  try{const row=(S.units||[]).find(u=>Number(u.id)===Number(id));if(!row)return;const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/units/"+id,{method:"PATCH",body:JSON.stringify({is_active:!!active})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast(active?"تم تفعيل الوحدة":"تم إيقاف الوحدة");}
- catch(e){toast(e.message||"تعذر تغيير حالة الوحدة");}
+ catch(e){toast(arError(e, "تعذر تغيير حالة الوحدة"));}
 }
 async function editItemVariant(itemId,variantId){
  if(!can("edit"))return;
@@ -708,7 +821,7 @@ async function editItemVariant(itemId,variantId){
  const barcode=prompt("الباركود",variant.barcode||"");if(barcode===null)return;
  const active=confirm("اضغط موافق لإبقاء المتغير نشطًا، أو إلغاء لإيقافه. إيقاف متغير له رصيد متاح مرفوض.");
  try{const {apiJson}=await import("./supabase.js");const {error}=await apiJson("/inventory/items/"+itemId+"/variants/"+variantId,{method:"PATCH",body:JSON.stringify({colour,size,barcode,is_active:active})});if(error)throw error;await refreshInventoryMasters();itemForm(itemId);toast("تم تحديث المتغير");}
- catch(e){toast(e.message||"تعذر تحديث المتغير");}
+ catch(e){toast(arError(e, "تعذر تحديث المتغير"));}
 }
 function recalc(){S.items.forEach(i=>{i.st={};i.val=0});S.mv.forEach(m=>{const i=it_(m.iid);if(i){i.st[m.v]=(i.st[m.v]||0)+m.q;i.val+=m.val}});sv();toast("تمت إعادة احتساب الأصناف (لا تتأثر الفواتير المنتهية)");render()}
 function itemForm(id){if(id&&!can("edit"))return;const i=id?it_(id):null;IM=i?i.img:"";sh(`<h3>${i?"تحرير صنف":"صنف مخزون جديد"}</h3><input id="a1" placeholder="اسم الصنف: قماش جيرسي" value="${i?i.name:""}"><input id="a8" placeholder="الموديل: Tommy 2026" value="${i?i.model||"":""}"><div class="row"><input id="a2" dir="ltr" placeholder="الرمز: FB001" value="${i?i.sku:""}"><input id="a9" list="units" placeholder="الوحدة: متر" value="${i?i.unit:''}"></div><label>مجموعة الصنف</label><select id="a10"><option value="">بدون مجموعة</option>${U(S.itemGroups||[],g=>`<option value="${g.id}" ${i&&String(i.groupId||"")===String(g.id)?"selected":""}>${factoryEsc(g.name)}</option>`)}</select><label>النوع (المخزن الفرعي)</label><select id="a0">${U(S.wh,w=>`<option value="${w.id}" ${i&&i.wh==w.id?"selected":""}>${whPath(w.id)}</option>`)}</select><div class="row"><input id="a3" type="number" placeholder="سعر الشراء: 90" value="${i?i.buy:""}"><input id="a4" type="number" placeholder="سعر القطاعي: 250" value="${i?i.retail:""}"><input id="a5" type="number" placeholder="سعر الجملة: 190" value="${i?i.wholesale:""}"></div><div class="row"><button class="g" onclick="$('#a4').value=Math.round(+$('#a3').value*(1+S.pct.r/100)*100)/100;$('#a5').value=Math.round(+$('#a3').value*(1+S.pct.w/100)*100)/100">اقتراح السعر (قطاعي ${S.pct.r}% / جملة ${S.pct.w}%)</button></div>${i?"":`<input id="a6" type="number" placeholder="رصيد افتتاحي بالوحدة: 100">`}${i?`<div class="card"><b>متغيرات اللون والمقاس</b>${U(i.variants||[],v=>`<div class="row sp"><span>${factoryEsc([v.colour,v.size].filter(Boolean).join(" / ")||v.code||"متغير")} — ${factoryEsc(v.barcode||"بدون باركود")}</span><button type="button" class="g" onclick="editItemVariant(${i.id},${v.id})">تعديل / إيقاف</button></div>`)}</div>`:""}<label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>IM=v)">${IM?`<img src="${IM}" width="60">`:""}<datalist id="units">${U((S.units||[]).filter(u=>u.is_active!==false),u=>`<option value="${factoryEsc(u.name_ar||u.name)}"></option>`)}<option>متر</option><option>كيلو</option><option>توب</option><option>قطعة</option></datalist><div class="row"><button onclick="saveItem(${id||0})">حفظ</button>${bk}</div>`)}
@@ -850,7 +963,7 @@ async function saveE(id){
    const {data:created,error}=await supabase.functions.invoke("create-employee-account",{
     body:{company_id:companyId,username,password,full_name:n,permissions,
      profile:{phone1:a,phone2:b,governorate:data.gov||"",city:data.city||"",address:data.adr||""}}
-   });   if(error||created?.success!==true)throw new Error(created?.error||error?.message||"تعذر إنشاء الحساب");
+   });   if(error||created?.success!==true)throw new Error(created?.error||arError(error, "تعذر إنشاء الحساب"));
    authUserId=created.user_id;
    employeeProfileId=Number(created.employee_profile_id);
   }else if(old){
@@ -895,7 +1008,7 @@ async function saveE(id){
   toast((old?"تم تعديل بيانات الموظف":authUserId?"تم حفظ الموظف وإنشاء حساب الدخول: "+username:"تم حفظ الموظف")+(imageUploadFailed?" — تعذر رفع صورة البطاقة":""));
   cl();
  }catch(error){
-  $("#er").textContent=error.message||"تعذر حفظ بيانات الموظف";
+  $("#er").textContent=arError(error, "تعذر حفظ بيانات الموظف");
  }
 }
 
@@ -907,7 +1020,7 @@ function openAssistantPartnerStatement(){const kind=$("#assistant-partner-kind")
 function askPreset(q){const e=$("#aq");if(e)e.value=q;ask()}
 function normalizeAssistantText(v){return String(v||"").toLowerCase().replace(/[ً-ْـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").trim()}
 function localAssistantAnswer(question){const q=normalizeAssistantText(question),money=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ج.م";const partner=S.partners.find(p=>normalizeAssistantText(p.name)&&q.includes(normalizeAssistantText(p.name)));if(partner&&/(رصيد|حساب|مديون|مستحق)/.test(q)){const b=pbal(partner.id);return "كشف "+partner.name+": الرصيد "+money(Math.abs(b))+(b>0?" — مستحق للشركة":b<0?" — مستحق للطرف":" — الرصيد متزن")+". يعتمد ذلك على الحركات المسجلة حاليًا."}const item=S.items.find(x=>normalizeAssistantText(x.name)&&q.includes(normalizeAssistantText(x.name)));if(item){const qty=tq(item),cost=av(item);if(/بيع|مبيعات|اتباع/.test(q)){const sold=S.docs.filter(d=>d.t==="sale").flatMap(d=>d.lines||[]).filter(l=>l.iid==item.id||normalizeAssistantText(l.name)===normalizeAssistantText(item.name)).reduce((n,l)=>n+(+l.qty||0),0);return "الصنف "+item.name+": الكمية المباعة المسجلة "+qf(sold)+"، والمتاح بالمخزون "+qf(qty)+" "+(item.unit||"وحدة")+". تقدر تطلب تقرير حركة الصنف لمراجعة التفاصيل."}return "بيانات الصنف "+item.name+": المتاح "+qf(qty)+" "+(item.unit||"وحدة")+", متوسط التكلفة "+money(cost)+", وقيمة المخزون التقديرية "+money(qty*cost)+"."}const inPeriod=d=>(!S.per?.from||d.date>=S.per.from)&&(!S.per?.to||d.date<=S.per.to),sales=S.docs.filter(d=>d.t==="sale"&&inPeriod(d)).reduce((n,d)=>n+(+d.total||0),0),purchases=S.docs.filter(d=>d.t==="pur"&&inPeriod(d)).reduce((n,d)=>n+(+d.total||0),0),soldLines=S.docs.filter(d=>d.t==="sale"&&inPeriod(d)).flatMap(d=>d.lines||[]),best=Object.entries(soldLines.reduce((a,l)=>{const k=l.name||"غير محدد";a[k]=(a[k]||0)+(+l.qty||0);return a},{})).sort((a,b)=>b[1]-a[1])[0];if(/اجمالي|إجمالي|مجموع/.test(question)&&/مبيع|بيع|مبيعات/.test(q))return "إجمالي فواتير البيع المسجلة: "+money(sales)+". عدد فواتير البيع: "+S.docs.filter(d=>d.t==="sale").length+".";if(/اجمالي|مجموع/.test(q)&&/شراء|مشتريات/.test(q))return "إجمالي فواتير الشراء المسجلة: "+money(purchases)+". عدد فواتير الشراء: "+S.docs.filter(d=>d.t==="pur").length+".";if(/اكتر|اكثر|اعلى|افضل/.test(q)&&/صنف|منتج/.test(q))return best?"أكثر صنف مبيعًا حسب الكميات المسجلة: "+best[0]+" بعدد "+qf(best[1])+" قطعة.":"لا توجد فواتير بيع مسجلة لحساب أكثر الأصناف مبيعًا.";if(/عدد|كام/.test(q)&&/عميل/.test(q))return "عدد العملاء المسجلين: "+S.partners.filter(p=>p.c).length+".";if(/عدد|كام/.test(q)&&/مورد/.test(q))return "عدد الموردين المسجلين: "+S.partners.filter(p=>p.s).length+".";if(/عدد|كام/.test(q)&&/صنف|منتج/.test(q))return "عدد الأصناف المسجلة: "+S.items.length+".";if(/مخزون|مخازن|رصيد مخزون/.test(q))return "عدد الأصناف: "+S.items.length+". إجمالي قيمة المخزون التقديرية: "+money(S.items.reduce((n,i)=>n+(+i.val||tq(i)*av(i)),0))+".";if(/انتاج|إنتاج|امر|أمر/.test(q))return "أوامر الإنتاج المسجلة: "+S.po.length+". الأوامر الجاري تنفيذها: "+S.po.filter(o=>+o.st===1).length+". المكتملة: "+S.po.filter(o=>+o.st===2).length+".";return "أقدر أجاوب من بيانات الشركة عن أرصدة العملاء والموردين، حركة الأصناف، المبيعات والمشتريات، المخزون، وأوامر الإنتاج. اكتب اسم العميل أو الصنف أو اسأل عن إجمالي المبيعات أو عدد العملاء. إذا كانت القائمة فارغة فستظهر الإجابة صفرًا حتى تسجل بيانات فعلية."}
-function ask(){const q=$("#aq").value.trim(),out=$("#aa");if(!q)return;out.textContent="جارٍ تحليل بيانات الشركة...";try{out.textContent=localAssistantAnswer(q)}catch(e){out.textContent="تعذر تحليل السؤال: "+(e.message||"")}}
+function ask(){const q=$("#aq").value.trim(),out=$("#aa");if(!q)return;out.textContent="جارٍ تحليل بيانات الشركة...";try{out.textContent=localAssistantAnswer(q)}catch(e){out.textContent="تعذر تحليل السؤال: "+(arError(e, ""))}}
 
 /* ===== reports ===== */
 const RL=[["is","قائمة الدخل"],["bs","المركز المالي"],["tb","ميزان المراجعة"],["gl","دفتر الأستاذ (حساب)"],["jl","كل الحركات المحاسبية"],["sale","فواتير البيع"],["sret","مرتجعات البيع"],["pur","فواتير الشراء"],["pret","مرتجعات الشراء"],["rc","المقبوضات"],["py","المدفوعات"],["mv","سجل حركات المخزون (تفصيلي)"],["im","حركة الأصناف"],["wo","الهالك"],["po","تكلفة أوامر الإنتاج"],["st","كشف حساب عميل / مورد (مدمج)"],["bl","أرصدة العملاء والموردين"],["cash","أرصدة الخزائن والبنوك"],["ar","أعمار مديونية العملاء"],["ap","أعمار مديونية الموردين"],["sv","تقييم المخزون"],["sc","مبيعات حسب العميل"],["si","مبيعات حسب الصنف"],["ps","مشتريات حسب المورد"],["ex","المصروفات حسب الحساب"],["pf","الأرباح: تصنيع / مشتريات"],["pv","تقرير مخصص (Pivot)"]];
@@ -950,7 +1063,7 @@ async function loadSqlReport(key){
   if(key==="bs")totals='<div class="row"><b>الأصول: '+f(data.assets)+'</b><b>الالتزامات: '+f(data.liabilities)+'</b><b>حقوق الملكية: '+f(data.equity_accounts)+'</b><b>الأرباح الحالية: '+f(data.current_earnings)+'</b><b>فرق التوازن: '+f(data.difference)+'</b></div>';
   if(key==="sv")totals='<div class="row"><b>إجمالي الكمية: '+qf(data.total_quantity)+'</b><b>قيمة المخزون: '+f(data.total_value)+' ج.م</b></div>';
   sh('<h3>'+labels[key]+'</h3><p class="mu">نتائج محسوبة داخل PostgreSQL مع تطبيق صلاحيات Supabase وRLS.</p>'+totals+table+bk);
- }catch(error){toast(error?.message||"تعذر تحميل التقرير من قاعدة البيانات");}
+ }catch(error){toast(arError(error, "تعذر تحميل التقرير من قاعدة البيانات"));}
 }
 const dlines=t=>fdoc(t).flatMap(d=>d.lines.map(l=>[sd(d),d.no,pn(d.pid),CT[d.cat],l.name,l.v,l.unit||"",qf(l.qty),f(l.price),f(l.qty*l.price),l.note||""])),to_=()=>R.to||td(),DH=["وقت التسجيل","الرقم","الطرف","التبويب","الصنف","لون / مقاس","الوحدة","الكمية","السعر","الإجمالي","البيان"];
 let PVR={rows:[],cols:[]};
@@ -1759,6 +1872,32 @@ async function stShare(id,from="",to=""){if(!partnerStatementValidPeriod(from,to
 function repPrint(){const t=(RL.find(r=>r[0]==R.rep)||[])[1]||"تقرير",tb=[...ACT.querySelectorAll("table.l")].map(x=>x.outerHTML.replace('class="l"',"")).join("<br>");ppage(t,pw("rep",t,"",`<div>من ${R.from?dfm(R.from):"البداية"} إلى ${R.to?dfm(R.to):dfm(td())}</div>${tb}`))}
 const ld=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("load"));document.head.appendChild(s)});
 // Keep text readable while numeric cells remain on a single line in exported PDFs.
+/* Print tables use table-layout:fixed, which gives every column the same
+   width. An Arabic item name then gets the same space as the quantity, so it
+   wraps every few characters and the row looks crushed. Weight the columns by
+   what they hold instead: names get room, numbers get only what they need. */
+function factoryApplyPdfColumnWidths(root){
+ const tables=root.matches?.("table")?[root]:[...root.querySelectorAll("table")];
+ const weightFor=heading=>{
+  const h=(heading||"").trim();
+  if(/(الصنف|البيان|الوصف|اسم|item|name|description|product)/i.test(h))return 34;
+  if(/(لون|مقاس|الوحدة|color|size|unit)/i.test(h))return 11;
+  if(/(ملاحظ|بيان\s*إضافي|note|remark|comment)/i.test(h))return 18;
+  if(/(الكمية|السعر|الإجمالي|المبلغ|الرصيد|الخصم|الضريبة|quantity|qty|price|total|amount|balance|discount|tax)/i.test(h))return 13;
+  return 13;
+ };
+ tables.forEach(table=>{
+  const header=[...table.querySelectorAll("tr")].find(row=>row.querySelector("th"));
+  if(!header)return;
+  const headings=[...header.children].map(cell=>(cell.textContent||"").trim());
+  if(!headings.length)return;
+  const weights=headings.map(weightFor);
+  const total=weights.reduce((sum,w)=>sum+w,0)||headings.length;
+  let colgroup=table.querySelector("colgroup[data-pdf]");
+  if(!colgroup){colgroup=document.createElement("colgroup");colgroup.dataset.pdf="1";table.insertBefore(colgroup,table.firstChild)}
+  colgroup.innerHTML=weights.map(w=>`<col style="width:${(w/total*100).toFixed(2)}%">`).join("");
+ });
+}
 function factoryPreparePdfTableCells(root){
  const tables=root.matches?.("table")?[root]:[...root.querySelectorAll("table")];
  tables.forEach(table=>{
@@ -1778,6 +1917,7 @@ function factoryPreparePdfTableCells(root){
 }
 async function mkPdf(){
  const el=$("#pr");if(!el)throw new Error("no doc");
+ factoryApplyPdfColumnWidths(el);
  factoryPreparePdfTableCells(el);
  await ld("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
  await ld("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
@@ -1790,7 +1930,9 @@ async function mkPdf(){
   const captureWidth=Math.ceil(Math.max(el.scrollWidth||0,el.clientWidth||0));
   rootBounds=el.getBoundingClientRect();
   if(!captureWidth||!rootBounds.height)throw new Error("تعذر تحديد أبعاد المستند للطباعة");
-  capture=await html2canvas(el,{scale:2,backgroundColor:"#ffffff",width:captureWidth,windowWidth:captureWidth,scrollX:0,scrollY:0,useCORS:true,logging:false,allowTaint:false});
+  /* The page is ~718px wide but printed across 210mm, so the raster is enlarged
+   on the PDF page. Scale 2 left Arabic glyph edges soft; 3 keeps them crisp. */
+  capture=await html2canvas(el,{scale:3,backgroundColor:"#ffffff",width:captureWidth,windowWidth:captureWidth,scrollX:0,scrollY:0,useCORS:true,logging:false,allowTaint:false});
   const scale=capture.width/Math.max(1,rootBounds.width);
   rowBreaks=[...el.querySelectorAll("tr")].map(row=>Math.round((row.getBoundingClientRect().top-rootBounds.top)*scale)).filter(y=>Number.isFinite(y)&&y>0&&y<capture.height).sort((a,b)=>a-b);
   const firstTableHeader=[...el.querySelectorAll("table")].map(table=>[...table.querySelectorAll("tr")].find(row=>row.querySelector("th"))).find(Boolean);
@@ -1925,7 +2067,7 @@ async function previewLocalManagerFiles(){
   const matched=accountMatches.filter(x=>x.found.length===1).length,ambiguous=accountMatches.filter(x=>x.found.length>1).length,unmatched=accountMatches.filter(x=>x.found.length===0).length;
   const report={transactions,lineCount,summary:Object.values(summary).sort((a,b)=>a.operation.localeCompare(b.operation)),accountMatches,matched,ambiguous,unmatched,dbFileName:dbFile.name,dbSize:dbFile.size,excelFileName:excelFile.name};
   managerLocalPreviewReport(report);
- }catch(error){if(box)box.innerHTML='<div class="notice">'+factoryEsc(error?.message||"تعذر قراءة الملفات")+'</div>'}
+ }catch(error){if(box)box.innerHTML='<div class="notice">'+factoryEsc(arError(error, "تعذر قراءة الملفات"))+'</div>'}
 }
 function managerLocalPreviewReport(report){
  const box=$("#manager-local-preview");if(!box)return;
@@ -1966,7 +2108,7 @@ async function loadManagerBusinesses(){
   const select=$("#manager-business");
   if(select)select.innerHTML='<option value="">اختر الشركة المصدر</option>'+U(managerImportState.businesses,b=>'<option value="'+factoryEsc(b.key)+'">'+factoryEsc(b.name)+'</option>');
   if(status)status.textContent="تم العثور على "+managerImportState.businesses.length+" شركة. اختر الشركة ثم نفّذ المعاينة.";
- }catch(error){if(status)status.textContent=error?.message||"تعذر الاتصال بـ Manager Cloud";}
+ }catch(error){if(status)status.textContent=arError(error, "تعذر الاتصال بـ Manager Cloud");}
 }
 async function runManagerImport(action){
  if(!canManageManagerImport())return;
@@ -1986,9 +2128,9 @@ async function runManagerImport(action){
   if(!data?.success)throw new Error(data?.error||"تعذر تنفيذ الاستيراد");
   managerImportState.lastResult=data;
   const summary=Object.entries(data.counts||{}).map(([k,v])=>k+": "+v).join(" — ");
-  if(status)status.textContent=(data.message||"تمت المعالجة")+(summary?" | "+summary:"")+(data.job_id?" | رقم العملية: "+data.job_id:"");
+  if(status)status.textContent=(arError(data, "تمت المعالجة"))+(summary?" | "+summary:"")+(data.job_id?" | رقم العملية: "+data.job_id:"");
   if(action==="stage"){toast("تم تحميل نسخة Manager.io للمراجعة. لم تُرحّل الأرصدة التشغيلية.");window.dispatchEvent(new CustomEvent("factory-manager-history-refresh"));}
- }catch(error){if(status)status.textContent=error?.message||"تعذر تنفيذ عملية Manager.io";}
+ }catch(error){if(status)status.textContent=arError(error, "تعذر تنفيذ عملية Manager.io");}
 }
 function periodForm(){
  const rows=[...(S.periods||[])].sort((a,b)=>(Number(b.year)-Number(a.year))||(Number(b.month)-Number(a.month)));
@@ -2015,7 +2157,7 @@ async function setFiscalPeriodStatus(year,month,status){
   else S.periods.push(row);
   toast(status==="closed"?"تم إغلاق الفترة المحاسبية":"تم فتح الفترة المحاسبية");
   periodForm();
- }catch(error){console.error("Fiscal period update failed:",error);toast(error?.message||"تعذر تحديث الفترة المحاسبية")}
+ }catch(error){console.error("Fiscal period update failed:",error);toast(arError(error, "تعذر تحديث الفترة المحاسبية"))}
 }
 function resetAsk(){sh(`<h3>تأكيد إعادة الضبط</h3><p>سيتم حذف كل البيانات المسجلة في هذا الـ Demo والعودة للبيانات الافتراضية.</p><div class="row"><button class="rd" onclick="resetAll()">نعم، أعد الضبط</button>${bk}</div>`)}
 function resetAll(){try{localStorage.removeItem("mgr6")}catch(e){}S=seed();for(const k of ["accts","wh","items","partners","docs","po","vch","wo","codes","je","emp","mv","L"])S[k]=[];migrate();TB.filter(t=>t.kind=="page").forEach(t=>closeTab(t,1));go("home")}
@@ -3204,6 +3346,7 @@ function factoryApplyFixedTableLayout(table){
 const factoryEnhBeforeFixedLayout=enh;
 enh=function(){
   factoryEnhBeforeFixedLayout();
+  compactFormFields(ACT||document);
   // Iconize before measuring: the actions column is sized from its cells, and a
   // button that still reads "تعديل الحساب" measures 314px where its 30px icon
   // needs a fraction of that.

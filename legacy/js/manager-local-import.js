@@ -27,7 +27,7 @@ async function archiveImportCopy(jobId,button){
    return;
   }
  }catch(error){
-  const status=$("#manager-local-status");if(status)status.textContent=error.message||"تعذر التحقق من حالة الترحيل قبل الحذف.";
+  const status=$("#manager-local-status");if(status)status.textContent=window.arError(error, "تعذر التحقق من حالة الترحيل قبل الحذف.");
   return;
  }
  if(!confirm("سيتم حذف نسخة البيانات المحفوظة وملفات المصدر من مساحة المراجعة بعد اكتمال الترحيل والمطابقة، مع الإبقاء على أعداد السجلات فقط. هل تريد المتابعة؟"))return;
@@ -39,14 +39,14 @@ async function archiveImportCopy(jobId,button){
   if(paths.length){const {error:storageError}=await supabase.storage.from("manager-import-source").remove(paths);if(storageError)throw new Error("لم تكتمل إزالة ملفات المصدر من التخزين، ولم تُحذف بيانات المراجعة. "+storageError.message);}
   const {data,error}=await supabase.rpc("archive_manager_import_copy",{p_job_id:Number(jobId)});
   if(error)throw error;
-  if(!data?.success)throw new Error(data?.message||"تعذر حذف نسخة الاستيراد.");
+  if(!data?.success)throw new Error(window.arError(data, "تعذر حذف نسخة الاستيراد."));
   const result=$("#manager-local-result");
   if(result)result.innerHTML='<div class="card"><h3>تم حذف نسخة البيانات — العدادات محفوظة</h3><p>تم الاحتفاظ بأعداد السجلات فقط. لم يتم حذف أي بيانات تشغيلية.</p><div>'+Object.entries(data.counts||{}).map(([k,v])=>'<span class="tag">'+esc(entityLabels[k]||k)+': '+money(v)+'</span>').join(" ")+'</div><p class="mu">'+esc(warning)+'</p></div>';
   $("#manager-local-status").textContent="تم حذف النسخة وملفاتها بالكامل، والعدادات محفوظة فقط.";
   const browser=$("#manager-local-browser");if(browser)browser.style.display="none";
   rows=[];query="";offset=0;
   window.dispatchEvent(new Event("factory-manager-history-refresh"));
- }catch(error){if(button)button.disabled=false;$("#manager-local-status").textContent=error.message||"تعذر حذف نسخة الاستيراد.";}
+ }catch(error){if(button)button.disabled=false;$("#manager-local-status").textContent=window.arError(error, "تعذر حذف نسخة الاستيراد.");}
 }
 function ensurePanel(){
  if($("#manager-local-import-panel"))return;
@@ -89,7 +89,7 @@ async function uploadFiles(){
   $("#manager-local-show-data").onclick=()=>{const browser=$("#manager-local-browser");browser.style.display="block";populateEntities(counts);entity="transaction";$("#manager-local-entity").value=entity;offset=0;query="";$("#manager-local-search").value="";loadRows();browser.scrollIntoView({behavior:"smooth"});};
   $("#manager-local-db").value="";$("#manager-local-xlsx").value="";
   window.dispatchEvent(new Event("factory-manager-history-refresh"));
- }catch(error){status.textContent=error.message||"حدث خطأ أثناء الاستيراد.";result.innerHTML='<div class="card" style="border-color:#dc2626;color:#b91c1c">'+esc(status.textContent)+'</div>';}
+ }catch(error){status.textContent=window.arError(error, "حدث خطأ أثناء الاستيراد.");result.innerHTML='<div class="card" style="border-color:#dc2626;color:#b91c1c">'+esc(status.textContent)+'</div>';}
  finally{button.disabled=false;}
 }
 function populateEntities(counts){
@@ -142,7 +142,7 @@ async function runManagerFinancialImport(jobId,button,container){
    status.textContent=label+"...";
    const {data,error}=await supabase.rpc(rpc,{p_job_id:Number(jobId)});
    if(error)throw error;
-   if(!data?.success)throw new Error(data?.message||"لم تكتمل خطوة: "+label);
+   if(!data?.success)throw new Error(window.arError(data, "لم تكتمل خطوة: ")+label);
    status.textContent="تمت: "+label;
   }
   const {data:job,error:jobError}=await supabase.from("import_jobs").select("report").eq("id",Number(jobId)).maybeSingle();
@@ -155,7 +155,7 @@ async function runManagerFinancialImport(jobId,button,container){
   await loadAccountMappings();
   status.textContent="تم الترحيل وتحديث بيانات الشاشات.";
  }catch(error){
-  status.textContent=error.message||"تعذر إكمال ترحيل الحركات. يمكنك إعادة المحاولة؛ الخطوات مكتوبة بطريقة تمنع التكرار.";
+  status.textContent=window.arError(error, "تعذر إكمال ترحيل الحركات. يمكنك إعادة المحاولة؛ الخطوات مكتوبة بطريقة تمنع التكرار.");
   button.disabled=false;
  }
 }
@@ -218,7 +218,7 @@ window.__factorySaveManagerJournalContact=async function(entryId,lineId,contactI
   p_entry_id:Number(entryId),p_line_id:Number(lineId),p_contact_id:contactId==null?null:Number(contactId)
  });
  if(error)throw error;
- if(!data?.success)throw new Error(data?.message||"لم يتم حفظ تعديل الطرف");
+ if(!data?.success)throw new Error(window.arError(data, "لم يتم حفظ تعديل الطرف"));
  const synced=await window.__factoryDatabaseSyncNow?.();
  if(synced===false)throw new Error("تم حفظ التعديل في قاعدة البيانات لكن تعذر تحديث الشاشة؛ أعد تحميل البرنامج.");
  return data;
@@ -247,7 +247,7 @@ async function loadAccountMappings(){
    }).join('')+'</tbody></table>';
   save.disabled=false;
   status.textContent='تم تحميل '+maps.length+' حساب مصدر. راجع الاختيارات ثم احفظ.';
- }catch(error){grid.textContent=error.message||"تعذر تحميل مطابقة الحسابات.";save.disabled=true;}
+ }catch(error){grid.textContent=window.arError(error, "تعذر تحميل مطابقة الحسابات.");save.disabled=true;}
 }
 async function saveAccountMappings(){
  const save=$("#manager-local-map-save"),status=$("#manager-local-map-status");
@@ -258,12 +258,12 @@ async function saveAccountMappings(){
  try{
   const {data,error}=await supabase.rpc("save_manager_import_account_maps",{p_job_id:Number(lastJob),p_mappings:mappings});
   if(error)throw error;
-  if(!data?.success)throw new Error(data?.message||"لم تكتمل إعادة المطابقة.");
+  if(!data?.success)throw new Error(window.arError(data, "لم تكتمل إعادة المطابقة."));
   const synced=await window.__factoryDatabaseSyncNow?.();
   if(synced===false)throw new Error("تم حفظ المطابقة لكن تعذر تحديث الشاشات؛ أعد تحميل البرنامج قبل المتابعة.");
   status.textContent="تم الحفظ وإعادة الربط. الحسابات: "+money(data.maps_updated)+" — سطور القيود: "+money(data.journal_lines_updated)+" — السندات: "+money(data.payments_updated)+".";
   window.dispatchEvent(new Event("factory-manager-history-refresh"));
- }catch(error){status.textContent=error.message||"تعذر حفظ المطابقة.";}
+ }catch(error){status.textContent=window.arError(error, "تعذر حفظ المطابقة.");}
  finally{save.disabled=false;}
 }
 async function loadRows(){
@@ -275,7 +275,7 @@ async function loadRows(){
   const {data,error}=await request;if(error)throw error;rows=data||[];
   grid.innerHTML=rows.length?'<table class="l"><thead><tr><th>صف المصدر</th><th>الاسم / المرجع</th><th>حالة المطابقة</th><th>تفاصيل المصدر</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.source_row_number||"—")+'</td><td>'+esc(r.label||r.external_key)+'</td><td>'+esc(r.mapping_status)+'</td><td><details class="manager-local-detail-row"><summary>عرض التفاصيل</summary>'+renderSourceDetails(r.payload,entity)+'</details></td></tr>').join("")+'</tbody></table>':'لا توجد سجلات في هذا التصنيف.';
   $("#manager-local-page").textContent="من "+(offset+1)+" إلى "+(offset+rows.length);
- }catch(error){grid.textContent=error.message||"تعذر تحميل السجلات.";}
+ }catch(error){grid.textContent=window.arError(error, "تعذر تحميل السجلات.");}
 }
 window.addEventListener("factory-manager-local-import-open",openPanel);
 
@@ -296,8 +296,8 @@ function renderApprovalButton(container,jobId,approved=false){
   try{
    const {data,error}=await supabase.rpc("approve_manager_import",{p_job_id:Number(jobId)});
    if(error)throw error;
-   if(!data?.success)throw new Error(data?.message||"لم يكتمل الاعتماد.");
-   status.textContent=data.message||"تم الاعتماد بنجاح.";
+   if(!data?.success)throw new Error(window.arError(data, "لم يكتمل الاعتماد."));
+   status.textContent=window.arError(data, "تم الاعتماد بنجاح.");
    button.textContent="تم اعتماد المراجعة";
    const report=$("#manager-local-approve-report",box);
    report.innerHTML='<div class="card"><b>ملخص اعتماد البيانات التعريفية</b><p>عملاء جدد: '+money(data.customers_created)+' — موردون جدد: '+money(data.suppliers_created)+' — أصناف جديدة: '+money(data.items_created)+'</p><p>سجلات تمت مطابقتها مع بيانات موجودة: '+money(data.existing_matched)+' — سجلات مستبعدة: '+money(data.skipped_or_rejected)+'</p><p>تم اعتماد البيانات التعريفية. انتقل الآن للخطوة الرابعة لترحيل الفواتير والسندات والقيود والمخزون والإنتاج.</p></div>';
@@ -308,7 +308,7 @@ function renderApprovalButton(container,jobId,approved=false){
    window.dispatchEvent(new Event("factory-manager-history-refresh"));
    window.dispatchEvent(new Event("factory-database-ready"));
   }catch(error){
-   status.textContent=error.message||"تعذر اعتماد البيانات.";
+   status.textContent=window.arError(error, "تعذر اعتماد البيانات.");
    button.disabled=false;
   }
  });

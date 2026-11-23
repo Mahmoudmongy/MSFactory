@@ -845,7 +845,15 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
 .factory-icon-action svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .factory-save-pdf-action,.factory-share-pdf-action{min-width:116px}
 .factory-save-pdf-action svg,.factory-share-pdf-action svg{display:inline-block;width:20px;height:20px;min-width:20px;vertical-align:middle}
-#pr .factory-pdf-text{white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;line-height:1.35!important}
+/* Arabic words must never be split mid-word. `overflow-wrap:anywhere` broke
+   names like "كرتون مقوى" across characters, which reads as garbled text once
+   the page is rasterised into the PDF. Break at spaces only, and only split a
+   word when it genuinely cannot fit on a line of its own. */
+#pr .factory-pdf-text{white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;hyphens:none!important;line-height:1.6!important;padding-block:7px!important;letter-spacing:0!important}
+#pr table{font-family:"Segoe UI","Tahoma","Noto Naskh Arabic","Droid Arabic Naskh",Arial,sans-serif!important}
+#pr th{line-height:1.5!important;letter-spacing:0!important}
+/* A4 is 210mm; at 96dpi a 190mm document is ~718px, so the raster is enlarged
+   ~1.16x. Rendering at a higher scale keeps the Arabic glyph edges clean. */
 #pr table td.factory-pdf-number,#pr table th.factory-pdf-number{white-space:nowrap!important;overflow-wrap:normal!important;word-break:keep-all!important;direction:ltr!important;text-align:center!important;font-variant-numeric:tabular-nums}
 .factory-settings-groups{display:grid;gap:12px}
 .factory-settings-group{min-width:0;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--card)}
