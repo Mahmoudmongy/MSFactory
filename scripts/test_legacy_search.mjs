@@ -27,6 +27,7 @@ const context = {
   HTMLInputElement: class {
     constructor(value, scope = "sale") {
       this.value = value;
+      this.tagName = "INPUT";
       this.dataset = { searchScope: scope };
     }
     matches(selector) {
