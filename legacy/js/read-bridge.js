@@ -301,6 +301,7 @@ function mapJournal(rows) {
         dr: num(line.debit),
         cr: num(line.credit),
         pid: line.contact_id ?? 0,
+        lineId: line.id,
         src: entry.source_type || 'je',
         rid: entry.id,
       });
