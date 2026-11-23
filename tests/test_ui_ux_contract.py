@@ -184,4 +184,14 @@ def test_date_inputs_do_not_use_blue_focus_glow_and_home_period_requires_apply()
     assert 'box-shadow: none;' in CSS[CSS.index('.input[type="date"]:focus,'):]
     assert 'box-shadow:none!important' in LEGACY_CSS
     assert 'home-period-apply' in LEGACY_JS
-    assert 'document.addEventListener("focusout",event=>' not in LEGACY_JS
+    assert 'el.hasAttribute("data-home-period-field")' not in LEGACY_JS[LEGACY_JS.index('document.addEventListener("focusout",event=>'):LEGACY_JS.index('function vHome()')]
+
+
+def test_legacy_date_filters_allow_native_keyboard_entry_and_explicit_apply() -> None:
+    assert 'inputMode=ty==="text"?' in LEGACY_JS
+    assert 'inputmode="none"' not in LEGACY_JS
+    assert 'filter-date-apply' in LEGACY_JS
+    focusout_start = LEGACY_JS.index('document.addEventListener("focusout",event=>')
+    focusout_end = LEGACY_JS.index('document.addEventListener("keydown",event=>', focusout_start)
+    assert 'commitFilterDateGroup(key);' not in LEGACY_JS[focusout_start:focusout_end]
+    assert 'button.filter-quick-period.on' in LEGACY_CSS
