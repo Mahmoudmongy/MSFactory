@@ -30,7 +30,7 @@ async function archiveImportCopy(jobId,button){
   const paths=data.storage_paths||[];let warning="";
   if(paths.length){const {error:storageError}=await supabase.storage.from("manager-import-source").remove(paths);if(storageError)warning="تعذر حذف بعض الملفات الأصلية من التخزين: "+storageError.message;}
   const result=$("#manager-local-result");
-  if(result)result.innerHTML='<div class="card"><h3>تم حذف نسخة البيانات — العدادات محفوظة</h3><p>تم الاحتفاظ بأعداد السجلات فقط. لم يتم حذف أي بيانات تشغيلية.</p><p class="mu">'+esc(warning)+'</p></div>';
+  if(result)result.innerHTML='<div class="card"><h3>تم حذف نسخة البيانات — العدادات محفوظة</h3><p>تم الاحتفاظ بأعداد السجلات فقط. لم يتم حذف أي بيانات تشغيلية.</p><div>'+Object.entries(data.counts||{}).map(([k,v])=>'<span class="tag">'+esc(entityLabels[k]||k)+': '+money(v)+'</span>').join(" ")+'</div><p class="mu">'+esc(warning)+'</p></div>';
   $("#manager-local-status").textContent="تم الاحتفاظ بالعدادات فقط.";
   window.dispatchEvent(new Event("factory-manager-history-refresh"));
  }catch(error){if(button)button.disabled=false;$("#manager-local-status").textContent=error.message||"تعذر حذف نسخة الاستيراد.";}
