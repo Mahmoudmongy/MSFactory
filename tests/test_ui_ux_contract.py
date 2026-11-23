@@ -165,9 +165,9 @@ def test_legacy_tab_renderer_does_not_join_the_joined_html_string() -> None:
     draw_tabs_start = LEGACY_JS.index("function drawTabs()")
     draw_tabs_end = LEGACY_JS.index("function bkw(", draw_tabs_start)
     draw_tabs = LEGACY_JS[draw_tabs_start:draw_tabs_end]
-    assert '$g("#tabs").innerHTML=U(TB,t=>{' in draw_tabs
-    assert '}).join("")' not in draw_tabs
-    assert 'U=(a,fn)=>a.map(fn).join("")' in LEGACY_JS
+    assert '$g("#tabs").innerHTML=TB.map(t=>{' in draw_tabs
+    assert '}).join("")' in draw_tabs
+    assert 'U(TB,t=>' not in draw_tabs
 
 
 def test_table_headers_use_the_program_brand_color_in_both_interfaces() -> None:
