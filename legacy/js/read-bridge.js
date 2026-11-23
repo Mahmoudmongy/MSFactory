@@ -195,7 +195,7 @@ function mapInvoices(rows, items, codes) {
     code.v,
   ]));
   return rows.map((inv) => {
-    const isReturn = !!inv.return_of_id;
+    const isReturn = !!inv.return_of_id || ['sales_return', 'purchase_return'].includes(inv.kind);
     const legacyType = isReturn
       ? RETURN_TYPE_BY_KIND[inv.kind] || 'sret'
       : DOC_TYPE_BY_KIND[inv.kind] || 'sale';
