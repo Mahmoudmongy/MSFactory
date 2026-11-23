@@ -245,7 +245,8 @@ function drawLb(){const n=Math.max(1,+$("#cp").value||1);let h="";LB.forEach(l=>
 const card=(t,tot,rows)=>`<div class="sc"><div class="row sp sh"><b>${t}</b><b>${f(tot)} ج.م</b></div>${rows?`<details class="summary-details"><summary>عرض التفاصيل</summary><div style="padding:6px 0">${rows}</div></details>`:""}</div>`,lr=(n,v,fn)=>`<div class="row sp lr"><span>${n}</span>${fn?lk(f(v),fn):`<span>${f(v)}</span>`}</div>`;
 function isHtml(fr,to){const B=a=>bal(a.id,fr,to),I_=S.accts.filter(a=>a.t=="I"&&Math.abs(B(a))>.005),X_=S.accts.filter(a=>a.t=="X"&&Math.abs(B(a))>.005),row=a=>lr(accountLabel(a),B(a),`drillAcct(${a.id},'${fr}','${to}')`),iT=I_.reduce((s,a)=>s+B(a),0),xT=X_.reduce((s,a)=>s+B(a),0);
  return `<h4 class="mu">قائمة الدخل — للفترة من ${fr?dfm(fr):"البداية"} إلى ${dfm(to)}</h4>`+card("الدخل",iT,U(I_,row))+card("يخصم المصروفات",xT,U(X_.filter(a=>B(a)),row))+card("صافي الربح (الخسارة)",iT-xT,"")}
-function hpr(k){[S.per.from,S.per.to]=rng(k);sv();render()}
+let HOME_PERIOD_OVERRIDE=null;
+function hpr(k){const [from,to]=rng(k);HOME_PERIOD_OVERRIDE={from,to};render()}
 let HOME_PERIOD_OPEN=false,HOME_PERIOD_PENDING=null;
 function toggleHomePeriod(btn){
  const card=btn?.closest(".home-period-card"),panel=card?.querySelector(".home-period-fields");
@@ -266,10 +267,11 @@ function closeHomePeriod(card){
 function stageHomePeriod(el){if(!HOME_PERIOD_PENDING)HOME_PERIOD_PENDING={};HOME_PERIOD_PENDING[el.dataset.homePeriodField]=el.value;}
 function commitHomePeriod(card){
  if(!HOME_PERIOD_PENDING)return;
- const from=card?.querySelector('[data-home-period-field="from"]')?.value??HOME_PERIOD_PENDING.from??S.per.from;
- const to=card?.querySelector('[data-home-period-field="to"]')?.value??HOME_PERIOD_PENDING.to??S.per.to;
+ const base=HOME_PERIOD_OVERRIDE||S.per;
+ const from=card?.querySelector('[data-home-period-field="from"]')?.value??HOME_PERIOD_PENDING.from??base.from;
+ const to=card?.querySelector('[data-home-period-field="to"]')?.value??HOME_PERIOD_PENDING.to??base.to;
  if(from&&to&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
- S.per={...S.per,from,to};HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=true;sv();
+ HOME_PERIOD_OVERRIDE={from,to};HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=true;
  // Refresh only the figures so the date inputs keep their focus and value.
  if(!window.factorySummaryRefresh||!window.factorySummaryRefresh())render();
 }
@@ -280,7 +282,7 @@ document.addEventListener("keydown",event=>{
  if(el instanceof HTMLInputElement&&el.hasAttribute("data-home-period-field")){event.preventDefault();commitHomePeriod(el.closest(".home-period-card"));}
 });
 function vHome(){
- const p=S.per,open=HOME_PERIOD_OPEN;
+ const p=HOME_PERIOD_OVERRIDE||S.per,open=HOME_PERIOD_OPEN;
  const from=dfm(p.from),to=dfm(p.to),panelId="home-period-fields-"+(CUR?.id||"main"),fromId=panelId+"-from",toId=panelId+"-to";
  return ph("الملخص")+
   '<section class="card home-period-card filter-card'+(open?' is-open':'')+'">'+
@@ -1196,7 +1198,12 @@ function addBc(){
 function docLb(id){const d=S.docs.find(x=>x.id==id);labels(d.lines.filter(l=>l.iid).map(l=>{const it=it_(l.iid)||{};return {c:codeFor(l.iid,l.v),t:l.name,s:`${it.model?it.model+" · ":""}${l.v!="-"?l.v+" · ":""}${qf(l.qty)} ${l.unit||""}`}}))}
 
 /* ================= V2 PATCH 2: filters, vouchers, production, item movement ================= */
-function resetPeriodFiltersForScreen(sid){if(typeof FL!=="undefined"&&FL[sid]){delete FL[sid].from;delete FL[sid].to;delete FL[sid]._quickPeriod;}if(sid==="rep"&&typeof R!=="undefined"){R.from=S.per?.from||"";R.to=S.per?.to||td();}}
+function resetPeriodFiltersForScreen(sid){
+ if(typeof FL!=="undefined"&&FL[sid]){delete FL[sid].from;delete FL[sid].to;delete FL[sid]._quickPeriod;}
+ if(typeof HOME_PERIOD_OVERRIDE!=="undefined")HOME_PERIOD_OVERRIDE=null;
+ window.factoryResetDashboardPeriod?.();
+ if(sid==="rep"&&typeof R!=="undefined"){R.from=S.per?.from||"";R.to=S.per?.to||td();}
+}
 const fv=(k,i)=>{const state=FL[k]||{};if(Object.prototype.hasOwnProperty.call(state,i))return state[i]||"";return i==="from"?(S.per?.from||""):i==="to"?(S.per?.to||td()):"";},ci=(s,q)=>!q||String(s||"").toLowerCase().includes(String(q).toLowerCase()),fin=(k,d)=>(!fv(k,"from")||d>=fv(k,"from"))&&(!fv(k,"to")||d<=fv(k,"to"));
 function fpr(k,x){FL[k]=FL[k]||{};[FL[k].from,FL[k].to]=rng(x);FL[k]._quickPeriod=x;render()}
 function fbar(k,cfg){
