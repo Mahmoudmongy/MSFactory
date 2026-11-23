@@ -889,3 +889,11 @@ button.filter-quick-period.on,button.filter-quick-period[aria-pressed="true"],bu
 .manager-history-job{gap:12px}
 .manager-history-job [data-job-delete]{border-color:#dc2626;color:#b91c1c}
 @media(max-width:600px){.manager-local-fields,.manager-history-fields{grid-template-columns:1fr}.manager-local-details,.manager-history-payload{max-width:calc(100vw - 36px)}}
+
+/* Import archive action: icon aligned at the far end of the import row. */
+.manager-local-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.manager-local-heading h3{margin:0;min-width:0}
+.manager-local-delete-icon{display:inline-grid!important;place-items:center;flex:0 0 38px;width:38px;min-width:38px;height:36px;min-height:36px;padding:7px!important;margin-inline-start:auto;border:1px solid #dc2626!important;color:#b91c1c!important;background:transparent!important;border-radius:8px!important}
+.manager-local-delete-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.manager-local-delete-icon:hover{background:#fee2e2!important}
+.manager-local-delete-icon:disabled{opacity:.5;cursor:wait}
