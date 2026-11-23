@@ -1505,16 +1505,24 @@ main input[type="date"]::-webkit-datetime-edit-year-field:focus {
 }
 
 
-/* First-column header must participate in both vertical and horizontal sticky scrolling.
-   preview-ui.css resets .factory-col-sticky to static for body cells; this narrowly
-   restores sticky behaviour for the header cell only. */
-.factory-table-scroll table.l > thead > tr > th.factory-col-sticky,
-.factory-universal-table-scroll table.l > thead > tr > th.factory-col-sticky {
+/* First-column header: override both the generic static reset and the
+   higher-specificity LTR reset in preview-ui.css. Keep the same measured top
+   offset as the other headers so the summary bar cannot cover this cell. */
+.factory-table-scroll table.l > thead > tr > th:first-child,
+.factory-universal-table-scroll table.l > thead > tr > th:first-child,
+.factory-table-scroll table.l > tbody > tr:first-child > th:first-child,
+.factory-universal-table-scroll table.l > tbody > tr:first-child > th:first-child,
+html[dir="ltr"] .factory-table-scroll table.l > thead > tr > th.factory-col-sticky,
+html[dir="ltr"] .factory-universal-table-scroll table.l > thead > tr > th.factory-col-sticky,
+html[dir="ltr"] .factory-table-scroll table.l > tbody > tr:first-child > th.factory-col-sticky,
+html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child > th.factory-col-sticky {
   position: sticky !important;
-  top: 25px !important;
+  top: var(--factory-table-summary-height, 0px) !important;
   inset-inline-start: 0 !important;
-  z-index: 9 !important;
+  inset-inline-end: auto !important;
+  z-index: 16 !important;
   background: var(--pr) !important;
+  background-color: var(--pr) !important;
   color: #fff !important;
   box-shadow: 1px 1px 0 var(--bd, #ddd);
 }
