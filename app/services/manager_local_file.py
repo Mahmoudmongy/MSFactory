@@ -82,6 +82,94 @@ def _read_workbook(data: bytes) -> dict[str, Any]:
         workbook.close()
 
 
+
+def _read_varint(data: bytes, offset: int) -> tuple[int, int]:
+    value = 0
+    shift = 0
+    while offset < len(data) and shift <= 70:
+        byte = data[offset]
+        offset += 1
+        value |= (byte & 0x7F) << shift
+        if byte < 0x80:
+            return value, offset
+        shift += 7
+    raise ValueError("invalid protobuf varint")
+
+
+def _wire_fields(data: bytes) -> list[tuple[int, int, Any]]:
+    """Decode protobuf wire framing without pretending unknown fields are typed."""
+    result = []
+    offset = 0
+    while offset < len(data):
+        tag, offset = _read_varint(data, offset)
+        number, wire = tag >> 3, tag & 7
+        if number <= 0:
+            raise ValueError("invalid protobuf field number")
+        if wire == 0:
+            value, offset = _read_varint(data, offset)
+        elif wire == 1:
+            value = data[offset:offset + 8]
+            if len(value) != 8:
+                raise ValueError("truncated fixed64")
+            offset += 8
+        elif wire == 2:
+            length, offset = _read_varint(data, offset)
+            if length > len(data) - offset:
+                raise ValueError("truncated length-delimited field")
+            value = data[offset:offset + length]
+            offset += length
+        elif wire == 5:
+            value = data[offset:offset + 4]
+            if len(value) != 4:
+                raise ValueError("truncated fixed32")
+            offset += 4
+        else:
+            raise ValueError("unsupported protobuf wire type")
+        result.append((number, wire, value))
+    return result
+
+
+def _schema_hints(connection: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Summarise field numbers and safe text clues across the most common types."""
+    summaries = []
+    type_rows = connection.execute(
+        'SELECT ContentType, COUNT(*) AS n FROM "Objects" GROUP BY ContentType ORDER BY n DESC LIMIT 35'
+    ).fetchall()
+    for type_row in type_rows:
+        content_type = str(type_row["ContentType"] or "غير محدد")
+        fields: dict[str, dict[str, Any]] = {}
+        samples = connection.execute(
+            'SELECT Content FROM "Objects" WHERE ContentType=? LIMIT 12', (content_type,)
+        ).fetchall()
+        for sample in samples:
+            try:
+                decoded = _wire_fields(bytes(sample["Content"] or b""))
+            except ValueError:
+                continue
+            for number, wire, value in decoded:
+                key = str(number)
+                field = fields.setdefault(key, {"wire_types": set(), "count": 0, "text_samples": []})
+                field["wire_types"].add(wire)
+                field["count"] += 1
+                if wire == 2 and value:
+                    try:
+                        text = value.decode("utf-8").strip()
+                    except UnicodeDecodeError:
+                        continue
+                    if text and len(text) <= 160 and all(ch.isprintable() for ch in text):
+                        if text not in field["text_samples"] and len(field["text_samples"]) < 2:
+                            field["text_samples"].append(text)
+        summaries.append({
+            "content_type": content_type,
+            "record_count": int(type_row["n"]),
+            "fields": [
+                {"number": int(number), "wire_types": sorted(values["wire_types"]),
+                 "observed_in_samples": values["count"], "text_samples": values["text_samples"]}
+                for number, values in sorted(fields.items(), key=lambda item: int(item[0]))
+            ],
+        })
+    return summaries
+
 def inspect_manager_backup(manager_data: bytes, workbook_data: bytes = b"") -> dict[str, Any]:
     """Validate and inventory a Manager backup without writing to its contents."""
     if not manager_data or len(manager_data) > MAX_MANAGER_BYTES:
@@ -134,7 +222,7 @@ def inspect_manager_backup(manager_data: bytes, workbook_data: bytes = b"") -> d
                 "changes": change_count,
                 "images": image_count,
                 "blobs": blob_count,
-                "content_type_counts": type_counts,
+                "content_type_counts": type_counts,\n                "protobuf_schema_hints": _schema_hints(connection),
             }
         finally:
             connection.close()
