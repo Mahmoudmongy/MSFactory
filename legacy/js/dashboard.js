@@ -37,6 +37,8 @@
   };
   const dayFmt = (v) => (typeof dfm === 'function' ? dfm(v) : v);
   let DASH_PERIOD_OVERRIDE = null;
+  let DASH_PERIOD_OPEN = false;
+  try { DASH_PERIOD_OPEN = localStorage.getItem('msfactory.dashboard-period-open.v1') === '1'; } catch (_) {}
   const dashboardIsActive = () => typeof CUR !== 'undefined' && CUR && CUR.kind === 'screen' && CUR.sid === 'dash';
   const activePeriod = () => dashboardIsActive() && DASH_PERIOD_OVERRIDE
     ? DASH_PERIOD_OVERRIDE
@@ -610,7 +612,8 @@
   /** Dashboard-only period controls; the financial statements period remains canonical. */
   function periodBar() {
     const from = periodStart(),
-      to = periodEnd();
+      to = periodEnd(),
+      open = DASH_PERIOD_OPEN;
     const activePreset = PRESETS.find((p) => {
       const r = presetRange(p.id);
       return r.from === from && r.to === to;
@@ -623,10 +626,10 @@
       '<div class="dash-period-heading"><span>' +
       esc(L('الفترة المعتمدة', 'Active period')) + ': ' +
       esc(dayFmt(from || L('البداية', 'Start'))) + ' — ' + esc(dayFmt(to)) +
-      '</span><button type="button" class="g" data-period-toggle aria-expanded="false">' +
-      esc(L('تحديد الفترة', 'Set period')) + '</button></div>' +
-      '<div class="dash-period-fields" data-period-fields hidden>' +
+      '</span><button type="button" class="g" data-period-toggle aria-expanded="' + String(open) + '">' +
+      esc(L(open ? '⌃ إخفاء الفترة' : '⌄ تحديد الفترة', open ? '⌃ Hide period' : '⌄ Set period')) + '</button></div>' +
       '<div class="dash-period-presets">' + PRESETS.map(chip).join('') + '</div>' +
+      '<div class="dash-period-fields" data-period-fields' + (open ? '' : ' hidden') + '>' +
       '<label class="dash-period-field"><span>' +
       esc(L('من', 'From')) +
       '</span><input type="date" data-period-from value="' +
@@ -659,8 +662,10 @@
         const fields = bar?.querySelector('[data-period-fields]');
         if (fields) {
           fields.hidden = !fields.hidden;
+          DASH_PERIOD_OPEN = !fields.hidden;
+          try { localStorage.setItem('msfactory.dashboard-period-open.v1', DASH_PERIOD_OPEN ? '1' : '0'); } catch (_) {}
           toggle.setAttribute('aria-expanded', String(!fields.hidden));
-          toggle.textContent = fields.hidden ? L('تحديد الفترة', 'Set period') : L('إخفاء الفترة', 'Hide period');
+          toggle.textContent = fields.hidden ? L('⌄ تحديد الفترة', '⌄ Set period') : L('⌃ إخفاء الفترة', '⌃ Hide period');
         }
         return;
       }
