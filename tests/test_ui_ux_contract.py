@@ -157,3 +157,12 @@ def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
     assert 'os.environ["MSFACTORY_DEMO_USERNAME"]' in smoke
     assert 'page.fill("#auth-username", USERNAME)' in smoke
     assert '("ai", "المساعد الذكي")' in smoke
+
+
+def test_legacy_tab_renderer_does_not_join_the_joined_html_string() -> None:
+    draw_tabs_start = LEGACY_JS.index("function drawTabs()")
+    draw_tabs_end = LEGACY_JS.index("function bkw(", draw_tabs_start)
+    draw_tabs = LEGACY_JS[draw_tabs_start:draw_tabs_end]
+    assert '$g("#tabs").innerHTML=U(TB,t=>{' in draw_tabs
+    assert '}).join("")' not in draw_tabs
+    assert 'U=(a,fn)=>a.map(fn).join("")' in LEGACY_JS
