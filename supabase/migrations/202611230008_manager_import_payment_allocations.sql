@@ -94,6 +94,8 @@ begin
       where i.company_id=v_company_id
         and i.contact_id=v_pay.contact_id
         and i.kind=v_target_kind
+        and i.id in (select record_id from public.manager_import_postings
+          where job_id=p_job_id and record_type='invoice')
         and i.issue_date<=v_pay.date
         and i.status not in ('void','draft')
         and i.total>i.amount_paid
