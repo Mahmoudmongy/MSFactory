@@ -18,8 +18,10 @@ async function archiveImportCopy(jobId,button){
   if(jobError)throw jobError;
   const report=job?.report||{};
   const transactionCount=Number(report.counts?.transaction||0);
-  if(transactionCount>0&&report.financial_import?.status!=="completed"){
-   const message="لا يمكن حذف نسخة Manager الآن. يجب أولاً ترحيل ومطابقة الحركات المالية والمخزون والإنتاج بالكامل؛ احتفظ بملفات المصدر حتى اكتمال العملية.";
+  if(transactionCount>0){
+   const message=report.financial_import?.status==="completed"
+    ?"تم ترحيل الحركات وربطها بسجلات المصدر؛ لا تحذف نسخة Manager أو ملفاتها حتى تكتمل مراجعة المخزون والأرشفة الآمنة."
+    :"لا يمكن حذف نسخة Manager قبل ترحيل الحركات المالية والمخزون والإنتاج. احتفظ بملفات المصدر.";
    const status=$("#manager-local-status");if(status)status.textContent=message;
    if(button){button.disabled=true;button.title=message;}
    return;
@@ -93,12 +95,116 @@ function populateEntities(counts){
  if(!counts.transaction)select.selectedIndex=0;
  entity=select.value;
 }
+
+function renderFinancialImportSummary(report){
+ const fi=report?.financial_import||{};
+ if(fi.status!=="completed")return "";
+ const cards=[
+  ["القيود اليومية",fi.journal_entries],["سطور القيود",fi.journal_lines],
+  ["الفواتير",fi.invoices],["السندات",fi.payments],
+  ["أوامر الإنتاج",fi.work_orders],["حركات المخزون",fi.stock_movements],
+  ["تخصيصات السندات",fi.payment_allocation?.allocations]
+ ];
+ const valuation=fi.stock_valuation||{},allocation=fi.payment_allocation||{};
+ const variance=Number(valuation.ledger_to_stock_variance||0);
+ const warning=valuation.reconciliation&&valuation.reconciliation!=="reconciled"
+  ?'<p style="color:#b45309;font-weight:700">مراجعة المخزون مطلوبة: فرق '+money(Math.abs(variance))+' ج.م بين قيمة المخزون ودفتر الأستاذ، وعدد الأصناف ذات الرصيد السالب: '+money(valuation.negative_stock_items||0)+'.</p>'
+  :'<p style="color:#15803d;font-weight:700">مطابقة المخزون مع دفتر الأستاذ مكتملة.</p>';
+ return '<div class="card" style="margin-top:10px"><h4>نتيجة الترحيل إلى شاشات البرنامج</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px">'+cards.map(([label,value])=>'<div class="card"><span class="mu">'+label+'</span><div style="font-size:20px;font-weight:800">'+money(value||0)+'</div></div>').join("")+'</div><p>المدين والدائن: '+money(fi.source_debit_total)+' ج.م — '+money(fi.source_credit_total)+' ج.م.</p>'+warning+(allocation.unallocated_total>0?'<p class="mu">سندات لم تُخصص على فواتير مفتوحة: '+money(allocation.unallocated_total)+' ج.م؛ تم إبقاؤها كسندات مستقلة دون تحميلها على فاتورة غير مطابقة.</p>':'')+'<p class="mu">ملفات المصدر وسجلات المراجعة محفوظة لأغراض التدقيق.</p></div>';
+}
+function renderOperationalLinks(container){
+ const box=document.createElement("div");
+ box.className="row";
+ box.style.cssText="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px";
+ const links=[["فواتير المبيعات","sale"],["فواتير المشتريات","pur"],["السندات","py"],["القيود اليومية","je"],["حركة المخزون","stock"],["أوامر الإنتاج","prod"],["البنوك","bank"]];
+ for(const [label,page] of links){
+  const button=document.createElement("button");button.type="button";button.className="g";button.textContent=label;
+  button.addEventListener("click",()=>{closePanel();if(typeof window.go==="function")window.go(page);});
+  box.appendChild(button);
+ }
+ container.appendChild(box);
+}
+async function runManagerFinancialImport(jobId,button,container){
+ if(!confirm("سيتم إنشاء الفواتير والسندات والقيود وأوامر الإنتاج وحركات المخزون داخل شاشات MSFactory، مع ربط كل حركة بسجل Manager الأصلي. هل تريد المتابعة؟"))return;
+ button.disabled=true;
+ const status=container.querySelector("[data-import-status]");
+ status.textContent="بدء ترحيل الحركات...";
+ const steps=[
+  ["ترحيل الفواتير والقيود والسندات وأوامر الإنتاج والمخزون","import_manager_transactions"],
+  ["إعادة بناء تقييم المخزون FIFO","value_manager_import_stock"],
+  ["تخصيص سندات القبض والصرف على الفواتير المطابقة","allocate_manager_import_payments"],
+  ["مطابقة قيمة المخزون مع دفتر الأستاذ","reconcile_manager_import_stock"]
+ ];
+ try{
+  for(const [label,rpc] of steps){
+   status.textContent=label+"...";
+   const {data,error}=await supabase.rpc(rpc,{p_job_id:Number(jobId)});
+   if(error)throw error;
+   if(!data?.success)throw new Error(data?.message||"لم تكتمل خطوة: "+label);
+   status.textContent="تمت: "+label;
+  }
+  const {data:job,error:jobError}=await supabase.from("import_jobs").select("report").eq("id",Number(jobId)).maybeSingle();
+  if(jobError)throw jobError;
+  const report=job?.report||{};
+  await window.__factoryDatabaseSyncNow?.();
+  window.dispatchEvent(new Event("factory-database-ready"));
+  window.dispatchEvent(new Event("factory-manager-history-refresh"));
+  renderFinancialImportButton(container,jobId,report);
+  status.textContent="تم الترحيل وتحديث بيانات الشاشات.";
+ }catch(error){
+  status.textContent=error.message||"تعذر إكمال ترحيل الحركات. يمكنك إعادة المحاولة؛ الخطوات مكتوبة بطريقة تمنع التكرار.";
+  button.disabled=false;
+ }
+}
+function renderFinancialImportButton(container,jobId,report={}){
+ if(!container||!jobId)return;
+ const transactionCount=Number(report.counts?.transaction||0);
+ if(transactionCount<=0)return;
+ container.querySelector("[data-manager-financial-import]")?.remove();
+ const fi=report.financial_import||{};
+ const done=fi.status==="completed"
+  &&fi.stock_valuation?.status==="completed"
+  &&fi.payment_allocation?.status==="completed";
+ const box=document.createElement("div");
+ box.className="card";
+ box.dataset.managerFinancialImport="1";
+ box.style.cssText="margin-top:12px;border:1px solid var(--line,#d1d5db)";
+ box.innerHTML='<h3 style="margin-top:0">4 ـ ترحيل الحركات إلى البرنامج</h3><p>هذه الخطوة تنشئ المستندات التشغيلية وتربطها بالقيود الأصلية، ثم تعيد بناء تقييم المخزون وتخصص السندات المطابقة. يمكن إعادة المحاولة دون تكرار الحركات.</p><button type="button" class="b" data-import-run '+(done?'disabled':'')+'>'+(done?'اكتمل ترحيل الحركات':'ابدأ / استكمل ترحيل الحركات')+'</button><span class="mu" data-import-status style="margin-inline-start:10px"></span><div data-import-report style="margin-top:10px"></div>';
+ container.appendChild(box);
+ const button=box.querySelector("[data-import-run]");
+ const status=box.querySelector("[data-import-status]");
+ const output=box.querySelector("[data-import-report]");
+ if(done){
+  status.textContent="تم الترحيل إلى جداول التشغيل.";
+  output.innerHTML=renderFinancialImportSummary(report);
+  renderOperationalLinks(box);
+ }else{
+  status.textContent=fi.status==="completed"?"تم إنشاء المستندات؛ تبقت خطوات التقييم والتخصيص.":"لم يتم ترحيل الحركات بعد.";
+  button.addEventListener("click",()=>runManagerFinancialImport(jobId,button,container));
+ }
+}
+
 async function refreshLastJob(){
  try{
   ctx=ctx||await getCurrentContext();
   const {data,error}=await supabase.from("import_jobs").select("id,report,status,created_at").eq("company_id",ctx.company.id).eq("source","manager_local_file").order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(error)throw error;
-  if(data){lastJob=data.id;const counts=data.report?.counts||{};const archived=!!data.report?.archived;const result=$("#manager-local-result");if(result&&!result.innerHTML)result.innerHTML='<div class="card"><div class="manager-local-heading"><h3>آخر عملية استيراد — #'+esc(data.id)+'</h3></div><p>'+esc(data.report?.message||data.status)+'</p><div>'+Object.entries(counts).map(([k,v])=>'<span class="tag">'+esc(entityLabels[k]||k)+': '+money(v)+'</span>').join(" ")+'</div>'+(archived?'<p class="mu">نسخة البيانات محذوفة؛ العدادات محفوظة فقط.</p>':'<button id="manager-local-reopen-data" class="g">استعراض السجلات المحفوظة</button><button id="manager-local-delete-copy" class="g manager-local-delete-icon" title="حذف نسخة الاستيراد" aria-label="حذف نسخة الاستيراد"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg></button>')+'</div>';$("#manager-local-reopen-data")?.addEventListener("click",()=>{const b=$("#manager-local-browser");b.style.display="block";populateEntities(counts);loadRows();});const deleteButton=$("#manager-local-delete-copy");if(deleteButton){$("#manager-local-result .manager-local-heading")?.appendChild(deleteButton);deleteButton.addEventListener("click",e=>archiveImportCopy(lastJob,e.currentTarget));}if(!archived)renderApprovalButton(result,lastJob,data.status==="completed");}
+  if(data){
+   lastJob=data.id;
+   const counts=data.report?.counts||{};
+   const archived=!!data.report?.archived;
+   const result=$("#manager-local-result");
+   if(result){
+    result.innerHTML='<div class="card"><div class="manager-local-heading"><h3>آخر عملية استيراد — #'+esc(data.id)+'</h3></div><p>'+esc(data.report?.message||data.status)+'</p><div>'+Object.entries(counts).map(([k,v])=>'<span class="tag">'+esc(entityLabels[k]||k)+': '+money(v)+'</span>').join(" ")+'</div>'+(archived?'<p class="mu">نسخة البيانات محذوفة؛ العدادات محفوظة فقط.</p>':'<button id="manager-local-reopen-data" class="g">استعراض سجلات المصدر</button><button id="manager-local-delete-copy" class="g manager-local-delete-icon" title="الاحتفاظ بالمصدر لأغراض التدقيق" aria-label="الاحتفاظ بالمصدر لأغراض التدقيق" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg></button>')+'</div>';
+    $("#manager-local-reopen-data")?.addEventListener("click",()=>{const b=$("#manager-local-browser");b.style.display="block";populateEntities(counts);loadRows();});
+    const deleteButton=$("#manager-local-delete-copy");
+    if(deleteButton){deleteButton.title="ملفات المصدر مرتبطة بحركات التشغيل ولا يمكن حذفها حالياً.";}
+    if(!archived){
+     renderApprovalButton(result,lastJob,data.status==="completed");
+     if(data.status==="completed")renderFinancialImportButton(result,lastJob,data.report||{});
+    }
+   }
+  }
  }catch(e){console.warn("تعذر تحميل آخر عملية استيراد محلية",e);}
 }
 async function loadRows(){
