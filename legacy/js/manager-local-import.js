@@ -212,6 +212,17 @@ async function refreshLastJob(){
   }
  }catch(e){console.warn("تعذر تحميل آخر عملية استيراد محلية",e);}
 }
+window.__factorySaveManagerJournalContact=async function(entryId,lineId,contactId){
+ ctx=ctx||await getCurrentContext();
+ const {data,error}=await supabase.rpc("update_manager_import_journal_line_contact",{
+  p_entry_id:Number(entryId),p_line_id:Number(lineId),p_contact_id:contactId==null?null:Number(contactId)
+ });
+ if(error)throw error;
+ if(!data?.success)throw new Error(data?.message||"لم يتم حفظ تعديل الطرف");
+ const synced=await window.__factoryDatabaseSyncNow?.();
+ if(synced===false)throw new Error("تم حفظ التعديل في قاعدة البيانات لكن تعذر تحديث الشاشة؛ أعد تحميل البرنامج.");
+ return data;
+};
 async function loadAccountMappings(){
  const grid=$("#manager-local-map-grid"),status=$("#manager-local-map-status"),save=$("#manager-local-map-save");
  if(!grid||!lastJob)return;
