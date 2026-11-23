@@ -287,10 +287,11 @@ test('employee profiles and custom permissions use Auth, RLS and private documen
   assert.match(contactMigration, /private\.can_manage_contact/);
   assert.match(contactMigration, /customer:manage/);
   assert.match(contactMigration, /supplier:manage/);
-  assert.match(edge, /auth\.admin\.inviteUserByEmail/);
-  assert.match(edge, /validatedInviteRedirect/);
-  assert.match(edge, /invitation_sent: true/);
-  assert.doesNotMatch(edge, /auth\.admin\.createUser/);
+  assert.match(edge, /auth\.admin\.createUser/);
+  assert.match(edge, /email: syntheticLoginEmail\(username\)/);
+  assert.match(edge, /email_confirm: true/);
+  assert.match(edge, /user_metadata: \{ full_name: fullName, username, login_method: "username" \}/);
+  assert.doesNotMatch(edge, /inviteUserByEmail|validatedInviteRedirect|invitation_sent/);
   assert.match(edge, /create_employee_membership/);
   assert.match(edge, /Only a company owner or administrator/);
   assert.doesNotMatch(edge, /update_employee_permissions/);
