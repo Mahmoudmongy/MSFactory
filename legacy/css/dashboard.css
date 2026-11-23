@@ -166,3 +166,19 @@ body.factory-sheet-open{overflow:hidden}
   .factory-sheet-list button.factory-sheet-row{min-height:44px;padding:12px 13px}
   .factory-sheet-fields{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
 }
+
+
+/* Dashboard date fields use the same neutral native focus treatment. */
+main .dash-period-field input[type="date"],
+main .dash-period-field input[type="date"]:focus,
+main .dash-period-field input[type="date"]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: var(--pr) !important;
+}
+.dash-period-bar .dash-period-chip.is-on,
+.dash-period-bar .dash-period-chip[aria-pressed="true"] {
+  background: var(--pr) !important;
+  border-color: var(--pr) !important;
+  color: #fff !important;
+}
