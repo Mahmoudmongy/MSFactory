@@ -240,10 +240,19 @@ def test_dashboard_date_range_requires_explicit_apply() -> None:
     assert "root.addEventListener('change'" not in dashboard[dashboard.index("function wirePeriodBar()"):dashboard.index("function setPeriod(next)")]
 
 
-def test_chromium_date_segments_do_not_keep_blue_focus_highlight() -> None:
-    assert "::-webkit-datetime-edit-day-field:focus" in LEGACY_TABLES_CSS
-    assert "::-webkit-datetime-edit-month-field:focus" in LEGACY_TABLES_CSS
-    assert "background-color: transparent !important;" in LEGACY_TABLES_CSS
+def test_native_date_inputs_have_no_overlaid_duplicate_date_text() -> None:
+    assert "factoryEnhanceDateInputs" not in LEGACY_JS
+    assert "factory-date-display" not in LEGACY_JS
+    assert ".factory-date-display" not in LEGACY_TABLES_CSS
+    assert "color: transparent;" not in LEGACY_TABLES_CSS
+    assert "dd/mm/yyyy" not in LEGACY_JS
+
+
+def test_searchable_selects_stay_inside_their_filter_field() -> None:
+    assert 'className="factory-select-search-control"' in LEGACY_JS
+    assert 'control.append(wrap,select)' in LEGACY_JS
+    assert ".factory-select-search-control" in LEGACY_CSS
+    assert ".filter-card>.filter-controls>.filter-actions{grid-column:1/-1}" in LEGACY_CSS
 
 
 def test_dashboard_filter_selected_state_uses_program_color() -> None:
