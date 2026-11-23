@@ -24,11 +24,6 @@ function ensurePanel(){
 }
 function closePanel(){const p=$("#manager-local-import-panel");if(p)p.style.display="none";document.body.style.overflow="";}
 function openPanel(){ensurePanel();$("#manager-local-import-panel").style.display="block";document.body.style.overflow="hidden";refreshLastJob();}
-function mountButton(){
- const top=$("#top");if(!top||$("#manager-local-import-open"))return;
- const b=document.createElement("button");b.id="manager-local-import-open";b.type="button";b.className="g";b.textContent="استيراد Manager.io";b.title="رفع واستعراض نسخة Manager.io";b.style.cssText="margin-inline-start:6px;white-space:nowrap";
- b.onclick=openPanel;top.appendChild(b);
-}
 async function uploadFiles(){
  const db=$("#manager-local-db").files?.[0],xlsx=$("#manager-local-xlsx").files?.[0],status=$("#manager-local-status"),result=$("#manager-local-result");
  if(!db||!xlsx){status.textContent="اختر الملفين أولاً.";return;}
@@ -77,8 +72,6 @@ async function loadRows(){
   $("#manager-local-page").textContent="من "+(offset+1)+" إلى "+(offset+rows.length);
  }catch(error){grid.textContent=error.message||"تعذر تحميل السجلات.";}
 }
-window.addEventListener("factory-database-ready",()=>{if(window.__factoryAuthReady===true&&window.__factoryOfflineMode!==true)mountButton();});
-if(window.__factoryAuthReady===true&&window.__factoryOfflineMode!==true)mountButton();
 window.addEventListener("factory-manager-local-import-open",openPanel);
 
 function renderApprovalButton(container,jobId,approved=false){
