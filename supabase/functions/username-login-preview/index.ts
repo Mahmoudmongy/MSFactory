@@ -16,7 +16,7 @@ function isAllowedOrigin(origin: string) {
     }
     if (url.protocol !== "https:") return false;
     return url.hostname === PREVIEW_HOST ||
-      /^[a-f0-9]{8}-msfactory-static-preview\\.mahmoud-mongi86\\.workers\\.dev$/i.test(url.hostname);
+      /^[a-f0-9]{8}-msfactory-static-preview\.mahmoud-mongi86\.workers\.dev$/i.test(url.hostname);
   } catch {
     return false;
   }
@@ -41,6 +41,7 @@ const genericFailure = (request: Request) => new Response(
 Deno.serve(async (request: Request) => {
   const headers = headersFor(request);
   const origin = request.headers.get("Origin") || "";
+  try {
   if (request.method === "OPTIONS") {
     if (origin && !isAllowedOrigin(origin)) return new Response("Forbidden", { status: 403 });
     return new Response("ok", { headers });
@@ -156,4 +157,11 @@ Deno.serve(async (request: Request) => {
     },
     context,
   }), { status: 200, headers });
+  } catch (error) {
+    console.error("Username login function failed:", error);
+    return new Response(JSON.stringify({
+      success: false,
+      error: "تعذر الاتصال بخدمة تسجيل الدخول حاليًا. حاول مرة أخرى.",
+    }), { status: 500, headers });
+  }
 });
