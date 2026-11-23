@@ -455,17 +455,29 @@ begin
       if v_operation='سند قبض' then
         if v_contact_name is null then v_contact_id:=v_contact_generic_customer;
         else
-          select id into v_contact_id from public.contacts
-          where company_id=v_company_id and name=v_contact_name and kind in ('customer','both')
-          order by case when kind='customer' then 0 else 1 end,id limit 1;
+          select c.id into v_contact_id from public.contacts c
+          where c.company_id=v_company_id and c.name=v_contact_name
+            and c.kind in ('customer','supplier','both')
+          order by case
+            when exists(select 1 from jsonb_array_elements(v_tx.payload->'lines') x
+              where nullif(x->>'المورد','')=v_contact_name) and c.kind='supplier' then 0
+            when exists(select 1 from jsonb_array_elements(v_tx.payload->'lines') x
+              where nullif(x->>'العميل','')=v_contact_name) and c.kind='customer' then 0
+            else 1 end,c.id limit 1;
         end if;
         v_kind:='receive';
       else
         if v_contact_name is null then v_contact_id:=v_contact_generic_supplier;
         else
-          select id into v_contact_id from public.contacts
-          where company_id=v_company_id and name=v_contact_name and kind in ('supplier','both')
-          order by case when kind='supplier' then 0 else 1 end,id limit 1;
+          select c.id into v_contact_id from public.contacts c
+          where c.company_id=v_company_id and c.name=v_contact_name
+            and c.kind in ('customer','supplier','both')
+          order by case
+            when exists(select 1 from jsonb_array_elements(v_tx.payload->'lines') x
+              where nullif(x->>'المورد','')=v_contact_name) and c.kind='supplier' then 0
+            when exists(select 1 from jsonb_array_elements(v_tx.payload->'lines') x
+              where nullif(x->>'العميل','')=v_contact_name) and c.kind='customer' then 0
+            else 1 end,c.id limit 1;
         end if;
         v_kind:='pay';
       end if;
