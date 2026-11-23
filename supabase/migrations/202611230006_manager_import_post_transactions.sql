@@ -35,7 +35,7 @@ language sql immutable parallel safe
 set search_path = public
 as $$
   select coalesce(
-    nullif(replace(substring(coalesce(p_value,'') from '(-?[0-9][0-9,]*(\\.[0-9]+)?)'), ',', ''), '')::numeric,
+    nullif(replace(substring(coalesce(p_value,'') from '(-?[0-9][0-9,]*(\.[0-9]+)?)'), ',', ''), '')::numeric,
     0::numeric
   )
 $$;
