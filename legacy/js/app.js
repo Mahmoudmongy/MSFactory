@@ -90,10 +90,11 @@ const colors=()=>[...new Set(S.items.flatMap(i=>Object.keys(i.st).map(k=>k.split
 const sug=(i,k)=>Math.round((av(i)||i.buy)*(1+(S.pct[k]||0)/100)*100)/100;
 const FW=()=>(S.wh.find(w=>/منتج|finished|final/i.test((w.raw?.name||"")+" "+w.name))||S.wh[0]).id,pnm=o=>o.iname||(it_(o.iid)||{}).name||"";
 const poCost=o=>{const purchases=S.docs.filter(d=>d.t=="pur"&&String(d.dest)===String(o.id)),purchaseIds=new Set(purchases.map(d=>String(d.id))),purchaseNos=new Set(purchases.map(d=>String(d.no))),returned=S.docs.filter(d=>d.t=="pret"&&(purchaseIds.has(String(d.originalId||""))||(!d.originalId&&purchaseNos.has(String(d.ref||""))))).reduce((sum,d)=>sum+(Number(d.total)||0),0);return (o.matCost||0)+(o.wc||0)+o.x.reduce((a,x)=>a+x.amt,0)+purchases.reduce((sum,d)=>sum+(Number(d.total)||0),0)-returned},poQty=o=>o.subs.reduce((a,s)=>a+s.qty,0);
-const CLOUD_SCREEN_PERMISSIONS={statements:"reports",sale:"invoices",sret:"invoices",pur:"invoices",pret:"invoices",rc:"invoices",py:"invoices",bank:"settings",cust:"customers",supp:"suppliers",stock:"inventory",prod:"production",coa:"settings",je:"settings",tl:"reports",emp:null,rep:"reports",ai:"reports",set:null};
+const CLOUD_SCREEN_PERMISSIONS={statements:"reports",sale:"invoices",sret:"invoices",pur:"invoices",pret:"invoices",rc:"invoices",py:"invoices",bank:"settings",cust:"customers",supp:"suppliers",stock:"inventory",prod:"production",coa:"settings",je:"settings",tl:"reports",emp:null,rep:"reports",ai:"reports",set:"settings"};
 const cloudProfile=()=>window.__factoryAuthProfile||null;
 const cloudCan=(key)=>{const p=cloudProfile();if(!p)return null;if(p.is_admin===true)return true;return p.permissions?.[key]===true;};
 const can=p=>{const cp=cloudProfile();if(cp&&!cp.is_admin){const key=CLOUD_SCREEN_PERMISSIONS[tab];if(!key||cloudCan(key)!==true)return false;if(p==="edit")return cloudCan("edit")===true;if(p==="del")return cloudCan("delete")===true&&cloudCan("edit")===true;return key!=="reports";}const localPerm=(S.emp.find(e=>e.id==who)||{}).perm||[];if(p==="del")return who=="0"||(localPerm.includes("del")&&localPerm.includes("edit"));return who=="0"||localPerm.includes(p);};
+const canManageManagerImport=()=>{const cp=cloudProfile();if(cp)return cp.is_admin===true||["owner","admin"].includes(String(cp.role||"").toLowerCase());return String(who)==="0";};
 /* ===== state + shell ===== */
 let SB_LAST="";try{SB_LAST=localStorage.getItem("factory-sidebar-last")||""}catch(e){}
 let tab="home",who="0",D,PS,V,J,IM="",idImg="",pe=0,dc="all",hs=[],hi=-1,TL={from:"",to:"",k:"",q:""},SF={wh:"",nm:"",b1:"",b2:"",q1:"",q2:""},R={rep:"",from:"",to:"",cat:"all",item:0,acct:0,pt:0,ds:"sale",gb:"الصنف",gc:"",ms:"amt",pa:-1,pc:-1,fields:["التاريخ","رقم الفاتورة","الطرف","الصنف","الكمية","الإجمالي"]};
@@ -1708,7 +1709,7 @@ function vSet(){
 }
 let managerImportState={businesses:[],selected:null,lastResult:null};
 function managerImportForm(){
- if(!can("settings"))return;
+ if(!canManageManagerImport())return;
  sh(`<h3>استيراد بيانات Manager.io</h3><p class="mu">يمكنك معاينة نسخة Manager المحلية وملف الحركات Excel من جهازك قبل اتخاذ قرار النقل. المعاينة محلية للقراءة فقط ولا تحفظ أي بيانات. استيراد Manager Cloud يظل متاحًا بالأسفل.</p>
  <section class="card" style="padding:12px;margin:12px 0">
   <h4>معاينة نسخة من جهازك</h4>
@@ -1796,6 +1797,7 @@ function managerLocalPreviewReport(report){
 }
 
 async function loadManagerBusinesses(){
+ if(!canManageManagerImport())return;
  const status=$("#manager-import-status"),apiKey=$("#manager-api-key")?.value.trim();
  if(!apiKey){if(status)status.textContent="أدخل مفتاح Manager API أولًا.";return}
  if(status)status.textContent="جارٍ الاتصال بـ Manager Cloud...";
@@ -1811,7 +1813,7 @@ async function loadManagerBusinesses(){
  }catch(error){if(status)status.textContent=error?.message||"تعذر الاتصال بـ Manager Cloud";}
 }
 async function runManagerImport(action){
- if(!can("settings"))return;
+ if(!canManageManagerImport())return;
  const status=$("#manager-import-status"),apiKey=$("#manager-api-key")?.value.trim(),business=$("#manager-business")?.value;
  if(!apiKey||!business){if(status)status.textContent="أدخل المفتاح واختر الشركة المصدر.";return}
  const selected=managerImportState.businesses.find(b=>b.key===business);
@@ -3030,6 +3032,7 @@ vSet=function(){
   {title:"الأدوات والملفات",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"]]},
   {title:"التسعير",items:[["margin","هامش الربح المقترح","pctForm()"]]}
  ];
+ if(canManageManagerImport())groups[3].items.push(["manager","استيراد Manager.io","managerImportForm()"]);
  if(canInstall()&&!isStandalone())groups[3].items.push(["install","تثبيت التطبيق","promptInstall()"]);
  const tile=t=>'<button type="button" class="tile" onclick="'+t[2]+'"><span class="tile-ico" style="--icon-color:'+icoColor(t[0])+'">'+ico(t[0])+'</span><span>'+t[1]+'</span></button>';
  return ph(N.set)+'<div class="factory-settings-groups">'+groups.map(group=>'<section class="factory-settings-group"><h3>'+group.title+'</h3><div class="tiles">'+U(group.items,tile)+'</div></section>').join('')+'</div>';
