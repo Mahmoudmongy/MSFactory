@@ -37,22 +37,22 @@ function parseMoney(value:unknown):number {
   if (typeof value === "number") return Number.isFinite(value) ? value : 0;
   if (value === null || value === undefined || value === "") return 0;
   let raw = String(value).trim();
-  const negative = /^\\s*\\(.*\\)\\s*$/.test(raw) || /^\\s*-/.test(raw);
+  const negative = /^\s*\(.*\)\s*$/.test(raw) || /^\s*-/.test(raw);
   raw = raw
     .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
     .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-    .replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\u00a0\\u202f]/g, "")
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\u00a0\u202f]/g, "")
     .replace(/[٬]/g, ",")
     .replace(/[٫]/g, ".")
-    .replace(/\\b(?:ج\\.?م|EGP|LE|دائن|مدين)\\b/gi, "")
-    .replace(/ج\\.?م/gi, "")
+    .replace(/\b(?:EGP|LE)\b/gi, "")
+    .replace(/ج\.?م/gi, "")
     .replace(/دائن|مدين/g, "")
     .replace(/[^0-9,.-]/g, "");
   if (!raw || !/[0-9]/.test(raw)) return 0;
   const comma = raw.lastIndexOf(",");
   const dot = raw.lastIndexOf(".");
   if (comma >= 0 && dot >= 0) {
-    raw = comma > dot ? raw.replace(/\\./g, "").replace(",", ".") : raw.replace(/,/g, "");
+    raw = comma > dot ? raw.replace(/\./g, "").replace(",", ".") : raw.replace(/,/g, "");
   } else if (comma >= 0) {
     const tail = raw.length - comma - 1;
     raw = tail > 0 && tail <= 2 ? raw.replace(",", ".") : raw.replace(/,/g, "");
