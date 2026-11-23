@@ -706,6 +706,20 @@ td.num, th.num { text-align: left; }
   .action-bar { bottom: 12px; }
 }
 
+/* ---------- Compact, consistent search on high-volume lists ---------- */
+.list-search {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.list-search .field { margin: 0; }
+.list-search .input { min-height: 46px; }
+.list__empty {
+  padding: 14px 16px;
+  color: var(--ink-500);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 /* ---------- Filter card (search + period, above a list) ---------- */
 .filter-card { display: grid; gap: 12px; margin-bottom: 14px; }
 .filter-card__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
