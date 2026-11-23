@@ -46,7 +46,8 @@ CREATE POLICY manager_import_source_files_read ON public.manager_import_source_f
   FOR SELECT TO authenticated
   USING (private.has_permission(company_id,'settings:manage'));
 
--- Private bucket: uploaded source backups are never publicly readable.
+-- Private bucket: source backups are never publicly readable. Only an active
+-- settings manager may access objects under their own company-id folder.
 INSERT INTO storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 VALUES ('manager-import-source','manager-import-source',false,125829120,
   ARRAY['application/octet-stream','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
@@ -54,11 +55,26 @@ ON CONFLICT (id) DO UPDATE SET public=false,file_size_limit=125829120,
   allowed_mime_types=EXCLUDED.allowed_mime_types;
 
 DROP POLICY IF EXISTS manager_import_source_objects_read ON storage.objects;
+DROP POLICY IF EXISTS manager_import_source_objects_insert ON storage.objects;
+DROP POLICY IF EXISTS manager_import_source_objects_update ON storage.objects;
+DROP POLICY IF EXISTS manager_import_source_objects_delete ON storage.objects;
 CREATE POLICY manager_import_source_objects_read ON storage.objects
   FOR SELECT TO authenticated
-  USING (
-    bucket_id='manager-import-source'
-    AND private.has_permission(((storage.foldername(name))[1])::integer,'settings:manage')
-  );
+  USING (bucket_id='manager-import-source'
+    AND private.has_permission(((storage.foldername(name))[1])::integer,'settings:manage'));
+CREATE POLICY manager_import_source_objects_insert ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (bucket_id='manager-import-source'
+    AND private.has_permission(((storage.foldername(name))[1])::integer,'settings:manage'));
+CREATE POLICY manager_import_source_objects_update ON storage.objects
+  FOR UPDATE TO authenticated
+  USING (bucket_id='manager-import-source'
+    AND private.has_permission(((storage.foldername(name))[1])::integer,'settings:manage'))
+  WITH CHECK (bucket_id='manager-import-source'
+    AND private.has_permission(((storage.foldername(name))[1])::integer,'settings:manage'));
+CREATE POLICY manager_import_source_objects_delete ON storage.objects
+  FOR DELETE TO authenticated
+  USING (bucket_id='manager-import-source'
+    AND private.has_permission(((storage.foldername(name))[1])::integer,'settings:manage'));
 
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.manager_import_staging TO service_role;
