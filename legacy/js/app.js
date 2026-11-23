@@ -976,8 +976,28 @@ function sh(h,ti){const m=h.match(/<h3[^>]*>([\s\S]*?)<\/h3>/),t=newTab("page",0
 function closeTab(t,force){if(!t)return;if(!force&&t.dirty){askClose(t);return}const wasCur=CUR===t;t.el.remove();TB.splice(TB.indexOf(t),1);hs=hs.filter(x=>x!==t.id);hi=Math.min(hi,hs.length-1);if(wasCur){CUR=null;ACT=null;const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x)),n=TB.find(y=>y.id===id)||TB.find(y=>y.kind=="screen");if(n)actTab(n,1);else go("home")}else drawTabs()}
 function tryClose(){closeTab(CUR)}
 const cl=()=>{if(CUR&&CUR.kind=="page")closeTab(CUR,1);else render()};
-function askClose(t){const d=document.createElement("div");d.id="cfm";d.innerHTML=`<div class="cb"><p>هذه الصفحة بها تغييرات غير محفوظة. هل تريد إغلاقها؟</p><div class="row"><button class="rd" id="cf1">إغلاق بدون حفظ</button><button class="g" id="cf2">متابعة التعديل</button></div></div>`;document.body.appendChild(d);d.querySelector("#cf1").onclick=()=>{d.remove();closeTab(t,1)};d.querySelector("#cf2").onclick=()=>{d.remove();actTab(t,1)}}
-function drawTabs(){$g("#tabs").innerHTML=U(TB,t=>{const title=String(t.title||"").replace(/^\s*\d{2,}\s*[-–—ـ:|]+\s*/,"");return `<span class="tb ${t===CUR?"on":""}" onclick="actTab(TB.find(x=>x.id==${t.id}))"><b class="tb-close" onclick="event.stopPropagation();closeTab(TB.find(x=>x.id==${t.id}))">✕</b><span class="tb-label">${t.dirty?"● ":""}${title}</span></span>`})}
+function askClose(t){
+ const d=document.createElement("div"),previous=document.activeElement;
+ d.id="cfm";d.innerHTML=`<section class="cb" role="dialog" aria-modal="true" aria-labelledby="cfm-title" aria-describedby="cfm-desc" tabindex="-1">
+ <h3 id="cfm-title">تغييرات غير محفوظة</h3><p id="cfm-desc">هذه الصفحة بها تغييرات غير محفوظة. هل تريد إغلاقها بدون حفظ؟</p>
+ <div class="row"><button type="button" class="rd" id="cf1">إغلاق بدون حفظ</button><button type="button" class="g" id="cf2">متابعة التعديل</button></div></section>`;
+ let closed=false;
+ const finish=discard=>{if(closed)return;closed=true;document.removeEventListener("keydown",key,true);d.remove();if(discard)closeTab(t,1);else actTab(t,1);if(previous?.isConnected)previous.focus({preventScroll:true});};
+ const key=e=>{if(e.key==="Escape"){e.preventDefault();finish(false);return;}if(e.key==="Tab"){const buttons=[...d.querySelectorAll("button:not([disabled])")],first=buttons[0],last=buttons[buttons.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
+ d.addEventListener("click",e=>{if(e.target===d)finish(false);});
+ document.addEventListener("keydown",key,true);document.body.appendChild(d);
+ d.querySelector("#cf1").onclick=()=>finish(true);d.querySelector("#cf2").onclick=()=>finish(false);
+ d.querySelector("#cf2").focus({preventScroll:true});
+}
+function drawTabs(){
+ $g("#tabs").innerHTML=U(TB,t=>{
+  const title=String(t.title||"").replace(/^\\s*\\d{2,}\\s*[-–—ـ:|]+\\s*/,""),active=t===CUR;
+  return `<div class="tb-group">
+   <button type="button" class="tb ${active?"on":""}" aria-pressed="${active}" title="${title}" onclick="actTab(TB.find(x=>x.id==${t.id}))"><span class="tb-label">${t.dirty?"● ":""}${title}</span></button>
+   <button type="button" class="tb-close" aria-label="إغلاق تبويب ${title}" title="إغلاق التبويب" onclick="closeTab(TB.find(x=>x.id==${t.id}))">✕</button>
+  </div>`;
+ }).join("");
+}
 function bkw(d){let n=hi+d;while(n>=0&&n<hs.length&&!TB.some(x=>x.id===hs[n]))n+=d;if(n<0||n>=hs.length)return;hi=n;actTab(TB.find(x=>x.id===hs[n]),1)}
 // Mirror only the public company identity so the logged-out login screen can show it.
 // The company logo is the single brand mark: sidebar, boot screen, login page
@@ -1017,7 +1037,7 @@ function nav(){
  // menu stays pinned to it until they choose another.
  if(CUR&&CUR.kind=="screen"&&items.some(t=>t[0]===CUR.sid)){SB_LAST=CUR.sid;try{localStorage.setItem("factory-sidebar-last",SB_LAST)}catch(e){}}
  const cs=items.some(t=>t[0]===SB_LAST)?SB_LAST:(CUR&&CUR.kind=="screen"?CUR.sid:tab);
- const renderLink=t=>`<a class="${t[0]==cs?"on":""}"
+ const renderLink=t=>`<a href="#" class="${t[0]==cs?"on":""}" ${t[0]==cs?'aria-current="page"':""}
   onclick="handleNavClick(event, '${t[0]}')"
   ondblclick="event.preventDefault(); go('${t[0]}',0,true);"
   onauxclick="if(event.button==1){event.preventDefault(); go('${t[0]}',0,true);}"
@@ -1875,7 +1895,7 @@ document.addEventListener('click', function(e){ if(e.target.closest('#sb a')) cl
 
 // ===== Mobile UX - Final Version =====
 let lastNavClick = {time:0, target:''};
-function handleNavClick(e,sid){if(e&&e.button===1){e.preventDefault();go(sid,0,true);return;}go(sid);}
+function handleNavClick(e,sid){if(e&&e.button===1){e.preventDefault();go(sid,0,true);return;}if(e)e.preventDefault();go(sid);}
 function isMobile(){ return window.innerWidth <= 860; }
 let deferredPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(CUR&&CUR.sid=='set')render()});
 window.addEventListener('appinstalled',()=>{deferredPrompt=null;toast('تم تثبيت التطبيق على الجهاز');if(CUR&&CUR.sid=='set')render()});
@@ -1891,8 +1911,8 @@ async function promptInstall(){
  }
 }
 function isStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone}
-function closeSB(){ try{ const sb=$g('#sb'); if(sb){ sb.classList.remove('open'); } const ov=$g('#sb-overlay'); if(ov) ov.style.display='none'; document.body.style.overflow=''; }catch(e){} }
-function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open'); const ov=$g('#sb-overlay'); if(ov) ov.style.display='block'; if(isMobile()) document.body.style.overflow='hidden'; }catch(e){} }
+function closeSB(){ try{ const sb=$g('#sb'); if(sb){ sb.classList.remove('open'); } const ov=$g('#sb-overlay'); if(ov) ov.style.display='none'; document.body.style.overflow=''; if(isMobile())$g('#bg')?.focus({preventScroll:true}); }catch(e){} }
+function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open'); const ov=$g('#sb-overlay'); if(ov) ov.style.display='block'; if(isMobile()){document.body.style.overflow='hidden';requestAnimationFrame(()=>sb.querySelector('a[href]')?.focus({preventScroll:true}));} }catch(e){} }
 
 /* Edge swipe opens the sidebar on phones. The drawer is anchored to the inline
    start edge, so the gesture starts there: right edge in RTL, left in LTR. */
@@ -1919,6 +1939,7 @@ function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open'); const ov=$
   document.addEventListener('touchend',()=>{tracking=false;fromEdge=false;},{passive:true});
 })();
 
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&isMobile()&&$g("#sb")?.classList.contains("open"))closeSB();});
 document.addEventListener('DOMContentLoaded', function(){
   // Create overlay
   let overlay = document.getElementById('sb-overlay');
