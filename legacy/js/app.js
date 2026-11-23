@@ -302,7 +302,7 @@ const rb=l=>l.rid?`<button class="g" onclick="openRef('${l.src}',${l.rid})">عر
 const srt=a=>[...a].sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0);
 /* ===== view / edit / delete of any record ===== */
 function openRef(src,id){if(src=="doc")inv(id);else if(src=="po")poView(id);else refView(id)}
-function editRef(src,id){if(!can("edit"))return;if(src=="doc")editDoc(id);else if(src=="vch")editV(id);else if(src=="po")editPO(id);else if(src=="je")editJ(id)}
+function editRef(src,id){if(!can("edit"))return;if(src=="doc")editDoc(id);else if(src=="vch")editV(id);else if(src=="po")editPO(id);else if(src=="je"||src=="manager_import")editJ(id)}
 function refView(id){sh(`<div class="ph"><h3>تفاصيل الحركة</h3>${bk}</div>${lgTbl(srt(S.L.filter(l=>l.rid==id)),1)}`)}
 function delRef(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}sh(`<h3>تأكيد الحذف</h3><p>سيتم حذف الحركة وعكس أثرها على الحسابات والمخزون. لا يمكن التراجع.</p><div class="row"><button class="rd" onclick="delGo('${src}',${id})">نعم، احذف</button>${bk}</div>`)}
 function queueCloudEffectTombstone(src,id){
