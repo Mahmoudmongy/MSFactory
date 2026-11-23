@@ -933,7 +933,7 @@ async function renderInvoices() {
     const shown = invoices.filter((i) => i.kind === view);
     const rows = shown
       .map(
-        (invoice) => `<li><a class="list__item" href="#/invoices/${invoice.id}">
+        (invoice) => `<li data-search-row><a class="list__item" href="#/invoices/${invoice.id}">
         <div class="list__main">
           <div class="list__title">${escapeHtml(contactName(invoice.contact_id))}</div>
           <div class="list__meta">${escapeHtml(invoice.number)} · ${date(invoice.issue_date)}</div>
@@ -1584,6 +1584,7 @@ async function renderProduction() {
       </div>`),
       { appbar: appbar({ title: "أوامر الإنتاج" }), tabbar: tabbar() }
     );
+    bindListSearch(document.querySelector(".screen"));
   } catch (error) {
     setScreen(emptyState("⚠️", "خطأ", error.message), { tabbar: tabbar() });
   }
