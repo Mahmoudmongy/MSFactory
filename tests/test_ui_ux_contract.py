@@ -375,3 +375,21 @@ def test_filter_date_fields_have_a_single_non_overlapping_responsive_layout() ->
     assert "grid-template-columns:minmax(0,1fr)" in LEGACY_CSS
     assert "direction:ltr;text-align:center" in LEGACY_CSS
     assert ".filter-actions{grid-column:1/-1" in LEGACY_CSS
+
+
+def test_warehouse_tree_uses_nested_rows_without_repeating_parent_names() -> None:
+    start = LEGACY_JS.index("function warehouseTreeHtml(parent,level)")
+    end = LEGACY_JS.index("function warehouseParentOptions", start)
+    renderer = LEGACY_JS[start:end]
+    assert 'factoryEsc(w.name||"")' in renderer
+    assert "whPath(w.id)" not in renderer
+    assert "warehouseTreeHtml(w.id,level+1)" in renderer
+    assert 'data-warehouse-level="'+level+'"' in renderer
+
+
+def test_filter_controls_share_available_horizontal_space_before_wrapping() -> None:
+    assert "grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important" in LEGACY_CSS
+    assert "body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-search" in LEGACY_CSS
+    assert "grid-column:auto!important" in LEGACY_CSS
+    assert ".filter-card>.filter-controls>.filter-actions" in LEGACY_CSS
+    assert "@media(max-width:420px)" in LEGACY_CSS
