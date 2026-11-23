@@ -34,7 +34,7 @@ function ensurePanel(){
  const panel=document.createElement("section");
  panel.id="manager-history-panel";
  panel.style.cssText="position:fixed;inset:0;z-index:100500;background:var(--bg,#f7f8fa);color:var(--tx,#17212b);display:none;overflow:auto;padding:clamp(10px,2vw,24px)";
- panel.innerHTML='<div style="max-width:1500px;margin:auto"><header class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0">السجل التاريخي — Manager.io</h2><p class="mu">نسخ المصدر المحفوظة للقراءة والمراجعة فقط؛ لا تمثل قيودًا أو أرصدة مرحّلة في النظام التشغيلي.</p></div><button id="manager-history-close" class="g">إغلاق</button></header><div id="manager-history-jobs" class="card"></div><div id="manager-history-content"></div></div>';
+ panel.innerHTML='<div style="max-width:1500px;margin:auto"><header class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0">السجل التاريخي — Manager.io</h2><p class="mu">ملفات المصدر الأصلية محفوظة للمراجعة، والحركات التي اكتمل ترحيلها تظهر كذلك في شاشات الفواتير والسندات والقيود والمخزون والإنتاج.</p></div><button id="manager-history-close" class="g">إغلاق</button></header><div id="manager-history-jobs" class="card"></div><div id="manager-history-content"></div></div>';
  document.body.appendChild(panel);
  $("#manager-history-close",panel).addEventListener("click",closePanel);
 }
@@ -65,7 +65,27 @@ function mountButton(){
 function closePanel(){const p=$("#manager-history-panel");if(p)p.style.display="none";document.body.style.overflow="";}
 function jobReport(job){
  const counts=job.report?.counts||{};
- return Object.entries(counts).map(([entity,count])=>'<span class="tag">'+esc(entity)+': '+esc(count)+'</span>').join(" ")||"لا توجد أعداد محفوظة";
+ const financial=job.report?.financial_import||{};
+ const imported=financial.status==="completed";
+ const labels={transaction:"المعاملات",transaction_line:"سطور الحركات",customer:"العملاء",supplier:"الموردون",item:"الأصناف",account:"الحسابات"};
+ const sourceCounts=Object.entries(counts).map(([entity,count])=>'<span class="tag">'+esc(labels[entity]||entity)+': '+esc(count)+'</span>').join(" ");
+ const native=imported
+  ? '<div class="manager-native-import" style="margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:8px"><b>ترحيل شاشات التشغيل: مكتمل</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+[
+    ["فواتير ومرتجعات",financial.invoices],
+    ["سندات قبض وصرف",financial.payments],
+    ["قيود يومية",financial.journal_entries],
+    ["سطور القيود",financial.journal_lines],
+    ["حركات مخزون",financial.stock_movements],
+    ["أوامر إنتاج",financial.work_orders],
+    ["حسابات جديدة",financial.accounts_created],
+    ["أصناف غير مربوطة",financial.unmatched_items]
+   ].map(([label,value])=>'<span class="tag">'+label+': '+esc(value??0)+'</span>').join("")+'</div><p class="mu" style="margin:8px 0 0">تظهر الفواتير والمرتجعات في شاشة الفواتير، والسندات في شاشة السندات، والقيود في اليومية، وحركات المخزون في حركة المخزون، وأوامر التشغيل في الإنتاج.</p>'+
+   (financial.stock_valuation?.reconciliation==="variance_requires_review"
+    ? '<p style="color:var(--danger,#b42318);margin:6px 0 0">مراجعة المخزون مطلوبة: فرق التقييم '+esc(money(financial.stock_valuation.ledger_to_stock_variance))+' ج.م — مخزون سالب لصنف '+esc(financial.stock_valuation.negative_stock_items??0)+'، وصنف بكمية صفر وقيمة غير صفرية '+esc(financial.stock_valuation.zero_quantity_nonzero_value_items??0)+'.</p>'
+    : '<p style="margin:6px 0 0">مطابقة تقييم المخزون: '+esc(financial.stock_valuation?.reconciliation||financial.reconciliation||"قيد المراجعة")+'</p>')+
+   '</div>'
+  : '<div class="mu" style="margin-top:6px">لم يكتمل ترحيل الحركات إلى شاشات التشغيل بعد.</div>';
+ return sourceCounts+native;
 }
 function renderJobs(){
  const root=$("#manager-history-jobs");if(!root)return;
