@@ -3,9 +3,9 @@ import { supabase, getCurrentContext } from "./supabase.js";
 const $ = (s,root=document)=>root.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>Number(v||0).toLocaleString("en-US",{maximumFractionDigits:2});
-let ctx=null,lastJob=null,rows=[],entity="transaction_line",query="",offset=0;
+let ctx=null,lastJob=null,rows=[],entity="transaction",query="",offset=0;
 const pageSize=100;
-const entityLabels={transaction_line:"سطور الحركات",customer:"العملاء",supplier:"الموردون",item:"الأصناف",account:"الحسابات",cash_account:"الحسابات النقدية والبنكية",balance_sheet_account:"حسابات الميزانية",profit_loss_account:"حسابات الأرباح والخسائر"};
+const entityLabels={transaction:"المعاملات المجمعة",transaction_line:"سطور الحركات",customer:"العملاء",supplier:"الموردون",item:"الأصناف",account:"الحسابات",cash_account:"الحسابات النقدية والبنكية",balance_sheet_account:"حسابات الميزانية",profit_loss_account:"حسابات الأرباح والخسائر"};
 
 function ensurePanel(){
  if($("#manager-local-import-panel"))return;
@@ -46,7 +46,7 @@ async function uploadFiles(){
   status.textContent="تم حفظ الملفات والبيانات للمراجعة.";
   const counts=payload.counts||{};
   result.innerHTML='<div class="card"><h3>تم تجهيز نسخة المصدر — عملية رقم '+esc(lastJob)+'</h3><p>'+esc(payload.message)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'+Object.entries(counts).map(([k,v])=>'<div class="card"><b>'+esc(entityLabels[k]||k)+'</b><div style="font-size:22px;font-weight:700">'+money(v)+'</div></div>').join("")+'</div><p>إجمالي المدين: <b>'+money(payload.totals?.debit)+' ج.م</b> — إجمالي الدائن: <b>'+money(payload.totals?.credit)+' ج.م</b></p><p class="mu">تم حفظ الملف الأصلي في التخزين الخاص. لم يتم إنشاء فواتير أو قيود أو أرصدة تشغيلية.</p><button id="manager-local-show-data" class="b">عرض البيانات على الشاشة</button></div>';
-  $("#manager-local-show-data").onclick=()=>{const browser=$("#manager-local-browser");browser.style.display="block";populateEntities(counts);entity="transaction_line";$("#manager-local-entity").value=entity;offset=0;query="";$("#manager-local-search").value="";loadRows();browser.scrollIntoView({behavior:"smooth"});};
+  $("#manager-local-show-data").onclick=()=>{const browser=$("#manager-local-browser");browser.style.display="block";populateEntities(counts);entity="transaction";$("#manager-local-entity").value=entity;offset=0;query="";$("#manager-local-search").value="";loadRows();browser.scrollIntoView({behavior:"smooth"});};
   $("#manager-local-db").value="";$("#manager-local-xlsx").value="";
   window.dispatchEvent(new Event("factory-manager-history-refresh"));
  }catch(error){status.textContent=error.message||"حدث خطأ أثناء الاستيراد.";result.innerHTML='<div class="card" style="border-color:#dc2626;color:#b91c1c">'+esc(status.textContent)+'</div>';}
@@ -54,7 +54,7 @@ async function uploadFiles(){
 }
 function populateEntities(counts){
  const select=$("#manager-local-entity");select.innerHTML=Object.entries(counts).map(([k,v])=>'<option value="'+esc(k)+'">'+esc(entityLabels[k]||k)+' ('+money(v)+')</option>').join("");
- if(!counts.transaction_line)select.selectedIndex=0;
+ if(!counts.transaction)select.selectedIndex=0;
  entity=select.value;
 }
 async function refreshLastJob(){
