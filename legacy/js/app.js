@@ -2187,7 +2187,7 @@ function clearFactoryFilters(k){
  FL[k]={};if(typeof FILTER_DATE_PENDING!=="undefined")delete FILTER_DATE_PENDING[k];
  const sid=String((CUR&&CUR.sid)||tab||"");
  try{for(let i=sessionStorage.length-1;i>=0;i--){const key=sessionStorage.key(i);if(key&&(key.startsWith("factory-search:"+sid+":")||key.startsWith("factory-table-search:"+sid+"|")))sessionStorage.removeItem(key);}}catch(_){}
- try{(ACT||document).querySelectorAll("[data-search-scope],[data-filter-key],.factory-table-tools input[type=search]").forEach(el=>{if(el instanceof HTMLInputElement||el instanceof HTMLSelectElement)el.value="";});}catch(_){}
+ try{(ACT||document).querySelectorAll("[data-search-scope],[data-filter-key],.factory-table-tools input[type=search]").forEach(el=>{if(el.tagName==="INPUT"||el.tagName==="SELECT")el.value="";});}catch(_){}
  render();
 }
 function factoryFbar(k,cfg){
