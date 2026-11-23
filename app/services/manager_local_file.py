@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import Counter
 from io import BytesIO
 import os
+import re
 import sqlite3
 import tempfile
 from typing import Any
@@ -155,7 +156,10 @@ def _schema_hints(connection: sqlite3.Connection) -> list[dict[str, Any]]:
                         text = value.decode("utf-8").strip()
                     except UnicodeDecodeError:
                         continue
-                    if text and len(text) <= 160 and all(ch.isprintable() for ch in text):
+                    if (
+                        text and len(text) <= 160 and all(ch.isprintable() for ch in text)
+                        and not re.search(r"\$2[aby]\$|\$argon2|password|secret|bearer|access.?token", text, re.I)
+                    ):
                         if text not in field["text_samples"] and len(field["text_samples"]) < 2:
                             field["text_samples"].append(text)
         summaries.append({
