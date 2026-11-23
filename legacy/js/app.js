@@ -1174,13 +1174,13 @@ function docLb(id){const d=S.docs.find(x=>x.id==id);labels(d.lines.filter(l=>l.i
 
 /* ================= V2 PATCH 2: filters, vouchers, production, item movement ================= */
 const fv=(k,i)=>(FL[k]||{})[i]||"",ci=(s,q)=>!q||String(s||"").toLowerCase().includes(String(q).toLowerCase()),fin=(k,d)=>(!fv(k,"from")||d>=fv(k,"from"))&&(!fv(k,"to")||d<=fv(k,"to"));
-function fpr(k,x){FL[k]=FL[k]||{};[FL[k].from,FL[k].to]=rng(x);render()}
+function fpr(k,x){FL[k]=FL[k]||{};[FL[k].from,FL[k].to]=rng(x);FL[k]._quickPeriod=x;render()}
 function fbar(k,cfg){
  FL[k]=FL[k]||{};const hasD=cfg.some(c=>c[0]==="from"),dateOpen=!!FL[k]._dateOpen;
  const renderField=c=>{const id=c[0],ty=c[1],lb=c[2],op=c[3],hideLabel=!!c[4]||ty==="text",v=FL[k][id]||"";
   if(ty==="sel")return '<div class="filter-value-field">'+(hideLabel?'':'<label>'+lb+'</label>')+'<select data-filter-key="'+k+'" data-filter-id="'+id+'" data-filter-select="1">'+op.map(o=>{const z=Array.isArray(o)?o:[o,o||"الكل"];return '<option value="'+z[0]+'" '+(String(v)==String(z[0])?"selected":"")+'>'+z[1]+'</option>'}).join("")+'</select></div>';
-  const typ=ty==="date"?"date":"search",dataAttrs=ty==="date"?'data-filter-date-field="1"':'data-filter-search="1"';
-  return '<div class="'+(ty==="date"?"filter-date-field":"filter-value-field")+'">'+(hideLabel?'':'<label>'+lb+'</label>')+'<input data-filter-key="'+k+'" data-filter-id="'+id+'" '+dataAttrs+' type="'+typ+'" inputmode="'+(ty==="text"?"search":"none")+'" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+String(v).replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" placeholder="'+(ty==="text"?lb:"")+'"></div>';
+  const typ=ty==="date"?"date":"search",dataAttrs=ty==="date"?'data-filter-date-field="1"':'data-filter-search="1"',inputMode=ty==="text"?' inputmode="search"':'';
+  return '<div class="'+(ty==="date"?"filter-date-field":"filter-value-field")+'">'+(hideLabel?'':'<label>'+lb+'</label>')+'<input data-filter-key="'+k+'" data-filter-id="'+id+'" '+dataAttrs+' type="'+typ+'"'+inputMode+' autocomplete="off" autocapitalize="off" spellcheck="false" value="'+String(v).replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" placeholder="'+(ty==="text"?lb:"")+'"></div>';
  };
  // A sixth element on a filter definition marks it as secondary: it stays
  // behind the collapsed "additional filters" panel so the common case keeps a
@@ -1192,7 +1192,7 @@ function fbar(k,cfg){
  const periods=hasD?[["d","اليوم"],["w","هذا الأسبوع"],["m","هذا الشهر"]].map(x=>'<button type="button" class="g filter-quick-period" onclick="fpr(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>').join(""):"";
  const actions=(hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"إخفاء الفترة":"تحديد الفترة")+'</button>':"")+periods+'<button type="button" class="g filter-clear" onclick="FL[\''+k+'\']={};render()">مسح الفلاتر</button>';
  const advPanel=advCfg.length?'<details class="filter-advanced" '+(advOpen?'open':'')+' ontoggle="filterAdvancedToggle(this)"><summary>'+(LANGEN?"Additional filters":"فلاتر إضافية")+'</summary><div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]!=="date").map(renderField).join("")+'</div>'+(advCfg.some(c=>c[1]==="date")?'<div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]==="date").map(renderField).join("")+'</div>':"")+'</details>':"";
- return '<div class="card filter-card '+(dateOpen?"date-range-open":"")+'" data-filter-group="'+k+'"><div class="row filter-controls">'+fields+'<div class="filter-actions">'+actions+'</div></div><div class="filter-date-panel" '+(dateOpen?'':'hidden')+' aria-hidden="'+(!dateOpen)+'">'+dateFields+'</div>'+advPanel+'</div>';
+ return '<div class="card filter-card '+(dateOpen?"date-range-open":"")+'" data-filter-group="'+k+'"><div class="row filter-controls">'+fields+'<div class="filter-actions">'+actions+'</div></div><div class="filter-date-panel" '+(dateOpen?'':'hidden')+' aria-hidden="'+(!dateOpen)+'">'+dateFields+(hasD?'<div class="filter-date-actions"><button type="button" class="g filter-date-apply" onclick="commitFilterDateGroup(\\''+k+'\\')">تطبيق الفترة</button></div>':'')+'</div>'+advPanel+'</div>';
 }
 function filterAdvancedToggle(d){const card=d?.closest(".filter-card[data-filter-group]"),key=card?.dataset.filterGroup;if(!key)return;FL[key]=FL[key]||{};FL[key]._advOpen=!!d.open;}
 function toggleFilterDates(btn){const card=btn?.closest(".filter-card");if(!card)return;const open=card.classList.toggle("date-range-open"),key=card.dataset.filterGroup,panel=card.querySelector(".filter-date-panel");if(key){FL[key]=FL[key]||{};FL[key]._dateOpen=open;}if(panel){panel.hidden=!open;panel.setAttribute("aria-hidden",String(!open));}btn.setAttribute("aria-expanded",String(open));btn.textContent=open?"إخفاء الفترة":"تحديد الفترة";}
@@ -1226,6 +1226,7 @@ function stageFilterDateField(el){
  if(!key||!id)return;
  if(!FILTER_DATE_PENDING[key])FILTER_DATE_PENDING[key]={};
  FILTER_DATE_PENDING[key][id]=el.value;
+ if(FL[key])delete FL[key]._quickPeriod;
 }
 function commitFilterDateGroup(key){
  const card=[...document.querySelectorAll(".filter-card[data-filter-group]")].find(x=>x.dataset.filterGroup===key);
@@ -1254,10 +1255,7 @@ document.addEventListener("focusout",event=>{
  const el=event.target;
  if(!(el instanceof HTMLInputElement))return;
  if(el.hasAttribute("data-filter-search"))fbarCommit(el.dataset.filterKey,el.dataset.filterId,el);
- if(el.hasAttribute("data-filter-date-field")){
-  const key=el.dataset.filterKey,card=el.closest(".filter-card[data-filter-group]"),panel=card?.querySelector(".filter-date-panel");
-  if(card&&panel&&!panel.contains(event.relatedTarget))commitFilterDateGroup(key);
- }
+
 },true);
 document.addEventListener("keydown",event=>{
  if(event.key!=="Enter")return;
