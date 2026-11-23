@@ -140,3 +140,13 @@ def test_legacy_unsaved_change_confirmation_is_accessible() -> None:
     assert 'e.key==="Escape"' in LEGACY_JS
     assert 'd.querySelector("#cf2").focus' in LEGACY_JS
     assert 'document.body.style.overflow="hidden"' in LEGACY_JS
+
+
+def test_legacy_menu_screens_have_registered_renderers() -> None:
+    menu = LEGACY_JS[LEGACY_JS.index("const T=") : LEGACY_JS.index("const N=")]
+    registry = LEGACY_JS[LEGACY_JS.index("const SCR=") : LEGACY_JS.index("function newTab(")]
+    screens = ("home", "bank", "rc", "py", "cust", "supp", "sale", "sret", "pur", "pret",
+               "stock", "prod", "coa", "je", "tl", "emp", "rep", "statements", "ai", "set")
+    for screen in screens:
+        assert f'["{screen}"' in menu, f"legacy menu entry {screen} is missing"
+        assert f"{screen}:" in registry, f"legacy renderer {screen} is missing"
