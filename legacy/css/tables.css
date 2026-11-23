@@ -1425,3 +1425,10 @@ main button.home-period-apply {
   border-color: var(--pr) !important;
   box-shadow: none !important;
 }
+
+.home-period-card.is-open .home-period-toggle,
+.filter-date-toggle[aria-expanded="true"] {
+  background: var(--pr) !important;
+  border-color: var(--pr) !important;
+  color: #fff !important;
+}
