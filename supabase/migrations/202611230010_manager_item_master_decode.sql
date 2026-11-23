@@ -27,7 +27,7 @@ where not exists(select 1 from public.units_of_measure where company_id=1 and na
 with source_items(source_object_key,source_code,source_name,source_unit) as (
  values
  ('17d6cd17-1855-4ddf-b6bf-070394cdca32','10002','جبردين محجر','متر'),
- ('68982841-eb04-421c-948d-8755d6d21e37','10003','بنجالين مضلع','متر'),
+ ('68982841-eb04-421c-948d-8755d6d21e37','10003','بنجالين مضلغ','متر'),
  ('be9940af-ec93-4255-a53f-4d4fa11cdbc6','10004','بابلو سادة','متر'),
  ('75f890c9-3d1f-45dd-b850-e021da0a50c7','10005','دائري','كجم'),
  ('716fb5dc-a500-4801-82b3-db988bac9f41','10006','اكسفورد مصري','متر'),
@@ -36,7 +36,7 @@ with source_items(source_object_key,source_code,source_name,source_unit) as (
  ('6f2de339-04aa-44d5-9470-8cad8242067e','10010','اكسفورد مصري اسود','متر'),
  ('21430ec7-6db0-4ef1-bbf2-a6b554cc948f','10008','بسكوتة مخلوط سادة','متر'),
  ('b21d8de2-c6ad-4c42-946f-6b54f1779a24','S10004','قميص بابلو سادة','قطعة'),
- ('410d9d07-a888-423f-967c-cc986cc33a50','S10003','قميص بنجالين مضلع','قطعة'),
+ ('410d9d07-a888-423f-967c-cc986cc33a50','S10003','قميص بنجالين مضلغ','قطعة'),
  ('96f73b56-ff17-42ea-ba4f-4158d279ba7b','S10002','قميص جبردين محجر','قطعة'),
  ('d4b0cddb-2265-4e53-bf78-6a3d899c8612','S10001','قميص اكسفورد مستورد','قطعة'),
  ('e116bc96-988a-4aa2-82b5-b5225e99b87b','S10006','قميص اكسفورد مصري','قطعة'),
@@ -155,6 +155,9 @@ set report=coalesce(report,'{}'::jsonb) ||
   'financial_import',coalesce(report->'financial_import','{}'::jsonb) ||
    jsonb_build_object(
     'item_setup_status','partially_completed',
+    'item_master_source_items',(select count(*) from public.manager_import_item_master where job_id=5),
+    'item_master_matched_items',(select count(*) from public.manager_import_item_master where job_id=5 and item_id is not null),
+    'item_master_unmatched_items',(select count(*) from public.manager_import_item_master where job_id=5 and item_id is null),
     'item_setup_note','تم ربط كود ووحدة القياس وتفعيل تتبع المخزون للأصناف المطابقة من قاعدة Manager. الأصناف غير المطابقة وأسعار الشراء/البيع ومتغيرات اللون والمقاس ما زالت تحتاج مراجعة قبل استخدامها بالكامل.'
    )
  ),
