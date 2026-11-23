@@ -1102,8 +1102,29 @@ function saveAcc(c){const n=$("#bn").value.trim();if(!n){toast("اكتب اسم 
 function vBank(){const k="bank",l=S.accts.filter(a=>a.cash&&ci(a.name,fv(k,"q"))&&(!fv(k,"cur")||cur_(a)==fv(k,"cur"))).sort((a,b)=>(a.parentId?1:0)-(b.parentId?1:0)||String(a.parentId||a.id).localeCompare(String(b.parentId||b.id))||a.name.localeCompare(b.name,"ar")),tot={};l.forEach(a=>{tot[cur_(a)]=(tot[cur_(a)]||0)+balc(a.id,"",S.per.to)});
  return ph(N.bank,`<button class="new" onclick="bForm()">+ حساب نقدي / بنك جديد</button>`)+fbar(k,[["q","text","اسم الحساب"],["cur","sel","العملة",["",...S.curs]]])+`<table class="l"><tr><th>الحساب</th><th>العملة</th><th>الرصيد بعملة الحساب</th><th>المعادل بالجنيه (بسعر الصرف المسجّل)</th><th>إجراءات</th></tr>${U(l,a=>`<tr><td>${a.parentId?"　↳ ":""}${accountLabel(a)}</td><td>${cur_(a)}</td><td>${lk(cf(a,balc(a.id,"",S.per.to)),`drillAcct(${a.id},'','${S.per.to}')`)}</td><td>${cur_(a)=="EGP"?"—":f(bal(a.id,"",S.per.to))+" ج.م"}</td><td>${can("edit")?`<button class="g" onclick="editAcc(${a.id})">تعديل الاسم</button>`:""}</td></tr>`)}</table><div class="card"><b>إجمالي كل عملة (لا تُجمع العملات المختلفة معًا)</b>${U(Object.keys(tot),c=>`<div class="row sp"><span>${c}</span><b>${f(tot[c])} ${c=="EGP"?"ج.م":c}</b></div>`)}</div>`}
 function vCoa(){const k="coa";return ph(N.coa,`<button class="new" onclick="accForm()">+ حساب جديد</button>`)+fbar(k,[["q","text","اسم أو كود الحساب"],["t","sel","النوع",[["","الكل"],...Object.keys(TT).map(x=>[x,TT[x]])]],["cur","sel","العملة",["",...S.curs]]])+U(Object.keys(TT).filter(t=>!fv(k,"t")||fv(k,"t")==t),t=>`<table class="l"><tr><th>اسم الحساب</th><th>العملة</th><th>الرصيد</th><th>إجراءات</th></tr>${U(S.accts.filter(a=>a.t==t&&(ci(a.name,fv(k,"q"))||ci(a.code,fv(k,"q")))&&(!fv(k,"cur")||cur_(a)==fv(k,"cur"))),a=>`<tr><td>${a.code}</td><td>${accountLabel(a)}${a.cash?" 💵":""}</td><td>${cur_(a)}</td><td>${lk(cf(a,balc(a.id,"IX".includes(t)?S.per.from:"",S.per.to)),`drillAcct(${a.id})`)}</td><td>${can("edit")?`<button class="g" onclick="editAcc(${a.id})">تعديل الاسم</button>`:""}</td></tr>` )}</table>`)}
-function editAcc(id){if(!can("edit"))return;const a=ac_(id);if(!a.id)return;sh(`<h3>تعديل اسم الحساب</h3><div class="card">سيظل كود الحساب ونوعه وعملته كما هي حتى لا تتغير طبيعة الحركات السابقة.</div><input id="an2" value="${a.name}" placeholder="اسم الحساب"><div class="row"><button onclick="saveAccName(${id})">حفظ</button>${bk}</div>`)}
-function saveAccName(id){if(!can("edit"))return;const a=ac_(id),n=$("#an2").value.trim();if(!a.id||!n)return;if(S.accts.some(x=>x.id!=id&&x.name==n)){toast("يوجد حساب بنفس الاسم");return}if(!guard())return;a.name=n;sv();toast("تم تعديل اسم الحساب");cl()}
+function editAcc(id){
+ if(!can("edit"))return;
+ const a=ac_(id);if(!a.id)return;
+ const parents=S.accts.filter(x=>x.t==="A"&&String(x.id)!==String(id));
+ const options='<option value="">بدون حساب أب (رئيسي)</option>'+U(parents,x=>'<option value="'+x.id+'" '+(String(a.parentId||"")===String(x.id)?"selected":"")+'>'+factoryEsc(x.code||"")+' — '+factoryEsc(x.name)+'</option>');
+ sh(`<h3>تعديل بيانات الحساب</h3>
+ <div class="card">يمكن تعديل اسم الحساب ومكانه في شجرة الحسابات. لن تتغير الحركات السابقة أو أرصدتها.</div>
+ <label>اسم الحساب</label><input id="an2" value="${factoryEsc(a.name)}" placeholder="اسم الحساب">
+ <label>الحساب الرئيسي (الأب)</label><select id="an-parent">${options}</select>
+ <label><input id="an-cash" type="checkbox" ${a.cash?"checked":""}> حساب نقدية / بنك (يظهر في السندات)</label>
+ <div class="row"><button onclick="saveAccName(${id})">حفظ التعديلات</button>${bk}</div>`);
+}
+function saveAccName(id){
+ if(!can("edit"))return;
+ const a=ac_(id),n=$("#an2")?.value.trim();
+ if(!a.id||!n)return;
+ if(S.accts.some(x=>String(x.id)!==String(id)&&x.name===n)){toast("يوجد حساب بنفس الاسم");return}
+ const parentId=$("#an-parent")?.value||null;
+ if(parentId&&String(parentId)===String(id)){toast("لا يمكن جعل الحساب أبًا لنفسه");return}
+ if(!guard())return;
+ a.name=n;a.parentId=parentId;a.cash=$("#an-cash")?.checked?1:0;
+ sv();toast("تم تعديل بيانات الحساب");cl();
+}
 function drillAcct(id,fr,to){const a=ac_(id),pl="IX".includes(a.t);fr=fr??(pl?S.per.from:"");to=to||S.per.to;const ls=srt(S.L.filter(l=>l.a==id&&(!fr||l.d>=fr)&&l.d<=to));
  if(cur_(a)=="EGP"){sh(`<div class="ph"><h3>${a.name}</h3>${bk}</div>${lgTbl(ls,nat(a))}<b>الرصيد: ${f(bal(id,fr,to))} ج.م</b>`);return}
  let b=0;sh(`<div class="ph"><h3>${accountLabel(a)} (${cur_(a)})</h3>${bk}</div><table class="l"><tr><th>التاريخ / الوقت</th><th>المرجع</th><th>البيان</th><th>الطرف</th><th>المبلغ (${cur_(a)})</th><th>سعر الصرف</th><th>المعادل (ج.م)</th><th>الرصيد (${cur_(a)})</th><th></th></tr>${U(ls,l=>{const s=l.fc||0;b+=s*nat(a);return `<tr><td>${l.ts?fts(l.ts):dfm(l.d)}</td><td>${l.ref}</td><td>${l.desc||""}</td><td>${l.pid?pn(l.pid):""}</td><td>${f(s)}</td><td>${s?f(Math.abs((l.dr-l.cr)/s)):""}</td><td>${f(l.dr-l.cr)}</td><td>${f(b)} ${cur_(a)}</td><td>${rb(l)}</td></tr>`})}</table><b>الرصيد: ${cf(a,balc(id,fr,to))}</b>`)}
