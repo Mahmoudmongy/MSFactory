@@ -70,6 +70,20 @@ function validUsername(username) {
   return /^[a-z0-9._-]{3,40}$/.test(username);
 }
 
+// Supabase FunctionsHttpError keeps the HTTP response in error.context.
+// Read its safe JSON message so a normal authentication rejection is not
+// displayed as the misleading generic "Edge Function returned non-2xx".
+async function readableFunctionError(error) {
+  const response = error?.context;
+  if (response && typeof response.clone === 'function') {
+    try {
+      const payload = await response.clone().json();
+      if (typeof payload?.error === 'string' && payload.error.trim()) return payload.error;
+    } catch (_) {}
+  }
+  return error?.message || 'تعذر تسجيل الدخول. راجع اسم المستخدم وكلمة المرور.';
+}
+
 async function resumeExistingSession() {
   try {
     const { data, error } = await supabase.auth.getSession();
@@ -121,7 +135,7 @@ async function handleLogin(event) {
     });
     const functionMs = Math.round(performance.now() - requestStartedAt);
     if (error || data?.success !== true || !data?.session?.access_token || !data?.session?.refresh_token) {
-      throw new Error(data?.error || error?.message || 'تعذر تسجيل الدخول. راجع اسم المستخدم وكلمة المرور.');
+      throw new Error(data?.error || (error ? await readableFunctionError(error) : '') || 'تعذر تسجيل الدخول. راجع اسم المستخدم وكلمة المرور.');
     }
 
     const sessionStartedAt = performance.now();
