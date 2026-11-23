@@ -1974,7 +1974,7 @@ document.addEventListener('click', function(e){ if(e.target.closest('#sb a')) cl
 // ===== Mobile UX - Final Version =====
 let lastNavClick = {time:0, target:''};
 function handleNavClick(e,sid){if(e&&e.button===1){e.preventDefault();go(sid,0,true);return;}if(e)e.preventDefault();go(sid);}
-function isMobile(){ return window.innerWidth <= 860; }
+function isMobile(){ return window.innerWidth <= 860 || !!document.body?.classList.contains('factory-preview-viewport'); }
 let deferredPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(CUR&&CUR.sid=='set')render()});
 window.addEventListener('appinstalled',()=>{deferredPrompt=null;toast('تم تثبيت التطبيق على الجهاز');if(CUR&&CUR.sid=='set')render()});
 /* iOS Safari never fires beforeinstallprompt, so installation there is a manual
@@ -2003,7 +2003,7 @@ function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open');sb.inert=fa
  edge.addEventListener('pointermove',e=>{if(!tracking||!isMobile())return;const dx=e.clientX-startX,dy=Math.abs(e.clientY-startY);if(dy>MAX_OFF_AXIS){resetPointer();return;}const inward=dir()==='rtl'?dx<=-TRIGGER:dx>=TRIGGER;if(inward){resetPointer();openSB();}});
  edge.addEventListener('pointerup',resetPointer);edge.addEventListener('pointercancel',resetPointer);
  // Fallback for older embedded WebViews.
- document.addEventListener('touchstart',e=>{if(!isMobile()||e.touches.length!==1)return;const sb=$g('#sb');if(sb?.classList.contains('open'))return;const t=e.touches[0];startX=t.clientX;startY=t.clientY;fromEdge=dir()==='rtl'?t.clientX>=window.innerWidth-36:t.clientX<=36;tracking=true;},{passive:true});
+ document.addEventListener('touchstart',e=>{if(!isMobile()||e.touches.length!==1)return;const sb=$g('#sb');if(sb?.classList.contains('open'))return;const t=e.touches[0];startX=t.clientX;startY=t.clientY;const rect=document.body.classList.contains('factory-preview-viewport')?document.body.getBoundingClientRect():{left:0,right:window.innerWidth};fromEdge=dir()==='rtl'?t.clientX>=rect.right-36&&t.clientX<=rect.right:t.clientX<=rect.left+36&&t.clientX>=rect.left;tracking=true;},{passive:true});
  document.addEventListener('touchmove',e=>{if(!tracking||!fromEdge||e.touches.length!==1)return;const t=e.touches[0],dx=t.clientX-startX,dy=Math.abs(t.clientY-startY);if(dy>MAX_OFF_AXIS){tracking=false;return;}const inward=dir()==='rtl'?dx<=-TRIGGER:dx>=TRIGGER;if(inward){tracking=false;openSB();}},{passive:true});
  document.addEventListener('touchend',()=>{tracking=false;fromEdge=false;},{passive:true});
 })();;
