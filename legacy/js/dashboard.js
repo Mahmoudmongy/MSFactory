@@ -37,8 +37,8 @@
   };
   const dayFmt = (v) => (typeof dfm === 'function' ? dfm(v) : v);
   let DASH_PERIOD_OVERRIDE = null;
+  // Always start collapsed; a saved "open" used to reopen the panel on load.
   let DASH_PERIOD_OPEN = false;
-  try { DASH_PERIOD_OPEN = localStorage.getItem('msfactory.dashboard-period-open.v1') === '1'; } catch (_) {}
   const dashboardIsActive = () => typeof CUR !== 'undefined' && CUR && CUR.kind === 'screen' && CUR.sid === 'dash';
   const activePeriod = () => dashboardIsActive() && DASH_PERIOD_OVERRIDE
     ? DASH_PERIOD_OVERRIDE
@@ -663,7 +663,6 @@
         if (fields) {
           fields.hidden = !fields.hidden;
           DASH_PERIOD_OPEN = !fields.hidden;
-          try { localStorage.setItem('msfactory.dashboard-period-open.v1', DASH_PERIOD_OPEN ? '1' : '0'); } catch (_) {}
           toggle.setAttribute('aria-expanded', String(!fields.hidden));
           toggle.textContent = fields.hidden ? L('⌄ تحديد الفترة', '⌄ Set period') : L('⌃ إخفاء الفترة', '⌃ Hide period');
         }

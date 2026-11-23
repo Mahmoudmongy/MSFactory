@@ -220,10 +220,9 @@ def test_legacy_first_column_headers_override_sticky_preview_styles() -> None:
     assert "background-color: var(--pr) !important;" in LEGACY_TABLES_CSS
 
 
-def test_date_filter_panels_remember_the_last_user_selected_state() -> None:
-    assert 'const FILTER_DATE_UI_KEY="msfactory.filter-date-ui.v1";' in LEGACY_JS
-    assert 'localStorage.getItem(FILTER_DATE_UI_KEY)' in LEGACY_JS
-    assert 'localStorage.setItem(FILTER_DATE_UI_KEY,JSON.stringify(saved))' in LEGACY_JS
+def test_date_filter_panels_open_on_demand_and_stay_open_within_the_session() -> None:
+    """Opening is the user's action; the choice is not restored after a reload."""
+    assert "FILTER_DATE_UI_KEY" not in LEGACY_JS
     assert 'persistFilterDateUi(key,open);' in LEGACY_JS
     assert "function dismissDatePanels" not in LEGACY_JS
     assert 'document.addEventListener("pointerdown",dismissDatePanels)' not in LEGACY_JS
@@ -368,16 +367,47 @@ def test_statement_and_timeline_date_ranges_use_the_shared_collapsible_panel() -
         assert 'data-filter-group=' in screen
 
 
-def test_home_and_dashboard_period_panel_states_persist_across_sessions() -> None:
-    assert 'localStorage.getItem("msfactory.home-period-open.v1")' in LEGACY_JS
-    assert 'localStorage.setItem("msfactory.home-period-open.v1"' in LEGACY_JS
-    assert "msfactory.dashboard-period-open.v1" in LEGACY_DASHBOARD_JS
+def test_period_panels_start_collapsed_and_are_not_restored_from_storage() -> None:
+    """The user opens the period panel; a reload must not reopen it for them."""
+    assert 'localStorage.getItem("msfactory.home-period-open.v1")' not in LEGACY_JS
+    assert 'localStorage.setItem("msfactory.home-period-open.v1"' not in LEGACY_JS
+    assert "msfactory.dashboard-period-open.v1" not in LEGACY_DASHBOARD_JS
+    assert "let DASH_PERIOD_OPEN = false;" in LEGACY_DASHBOARD_JS
+    assert "let HOME_PERIOD_OPEN=false" in LEGACY_JS
     bar = LEGACY_DASHBOARD_JS[
         LEGACY_DASHBOARD_JS.index("function periodBar()"):
         LEGACY_DASHBOARD_JS.index("function wirePeriodBar()")
     ]
     assert bar.index("dash-period-presets") < bar.index("dash-period-fields")
     assert "DASH_PERIOD_OPEN = !fields.hidden" in LEGACY_DASHBOARD_JS
+
+
+def test_filter_date_panels_do_not_restore_a_saved_open_state() -> None:
+    assert "FILTER_DATE_UI_KEY" not in LEGACY_JS
+    assert "localStorage.getItem(FILTER_DATE_UI_KEY)" not in LEGACY_JS
+    # The toggle still has to work in-session.
+    assert "panel.hidden=!open" in LEGACY_JS
+    assert "persistFilterDateUi(key,open);" in LEGACY_JS
+
+
+def test_summary_detail_keys_use_the_card_heading_not_its_position() -> None:
+    """A hidden zero-balance card shifts indices and reopened the wrong card."""
+    start = LEGACY_JS.index('root.querySelectorAll(".summary-details")')
+    end = LEGACY_JS.index("root.querySelectorAll(\"[data-factory-global-search]\")", start)
+    block = LEGACY_JS[start:end]
+    assert 'd.closest(".sc")' in block
+    assert 'cardEl?.querySelector(".sh b")' in block
+    assert 'k="factory-summary-open:"+((CUR&&CUR.sid)||tab)+":"+title;' in block
+    # The positional index must not take part in the key any more.
+    assert '":"+i+":"' not in block
+
+
+def test_startup_render_cannot_block_listener_registration() -> None:
+    """go("home") used to throw and skip every listener defined later in the file."""
+    assert 'try{migrate();applyPref();netUp();go("home");}catch(err)' in LEGACY_JS
+    listener = LEGACY_JS.index('document.addEventListener("toggle"')
+    bootstrap = LEGACY_JS.index('try{migrate();applyPref();netUp();go("home");}')
+    assert bootstrap < listener
 
 
 def test_financial_statements_hide_zero_balance_accounts() -> None:
