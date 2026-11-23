@@ -100,9 +100,13 @@ Deno.serve(async (request: Request) => {
   ]);
   const identityAndMembershipMs = Math.round(performance.now() - identityStartedAt);
   const activeMemberships = (membershipResult.data || []).flatMap((membership) => {
-    // Supabase infers this relationship as an array; normalize it to the
-    // single company object consumed by the session context.
-    const company = membership.company?.[0] || null;
+    // PostgREST returns many-to-one relations as an object, while some schema
+    // shapes/configurations may return an array. Accept both forms; treating
+    // the normal object response as an array incorrectly rejected valid users.
+    const relatedCompany = membership.company;
+    const company = Array.isArray(relatedCompany)
+      ? (relatedCompany[0] || null)
+      : (relatedCompany || null);
     return company && company.is_active !== false ? [{ ...membership, company }] : [];
   });
   const email = authUserResult.data?.user?.email || "";
