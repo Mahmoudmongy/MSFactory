@@ -698,10 +698,10 @@ function eForm(id){
  if(id&&!can("edit"))return;const e=id?S.emp.find(x=>x.id==id):null;if(id&&!e)return;idImg=e?e.img||"":"";
  const escE=v=>String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
  let h="<h3>"+(e?"تعديل بيانات موظف":"تعيين موظف")+"</h3><input id=\"e1\" placeholder=\"اسم الموظف\" value=\""+escE(e?.name)+"\"><input id=\"e2\" type=\"tel\" dir=\"ltr\" placeholder=\"رقم التليفون 1 (اختياري)\" value=\""+escE(e?.p1)+"\"><input id=\"e3\" type=\"tel\" dir=\"ltr\" placeholder=\"رقم التليفون 2 (اختياري)\" value=\""+escE(e?.p2)+"\">"+addrF(e||{})+"<label>صورة البطاقة (اختياري)</label><input type=\"file\" accept=\"image/*\" onchange=\"pick(this,v=>idImg=v)\">";
- if(!e)h+="<div class=\"card\"><label><input type=\"checkbox\" id=\"e-account\" onchange=\"toggleEmployeeAccount()\"> إنشاء حساب دخول للموظف</label><div id=\"e-account-fields\" hidden><label>اسم المستخدم (إجباري عند إنشاء الحساب)</label><input id=\"e-username\" dir=\"ltr\" placeholder=\"مطلوب\"><label>البريد الإلكتروني (لاستعادة كلمة المرور)</label><input id=\"e-email\" type=\"email\" dir=\"ltr\" placeholder=\"employee@example.com\"><p class=\"mu\">سيتم إرسال دعوة إلى البريد الإلكتروني، وسيختار الموظف كلمة المرور بنفسه عند قبول الدعوة.</p></div></div>";
+ if(!e)h+="<div class=\"card\"><label><input type=\"checkbox\" id=\"e-account\" onchange=\"toggleEmployeeAccount()\"> إنشاء حساب دخول للموظف</label><div id=\"e-account-fields\" hidden><label>اسم المستخدم</label><input id=\"e-username\" dir=\"ltr\" autocomplete=\"off\" placeholder=\"3 إلى 40 حرفًا\"><label>كلمة المرور الأولية</label><input id=\"e-password\" type=\"password\" dir=\"ltr\" autocomplete=\"new-password\" minlength=\"10\" maxlength=\"128\" placeholder=\"10 أحرف على الأقل\"><label>تأكيد كلمة المرور</label><input id=\"e-password-confirm\" type=\"password\" dir=\"ltr\" autocomplete=\"new-password\" minlength=\"10\" maxlength=\"128\"><p class=\"mu\">سيتم إنشاء الحساب فورًا. الموظف يدخل باسم المستخدم وكلمة المرور، ويمكنه تغيير كلمة المرور بعد الدخول.</p></div></div>";
  h+="<label>قالب جاهز للصلاحيات</label><select id=\"e-template\" onchange=\"applyEmployeePermissionTemplate(this.value)\"><option value=\"\">اختر قالبًا أو خصص يدويًا</option><option value=\"sales\">مبيعات</option><option value=\"purchasing\">مشتريات</option><option value=\"warehouse\">مخازن</option><option value=\"production\">إنتاج</option><option value=\"accountant\">محاسب</option><option value=\"viewer\">مشاهدة فقط</option><option value=\"operations\">إدارة تشغيل</option></select><div class=\"row\"><b>الصلاحيات</b><button type=\"button\" class=\"g\" onclick=\"toggleAllEmployeePermissions(this)\">تحديد الكل</button></div>"+U(T,t=>"<label style=\"display:block\"><input type=\"checkbox\" class=\"pm\" value=\""+t[0]+"\" "+(e&&e.perm.includes(t[0])?"checked":"")+"> "+t[2]+"</label>")+"<label><input type=\"checkbox\" class=\"pm\" value=\"edit\" "+(e&&e.perm.includes("edit")?"checked":"")+"> تعديل المستندات</label><label><input type=\"checkbox\" class=\"pm\" value=\"del\" "+(e&&e.perm.includes("del")?"checked":"")+"> حذف الحركات</label><p id=\"er\" class=\"mu\"></p><div class=\"row\"><button onclick=\"saveE("+(id||0)+")\">حفظ</button>"+bk+"</div>";sh(h);if(e)gvChg(e.city||"");
 }
-function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;const u=$g("#e-username"),email=$g("#e-email");for(const el of [u,email])if(el){el.required=enabled;el.setAttribute("aria-required",String(enabled));if(!enabled)el.value="";}}
+function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;for(const el of [$g("#e-username"),$g("#e-password"),$g("#e-password-confirm")])if(el){el.required=enabled;el.setAttribute("aria-required",String(enabled));if(!enabled)el.value="";}}
 function toggleAllEmployeePermissions(btn){const boxes=[...document.querySelectorAll(".pm")],all=boxes.length>0&&boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all);if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";}
 async function saveE(id){
  if(id&&!can("edit"))return;
@@ -725,16 +725,17 @@ async function saveE(id){
   };
   if(!id&&$("#e-account")?.checked){
    username=$("#e-username").value.trim().toLowerCase();
-   const email=$("#e-email").value.trim().toLowerCase();
+   const password=$("#e-password").value;
+   const passwordConfirm=$("#e-password-confirm").value;
    if(!username){$("#er").textContent="اسم المستخدم إجباري عند إنشاء حساب الدخول";return;}
    if(S.emp.some(x=>String(x.username||"").toLowerCase()===username)){$("#er").textContent="اسم المستخدم مستخدم بالفعل؛ اختر اسمًا آخر";return;}
    if(!/^[a-z0-9._-]{3,40}$/.test(username)){$("#er").textContent="اسم المستخدم من 3 إلى 40 حرفًا إنجليزيًا أو رقمًا أو . _ -";return;}
-   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$("#er").textContent="اكتب بريدًا إلكترونيًا صحيحًا لاستعادة كلمة المرور";return;}
+   if(password.length<10||password.length>128){$("#er").textContent="كلمة المرور يجب أن تكون من 10 إلى 128 حرفًا";return;}
+   if(password!==passwordConfirm){$("#er").textContent="كلمتا المرور غير متطابقتين";return;}
    const {data:created,error}=await supabase.functions.invoke("create-employee-account",{
-    body:{company_id:companyId,username,email,full_name:n,redirect_to:new URL("/app/change-password.html",location.origin).toString(),permissions,
+    body:{company_id:companyId,username,password,full_name:n,permissions,
      profile:{phone1:a,phone2:b,governorate:data.gov||"",city:data.city||"",address:data.adr||""}}
-   });
-   if(error||created?.success!==true)throw new Error(created?.error||error?.message||"تعذر إنشاء الحساب");
+   });   if(error||created?.success!==true)throw new Error(created?.error||error?.message||"تعذر إنشاء الحساب");
    authUserId=created.user_id;
    employeeProfileId=Number(created.employee_profile_id);
   }else if(old){
@@ -975,8 +976,28 @@ function sh(h,ti){const m=h.match(/<h3[^>]*>([\s\S]*?)<\/h3>/),t=newTab("page",0
 function closeTab(t,force){if(!t)return;if(!force&&t.dirty){askClose(t);return}const wasCur=CUR===t;t.el.remove();TB.splice(TB.indexOf(t),1);hs=hs.filter(x=>x!==t.id);hi=Math.min(hi,hs.length-1);if(wasCur){CUR=null;ACT=null;const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x)),n=TB.find(y=>y.id===id)||TB.find(y=>y.kind=="screen");if(n)actTab(n,1);else go("home")}else drawTabs()}
 function tryClose(){closeTab(CUR)}
 const cl=()=>{if(CUR&&CUR.kind=="page")closeTab(CUR,1);else render()};
-function askClose(t){const d=document.createElement("div");d.id="cfm";d.innerHTML=`<div class="cb"><p>هذه الصفحة بها تغييرات غير محفوظة. هل تريد إغلاقها؟</p><div class="row"><button class="rd" id="cf1">إغلاق بدون حفظ</button><button class="g" id="cf2">متابعة التعديل</button></div></div>`;document.body.appendChild(d);d.querySelector("#cf1").onclick=()=>{d.remove();closeTab(t,1)};d.querySelector("#cf2").onclick=()=>{d.remove();actTab(t,1)}}
-function drawTabs(){$g("#tabs").innerHTML=U(TB,t=>{const title=String(t.title||"").replace(/^\s*\d{2,}\s*[-–—ـ:|]+\s*/,"");return `<span class="tb ${t===CUR?"on":""}" onclick="actTab(TB.find(x=>x.id==${t.id}))"><b class="tb-close" onclick="event.stopPropagation();closeTab(TB.find(x=>x.id==${t.id}))">✕</b><span class="tb-label">${t.dirty?"● ":""}${title}</span></span>`})}
+function askClose(t){
+ const d=document.createElement("div"),previous=document.activeElement,previousOverflow=document.body.style.overflow;
+ d.id="cfm";d.innerHTML=`<section class="cb" role="dialog" aria-modal="true" aria-labelledby="cfm-title" aria-describedby="cfm-desc" tabindex="-1">
+ <h3 id="cfm-title">تغييرات غير محفوظة</h3><p id="cfm-desc">هذه الصفحة بها تغييرات غير محفوظة. هل تريد إغلاقها بدون حفظ؟</p>
+ <div class="row"><button type="button" class="rd" id="cf1">إغلاق بدون حفظ</button><button type="button" class="g" id="cf2">متابعة التعديل</button></div></section>`;
+ let closed=false;
+ const finish=discard=>{if(closed)return;closed=true;document.removeEventListener("keydown",key,true);d.remove();document.body.style.overflow=previousOverflow;if(discard)closeTab(t,1);else actTab(t,1);const next=$g('#tabs .tb[aria-pressed="true"]');if(next)next.focus({preventScroll:true});else if(previous?.isConnected)previous.focus({preventScroll:true});};
+ const key=e=>{if(e.key==="Escape"){e.preventDefault();finish(false);return;}if(e.key==="Tab"){const buttons=[...d.querySelectorAll("button:not([disabled])")],first=buttons[0],last=buttons[buttons.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
+ d.addEventListener("click",e=>{if(e.target===d)finish(false);});
+ document.body.style.overflow="hidden";document.addEventListener("keydown",key,true);document.body.appendChild(d);
+ d.querySelector("#cf1").onclick=()=>finish(true);d.querySelector("#cf2").onclick=()=>finish(false);
+ d.querySelector("#cf2").focus({preventScroll:true});
+}
+function drawTabs(){
+ $g("#tabs").innerHTML=U(TB,t=>{
+  const title=String(t.title||"").replace(/^\s*\d{2,}\s*[-–—ـ:|]+\s*/,""),active=t===CUR,safeTitle=title.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  return `<div class="tb-group">
+   <button type="button" class="tb ${active?"on":""}" aria-pressed="${active}" title="${safeTitle}" onclick="actTab(TB.find(x=>x.id==${t.id}))"><span class="tb-label">${t.dirty?"● ":""}${safeTitle}</span></button>
+   <button type="button" class="tb-close" aria-label="إغلاق تبويب ${safeTitle}" title="إغلاق التبويب" onclick="closeTab(TB.find(x=>x.id==${t.id}))">✕</button>
+  </div>`;
+ }).join("");
+}
 function bkw(d){let n=hi+d;while(n>=0&&n<hs.length&&!TB.some(x=>x.id===hs[n]))n+=d;if(n<0||n>=hs.length)return;hi=n;actTab(TB.find(x=>x.id===hs[n]),1)}
 // Mirror only the public company identity so the logged-out login screen can show it.
 // The company logo is the single brand mark: sidebar, boot screen, login page
@@ -1016,7 +1037,7 @@ function nav(){
  // menu stays pinned to it until they choose another.
  if(CUR&&CUR.kind=="screen"&&items.some(t=>t[0]===CUR.sid)){SB_LAST=CUR.sid;try{localStorage.setItem("factory-sidebar-last",SB_LAST)}catch(e){}}
  const cs=items.some(t=>t[0]===SB_LAST)?SB_LAST:(CUR&&CUR.kind=="screen"?CUR.sid:tab);
- const renderLink=t=>`<a class="${t[0]==cs?"on":""}"
+ const renderLink=t=>`<a href="#" class="${t[0]==cs?"on":""}" ${t[0]==cs?'aria-current="page"':""}
   onclick="handleNavClick(event, '${t[0]}')"
   ondblclick="event.preventDefault(); go('${t[0]}',0,true);"
   onauxclick="if(event.button==1){event.preventDefault(); go('${t[0]}',0,true);}"
@@ -1874,7 +1895,7 @@ document.addEventListener('click', function(e){ if(e.target.closest('#sb a')) cl
 
 // ===== Mobile UX - Final Version =====
 let lastNavClick = {time:0, target:''};
-function handleNavClick(e,sid){if(e&&e.button===1){e.preventDefault();go(sid,0,true);return;}go(sid);}
+function handleNavClick(e,sid){if(e&&e.button===1){e.preventDefault();go(sid,0,true);return;}if(e)e.preventDefault();go(sid);}
 function isMobile(){ return window.innerWidth <= 860; }
 let deferredPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(CUR&&CUR.sid=='set')render()});
 window.addEventListener('appinstalled',()=>{deferredPrompt=null;toast('تم تثبيت التطبيق على الجهاز');if(CUR&&CUR.sid=='set')render()});
@@ -1890,8 +1911,8 @@ async function promptInstall(){
  }
 }
 function isStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone}
-function closeSB(){ try{ const sb=$g('#sb'); if(sb){ sb.classList.remove('open'); } const ov=$g('#sb-overlay'); if(ov) ov.style.display='none'; document.body.style.overflow=''; }catch(e){} }
-function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open'); const ov=$g('#sb-overlay'); if(ov) ov.style.display='block'; if(isMobile()) document.body.style.overflow='hidden'; }catch(e){} }
+function closeSB(){ try{ const sb=$g('#sb'); if(sb){ sb.classList.remove('open');sb.inert=isMobile();sb.setAttribute('aria-hidden',String(isMobile())); } const ov=$g('#sb-overlay'); if(ov) ov.style.display='none'; document.body.style.overflow=''; const button=$g('#bg');button?.setAttribute('aria-expanded','false');if(isMobile())button?.focus({preventScroll:true}); }catch(e){} }
+function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open');sb.inert=false;sb.setAttribute('aria-hidden','false'); const ov=$g('#sb-overlay'); if(ov) ov.style.display='block'; const button=$g('#bg');button?.setAttribute('aria-expanded','true');if(isMobile()){document.body.style.overflow='hidden';requestAnimationFrame(()=>sb.querySelector('a[href]')?.focus({preventScroll:true}));} }catch(e){} }
 
 /* Edge swipe opens the sidebar on phones. The drawer is anchored to the inline
    start edge, so the gesture starts there: right edge in RTL, left in LTR. */
@@ -1918,7 +1939,14 @@ function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open'); const ov=$
   document.addEventListener('touchend',()=>{tracking=false;fromEdge=false;},{passive:true});
 })();
 
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&isMobile()&&$g("#sb")?.classList.contains("open"))closeSB();});
+window.addEventListener("resize",function(){const sb=$g("#sb");if(!sb)return;if(!isMobile()){sb.inert=false;sb.setAttribute("aria-hidden","false");}else if(!sb.classList.contains("open")){sb.inert=true;sb.setAttribute("aria-hidden","true");}});
 document.addEventListener('DOMContentLoaded', function(){
+  // Keep the closed mobile drawer out of the keyboard and screen-reader order.
+  const initialSidebar=$g('#sb');
+  if(initialSidebar&&isMobile()){initialSidebar.inert=true;initialSidebar.setAttribute('aria-hidden','true');}
+  const menuButton=$g('#bg');
+  if(menuButton){menuButton.setAttribute('aria-label','فتح القائمة');menuButton.setAttribute('aria-expanded','false');}
   // Create overlay
   let overlay = document.getElementById('sb-overlay');
   if(!overlay){

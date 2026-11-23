@@ -280,42 +280,143 @@ export function emptyState(icon, title, text) {
     <div class="empty__text">${escapeHtml(text)}</div></div>`;
 }
 
-/** Bottom sheet used for create/edit forms on mobile. */
+/** Bind a consistent, forgiving search box to the visible rows of a list screen. */
+function bindListSearch(root) {
+  const input = root?.querySelector("[data-list-search]");
+  if (!input) return;
+  const rows = [...root.querySelectorAll("[data-search-row]")];
+  const empty = root.querySelector("[data-search-empty]");
+  const normalize = (value) => String(value ?? "")
+    .normalize("NFKC")
+    .toLocaleLowerCase("ar")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي");
+  input.addEventListener("input", () => {
+    const term = normalize(input.value.trim());
+    let visible = 0;
+    rows.forEach((row) => {
+      const match = !term || normalize(row.textContent).includes(term);
+      row.hidden = !match;
+      if (match) visible += 1;
+    });
+    if (empty) empty.hidden = visible > 0;
+  });
+}
+
+/**
+ * Shared accessible dialog behavior for sheets and confirmations:
+ * keyboard dismissal, a contained tab sequence, scroll locking and focus return.
+ */
+function activateDialog(backdrop, panel, initialFocus, onEscape) {
+  const previousFocus = document.activeElement;
+  const previousOverflow = document.body.style.overflow;
+  let closed = false;
+
+  const focusable = () => [...panel.querySelectorAll(
+    'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+  )].filter((node) => !node.hidden && node.getClientRects().length > 0);
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener("keydown", onKeydown, true);
+    backdrop.remove();
+    document.body.style.overflow = previousOverflow;
+    if (previousFocus?.isConnected && typeof previousFocus.focus === "function") {
+      previousFocus.focus({ preventScroll: true });
+    }
+  };
+
+  function onKeydown(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (onEscape) onEscape();
+      else close();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const nodes = focusable();
+    if (!nodes.length) {
+      event.preventDefault();
+      panel.focus();
+      return;
+    }
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  panel.setAttribute("tabindex", "-1");
+  document.body.style.overflow = "hidden";
+  document.addEventListener("keydown", onKeydown, true);
+  document.body.appendChild(backdrop);
+  (initialFocus || focusable()[0] || panel).focus({ preventScroll: true });
+  return close;
+}
+
+/** Bottom sheet used for create/edit forms on mobile and desktop. */
 export function openSheet(title, contentNode) {
-  const backdrop = el(`<div class="sheet-backdrop"><div class="sheet">
-      <div class="sheet__handle"></div>
-      <h2 class="sheet__title">${escapeHtml(title)}</h2>
-    </div></div>`);
+  const titleId = `sheet-title-${Math.random().toString(36).slice(2)}`;
+  const backdrop = el(`<div class="sheet-backdrop">
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="${titleId}">
+      <div class="sheet__handle" aria-hidden="true"></div>
+      <div class="sheet__header">
+        <h2 class="sheet__title" id="${titleId}">${escapeHtml(title)}</h2>
+        <button class="icon-btn sheet__close" type="button" data-sheet-close aria-label="إغلاق النافذة" title="إغلاق">✕</button>
+      </div>
+    </section>
+  </div>`);
   const sheet = backdrop.querySelector(".sheet");
   sheet.appendChild(contentNode);
-  const close = () => backdrop.remove();
+  const firstField = sheet.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
+  let close;
+  close = activateDialog(backdrop, sheet, firstField || sheet.querySelector("[data-sheet-close]"));
+  sheet.querySelector("[data-sheet-close]").addEventListener("click", close);
   backdrop.addEventListener("click", (event) => {
     if (event.target === backdrop) close();
   });
-  document.body.appendChild(backdrop);
-  sheet.scrollIntoView({ block: "end" });
   return close;
 }
 
 export function confirmDialog(message) {
   return new Promise((resolve) => {
-    const backdrop = el(`<div class="sheet-backdrop"><div class="sheet">
-        <div class="sheet__handle"></div>
-        <p style="margin:4px 0 20px;font-weight:600">${escapeHtml(message)}</p>
-        <div style="display:flex;gap:10px">
-          <button class="btn btn--ghost" style="flex:1" data-no>إلغاء</button>
-          <button class="btn btn--danger" style="flex:1" data-yes>تأكيد</button>
+    const titleId = `confirm-title-${Math.random().toString(36).slice(2)}`;
+    const messageId = `confirm-message-${Math.random().toString(36).slice(2)}`;
+    const backdrop = el(`<div class="sheet-backdrop">
+      <section class="sheet sheet--confirm" role="dialog" aria-modal="true"
+        aria-labelledby="${titleId}" aria-describedby="${messageId}">
+        <div class="sheet__handle" aria-hidden="true"></div>
+        <h2 class="sheet__title" id="${titleId}">تأكيد الإجراء</h2>
+        <p class="sheet__message" id="${messageId}">${escapeHtml(message)}</p>
+        <div class="sheet__actions">
+          <button class="btn btn--ghost" type="button" data-no>إلغاء</button>
+          <button class="btn btn--danger" type="button" data-yes>تأكيد</button>
         </div>
-      </div></div>`);
-    backdrop.querySelector("[data-no]").onclick = () => {
-      backdrop.remove();
-      resolve(false);
+      </section>
+    </div>`);
+    const panel = backdrop.querySelector(".sheet");
+    let settled = false;
+    let close;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      close?.();
+      resolve(value);
     };
-    backdrop.querySelector("[data-yes]").onclick = () => {
-      backdrop.remove();
-      resolve(true);
-    };
-    document.body.appendChild(backdrop);
+    close = activateDialog(backdrop, panel, panel.querySelector("[data-no]"), () => finish(false));
+    backdrop.querySelector("[data-no]").addEventListener("click", () => finish(false));
+    backdrop.querySelector("[data-yes]").addEventListener("click", () => finish(true));
+    backdrop.addEventListener("click", (event) => {
+      if (event.target === backdrop) finish(false);
+    });
   });
 }
 
@@ -370,19 +471,31 @@ function sidebar() {
 function toggleSidebar(open) {
   const node = app.querySelector(".sidebar");
   const overlay = app.querySelector(".sidebar-overlay");
+  const trigger = app.querySelector("[data-toggle-sidebar]");
   if (!node) return;
   const next = open ?? !node.classList.contains("is-open");
   node.classList.toggle("is-open", next);
   overlay?.classList.toggle("is-open", next);
+  trigger?.setAttribute("aria-expanded", String(next));
+  if (next) node.querySelector(".sidebar__link")?.focus({ preventScroll: true });
+  else trigger?.focus({ preventScroll: true });
 }
 
 function setScreen(content, { appbar: topbar, tabbar: bottomNav, plain } = {}) {
   app.innerHTML = "";
+  const skipLink = el('<a class="skip-link" href="#main-content">تخطي إلى المحتوى</a>');
+  skipLink.addEventListener("click", (event) => {
+    event.preventDefault();
+    const target = app.querySelector("#main-content");
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start", behavior: "smooth" });
+  });
+  app.appendChild(skipLink);
   // Auth screens are a single centred column: no sidebar, no drawer, no nav.
   if (!plain) app.appendChild(sidebar());
   const column = el(`<div class="content"></div>`);
   if (topbar) column.appendChild(topbar);
-  const screen = el(`<main class="screen${plain ? " screen--plain" : ""}"></main>`);
+  const screen = el(`<main class="screen${plain ? " screen--plain" : ""}" id="main-content" tabindex="-1"></main>`);
   if (typeof content === "string") screen.innerHTML = content;
   else screen.appendChild(content);
   column.appendChild(screen);
@@ -396,15 +509,15 @@ function setScreen(content, { appbar: topbar, tabbar: bottomNav, plain } = {}) {
 function appbar({ title, subtitle, back, actions = "" }) {
   const dark = document.documentElement.dataset.theme === "dark";
   return el(`<header class="appbar">
-    <button class="icon-btn appbar__menu" data-toggle-sidebar aria-label="القائمة">☰</button>
+    <button class="icon-btn appbar__menu" data-toggle-sidebar aria-label="القائمة" title="فتح القائمة" aria-expanded="false">☰</button>
     ${back ? `<button class="icon-btn" data-nav="${escapeHtml(back)}" aria-label="رجوع">→</button>` : ""}
     <h1 class="appbar__title">${escapeHtml(title)}
       ${subtitle ? `<span class="appbar__sub">${escapeHtml(subtitle)}</span>` : ""}</h1>
     ${actions}
     <button class="icon-btn" data-toggle-privacy aria-label="إخفاء الأرقام"
-      aria-pressed="${isPrivacyMode()}">${isPrivacyMode() ? "🙈" : "👁"}</button>
-    <button class="icon-btn" data-open-theme aria-label="ألوان البرنامج">🎨</button>
-    <button class="icon-btn" data-toggle-dark aria-label="تبديل الوضع الليلي">${dark ? "☀" : "☾"}</button>
+      title="${isPrivacyMode() ? "إظهار الأرقام" : "إخفاء الأرقام"}" aria-pressed="${isPrivacyMode()}">${isPrivacyMode() ? "🙈" : "👁"}</button>
+    <button class="icon-btn" data-open-theme aria-label="ألوان البرنامج" title="ألوان البرنامج">🎨</button>
+    <button class="icon-btn" data-toggle-dark aria-label="تبديل الوضع الليلي" title="تبديل الوضع الليلي">${dark ? "☀" : "☾"}</button>
   </header>`);
 }
 
@@ -519,7 +632,7 @@ const TABS = [
 
 function tabbar() {
   const current = location.hash || "#/dashboard";
-  return el(`<nav class="tabbar">${TABS.map(
+  return el(`<nav class="tabbar" aria-label="التنقل السريع">${TABS.map(
     (tab) => `<a class="tabbar__item" href="${tab.href}" ${current.startsWith(tab.href) ? 'aria-current="page"' : ""}>
         <span class="tabbar__icon">${tab.icon}</span><span>${tab.label}</span></a>`
   ).join("")}</nav>`);
@@ -762,7 +875,7 @@ async function renderDashboard() {
         ${recent.length
           ? `<ul class="list">${recent
               .map(
-                (invoice) => `<li><a class="list__item" href="#/invoices/${invoice.id}">
+                (invoice) => `<li data-search-row><a class="list__item" href="#/invoices/${invoice.id}">
                 <div class="list__main">
                   <div class="list__title">${escapeHtml(contactName(invoice.contact_id))}</div>
                   <div class="list__meta"><span class="num">${escapeHtml(invoice.number)}</span> · ${date(invoice.issue_date)}</div>
@@ -820,7 +933,7 @@ async function renderInvoices() {
     const shown = invoices.filter((i) => i.kind === view);
     const rows = shown
       .map(
-        (invoice) => `<li><a class="list__item" href="#/invoices/${invoice.id}">
+        (invoice) => `<li data-search-row><a class="list__item" href="#/invoices/${invoice.id}">
         <div class="list__main">
           <div class="list__title">${escapeHtml(contactName(invoice.contact_id))}</div>
           <div class="list__meta">${escapeHtml(invoice.number)} · ${date(invoice.issue_date)}</div>
@@ -845,9 +958,11 @@ async function renderInvoices() {
           view
         )}
         ${periodFilter("inv", start, end)}
+        ${shown.length ? `<div class="card list-search"><label class="field"><span class="field__label">بحث في الفواتير</span>
+          <input class="input" type="search" data-list-search placeholder="اسم العميل أو رقم الفاتورة أو الحالة" autocomplete="off" /></label></div>` : ""}
         <div class="card card--flush">
           ${shown.length
-            ? `<ul class="list">${rows}</ul>`
+            ? `<ul class="list">${rows}</ul><div class="list__empty" data-search-empty hidden>لا توجد نتائج مطابقة للبحث</div>`
             : emptyState(
                 "🧾",
                 "لا توجد مستندات",
@@ -862,6 +977,7 @@ async function renderInvoices() {
       { appbar: appbar({ title: "الفواتير والمرتجعات" }), tabbar: tabbar() }
     );
 
+    bindListSearch(document.querySelector(".screen"));
     document.querySelector("[data-export-invoices]").onclick = async (event) => {
       const button = event.currentTarget;
       button.disabled = true;
@@ -1445,7 +1561,7 @@ async function renderProduction() {
     const orders = await api("/production/work-orders");
     const rows = orders
       .map(
-        (order) => `<li><a class="list__item" href="#/production/${order.id}">
+        (order) => `<li data-search-row><a class="list__item" href="#/production/${order.id}">
         <div class="list__main">
           <div class="list__title">${escapeHtml(order.number)}</div>
           <div class="list__meta">الكمية ${Number(order.quantity)} · ${date(order.start_date)}</div>
@@ -1459,13 +1575,16 @@ async function renderProduction() {
 
     setScreen(
       el(`<div>
+        ${orders.length ? `<div class="card list-search"><label class="field"><span class="field__label">بحث في أوامر الإنتاج</span>
+          <input class="input" type="search" data-list-search placeholder="رقم الأمر أو الحالة" autocomplete="off" /></label></div>` : ""}
         <div class="card card--flush">
-          ${orders.length ? `<ul class="list">${rows}</ul>` : emptyState("🏭", "لا توجد أوامر إنتاج", "أنشئ أمر إنتاج لتحويل الخامات إلى منتج تام")}
+          ${orders.length ? `<ul class="list">${rows}</ul><div class="list__empty" data-search-empty hidden>لا توجد نتائج مطابقة للبحث</div>` : emptyState("🏭", "لا توجد أوامر إنتاج", "أنشئ أمر إنتاج لتحويل الخامات إلى منتج تام")}
         </div>
         <div class="action-bar"><a class="btn" href="#/production/new">＋ أمر إنتاج</a></div>
       </div>`),
       { appbar: appbar({ title: "أوامر الإنتاج" }), tabbar: tabbar() }
     );
+    bindListSearch(document.querySelector(".screen"));
   } catch (error) {
     setScreen(emptyState("⚠️", "خطأ", error.message), { tabbar: tabbar() });
   }
@@ -1734,7 +1853,7 @@ async function renderPayments({ autoNew } = {}) {
 
     const rows = shown
       .map(
-        (payment) => `<li><div class="list__item">
+        (payment) => `<li data-search-row><div class="list__item">
         <div class="list__main">
           <div class="list__title">${escapeHtml(contactName(payment.contact_id))}</div>
           <div class="list__meta">${escapeHtml(payment.number)} · ${date(payment.date)}
@@ -1758,9 +1877,11 @@ async function renderPayments({ autoNew } = {}) {
           kind
         )}
         ${periodFilter("pay", start, end)}
+        ${shown.length ? `<div class="card list-search"><label class="field"><span class="field__label">بحث في السندات</span>
+          <input class="input" type="search" data-list-search placeholder="اسم العميل أو المورد أو رقم السند" autocomplete="off" /></label></div>` : ""}
         <div class="card card--flush">
           ${shown.length
-            ? `<ul class="list">${rows}</ul>`
+            ? `<ul class="list">${rows}</ul><div class="list__empty" data-search-empty hidden>لا توجد نتائج مطابقة للبحث</div>`
             : emptyState(
                 "💵",
                 isPaymentsTab ? "لا توجد سندات دفع" : "لا توجد سندات قبض",
@@ -1776,6 +1897,7 @@ async function renderPayments({ autoNew } = {}) {
       { appbar: appbar({ title: "المقبوضات والمدفوعات" }), tabbar: tabbar() }
     );
 
+    bindListSearch(document.querySelector(".screen"));
     document.querySelectorAll("[data-new]").forEach((button) => {
       button.onclick = () => startNewPayment(button.dataset.new, cashAccounts);
     });
@@ -1893,7 +2015,7 @@ async function renderContacts() {
     );
     const rows = shown
       .map(
-        (contact) => `<li><a class="list__item" href="#/contacts/${contact.id}">
+        (contact) => `<li data-search-row><a class="list__item" href="#/contacts/${contact.id}">
         <div class="list__main">
           <div class="list__title">${escapeHtml(contact.name)}</div>
           <div class="list__meta">${contact.kind === "supplier" ? "مورد" : contact.kind === "both" ? "عميل ومورد" : "عميل"}
@@ -1912,9 +2034,11 @@ async function renderContacts() {
           ],
           kind
         )}
+        ${shown.length ? `<div class="card list-search"><label class="field"><span class="field__label">بحث في الجهات</span>
+          <input class="input" type="search" data-list-search placeholder="اسم العميل أو المورد أو رقم الهاتف" autocomplete="off" /></label></div>` : ""}
         <div class="card card--flush">
           ${shown.length
-            ? `<ul class="list">${rows}</ul>`
+            ? `<ul class="list">${rows}</ul><div class="list__empty" data-search-empty hidden>لا توجد نتائج مطابقة للبحث</div>`
             : emptyState("👥", isSupplierTab ? "لا يوجد موردون" : "لا يوجد عملاء", "أضف عميلاً أو مورداً للبدء")}
         </div>
         <div class="action-bar"><button class="btn" data-add>＋ جهة جديدة</button></div>
@@ -1922,6 +2046,7 @@ async function renderContacts() {
       { appbar: appbar({ title: "العملاء والموردون" }), tabbar: tabbar() }
     );
 
+    bindListSearch(document.querySelector(".screen"));
     document.querySelector("[data-add]").onclick = () => {
       const form = el(`<form novalidate>
         <div class="segment">
@@ -4835,6 +4960,7 @@ document.addEventListener("click", (event) => {
     setPrivacyMode(on);
     event.target.closest("[data-toggle-privacy]").textContent = on ? "🙈" : "👁";
     event.target.closest("[data-toggle-privacy]").setAttribute("aria-pressed", String(on));
+    event.target.closest("[data-toggle-privacy]").title = on ? "إظهار الأرقام" : "إخفاء الأرقام";
     route();
   }
   if (event.target.closest("[data-subtab]")) {
@@ -4870,6 +4996,12 @@ document.addEventListener("change", (event) => {
     return;
   }
   setHashQuery({ [`${group}_start`]: start, [`${group}_end`]: end });
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const sidebarNode = app.querySelector(".sidebar.is-open");
+  if (sidebarNode) toggleSidebar(false);
 });
 
 window.addEventListener("hashchange", route);

@@ -1,0 +1,159 @@
+"""Regression checks for the shipped MS-Factory screen and dialog experience.
+
+The frontend is a no-build ES module assembled at runtime, so these checks
+protect the navigation and accessibility contracts that are otherwise easy
+to regress without a visible build error.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+STATIC = Path(__file__).resolve().parent.parent / "static"
+APP_JS = (STATIC / "app.js").read_text(encoding="utf-8")
+CSS = (STATIC / "styles.css").read_text(encoding="utf-8")
+LEGACY_JS = (STATIC.parent / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+LEGACY_CSS = (STATIC.parent / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
+
+
+def test_every_primary_screen_is_reachable_from_the_router() -> None:
+    router = APP_JS[APP_JS.index("function route()") : APP_JS.index("// Global click delegation")]
+    routes = {
+        "dashboard": "renderDashboard",
+        "invoices": "renderInvoices",
+        "payments": "renderPayments",
+        "production": "renderProduction",
+        "contacts": "renderContacts",
+        "reports": "renderReports",
+        "statements": "renderStatements",
+        "ledger": "renderLedger",
+        "accounts": "renderAccounts",
+        "inventory": "renderInventory",
+        "journal": "renderJournal",
+        "settings": "renderSettings",
+        "periods": "renderPeriods",
+        "import": "renderImport",
+        "team": "renderTeam",
+        "timeline": "renderTimeline",
+        "assistant": "renderAssistant",
+    }
+    for route, renderer in routes.items():
+        assert f'case "{route}"' in router, f"route {route} is missing"
+        assert f"function {renderer}" in APP_JS, f"screen {renderer} is missing"
+
+
+def test_nested_screens_and_subviews_remain_routable() -> None:
+    router = APP_JS[APP_JS.index("function route()") : APP_JS.index("// Global click delegation")]
+    for fragment in (
+        'param === "new"',
+        'sub === "edit"',
+        "renderInvoiceDetail(param)",
+        "renderWorkOrderDetail(param)",
+        "renderContactDetail(param)",
+        "renderReport(param)",
+        "renderItemCard(Number(sub))",
+        "renderJournalForm()",
+    ):
+        assert fragment in router
+
+
+def test_sheets_and_confirmations_are_accessible_keyboard_dialogs() -> None:
+    assert "function activateDialog(" in APP_JS
+    assert 'role="dialog" aria-modal="true"' in APP_JS
+    assert 'event.key === "Escape"' in APP_JS
+    assert 'event.key !== "Tab"' in APP_JS
+    assert "previousFocus.focus({ preventScroll: true })" in APP_JS
+    assert 'data-sheet-close' in APP_JS
+    assert 'aria-describedby="${messageId}"' in APP_JS
+
+
+def test_skip_link_targets_the_screen_without_breaking_hash_routing() -> None:
+    assert 'class="skip-link" href="#main-content"' in APP_JS
+    assert 'skipLink.addEventListener("click"' in APP_JS
+    assert "event.preventDefault();" in APP_JS
+    assert 'id="main-content" tabindex="-1"' in APP_JS
+
+
+def test_mobile_navigation_is_scrollable_and_touch_friendly() -> None:
+    mobile = CSS[CSS.index("@media (max-width: 860px)") : CSS.index("@media (min-width: 861px)")]
+    assert ".tabbar" in mobile
+    assert "overflow-x: auto" in mobile
+    assert "min-width: 68px" in mobile
+    assert "scroll-snap-type" in mobile
+
+
+def test_dialogs_adapt_to_desktop_and_respect_reduced_motion() -> None:
+    assert ".sheet-backdrop { align-items: center;" in CSS
+    assert ".sheet {\n    border-radius: var(--radius-lg);" in CSS
+    assert "@media (prefers-reduced-motion: reduce)" in CSS
+    assert ":focus-visible" in CSS
+
+
+def test_action_bar_uses_theme_surface_instead_of_forcing_white() -> None:
+    start = CSS.index(".action-bar {")
+    block = CSS[start : CSS.index("}", start)]
+    assert "background: var(--surface)" in block
+    assert "rgba(255, 255, 255" not in block
+
+
+def test_high_volume_operational_lists_have_live_search() -> None:
+    screens = (
+        ("async function renderInvoices()", "async function openReturnSheet"),
+        ("async function renderPayments(", "async function printDocument"),
+        ("async function renderContacts()", "async function renderContactDetail"),
+        ("async function renderProduction()", "async function renderWorkOrderForm"),
+    )
+    for start_marker, end_marker in screens:
+        start = APP_JS.index(start_marker)
+        end = APP_JS.index(end_marker, start)
+        screen = APP_JS[start:end]
+        assert "data-list-search" in screen
+        assert "data-search-row" in screen
+        assert "bindListSearch(document.querySelector(\".screen\"))" in screen
+
+
+def test_list_search_normalizes_common_arabic_variants() -> None:
+    helper = APP_JS[APP_JS.index("function bindListSearch(") : APP_JS.index("/**", APP_JS.index("function bindListSearch("))]
+    assert '.normalize("NFKC")' in helper
+    assert "replace(/[أإآ]/g, \"ا\")" in helper
+    assert "replace(/ى/g, \"ي\")" in helper
+
+
+def test_legacy_workspace_tabs_are_keyboard_operable() -> None:
+    assert 'class="tb ${active?"on":""}" aria-pressed="${active}"' in LEGACY_JS
+    assert 'class="tb-close" aria-label="إغلاق تبويب' in LEGACY_JS
+    assert 'class="tb-group"' in LEGACY_JS
+    assert "#tabs .tb-group" in LEGACY_CSS
+    assert "#tabs .tb:focus-visible" in LEGACY_CSS
+
+
+def test_legacy_sidebar_links_are_real_keyboard_links() -> None:
+    assert 'href="#" class="${t[0]==cs?"on":""}' in LEGACY_JS
+    assert 'aria-current="page"' in LEGACY_JS
+    assert 'if(e)e.preventDefault();go(sid);' in LEGACY_JS
+    assert "sb.inert=true" in LEGACY_JS
+    assert "sb.inert=false" in LEGACY_JS
+    assert 'e.key==="Escape"&&isMobile()' in LEGACY_JS
+
+
+def test_legacy_unsaved_change_confirmation_is_accessible() -> None:
+    assert 'role="dialog" aria-modal="true" aria-labelledby="cfm-title"' in LEGACY_JS
+    assert 'e.key==="Escape"' in LEGACY_JS
+    assert 'd.querySelector("#cf2").focus' in LEGACY_JS
+    assert 'document.body.style.overflow="hidden"' in LEGACY_JS
+
+
+def test_legacy_menu_screens_have_registered_renderers() -> None:
+    menu = LEGACY_JS[LEGACY_JS.index("const T=") : LEGACY_JS.index("const N=")]
+    registry = LEGACY_JS[LEGACY_JS.index("const SCR=") : LEGACY_JS.index("function newTab(")]
+    screens = ("home", "bank", "rc", "py", "cust", "supp", "sale", "sret", "pur", "pret",
+               "stock", "prod", "coa", "je", "tl", "emp", "rep", "statements", "ai", "set")
+    for screen in screens:
+        assert f'["{screen}"' in menu, f"legacy menu entry {screen} is missing"
+        assert f"{screen}:" in registry, f"legacy renderer {screen} is missing"
+
+
+def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
+    smoke = (STATIC.parent / "scripts" / "check_legacy.py").read_text(encoding="utf-8")
+    assert 'os.environ["MSFACTORY_DEMO_USERNAME"]' in smoke
+    assert 'page.fill("#auth-username", USERNAME)' in smoke
+    assert '("ai", "المساعد الذكي")' in smoke

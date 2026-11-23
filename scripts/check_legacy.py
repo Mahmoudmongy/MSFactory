@@ -16,7 +16,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("LEGACY_BASE", "http://127.0.0.1:12000/app")
-EMAIL = os.environ["MSFACTORY_DEMO_EMAIL"]
+USERNAME = os.environ["MSFACTORY_DEMO_USERNAME"]
 PASSWORD = os.environ["MSFACTORY_DEMO_PASSWORD"]
 
 SCREENS = [
@@ -38,6 +38,7 @@ SCREENS = [
     ("emp", "الموظفون"),
     ("rep", "التقارير"),
     ("statements", "القوائم المالية"),
+    ("ai", "المساعد الذكي"),
     ("set", "الإعدادات"),
 ]
 
@@ -52,7 +53,7 @@ def main() -> int:
         page.on("pageerror", lambda e: errors.append(str(e)))
 
         page.goto(f"{BASE}/auth.html", wait_until="networkidle")
-        page.fill("#auth-email", EMAIL)
+        page.fill("#auth-username", USERNAME)
         page.fill("#auth-password", PASSWORD)
         page.click("#auth-login")
         page.wait_for_url(re.compile(r"index\.html"), timeout=30000)

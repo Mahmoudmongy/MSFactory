@@ -10,7 +10,7 @@ window.__factorySetBootPhase = (message) => {
 };
 
 async function bootstrapFactoryApp() {
-  window.__factorySetBootPhase('جارٍ التحقق من حسابك...');
+  window.__factorySetBootPhase('جاري التحميل');
   if (!navigator.onLine) throw new Error('الاتصال بالإنترنت مطلوب للتحقق من الجلسة.');
   const sessionStartedAt = performance.now();
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -39,7 +39,7 @@ async function bootstrapFactoryApp() {
 
   document.documentElement.style.visibility = 'visible';
   if (typeof window.setFactoryAuthProfile === 'function') window.setFactoryAuthProfile(profile);
-  window.__factorySetBootPhase('تم التحقق من الحساب — جارٍ تحميل بيانات الشركة...');
+  window.__factorySetBootPhase('جاري التحميل');
   window.__factoryAuthPromise = Promise.resolve(true);
 }
 

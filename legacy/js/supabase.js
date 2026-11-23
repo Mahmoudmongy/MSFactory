@@ -70,7 +70,7 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
         .map((key) => [key, allowed.has(key)]),
     ),
     must_change_password: false,
-    username: employeeProfile?.username || profile.email,
+    username: employeeProfile?.username || profile.username || '',
     full_name: profile.full_name || profile.email,
   };
 }
@@ -91,7 +91,7 @@ export async function getCurrentContext({ fresh = false } = {}) {
 
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('id,auth_user_id,email,full_name,is_active')
+      .select('id,auth_user_id,email,username,full_name,is_active')
       .eq('auth_user_id', user.id)
       .maybeSingle();
     if (profileError) throw profileError;

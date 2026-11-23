@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - refactor/supabase-auth-cloudflare-free
+      - fix/username-auth-local-manager-import
 
 permissions:
   contents: read
