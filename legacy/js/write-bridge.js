@@ -113,6 +113,13 @@ const json = (path, method, body) => apiJson(path, { method, body: JSON.stringif
 
 /** An ISO ``YYYY-MM-DD`` string from whatever date shape the screens hold. */
 const day = (v) => String(v ?? '').slice(0, 10);
+async function persistReportingPeriod(from,to){
+  const start=day(from),end=day(to);
+  if(!start||!end||start>end)throw new Error('فترة التقارير غير صحيحة');
+  const work=[{entity:null,request:()=>json('/settings','PATCH',{settings:{report_period_from:start,report_period_to:end}})}];
+  return writeQueue.enqueue('updateStatementsPeriod',work,runWork);
+}
+
 
 /** Contact kind from the legacy customer/supplier checkboxes. */
 const contactKind = (row) => (row.c && row.s ? 'both' : row.c ? 'customer' : 'supplier');
@@ -191,16 +198,7 @@ function wrapStatementsPeriod() {
     const state = window.__factoryGetState?.() || {};
     const period = state.per || {};
     if (period.from && period.to) {
-      const work = [{
-        entity: null,
-        request: () => json('/settings', 'PATCH', {
-          settings: {
-            report_period_from: period.from,
-            report_period_to: period.to,
-          },
-        }),
-      }];
-      void writeQueue.enqueue('updateStatementsPeriod', work, runWork).catch(() => {});
+      void persistReportingPeriod(period.from, period.to).catch(() => {});
     }
     return result;
   };
@@ -921,5 +919,6 @@ export function installWriteBridge() {
   wrapBizSave();
   wrapDocumentDelete();
   wrapStatementsPeriod();
+  window.__factoryPersistReportingPeriod=persistReportingPeriod;
   window.__factoryWriteBridgeReady = true;
 }
