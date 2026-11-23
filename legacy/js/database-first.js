@@ -28,7 +28,7 @@ async function boot() {
 
   if (window.__factoryAuthReady !== true) return;
 
-  setBootPhase('جارٍ تحميل بيانات الشركة...');
+  setBootPhase('جاري التحميل');
   try {
     const startupStartedAt = performance.now();
     await hydrateLegacyState();
