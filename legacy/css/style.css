@@ -914,3 +914,7 @@ body.factory-preview-viewport .filter-card>.filter-controls>.filter-actions{grid
 body.factory-preview-viewport .filter-card .factory-global-search{grid-column:1/-1;min-width:0;width:100%}
 body.factory-preview-viewport .filter-card .factory-global-search input{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 body.factory-preview-viewport .filter-card input,body.factory-preview-viewport .filter-card select{min-width:0;max-width:100%;font-size:14px}
+
+/* Search results must remain hidden even when responsive table rules set row display. */
+.factory-table-scroll table.l tr[hidden],
+table.l tr[hidden]{display:none!important}
