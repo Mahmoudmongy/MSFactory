@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const source = await readFile(new URL("../legacy/js/manager-local-import.js", import.meta.url), "utf8");
+const history = await readFile(new URL("../legacy/js/manager-history.js", import.meta.url), "utf8");
 
 test("Manager import UI runs the four safe posting stages in order", () => {
   const steps = [
@@ -44,4 +45,12 @@ test("Completed import summary exposes inventory variance and unallocated vouche
 test("Manager import summary discloses SQLite decode and item-setup limitations", () => {
   assert.match(source, /manager_database_note/);
   assert.match(source, /item_setup_note/);
+});
+
+test("Manager history distinguishes saved source files from posted operational records", () => {
+  assert.match(history, /تظهر كذلك في شاشات الفواتير والسندات والقيود والمخزون والإنتاج/);
+  assert.match(history, /ترحيل شاشات التشغيل: مكتمل/);
+  assert.match(history, /stock_valuation\?\.reconciliation===\"variance_requires_review\"/);
+  assert.match(history, /ledger_to_stock_variance/);
+  assert.doesNotMatch(history, /لا تمثل قيودًا أو أرصدة مرحّلة/);
 });
