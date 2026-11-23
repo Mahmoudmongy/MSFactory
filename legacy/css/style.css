@@ -982,3 +982,15 @@ table.l tr[hidden]{display:none!important}
  .filter-card .filter-date-panel:not([hidden]){grid-template-columns:minmax(0,1fr)!important}
  .filter-card>.filter-controls>.filter-actions button{padding-inline:7px;font-size:11px}
 }
+
+
+/* Searchable dropdowns occupy the same filter-field cell; filter actions stay below. */
+.factory-select-search-control{display:flex;flex-direction:column;gap:4px;min-width:0;width:100%;max-width:100%}
+.factory-select-search{display:block;min-width:0;width:100%;max-width:100%}
+.factory-select-search-input{display:block;width:100%;min-width:0;max-width:100%;height:36px;min-height:36px;margin:0 0 4px;padding:6px 9px;font-size:13px;line-height:1.3}
+.factory-select-search-control>select{display:block;width:100%;min-width:0;max-width:100%;margin:0}
+.filter-card>.filter-controls>.filter-actions{grid-column:1/-1}
+@media(max-width:860px){
+ .factory-select-search-input{height:36px;min-height:36px;font-size:13px;padding:6px 8px}
+ .filter-card>.filter-controls>.filter-actions{grid-column:1/-1!important}
+}
