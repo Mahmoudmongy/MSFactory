@@ -77,8 +77,12 @@ Deno.serve(async (request: Request) => {
     admin.auth.admin.getUserById(profile.auth_user_id),
   ]);
   const identityAndMembershipMs = Math.round(performance.now() - identityStartedAt);
-  const activeMemberships = (membershipResult.data || [])
-    .filter((membership) => membership.company && membership.company.is_active !== false);
+  const activeMemberships = (membershipResult.data || []).flatMap((membership) => {
+    // Supabase infers this relationship as an array; normalize it to the
+    // single company object consumed by the session context.
+    const company = membership.company?.[0] || null;
+    return company && company.is_active !== false ? [{ ...membership, company }] : [];
+  });
   const email = authUserResult.data?.user?.email || "";
   if (membershipResult.error || authUserResult.error || !activeMemberships.length || !email) {
     return genericFailure(request);
