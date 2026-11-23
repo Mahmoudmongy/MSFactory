@@ -280,7 +280,9 @@ def test_preview_login_normalizes_company_relationship_before_returning_context(
     start = PREVIEW_LOGIN_FUNCTION.index("const activeMemberships")
     end = PREVIEW_LOGIN_FUNCTION.index("const email", start)
     membership_filter = PREVIEW_LOGIN_FUNCTION[start:end]
-    assert "membership.company?.[0]" in membership_filter
+    assert "Array.isArray(membership.company)" in membership_filter
+    assert "membership.company[0]" in membership_filter
+    assert "membership.company || null" in membership_filter
     assert "{ ...membership, company }" in membership_filter
     assert "membership.company.is_active" not in membership_filter
 
