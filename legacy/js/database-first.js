@@ -11,6 +11,7 @@
  * data on startup so every screen shows this company's records.
  */
 import { hydrateLegacyState } from './read-bridge.js?v=2';
+import { installWriteBridge } from './write-bridge.js?v=1';
 
 window.__factoryDatabaseFirst = true;
 window.__factoryDatabaseFirstFailed = false;
@@ -32,6 +33,9 @@ async function boot() {
   try {
     const startupStartedAt = performance.now();
     await hydrateLegacyState();
+    // Install the relational write adapters only after the legacy screen
+    // functions and the initial server-backed state are both available.
+    installWriteBridge();
     window.__factoryDatabaseFirstReady = true;
     window.__factoryStartupElapsedMs = Math.round(performance.now() - (window.__factoryBootStartedAt || startupStartedAt));
     console.info('[MSFactory startup] database hydration complete', {
@@ -55,9 +59,14 @@ async function boot() {
   }
 }
 
-// Until the write half is wired, saving is a no-op that resolves true so the
-// screens do not block on it. The local state still updates immediately.
-window.__factoryPersistState = async () => true;
+// The legacy state-level save hook is intentionally not a blind whole-state
+// upsert. Individual screen mutations are persisted by write-bridge.js after
+// its wrappers are installed. Returning false before installation prevents
+// the UI from claiming that an unsaved mutation was committed.
+window.__factoryPersistState = async () => {
+  if (window.__factoryWriteBridgeReady === true) return true;
+  throw new Error('لم يكتمل تهيئة الحفظ على قاعدة البيانات بعد. أعد المحاولة بعد اكتمال التحميل.');
+};
 window.__factoryDatabaseSyncNow = async () => {
   await hydrateLegacyState({ fresh: true });
 };
