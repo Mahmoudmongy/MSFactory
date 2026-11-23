@@ -1201,47 +1201,7 @@ table.l td {
   }
 }
 
-/* ---------- dd/mm/yyyy date inputs ---------- */
-/* The native control paints its value in the browser locale and offers no way
-   to change that, so its text is made transparent and a formatted label is
-   layered on top. The input stays full-size and clickable, which keeps the
-   native calendar and the ISO .value intact. */
-.factory-date-wrap {
-  position: relative;
-  display: block;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.factory-date-wrap > input[type="date"] {
-  width: 100%;
-  color: transparent;
-  caret-color: transparent;
-}
-
-.factory-date-wrap > input[type="date"]::-webkit-datetime-edit,
-.factory-date-wrap > input[type="date"]::-webkit-datetime-edit-fields-wrapper {
-  color: transparent;
-}
-
-.factory-date-wrap > input[type="date"]::-webkit-calendar-picker-indicator {
-  opacity: .55;
-}
-
-.factory-date-display {
-  position: absolute;
-  inset-inline-start: 9px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-  font-size: inherit;
-  color: var(--tx, var(--tx));
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* RTL pages put the value on the right; LTR keeps it on the left. */
-[dir="rtl"] .factory-date-display { inset-inline-start: auto; inset-inline-end: 9px; }
+/* Native date fields render their own value; no overlay label is added. */
 
 /* ---------- mobile touch targets ----------
    Loaded last so it wins over the stacked per-screen overrides above.
@@ -1467,44 +1427,12 @@ main .dash-period-bar button[aria-pressed="true"] {
   color: #fff !important;
 }
 
-/* Remove Chromium's blue segmented-field highlight as well as the outer glow. */
-main input[type="date"],
+/* Keep native date text visible and remove only the outer focus glow. */
 main input[type="date"]:focus,
-main input[type="date"]:focus-visible,
-main .factory-date-wrap > input[type="date"],
-main .factory-date-wrap > input[type="date"]:focus,
-main .factory-date-wrap > input[type="date"]:focus-visible,
-main .dash-period-field input[type="date"],
-main .dash-period-field input[type="date"]:focus,
-main .dash-period-field input[type="date"]:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
-  background-color: var(--bg) !important;
-  accent-color: var(--pr) !important;
+main input[type="date"]:focus-visible{
+ outline:none!important;box-shadow:none!important;
 }
-main input[type="date"]::-webkit-datetime-edit,
-main input[type="date"]::-webkit-datetime-edit-fields-wrapper,
-main input[type="date"]::-webkit-datetime-edit-text,
-main input[type="date"]::-webkit-datetime-edit-month-field,
-main input[type="date"]::-webkit-datetime-edit-day-field,
-main input[type="date"]::-webkit-datetime-edit-year-field,
-main input[type="date"]::-webkit-calendar-picker-indicator,
-main input[type="date"]::-webkit-inner-spin-button,
-main input[type="date"]::-webkit-clear-button {
-  outline: none !important;
-  box-shadow: none !important;
-}
-main input[type="date"]::-webkit-datetime-edit-fields-wrapper:focus,
-main input[type="date"]::-webkit-datetime-edit-day-field:focus,
-main input[type="date"]::-webkit-datetime-edit-month-field:focus,
-main input[type="date"]::-webkit-datetime-edit-year-field:focus {
-  background: transparent !important;
-  background-color: transparent !important;
-  color: transparent !important;
-  text-shadow: none !important;
-}
-
-
+ 
 /* First-column header: override both the generic static reset and the
    higher-specificity LTR reset in preview-ui.css. Keep the same measured top
    offset as the other headers so the summary bar cannot cover this cell. */
