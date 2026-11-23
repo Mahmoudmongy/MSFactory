@@ -190,7 +190,7 @@ def _number(value: Any) -> float:
     if isinstance(value, (int, float)):
         return float(value)
     text = str(value).replace(",", "").replace("\u200e", "").replace("\u200f", "")
-    match = re.search(r"[-+]?(?:\\d+\\.?\\d*|\\.\\d+)", text)
+    match = re.search(r"[-+]?(?:\d+\.?\d*|\.\d+)", text)
     return float(match.group(0)) if match else 0.0
 
 
