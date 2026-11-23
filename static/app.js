@@ -4604,9 +4604,58 @@ async function renderImport() {
           <p>مطابقات مؤكدة: <strong>${Number(mapping.matched_count || 0).toLocaleString("en-US")}</strong> · غير محسومة: <strong>${Number(mapping.ambiguous_count || 0).toLocaleString("en-US")}</strong> · حسابات غير موجودة: <strong>${Number((mapping.unmatched || []).length).toLocaleString("en-US")}</strong></p>
           <ul class="list">${matches || "<li class='list__item'>لا توجد مطابقات مؤكدة</li>"}</ul>
           <p style="color:var(--ink-600);font-size:.85rem">${escapeHtml(payload.message || "")}</p>
-          <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.75rem;max-height:220px;overflow:auto">${escapeHtml(JSON.stringify(source.protobuf_schema_hints || source.content_type_counts || {}, null, 2))}</pre>
+          <h3>ملخص الحركات حسب النوع</h3>
+          <div class="table-wrap"><table class="table"><thead><tr><th>العملية</th><th>المعاملات</th><th>السطور</th><th>مدين</th><th>دائن</th></tr></thead>
+          <tbody>${(payload.transaction_preview?.operation_summary || []).map(row => `<tr><td>${escapeHtml(row.operation)}</td><td>${Number(row.transactions).toLocaleString("en-US")}</td><td>${Number(row.lines).toLocaleString("en-US")}</td><td>${Number(row.debit).toLocaleString("en-US",{maximumFractionDigits:2})}</td><td>${Number(row.credit).toLocaleString("en-US",{maximumFractionDigits:2})}</td></tr>`).join("")}</tbody></table></div>
+          <p>إجمالي المعاملات المجمعة: <strong>${Number(payload.transaction_preview?.transaction_count || 0).toLocaleString("en-US")}</strong> · السطور: <strong>${Number(payload.transaction_preview?.line_count || 0).toLocaleString("en-US")}</strong> · معاملات غير متوازنة: <strong>${Number(payload.transaction_preview?.unbalanced_count || 0).toLocaleString("en-US")}</strong></p>
+          <h3>تفاصيل المعاملات — اضغط على أي معاملة لعرض سطورها</h3>
+          <div class="field"><input class="input" id="local-preview-filter" type="search" placeholder="ابحث بالعميل أو المورد أو رقم المرجع أو نوع العملية" /></div>
+          <div id="local-preview-pages" style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0">
+            <button class="btn btn--ghost btn--sm" id="local-preview-prev" type="button">السابق</button><span id="local-preview-page-label" class="list__meta"></span><button class="btn btn--ghost btn--sm" id="local-preview-next" type="button">التالي</button>
+          </div>
+          <div id="local-preview-transactions"></div>
+          <details style="margin-top:14px"><summary>تفاصيل فنية لملف Manager (للمراجعة فقط)</summary>
+          <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.75rem;max-height:220px;overflow:auto">${escapeHtml(JSON.stringify(source.protobuf_schema_hints || source.content_type_counts || {}, null, 2))}</pre></details>
         </div>`;
-        toast("انتهى الفحص — لم يتم نقل أي بيانات", "success");
+        const previewRows = payload.transaction_preview?.transactions || [];
+        let previewPage = 0;
+        const pageSize = 25;
+        const filterInput = output.querySelector("#local-preview-filter");
+        const renderTransactions = () => {
+          const query = (filterInput.value || "").trim().toLocaleLowerCase();
+          const filtered = previewRows.filter(tx => [tx.operation, tx.reference, tx.customer, tx.supplier, tx.employee, tx.description, tx.cash_account, ...(tx.items || [])]
+            .filter(Boolean).join(" ").toLocaleLowerCase().includes(query));
+          const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+          previewPage = Math.min(previewPage, pageCount - 1);
+          const shown = filtered.slice(previewPage * pageSize, (previewPage + 1) * pageSize);
+          output.querySelector("#local-preview-page-label").textContent =
+            `صفحة ${previewPage + 1} من ${pageCount} · ${filtered.length.toLocaleString("en-US")} معاملة`;
+          output.querySelector("#local-preview-prev").disabled = previewPage === 0;
+          output.querySelector("#local-preview-next").disabled = previewPage >= pageCount - 1;
+          output.querySelector("#local-preview-transactions").innerHTML = shown.length ? shown.map((tx, index) => {
+            const party = tx.customer || tx.supplier || tx.employee || "";
+            const lines = (tx.lines || []).map(line => `<tr>
+              <td>${escapeHtml(line.item || "—")}</td><td>${escapeHtml(line.account || "—")}</td>
+              <td>${line.quantity == null ? "—" : Number(line.quantity).toLocaleString("en-US")}</td>
+              <td>${line.unit_price == null ? "—" : Number(line.unit_price).toLocaleString("en-US",{maximumFractionDigits:2})}</td>
+              <td>${Number(line.debit || 0).toLocaleString("en-US",{maximumFractionDigits:2})}</td>
+              <td>${Number(line.credit || 0).toLocaleString("en-US",{maximumFractionDigits:2})}</td></tr>`).join("");
+            return `<details class="card" style="margin:8px 0"><summary style="cursor:pointer">
+              <strong>${escapeHtml(tx.operation)}</strong> #${escapeHtml(tx.reference)}
+              <span class="badge">${escapeHtml((tx.date || "").slice(0,10))}</span>
+              <div class="list__meta">${escapeHtml(party || tx.cash_account || tx.description || "—")} · ${tx.line_count} سطر · ${tx.balanced ? "متوازنة" : "فرق مدين/دائن"}</div>
+              <div class="list__meta">مدين: ${Number(tx.debit_total || 0).toLocaleString("en-US",{maximumFractionDigits:2})} · دائن: ${Number(tx.credit_total || 0).toLocaleString("en-US",{maximumFractionDigits:2})}</div>
+            </summary>
+            <p class="list__meta">${escapeHtml(tx.description || "")} ${tx.cash_account ? " · الحساب النقدي: " + escapeHtml(tx.cash_account) : ""}</p>
+            <div class="table-wrap"><table class="table"><thead><tr><th>البند</th><th>الحساب</th><th>الكمية</th><th>سعر الوحدة</th><th>مدين</th><th>دائن</th></tr></thead><tbody>${lines}</tbody></table></div>
+            </details>`;
+          }).join("") : '<div class="notice">لا توجد معاملات مطابقة للبحث.</div>';
+        };
+        filterInput.addEventListener("input", () => { previewPage = 0; renderTransactions(); });
+        output.querySelector("#local-preview-prev").onclick = () => { previewPage--; renderTransactions(); };
+        output.querySelector("#local-preview-next").onclick = () => { previewPage++; renderTransactions(); };
+        renderTransactions();
+        toast("انتهى الفحص — المعاينة للقراءة فقط ولم يتم نقل أي بيانات", "success");
       } catch (error) {
         output.innerHTML = `<div class="notice notice--danger">${escapeHtml(error.message)}</div>`;
         toast(error.message, "error");
