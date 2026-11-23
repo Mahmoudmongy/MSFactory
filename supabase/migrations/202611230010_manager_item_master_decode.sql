@@ -119,6 +119,10 @@ insert into public.manager_import_item_master(
 select 1,5,source_object_key,'0dbdbf8a-d80c-48e6-b453-bb7862445b7c',
  source_code,source_name,source_unit,item_id
 from matched
+where exists(
+  select 1 from public.import_jobs j
+  where j.id=5 and j.company_id=1
+)
 on conflict(job_id,source_object_key) do update set
  source_code=excluded.source_code,source_name=excluded.source_name,
  source_unit=excluded.source_unit,item_id=excluded.item_id;
