@@ -268,7 +268,7 @@ function toggleHomePeriod(btn){
  btn.textContent=HOME_PERIOD_OPEN?"إخفاء الفترة":"تحديد الفترة";
 }
 function closeHomePeriod(card){
- HOME_PERIOD_OPEN=true;
+ HOME_PERIOD_OPEN=false;
  card.classList.remove("is-open");
  const panel=card.querySelector(".home-period-fields"),btn=card.querySelector(".home-period-toggle");
  if(panel)panel.hidden=true;
@@ -282,7 +282,7 @@ function commitHomePeriod(card){
  const to=card?.querySelector('[data-home-period-field="to"]')?.value??HOME_PERIOD_PENDING.to??base.to;
  if(from&&to&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
  if(window.factorySetFinancialPeriod){if(!window.factorySetFinancialPeriod(from,to))return;}else{S.per={...(S.per||{}),from,to};}
- HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=false;
+ HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=true;
  // Refresh only the figures so the date inputs keep their focus and value.
  if(!window.factorySummaryRefresh||!window.factorySummaryRefresh())render();
 }
