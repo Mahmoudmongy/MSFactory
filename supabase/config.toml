@@ -39,6 +39,3 @@ verify_jwt = false
 
 [functions.username-login-preview]
 verify_jwt = false
-
-[functions.request-password-reset]
-verify_jwt = false
