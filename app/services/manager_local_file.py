@@ -174,6 +174,107 @@ def _schema_hints(connection: sqlite3.Connection) -> list[dict[str, Any]]:
         })
     return summaries
 
+
+def _cell_text(value: Any) -> str | None:
+    if value is None:
+        return None
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    text = str(value).strip()
+    return text or None
+
+
+def _number(value: Any) -> float:
+    if value is None or value == "":
+        return 0.0
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).replace(",", "").replace("\u200e", "").replace("\u200f", "")
+    match = re.search(r"[-+]?(?:\\d+\\.?\\d*|\\.\\d+)", text)
+    return float(match.group(0)) if match else 0.0
+
+
+def _transaction_preview(data: bytes) -> dict[str, Any]:
+    """Build a read-only, line-level preview from the Manager transaction workbook."""
+    if not data:
+        return {"transactions": [], "transaction_count": 0, "line_count": 0,
+                "operation_summary": [], "unbalanced_count": 0}
+    workbook = load_workbook(BytesIO(data), read_only=True, data_only=True)
+    try:
+        sheet = workbook.worksheets[0]
+        rows = sheet.iter_rows(values_only=True)
+        headers = next(rows, None)
+        if not headers:
+            raise ManagerFileError("ورقة Excel الأولى فارغة.")
+        pos = {str(value).strip(): i for i, value in enumerate(headers) if value is not None}
+        required = {"العملية", "المرجع", "التاريخ"}
+        if not required.issubset(pos):
+            raise ManagerFileError("ملف Excel يجب أن يحتوي على أعمدة العملية والمرجع والتاريخ.")
+        grouped: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+        line_count = 0
+        for row in rows:
+            if not row or not any(value is not None for value in row):
+                continue
+            operation = _cell_text(row[pos["العملية"]]) or ""
+            if not operation:
+                continue
+            reference = _cell_text(row[pos["المرجع"]]) or "بدون مرجع"
+            date_value = _cell_text(row[pos["التاريخ"]]) or ""
+            timestamp = _cell_text(row[pos["الطابع الزمني"]]) if "الطابع الزمني" in pos else ""
+            key = (operation, reference, date_value, timestamp or "")
+            transaction = grouped.get(key)
+            if transaction is None:
+                def get(name: str):
+                    return _cell_text(row[pos[name]]) if name in pos and pos[name] < len(row) else None
+                transaction = {
+                    "operation": operation, "reference": reference, "date": date_value,
+                    "timestamp": timestamp, "customer": get("العميل"), "supplier": get("المورد"),
+                    "employee": get("موظف"), "cash_account": get("حساب بنكي أو نقدي"),
+                    "description": get("البيان"), "lines": [], "debit_total": 0.0,
+                    "credit_total": 0.0, "items": [],
+                }
+                grouped[key] = transaction
+            def raw(name: str):
+                return row[pos[name]] if name in pos and pos[name] < len(row) else None
+            debit, credit = _number(raw("مدين")), _number(raw("دائن"))
+            item = _cell_text(raw("البند"))
+            line = {
+                "item": item, "account": _cell_text(raw("الحساب")),
+                "balance_account": _cell_text(raw("حساب قائمة مركز مالي")),
+                "income_account": _cell_text(raw("حساب قائمة دخل")),
+                "description": _cell_text(raw("بيان السطر")),
+                "quantity": _number(raw("الكمية")) if raw("الكمية") is not None else None,
+                "unit_price": _number(raw("سعر الوحدة")) if raw("سعر الوحدة") is not None else None,
+                "debit": debit, "credit": credit,
+            }
+            transaction["lines"].append(line)
+            transaction["debit_total"] += debit
+            transaction["credit_total"] += credit
+            if item and item not in transaction["items"]:
+                transaction["items"].append(item)
+            line_count += 1
+        transactions = list(grouped.values())
+        transactions.sort(key=lambda tx: (tx["date"], tx["operation"], tx["reference"]), reverse=True)
+        for tx in transactions:
+            tx["line_count"] = len(tx["lines"])
+            tx["balanced"] = abs(tx["debit_total"] - tx["credit_total"]) < 0.011
+        summary: dict[str, dict[str, Any]] = {}
+        for tx in transactions:
+            bucket = summary.setdefault(tx["operation"], {"operation": tx["operation"],
+                "transactions": 0, "lines": 0, "debit": 0.0, "credit": 0.0})
+            bucket["transactions"] += 1
+            bucket["lines"] += tx["line_count"]
+            bucket["debit"] += tx["debit_total"]
+            bucket["credit"] += tx["credit_total"]
+        return {
+            "transactions": transactions, "transaction_count": len(transactions),
+            "line_count": line_count, "operation_summary": sorted(summary.values(),
+                key=lambda row: row["operation"]),
+            "unbalanced_count": sum(not tx["balanced"] for tx in transactions),
+        }
+    finally:
+        workbook.close()
+
 def inspect_manager_backup(manager_data: bytes, workbook_data: bytes = b"") -> dict[str, Any]:
     """Validate and inventory a Manager backup without writing to its contents."""
     if not manager_data or len(manager_data) > MAX_MANAGER_BYTES:
@@ -240,9 +341,11 @@ def inspect_manager_backup(manager_data: bytes, workbook_data: bytes = b"") -> d
             os.unlink(path)
 
     workbook_info = _read_workbook(workbook_data)
+    transaction_preview = _transaction_preview(workbook_data)
     return {
         "source": source_info,
         "workbook": workbook_info,
+        "transaction_preview": transaction_preview,
         "imported": False,
         "message": "تم فحص الملفات للقراءة فقط. لم يتم إنشاء أو تعديل أي سجل في MSFactory.",
     }
