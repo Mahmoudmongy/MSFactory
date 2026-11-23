@@ -69,11 +69,10 @@ function jobReport(job){
 }
 function renderJobs(){
  const root=$("#manager-history-jobs");if(!root)return;
- root.innerHTML='<h3>عدادات ونسخ الاستيراد</h3><p class="mu">نسخ المصدر المتاحة للمراجعة فقط.</p>'+jobs.map(job=>{
-  return '<div class="manager-history-job" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--bd);padding:10px 0"><div><b>#'+job.id+' — '+esc(job.business_name||job.business_key)+'</b><br><small>'+esc(statusLabel(job.status))+' — '+esc(job.created_at||job.started_at||"")+'</small><div>'+jobReport(job)+'</div>'+'</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+'<button type="button" class="g" data-job-view="'+job.id+'" '+'>عرض التفاصيل</button></div></div>';
- }).join("");
+ root.innerHTML='<h3>عمليات الاستيراد المتاحة</h3><p class="mu">النسخ المحذوفة لا تظهر هنا؛ يتم الاحتفاظ بعداداتها في سجل النظام.</p>'+jobs.map(job=>
+  '<div class="manager-history-job" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--bd);padding:10px 0"><div><b>#'+job.id+' — '+esc(job.business_name||job.business_key)+'</b><br><small>'+esc(statusLabel(job.status))+' — '+esc(job.created_at||job.started_at||"")+'</small><div>'+jobReport(job)+'</div></div><button type="button" class="g" data-job-view="'+job.id+'">عرض التفاصيل</button></div>'
+ ).join("");
  root.querySelectorAll("[data-job-view]").forEach(button=>button.addEventListener("click",()=>selectJob(Number(button.dataset.jobView))));
-
 }
 const FIELD_LABELS={date:"التاريخ",operation:"العملية",reference:"المرجع",customer:"العميل",supplier:"المورد",description:"البيان",item:"الصنف",account:"الحساب",quantity:"الكمية",unit_price:"سعر الوحدة",debit:"مدين",credit:"دائن",amount:"المبلغ",line_count:"عدد البنود",debit_total:"إجمالي المدين",credit_total:"إجمالي الدائن",balanced:"متزن",source_name:"الاسم"};
 const ENTITY_FIELDS={transaction:["date","operation","reference","line_count","debit_total","credit_total","balanced"],transaction_line:["التاريخ","العملية","المرجع","العميل","المورد","البيان","البند","الحساب","الكمية","سعر الوحدة","مدين","دائن","المبلغ"],customer:["source_name"],supplier:["source_name"],item:["source_name"],account:["source_name"],cash_account:["source_name"],balance_sheet_account:["source_name"],profit_loss_account:["source_name"]};
