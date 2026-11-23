@@ -19,9 +19,11 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ...core.permissions import Permission
+from ...db.models import Account
 from ...db.session import get_session
 from ...services.imports import ImportOptions, ManagerImportService
 from ...services.manager_client import DEFAULT_BASE_URL, ManagerClient, ManagerCredentials
@@ -172,8 +174,6 @@ async def inspect_local_backup(
         workbook_data = await workbook_file.read(25 * 1024 * 1024 + 1)
     try:
         report = inspect_manager_backup(manager_data, workbook_data)
-        from sqlalchemy import select
-        from ...db.models import Account
         seeded = list(db.scalars(
             select(Account).where(Account.company_id == principal.company_id, Account.is_active.is_(True))
         ))
