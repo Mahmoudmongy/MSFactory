@@ -69,8 +69,27 @@ function jobReport(job){
 }
 function renderJobs(){
  const root=$("#manager-history-jobs");if(!root)return;
- root.innerHTML='<h3>عمليات جلب البيانات</h3>'+jobs.map(job=>'<button type="button" class="g" data-job="'+job.id+'" style="margin:4px;text-align:right"><b>#'+job.id+' — '+esc(job.business_name||job.business_key)+'</b><br><small>'+esc(statusLabel(job.status))+' — '+esc(job.created_at||job.started_at||"")+'</small><br>'+jobReport(job)+'</button>').join("");
- root.querySelectorAll("[data-job]").forEach(button=>button.addEventListener("click",()=>selectJob(Number(button.dataset.job))));
+ root.innerHTML='<h3>عدادات ونسخ الاستيراد</h3><p class="mu">يمكن حذف نسخة البيانات والاحتفاظ بأعداد السجلات فقط. الحذف لا يمس أي بيانات تشغيلية سبق اعتمادها.</p>'+jobs.map(job=>{
+  const archived=!!job.report?.archived;
+  return '<div class="manager-history-job" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--bd);padding:10px 0"><div><b>#'+job.id+' — '+esc(job.business_name||job.business_key)+'</b><br><small>'+esc(statusLabel(job.status))+' — '+esc(job.created_at||job.started_at||"")+'</small><div>'+jobReport(job)+'</div>'+(archived?'<small class="mu">النسخة محذوفة — العدادات فقط</small>':'')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+(archived?'':'<button type="button" class="g" data-job-delete="'+job.id+'">حذف النسخة والاحتفاظ بالعدادات</button>')+'<button type="button" class="g" data-job-view="'+job.id+'" '+(archived?'disabled':'')+'>عرض التفاصيل</button></div></div>';
+ }).join("");
+ root.querySelectorAll("[data-job-view]").forEach(button=>button.addEventListener("click",()=>selectJob(Number(button.dataset.jobView))));
+ root.querySelectorAll("[data-job-delete]").forEach(button=>button.addEventListener("click",()=>archiveJob(Number(button.dataset.jobDelete),button)));
+}
+async function archiveJob(id,button){
+ if(!confirm("حذف نسخة البيانات المحفوظة وملفات المصدر مع الإبقاء على العدادات فقط؟ لن يتم حذف العملاء أو الموردين أو الأصناف أو الأرصدة التشغيلية التي سبق اعتمادها."))return;
+ button.disabled=true;
+ try{
+  const {data,error}=await supabase.rpc("archive_manager_import_copy",{p_job_id:id});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.message||"تعذر حذف النسخة.");
+  const paths=data.storage_paths||[];
+  let warning="";
+  if(paths.length){const {error:storageError}=await supabase.storage.from("manager-import-source").remove(paths);if(storageError)warning=storageError.message;}
+  await readJobs();activeJob=null;stagedRows=[];renderJobs();
+  const content=$("#manager-history-content");
+  if(content)content.innerHTML='<div class="card"><h3>تم حذف نسخة البيانات</h3><p>العدادات محفوظة فقط، ولم يتم حذف أي بيانات تشغيلية.</p>'+(warning?'<p class="mu">تنبيه التخزين: '+esc(warning)+'</p>':'')+'</div>';
+ }catch(error){button.disabled=false;alert(error.message||"تعذر حذف النسخة.");}
 }
 const FIELD_LABELS={id:"المعرّف",name:"الاسم",code:"الكود",number:"الرقم",date:"التاريخ",created_at:"تاريخ الإنشاء",updated_at:"آخر تعديل",amount:"المبلغ",total:"الإجمالي",subtotal:"الإجمالي قبل الخصم",discount:"الخصم",tax:"الضريبة",quantity:"الكمية",qty:"الكمية",price:"سعر الوحدة",unit_price:"سعر الوحدة",cost:"التكلفة",balance:"الرصيد",debit:"مدين",credit:"دائن",description:"البيان",notes:"ملاحظات",status:"الحالة",type:"النوع",phone:"الهاتف",email:"البريد الإلكتروني",address:"العنوان",customer:"العميل",supplier:"المورد",item:"الصنف",account:"الحساب",reference:"المرجع",ref:"المرجع",currency:"العملة",unit:"الوحدة",warehouse:"المخزن",category:"التصنيف",is_active:"نشط",active:"نشط",opening_balance:"الرصيد الافتتاحي",payment_method:"طريقة الدفع",due_date:"تاريخ الاستحقاق",invoice_number:"رقم الفاتورة",document_number:"رقم المستند",lines:"بنود المستند",items:"الأصناف",entries:"السطور",address_line:"العنوان"};
 function fieldLabel(key){const k=String(key);return FIELD_LABELS[k.toLowerCase()]||k.replace(/_/g," ").replace(/([a-z])([A-Z])/g,"$1 $2");}
@@ -97,7 +116,9 @@ function renderRows(){
 }
 async function selectJob(id){
  activeJob=jobs.find(job=>Number(job.id)===id)||null;searchText="";
- const root=$("#manager-history-content");if(root)root.innerHTML='<div class="card mu">جارٍ تحميل السجلات...</div>';
+ const root=$("#manager-history-content");
+ if(activeJob?.report?.archived){if(root)root.innerHTML='<div class="card"><h3>نسخة الاستيراد #'+id+'</h3><p>تم حذف بيانات المصدر والاحتفاظ بالعدادات فقط.</p>'+jobReport(activeJob)+'</div>';return;}
+ if(root)root.innerHTML='<div class="card mu">جارٍ تحميل السجلات...</div>';
  try{await readStaged(id);renderRows();}
  catch(error){if(root)root.innerHTML='<div class="card">'+esc(error.message||"تعذر تحميل السجلات")+'</div>';}
 }
