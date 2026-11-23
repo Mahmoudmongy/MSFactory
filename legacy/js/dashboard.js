@@ -620,6 +620,9 @@
       '</span><input type="date" data-period-to value="' +
       esc(to) +
       '"></label>' +
+      '<button type="button" class="dash-period-apply" data-period-apply>' +
+      esc(L('تطبيق الفترة', 'Apply period')) +
+      '</button>' +
       '<button type="button" class="dash-period-reset" data-period-reset>' +
       esc(L('إعادة ضبط', 'Reset')) +
       '</button>' +
@@ -632,23 +635,16 @@
     const root = document.getElementById('dash-period-root') || document;
     if (root.__dashPeriodWired) return;
     root.__dashPeriodWired = true;
-    root.addEventListener('change', (e) => {
-      const fromEl = e.target.closest('[data-period-from]');
-      const toEl = e.target.closest('[data-period-to]');
-      if (!fromEl && !toEl) return;
-      const bar = (fromEl || toEl).closest('.dash-period-bar');
-      const next = {
-        from: bar.querySelector('[data-period-from]').value,
-        to: bar.querySelector('[data-period-to]').value,
-      };
-      if (next.from && next.to && next.from > next.to) {
-        const swap = next.from;
-        next.from = next.to;
-        next.to = swap;
-      }
-      setPeriod(next);
-    });
     root.addEventListener('click', (e) => {
+      if (e.target.closest('[data-period-apply]')) {
+        const bar = e.target.closest('.dash-period-bar');
+        if (!bar) return;
+        setPeriod({
+          from: bar.querySelector('[data-period-from]').value,
+          to: bar.querySelector('[data-period-to]').value,
+        });
+        return;
+      }
       const preset = e.target.closest('[data-period-preset]');
       if (preset) {
         setPeriod(presetRange(preset.dataset.periodPreset));
