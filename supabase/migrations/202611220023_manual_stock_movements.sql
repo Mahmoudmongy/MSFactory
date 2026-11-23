@@ -116,7 +116,8 @@ BEGIN
   INTO v_total_qty,v_total_value
   FROM public.stock_layers
   WHERE company_id=p_company_id AND item_id=v_item.id
-    AND variant_id=v_variant AND quantity_remaining>0;
+    AND variant_id=v_variant AND quantity_remaining>0
+    AND (warehouse_id=v_source_wh OR warehouse_id IS NULL);
   IF v_total_qty<0 OR v_available<0 THEN
     RAISE EXCEPTION 'Stock ledger is inconsistent; reconcile before posting' USING ERRCODE='23514';
   END IF;
@@ -195,7 +196,7 @@ BEGIN
       RAISE EXCEPTION 'Insufficient quantity in source warehouse: available %, requested %',v_available,v_qty USING ERRCODE='23514';
     END IF;
     IF v_total_qty<v_qty THEN
-      RAISE EXCEPTION 'Insufficient company-wide FIFO layers for this issue' USING ERRCODE='23514';
+      RAISE EXCEPTION 'Insufficient FIFO layers in the source warehouse' USING ERRCODE='23514';
     END IF;
     v_left:=v_qty;
     v_cost:=0;
@@ -216,6 +217,7 @@ BEGIN
       FROM public.stock_layers
       WHERE company_id=p_company_id AND item_id=v_item.id
         AND variant_id=v_variant AND quantity_remaining>0
+        AND (warehouse_id=v_source_wh OR warehouse_id IS NULL)
       ORDER BY received_at,id FOR UPDATE
     LOOP
       EXIT WHEN v_left<=0;
@@ -232,7 +234,8 @@ BEGIN
     IF v_left>0 THEN RAISE EXCEPTION 'Stock changed while the movement was being posted' USING ERRCODE='40001'; END IF;
     IF v_method='weighted_average' THEN
       UPDATE public.stock_layers SET unit_cost=v_average
-      WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND quantity_remaining>0;
+      WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant
+        AND quantity_remaining>0 AND (warehouse_id=v_source_wh OR warehouse_id IS NULL);
     END IF;
     v_cost:=round(v_cost,4);
     v_unit:=CASE WHEN v_qty>0 THEN v_cost/v_qty ELSE 0 END;

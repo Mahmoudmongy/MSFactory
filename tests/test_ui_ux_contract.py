@@ -390,6 +390,14 @@ def test_filter_date_panels_do_not_restore_a_saved_open_state() -> None:
     assert "persistFilterDateUi(key,open);" in LEGACY_JS
 
 
+def test_balance_sheet_hides_zero_cash_and_retained_earnings_lines() -> None:
+    """The cash total and retained earnings always rendered, even at zero."""
+    start = LEGACY_JS.index("function bsHtml(")
+    block = LEGACY_JS[start:LEGACY_JS.index("function vStatements()", start)]
+    assert 'Math.abs(cashT)>.005?lr("النقد وما في حكمه"' in block
+    assert 'Math.abs(re)>.005?lr("الأرباح المحتجزة"' in block
+
+
 def test_summary_detail_keys_use_the_card_heading_not_its_position() -> None:
     """A hidden zero-balance card shifts indices and reopened the wrong card."""
     start = LEGACY_JS.index('root.querySelectorAll(".summary-details")')
@@ -440,3 +448,21 @@ def test_filter_controls_share_available_horizontal_space_before_wrapping() -> N
     assert "grid-column:auto!important" in LEGACY_CSS
     assert ".filter-card>.filter-controls>.filter-actions" in LEGACY_CSS
     assert "@media(max-width:420px)" in LEGACY_CSS
+
+
+def test_boot_branding_is_not_overwritten_by_the_seed_before_hydration() -> None:
+    """The loading screen kept showing the placeholder logo and "MS Factory".
+
+    ``nav()`` calls ``cachePublicFactoryBranding()`` on every render, including
+    the first one, which runs before the database answers. At that moment ``S``
+    is still the seed, so the stored company brand was replaced with the
+    placeholder name and an empty logo -- on the boot and sign-in screens,
+    which are the two places the brand is most visible.
+    """
+    start = LEGACY_JS.index("function cachePublicFactoryBranding()")
+    block = LEGACY_JS[start : LEGACY_JS.index("function nav()", start)]
+    assert "!S?.__hydrated" in block, "the guard must key off the hydration flag"
+    assert "previous.logo" in block, "a stored logo must survive the seed write"
+
+    replace = LEGACY_JS[LEGACY_JS.index("window.__factoryReplaceArrays=") : LEGACY_JS.index("const sv=")]
+    assert "S.__hydrated=true" in replace, "hydration must set the flag the guard reads"

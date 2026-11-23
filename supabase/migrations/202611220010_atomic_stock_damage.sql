@@ -119,7 +119,8 @@ BEGIN
   SELECT COALESCE(sum(quantity_remaining),0),
          COALESCE(sum(quantity_remaining*unit_cost),0)
   INTO v_total_qty,v_total_value FROM public.stock_layers
-  WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND quantity_remaining>0;
+  WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND quantity_remaining>0
+    AND (warehouse_id=v_source_wh OR warehouse_id IS NULL);
   IF v_total_qty<v_qty THEN RAISE EXCEPTION 'Insufficient FIFO layers for damage write-off' USING ERRCODE='23514'; END IF;
   SELECT value INTO v_method FROM public.company_settings
   WHERE company_id=p_company_id AND key='costing_method';
@@ -143,6 +144,7 @@ BEGIN
   v_left:=v_qty;
   FOR v_layer IN SELECT id,quantity_remaining,unit_cost FROM public.stock_layers
     WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND quantity_remaining>0
+      AND (warehouse_id=v_source_wh OR warehouse_id IS NULL)
     ORDER BY received_at,id FOR UPDATE
   LOOP
     EXIT WHEN v_left<=0;
@@ -159,7 +161,8 @@ BEGIN
   IF v_left>0 THEN RAISE EXCEPTION 'Stock changed during damage write-off' USING ERRCODE='40001'; END IF;
   IF v_method='weighted_average' THEN
     UPDATE public.stock_layers SET unit_cost=v_average
-    WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND quantity_remaining>0;
+    WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND quantity_remaining>0
+      AND (warehouse_id=v_source_wh OR warehouse_id IS NULL);
   END IF;
   v_cost:=round(v_cost,4);
   v_unit:=v_cost/v_qty;

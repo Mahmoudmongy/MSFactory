@@ -370,3 +370,32 @@ def test_factory_bootstrap_uses_single_rls_invoker_rpc():
     assert "auth.uid()" in migration
     assert "GRANT EXECUTE ON FUNCTION public.factory_load_bootstrap(integer) TO authenticated" in migration
     assert "REVOKE ALL ON FUNCTION public.factory_load_bootstrap(integer) FROM PUBLIC" in migration
+
+
+def test_manual_stock_movement_draws_layers_from_the_source_warehouse_only() -> None:
+    """A transfer must cost from the source warehouse, not the whole company.
+
+    The Python inventory repository scopes FIFO draws by warehouse, but the
+    deployed app posts through this SQL RPC. It drew company-wide, so moving
+    stock out of a cheap warehouse consumed a dearer warehouse's layers and
+    both the cost of the movement and the remaining value were wrong.
+    """
+    root = Path(__file__).resolve().parent.parent
+    sql = (root / "supabase" / "migrations" / "202611220023_manual_stock_movements.sql").read_text()
+
+    draw = sql[sql.index("FOR v_layer IN") : sql.index("ORDER BY received_at,id FOR UPDATE")]
+    assert "warehouse_id=v_source_wh" in draw, "the FIFO draw is not scoped to the source warehouse"
+    assert "warehouse_id IS NULL" in draw, "layers written before warehouse scoping must stay usable"
+
+    average = sql[sql.index("INTO v_total_qty,v_total_value") : sql.index("IF v_total_qty<0")]
+    assert "warehouse_id=v_source_wh" in average, "the weighted average must come from the source warehouse"
+
+
+def test_damage_write_off_draws_layers_from_the_source_warehouse_only() -> None:
+    """A write-off costs the warehouse the goods actually left."""
+    root = Path(__file__).resolve().parent.parent
+    sql = (root / "supabase" / "migrations" / "202611220010_atomic_stock_damage.sql").read_text()
+
+    draw = sql[sql.index("FOR v_layer IN") : sql.index("ORDER BY received_at,id FOR UPDATE")]
+    assert "warehouse_id=v_source_wh" in draw, "the FIFO draw is not scoped to the source warehouse"
+    assert "warehouse_id IS NULL" in draw, "layers written before warehouse scoping must stay usable"
