@@ -259,21 +259,24 @@ function isHtml(fr,to){const B=a=>bal(a.id,fr,to),I_=S.accts.filter(a=>a.t=="I"&
 let HOME_PERIOD_OVERRIDE=null;
 function hpr(k){const [from,to]=rng(k);if(window.factorySetFinancialPeriod)window.factorySetFinancialPeriod(from,to);else{S.per={...(S.per||{}),from,to};}HOME_PERIOD_OVERRIDE=null;render()}
 let HOME_PERIOD_OPEN=false,HOME_PERIOD_PENDING=null;
+try{HOME_PERIOD_OPEN=localStorage.getItem("msfactory.home-period-open.v1")==="1"}catch(_){}
 function toggleHomePeriod(btn){
  const card=btn?.closest(".home-period-card"),panel=card?.querySelector(".home-period-fields");
  if(!card||!panel)return;
  HOME_PERIOD_OPEN=!HOME_PERIOD_OPEN;
+ try{localStorage.setItem("msfactory.home-period-open.v1",HOME_PERIOD_OPEN?"1":"0")}catch(_){}
  card.classList.toggle("is-open",HOME_PERIOD_OPEN);
  panel.hidden=!HOME_PERIOD_OPEN;
  btn.setAttribute("aria-expanded",String(HOME_PERIOD_OPEN));
- btn.textContent=HOME_PERIOD_OPEN?"إخفاء الفترة":"تحديد الفترة";
+ btn.textContent=HOME_PERIOD_OPEN?"⌃ إخفاء الفترة":"⌄ تحديد الفترة";
 }
 function closeHomePeriod(card){
  HOME_PERIOD_OPEN=false;
+ try{localStorage.setItem("msfactory.home-period-open.v1","0")}catch(_){}
  card.classList.remove("is-open");
  const panel=card.querySelector(".home-period-fields"),btn=card.querySelector(".home-period-toggle");
  if(panel)panel.hidden=true;
- if(btn){btn.setAttribute("aria-expanded","false");btn.textContent="تحديد الفترة";}
+ if(btn){btn.setAttribute("aria-expanded","false");btn.textContent="⌄ تحديد الفترة";}
 }
 function stageHomePeriod(el){if(!HOME_PERIOD_PENDING)HOME_PERIOD_PENDING={};HOME_PERIOD_PENDING[el.dataset.homePeriodField]=el.value;}
 function commitHomePeriod(card){
@@ -283,9 +286,8 @@ function commitHomePeriod(card){
  const to=card?.querySelector('[data-home-period-field="to"]')?.value??HOME_PERIOD_PENDING.to??base.to;
  if(from&&to&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
  if(window.factorySetFinancialPeriod){if(!window.factorySetFinancialPeriod(from,to))return;}else{S.per={...(S.per||{}),from,to};}
- HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=false;
- closeHomePeriod(card);
- // Refresh only the figures so the date inputs keep their focus and value.
+ HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;
+ // Keep the panel in the exact state selected by the user while figures refresh.
  if(!window.factorySummaryRefresh||!window.factorySummaryRefresh())render();
 }
 document.addEventListener("input",event=>{const el=event.target;if(el instanceof HTMLInputElement&&el.hasAttribute("data-home-period-field"))stageHomePeriod(el);});
@@ -328,10 +330,11 @@ function queueCloudEffectTombstone(src,id){
 }
 function delGo(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}const cp=cloudProfile(),effectPermission=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];if(cp&&!cp.is_admin&&((src!=="vch"&&cp.permissions?.inventory!==true)||cp.permissions?.[effectPermission]!==true)){toast("حذف الحركة يتطلب صلاحية القسم المرتبط بها"+(src==="vch"?"":" وصلاحية المخزون"));return}queueCloudEffectTombstone(src,id);rev(id,src);if(src=="doc")S.docs=S.docs.filter(x=>x.id!=id);else if(src=="vch")S.vch=S.vch.filter(x=>x.id!=id);else if(src=="po")S.po=S.po.filter(x=>x.id!=id);else if(src=="je")S.je=S.je.filter(x=>x.id!=id);else if(src=="wo"){const w=S.wo.find(x=>x.id==id);if(w&&w.po){const o=S.po.find(x=>x.id==w.po);if(o)o.wc-=w.c}S.wo=S.wo.filter(x=>x.id!=id)}sv();toast("تم الحذف");cl()}
 function tpr(k){[TL.from,TL.to]=rng(k);render()}
+function setTimelinePeriod(period){[TL.from,TL.to]=rng(period);render();}
 function vTl(){const l=[],journalTotals=new Map();for(const line of S.L||[]){if(line.rid){const key=String(line.rid);journalTotals.set(key,(journalTotals.get(key)||0)+(Number(line.dr)||0));}}S.docs.forEach(d=>l.push({ts:d.ts,s:"doc",id:d.id,t:TN[d.t],ref:d.no,w:pn(d.pid),amt:d.total,desc:d.note}));S.vch.forEach(v=>l.push({ts:v.ts,s:"vch",id:v.id,t:v.title,ref:v.no,w:v.who,amt:v.total,desc:v.desc}));S.po.forEach(o=>l.push({ts:o.ts,s:"po",id:o.id,t:"أمر إنتاج",ref:o.no,w:"",amt:poCost(o),desc:o.desc}));S.je.filter(j=>j.id).forEach(j=>l.push({ts:j.ts,s:"je",id:j.id,t:"قيد يومية",ref:j.no,w:"",amt:journalTotals.get(String(j.id))||0,desc:j.desc}));S.wo.forEach(w=>l.push({ts:w.ts,s:"wo",id:w.id,t:"هالك مخزون",ref:w.ref,w:"",amt:w.c,desc:w.desc}));
  S.L.filter(x=>x.src==="undo"&&x.undoOf&&!l.some(y=>y.s==="undo"&&String(y.id)===String(x.rid))).forEach(x=>l.push({ts:x.ts,s:"undo",id:x.rid,t:"تراجع آمن",ref:x.ref,w:"",amt:Number(x.dr)||Number(x.cr)||0,desc:x.desc}));
- const q=String(TL.q||"").toLocaleLowerCase("ar"),rows=l.filter(x=>x.ts&&(!TL.from||lday(new Date(x.ts))>=TL.from)&&(!TL.to||lday(new Date(x.ts))<=TL.to)&&(!TL.k||x.s==TL.k)&&(!q||[x.t,x.ref,x.w,x.desc,x.amt].join(" ").toLocaleLowerCase("ar").includes(q))).sort((a,b)=>b.ts-a.ts);
- return ph(N.tl,prs("tpr"))+`<div class="card row"><div><label>بحث في السجل</label><input type="search" aria-label="Search (contains)" placeholder="بحث (يحتوي على المرجع أو الطرف أو البيان)" value="${String(TL.q||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")}" onchange="TL.q=this.value;render()"></div><div><label>من تاريخ</label><input type="date" value="${TL.from}" onchange="TL.from=this.value;render()"></div><div><label>إلى تاريخ</label><input type="date" value="${TL.to}" onchange="TL.to=this.value;render()"></div><div><label>النوع</label><select onchange="TL.k=this.value;render()">${sel(TL.k,[["","الكل"],["doc","الفواتير والمرتجعات"],["vch","السندات"],["po","أوامر الإنتاج"],["je","القيود"],["wo","الهالك"]])}</select></div></div><table class="l"><tr><th>التاريخ</th><th>النوع</th><th>المرجع</th><th>الطرف</th><th>البيان</th><th>المبلغ</th><th></th></tr>${U(rows,x=>`<tr><td>${fts(x.ts)}</td><td>${x.t}</td><td>${x.ref}</td><td>${x.w||""}</td><td>${x.desc||""}</td><td>${f(x.amt)}</td><td><button class="g" onclick="openRef('${x.s}',${x.id})">عرض</button> ${can("edit")&&x.s!="wo"?`<button class="g" onclick="editRef('${x.s}',${x.id})">تعديل</button> `:""}${can("del")?`<button class="d" onclick="delRef('${x.s}',${x.id})">🗑 حذف</button>`:""}</td></tr>`)}</table>`}
+ const q=String(TL.q||"").toLocaleLowerCase("ar"),rows=l.filter(x=>x.ts&&(!TL.from||lday(new Date(x.ts))>=TL.from)&&(!TL.to||lday(new Date(x.ts))<=TL.to)&&(!TL.k||x.s==TL.k)&&(!q||[x.t,x.ref,x.w,x.desc,x.amt].join(" ").toLocaleLowerCase("ar").includes(q))).sort((a,b)=>b.ts-a.ts),dateOpen=!!FL.timeline?._dateOpen;
+ return ph(N.tl,prs("tpr"))+`<div class="card filter-card ${dateOpen?"date-range-open":""}" data-filter-group="timeline"><div class="filter-controls"><div class="filter-value-field factory-global-search"><label>بحث في السجل</label><input type="search" aria-label="Search (contains)" placeholder="بحث (يحتوي على المرجع أو الطرف أو البيان)" value="${String(TL.q||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")}" onchange="TL.q=this.value;render()"></div><div class="filter-value-field"><label>النوع</label><select onchange="TL.k=this.value;render()">${sel(TL.k,[["","الكل"],["doc","الفواتير والمرتجعات"],["vch","السندات"],["po","أوامر الإنتاج"],["je","القيود"],["wo","الهالك"]])}</select></div><div class="filter-actions"><button type="button" class="g filter-date-toggle" aria-expanded="${dateOpen}" onclick="toggleFilterDates(this)">${dateOpen?"⌃ إخفاء الفترة":"⌄ تحديد الفترة"}</button><button type="button" class="g filter-quick-period" onclick="setTimelinePeriod('d')">اليوم</button><button type="button" class="g filter-quick-period" onclick="setTimelinePeriod('w')">هذا الأسبوع</button><button type="button" class="g filter-quick-period" onclick="setTimelinePeriod('m')">هذا الشهر</button></div></div><div class="filter-date-panel" ${dateOpen?'':'hidden'} aria-hidden="${!dateOpen}"><div class="filter-date-field"><label>من تاريخ</label><input type="date" value="${TL.from}" onchange="TL.from=this.value;render()"></div><div class="filter-date-field"><label>إلى تاريخ</label><input type="date" value="${TL.to}" onchange="TL.to=this.value;render()"></div></div></div><table class="l"><tr><th>التاريخ</th><th>النوع</th><th>المرجع</th><th>الطرف</th><th>البيان</th><th>المبلغ</th><th></th></tr>${U(rows,x=>`<tr><td>${fts(x.ts)}</td><td>${x.t}</td><td>${x.ref}</td><td>${x.w||""}</td><td>${x.desc||""}</td><td>${f(x.amt)}</td><td><button class="g" onclick="openRef('${x.s}',${x.id})">عرض</button> ${can("edit")&&x.s!="wo"?`<button class="g" onclick="editRef('${x.s}',${x.id})">تعديل</button> `:""}${can("del")?`<button class="d" onclick="delRef('${x.s}',${x.id})">🗑 حذف</button>`:""}</td></tr>`)}</table>`}
 /* ===== cash accounts / chart of accounts / journal ===== */
 function vJe(){return ph(N.je,`<button class="new" onclick="jForm()">+ قيد جديد</button>`)+`<table class="l"><tr><th>وقت التسجيل</th><th>الرقم</th><th>البيان</th><th>المبلغ</th><th></th></tr>${U([...S.je].reverse(),j=>`<tr><td>${sd(j)}</td><td>${j.no}</td><td>${j.desc}</td><td>${f(S.L.filter(l=>l.ref==j.no&&l.src=="je").reduce((a,l)=>a+l.dr,0))}</td><td>${j.id?`<button class="g" onclick="refView(${j.id})">عرض</button> ${can("edit")?`<button class="g" onclick="editJ(${j.id})">تعديل</button> `:""}${can("del")?`<button class="d" onclick="delRef('je',${j.id})">حذف</button>`:""}`:""}</td></tr>`)}</table>`}
 function jForm(pre){pre=pre||{};J={lines:pre.lines||[],edit:pre.id||0};sh(`<h3>قيد يومية ${pre.id?"— تعديل":""}</h3><div class="row"><input id="jd" type="date" value="${pre.date||''}"><input id="j0" placeholder="بيان القيد: تسوية مخزون" value="${pre.desc||""}"></div><div class="row"><select id="j1">${U(S.accts,a=>`<option value="${a.id}">${a.name}</option>`)}</select><input id="j4" placeholder="بيان السطر"><input id="j2" type="number" placeholder="مدين: 1000"><input id="j3" type="number" placeholder="دائن: 1000"><button onclick="jAdd()">+</button></div><div id="jl"></div><div class="row"><button onclick="saveJ()">حفظ</button>${bk}</div>`);jDraw()}
@@ -2274,7 +2277,7 @@ function factoryHandleGlobalSearchEvent(event){
  factorySearchApply(input);
 }
 function clearFactoryFilters(k){
- FL[k]={};if(typeof FILTER_DATE_PENDING!=="undefined")delete FILTER_DATE_PENDING[k];
+ const dateOpen=FL[k]?._dateOpen,advOpen=FL[k]?._advOpen;FL[k]={};if(typeof dateOpen==="boolean")FL[k]._dateOpen=dateOpen;if(typeof advOpen==="boolean")FL[k]._advOpen=advOpen;if(typeof FILTER_DATE_PENDING!=="undefined")delete FILTER_DATE_PENDING[k];
  const sid=String((CUR&&CUR.sid)||tab||"");
  try{for(let i=sessionStorage.length-1;i>=0;i--){const key=sessionStorage.key(i);if(key&&(key.startsWith("factory-search:"+sid+":")||key.startsWith("factory-table-search:"+sid+"|")))sessionStorage.removeItem(key);}}catch(_){}
  try{(ACT||document).querySelectorAll("[data-search-scope],[data-filter-key],.factory-table-tools input[type=search]").forEach(el=>{if(el.tagName==="INPUT"||el.tagName==="SELECT")el.value="";});}catch(_){}
