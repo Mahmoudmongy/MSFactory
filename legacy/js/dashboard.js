@@ -36,8 +36,13 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
   const dayFmt = (v) => (typeof dfm === 'function' ? dfm(v) : v);
-  const periodEnd = () => (typeof S !== 'undefined' && S.per && S.per.to) || today();
-  const periodStart = () => (typeof S !== 'undefined' && S.per && S.per.from) || '';
+  let DASH_PERIOD_OVERRIDE = null;
+  const dashboardIsActive = () => typeof CUR !== 'undefined' && CUR && CUR.kind === 'screen' && CUR.sid === 'dash';
+  const activePeriod = () => dashboardIsActive() && DASH_PERIOD_OVERRIDE
+    ? DASH_PERIOD_OVERRIDE
+    : ((typeof S !== 'undefined' && S.per) || {});
+  const periodEnd = () => activePeriod().to || today();
+  const periodStart = () => activePeriod().from || '';
 
   /** Monthly buckets ending with the month of the selected period. */
   function monthBuckets(count) {
@@ -602,7 +607,7 @@
     return { from: '', to: isoDay(now) };
   }
 
-  /** Period controls. Any change writes S.per and re-renders the screen. */
+  /** Dashboard-only period controls; the financial statements period remains canonical. */
   function periodBar() {
     const from = periodStart(),
       to = periodEnd();
@@ -679,9 +684,10 @@
 
   function setPeriod(next) {
     if (typeof S === 'undefined' || !S) return;
-    S.per = { from: next.from || '', to: next.to || today() };
+    DASH_PERIOD_OVERRIDE = { from: next.from || '', to: next.to || today() };
     if (typeof render === 'function') render();
   }
+  window.factoryResetDashboardPeriod = function () { DASH_PERIOD_OVERRIDE = null; };
 
   function kpiGrid() {
     const from = periodStart(), to = periodEnd();
