@@ -1105,13 +1105,13 @@ function vCoa(){const k="coa";return ph(N.coa,`<button class="new" onclick="accF
 function editAcc(id){
  if(!can("edit"))return;
  const a=ac_(id);if(!a.id)return;
- const parents=S.accts.filter(x=>x.t==="A"&&String(x.id)!==String(id));
+ const parents=S.accts.filter(x=>x.t==="A"&&x.isGroup&&String(x.id)!==String(id));
  const options='<option value="">بدون حساب أب (رئيسي)</option>'+U(parents,x=>'<option value="'+x.id+'" '+(String(a.parentId||"")===String(x.id)?"selected":"")+'>'+factoryEsc(x.code||"")+' — '+factoryEsc(x.name)+'</option>');
  sh(`<h3>تعديل بيانات الحساب</h3>
  <div class="card">يمكن تعديل اسم الحساب ومكانه في شجرة الحسابات. لن تتغير الحركات السابقة أو أرصدتها.</div>
  <label>اسم الحساب</label><input id="an2" value="${factoryEsc(a.name)}" placeholder="اسم الحساب">
  <label>الحساب الرئيسي (الأب)</label><select id="an-parent">${options}</select>
- <label><input id="an-cash" type="checkbox" ${a.cash?"checked":""}> حساب نقدية / بنك (يظهر في السندات)</label>
+ <label><input id="an-group" type="checkbox" ${a.isGroup?"checked":""}> حساب رئيسي يسمح بإنشاء حسابات فرعية تحته</label><label><input id="an-cash" type="checkbox" ${a.cash?"checked":""}> حساب نقدية / بنك (يظهر في السندات)</label>
  <div class="row"><button onclick="saveAccName(${id})">حفظ التعديلات</button>${bk}</div>`);
 }
 function saveAccName(id){
@@ -1122,7 +1122,7 @@ function saveAccName(id){
  const parentId=$("#an-parent")?.value||null;
  if(parentId&&String(parentId)===String(id)){toast("لا يمكن جعل الحساب أبًا لنفسه");return}
  if(!guard())return;
- a.name=n;a.parentId=parentId;a.cash=$("#an-cash")?.checked?1:0;
+ a.name=n;a.parentId=parentId;a.isGroup=!!$("#an-group")?.checked;a.cash=$("#an-cash")?.checked?1:0;
  sv();toast("تم تعديل بيانات الحساب");cl();
 }
 function drillAcct(id,fr,to){const a=ac_(id),pl="IX".includes(a.t);fr=fr??(pl?S.per.from:"");to=to||S.per.to;const ls=srt(S.L.filter(l=>l.a==id&&(!fr||l.d>=fr)&&l.d<=to));
