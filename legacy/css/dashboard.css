@@ -200,3 +200,21 @@ main .dash-period-field input[type="date"]:focus-visible {
   background: var(--pr, var(--pr));
   color: #fff;
 }
+
+
+/* Dashboard period controls: quick presets stay visible when the date panel is closed. */
+.dash-period-bar{display:grid;gap:9px;min-width:0}
+.dash-period-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dash-period-heading>span{min-width:0;line-height:1.5}
+.dash-period-heading>[data-period-toggle]{margin-inline-start:auto;white-space:nowrap}
+.dash-period-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;direction:ltr}
+.dash-period-presets .dash-period-chip{direction:rtl;white-space:nowrap;min-height:34px;padding:5px 10px}
+.dash-period-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:end;padding-top:9px;border-top:1px solid var(--bd)}
+.dash-period-fields[hidden]{display:none!important}
+.dash-period-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dash-period-field input[type=date]{width:100%;min-width:0;max-width:100%;height:40px;box-sizing:border-box;direction:ltr;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:420px){
+ .dash-period-presets{gap:5px}
+ .dash-period-presets .dash-period-chip{min-height:32px;padding:4px 7px;font-size:12px}
+ .dash-period-fields{grid-template-columns:minmax(0,1fr)}
+}
