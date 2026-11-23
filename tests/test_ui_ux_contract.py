@@ -276,6 +276,15 @@ def test_login_screen_has_compact_remember_and_password_recovery_actions() -> No
     assert "auth-options" in LEGACY_AUTH_HTML
 
 
+def test_preview_login_normalizes_company_relationship_before_returning_context() -> None:
+    start = PREVIEW_LOGIN_FUNCTION.index("const activeMemberships")
+    end = PREVIEW_LOGIN_FUNCTION.index("const email", start)
+    membership_filter = PREVIEW_LOGIN_FUNCTION[start:end]
+    assert "membership.company?.[0]" in membership_filter
+    assert "{ ...membership, company }" in membership_filter
+    assert "membership.company.is_active" not in membership_filter
+
+
 def test_login_uses_preview_fast_path_and_caches_verified_context() -> None:
     assert "username-login-preview" in LEGACY_AUTH_JS
     assert "msfactory.preview-auth-context" in LEGACY_AUTH_JS
