@@ -982,7 +982,7 @@ function askClose(t){
  <h3 id="cfm-title">تغييرات غير محفوظة</h3><p id="cfm-desc">هذه الصفحة بها تغييرات غير محفوظة. هل تريد إغلاقها بدون حفظ؟</p>
  <div class="row"><button type="button" class="rd" id="cf1">إغلاق بدون حفظ</button><button type="button" class="g" id="cf2">متابعة التعديل</button></div></section>`;
  let closed=false;
- const finish=discard=>{if(closed)return;closed=true;document.removeEventListener("keydown",key,true);d.remove();document.body.style.overflow=previousOverflow;if(discard)closeTab(t,1);else actTab(t,1);if(previous?.isConnected)previous.focus({preventScroll:true});};
+ const finish=discard=>{if(closed)return;closed=true;document.removeEventListener("keydown",key,true);d.remove();document.body.style.overflow=previousOverflow;if(discard)closeTab(t,1);else actTab(t,1);const next=$g('#tabs .tb[aria-pressed="true"]');if(next)next.focus({preventScroll:true});else if(previous?.isConnected)previous.focus({preventScroll:true});};
  const key=e=>{if(e.key==="Escape"){e.preventDefault();finish(false);return;}if(e.key==="Tab"){const buttons=[...d.querySelectorAll("button:not([disabled])")],first=buttons[0],last=buttons[buttons.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
  d.addEventListener("click",e=>{if(e.target===d)finish(false);});
  document.body.style.overflow="hidden";document.addEventListener("keydown",key,true);document.body.appendChild(d);
@@ -1940,6 +1940,7 @@ function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open');sb.inert=fa
 })();
 
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&isMobile()&&$g("#sb")?.classList.contains("open"))closeSB();});
+window.addEventListener("resize",function(){const sb=$g("#sb");if(!sb)return;if(!isMobile()){sb.inert=false;sb.setAttribute("aria-hidden","false");}else if(!sb.classList.contains("open")){sb.inert=true;sb.setAttribute("aria-hidden","true");}});
 document.addEventListener('DOMContentLoaded', function(){
   // Keep the closed mobile drawer out of the keyboard and screen-reader order.
   const initialSidebar=$g('#sb');
