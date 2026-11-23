@@ -222,7 +222,7 @@ function enh(){tableSync(ACT||document);
  (ACT||document).querySelectorAll("table.l").forEach((t,ti)=>{if(t.dataset.e)return;t.dataset.e=1;const all=[...t.querySelectorAll("tr")],rows=all.filter(r=>r.querySelector("td")),hd=all[0];if(rows.length&&!t.closest(".factory-table-scroll")&&!t.closest("#pr")){const wrap=document.createElement("div");wrap.className="factory-table-scroll factory-universal-table-scroll";t.parentNode.insertBefore(wrap,t);wrap.appendChild(t);}if(!rows.length)return;
  const sig=(N[tab]||tab)+"|"+[...hd.children].map(x=>x.textContent.trim()).join("|")+"|"+ti,storeKey="factory-table:"+sig;let saved={};try{saved=JSON.parse(localStorage.getItem(storeKey)||"{}")}catch{}
  if(!t.dataset.factorySearchId)t.dataset.factorySearchId="factory-table-"+(ti+1)+"-"+Math.random().toString(36).slice(2,8);
- const bar=document.createElement("div");bar.className="row factory-table-tools";bar.style.margin="4px 0";bar.innerHTML='<input data-factory-global-search="1" data-search-scope="table-'+t.dataset.factorySearchId+'" data-search-table-id="'+t.dataset.factorySearchId+'" placeholder="🔎 بحث (يحتوي على...)" style="max-width:260px;margin:0"><button class="g">⬇️ تصدير Excel</button>';t.before(bar);
+ const bar=document.createElement("div");bar.className="row factory-table-tools";bar.style.margin="4px 0";bar.innerHTML='<input data-factory-global-search="1" data-search-scope="table-'+t.dataset.factorySearchId+'" data-search-table-id="'+t.dataset.factorySearchId+'" oninput="factorySearchApply(this)" onsearch="factorySearchApply(this)" placeholder="🔎 بحث (يحتوي على...)" style="max-width:260px;margin:0"><button class="g">⬇️ تصدير Excel</button>';t.before(bar);
  const inp=bar.querySelector("input");inp.value=saved.q||"";const filter=()=>{factorySearchApply(inp);saved.q=inp.value.trim();try{localStorage.setItem(storeKey,JSON.stringify(saved))}catch{}};["input","search","change","keyup","compositionend"].forEach(type=>inp.addEventListener(type,filter));filter();bar.querySelector("button").onclick=()=>xl(t,rows);
  const applySort=(ci,dir,save=true)=>{const body=rows[0].parentNode,foot=all.filter(r=>r!==hd&&!r.querySelector("td"));[...rows].sort((a,b)=>{const x=key(a.children[ci]||a),y=key(b.children[ci]||b);return(typeof x=="number"&&typeof y=="number"?x-y:String(x).localeCompare(String(y),"ar"))*dir}).forEach(r=>body.appendChild(r));foot.forEach(r=>body.appendChild(r));[...hd.children].forEach((th,i)=>{th.dataset.d=i===ci?(dir===-1?"-1":"1"):""});if(save){saved.sort={ci,dir};try{localStorage.setItem(storeKey,JSON.stringify(saved))}catch{}}};
  [...hd.children].forEach((th,ci)=>{if(th.colSpan>1||!th.textContent.trim())return;th.style.cursor="pointer";th.title="اضغط للترتيب";th.onclick=()=>applySort(ci,th.dataset.d==="1"?-1:1)});
@@ -2257,17 +2257,20 @@ function factorySearchApply(input){
  const query=input.value||"",scope=input.dataset.searchScope||"all";
  try{sessionStorage.setItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+scope,query)}catch(_){}
  const root=ACT||document,tableId=input.dataset.searchTableId;
- const tables=tableId?[...root.querySelectorAll('table.l[data-factory-search-id="'+tableId+'"]')]:[...root.querySelectorAll("table.l")];
- tables.forEach(table=>{
-  table.querySelectorAll("tbody tr,tr").forEach(row=>{
-   if(!row.querySelector("td"))return;
-   const visible=factorySearchMatch(row.textContent,query);
-   row.hidden=!visible;
-   if(visible)row.style.removeProperty("display");
-   else row.style.setProperty("display","none","important");
-  });
-  if(typeof factoryUpdateTableSummary==="function")factoryUpdateTableSummary(table);
+ const applyRows=rows=>rows.forEach(row=>{
+  if(!row.querySelector("td"))return;
+  const visible=factorySearchMatch(row.textContent,query);
+  row.hidden=!visible;
+  if(visible)row.style.removeProperty("display");
+  else row.style.setProperty("display","none","important");
  });
+ if(tableId){
+  const tables=[...root.querySelectorAll('table.l[data-factory-search-id="'+tableId+'"]')];
+  tables.forEach(table=>{applyRows(table.querySelectorAll("tbody tr,tr"));if(typeof factoryUpdateTableSummary==="function")factoryUpdateTableSummary(table);});
+ }else{
+  applyRows(root.querySelectorAll("table.l tr"));
+  if(typeof factoryUpdateTableSummary==="function")root.querySelectorAll("table.l").forEach(factoryUpdateTableSummary);
+ }
 }
 function factoryHandleGlobalSearchEvent(event){
  const input=event.target;
