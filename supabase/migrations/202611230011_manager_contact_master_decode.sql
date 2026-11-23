@@ -77,6 +77,10 @@ select 1,5,source_object_key,
       else '6d2dc48d-2053-4e45-8330-285ebd431242' end,
  source_kind,source_name,source_code,source_address,source_phone,contact_id
 from matched
+where exists(
+  select 1 from public.import_jobs j
+  where j.id=5 and j.company_id=1
+)
 on conflict(job_id,source_object_key) do update set
  source_name=excluded.source_name,source_code=excluded.source_code,
  source_address=excluded.source_address,source_phone=excluded.source_phone,
