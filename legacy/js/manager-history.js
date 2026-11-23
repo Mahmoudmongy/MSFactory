@@ -72,6 +72,19 @@ function renderJobs(){
  root.innerHTML='<h3>عمليات جلب البيانات</h3>'+jobs.map(job=>'<button type="button" class="g" data-job="'+job.id+'" style="margin:4px;text-align:right"><b>#'+job.id+' — '+esc(job.business_name||job.business_key)+'</b><br><small>'+esc(statusLabel(job.status))+' — '+esc(job.created_at||job.started_at||"")+'</small><br>'+jobReport(job)+'</button>').join("");
  root.querySelectorAll("[data-job]").forEach(button=>button.addEventListener("click",()=>selectJob(Number(button.dataset.job))));
 }
+const FIELD_LABELS={id:"المعرّف",name:"الاسم",code:"الكود",number:"الرقم",date:"التاريخ",created_at:"تاريخ الإنشاء",updated_at:"آخر تعديل",amount:"المبلغ",total:"الإجمالي",subtotal:"الإجمالي قبل الخصم",discount:"الخصم",tax:"الضريبة",quantity:"الكمية",qty:"الكمية",price:"سعر الوحدة",unit_price:"سعر الوحدة",cost:"التكلفة",balance:"الرصيد",debit:"مدين",credit:"دائن",description:"البيان",notes:"ملاحظات",status:"الحالة",type:"النوع",phone:"الهاتف",email:"البريد الإلكتروني",address:"العنوان",customer:"العميل",supplier:"المورد",item:"الصنف",account:"الحساب",reference:"المرجع",ref:"المرجع",currency:"العملة",unit:"الوحدة",warehouse:"المخزن",category:"التصنيف",is_active:"نشط",active:"نشط",opening_balance:"الرصيد الافتتاحي",payment_method:"طريقة الدفع",due_date:"تاريخ الاستحقاق",invoice_number:"رقم الفاتورة",document_number:"رقم المستند",lines:"بنود المستند",items:"الأصناف",entries:"السطور",address_line:"العنوان"};
+function fieldLabel(key){const k=String(key);return FIELD_LABELS[k.toLowerCase()]||k.replace(/_/g," ").replace(/([a-z])([A-Z])/g,"$1 $2");}
+function humanValue(value,key=""){
+ if(value===null||value===undefined||value==="")return '<span class="manager-history-empty">—</span>';
+ if(typeof value==="boolean")return value?"نعم":"لا";
+ if(typeof value==="number"){if(/amount|total|price|cost|balance|debit|credit|discount/i.test(key))return '<b>'+esc(money(value))+' ج.م</b>';return esc(value.toLocaleString("en-US"));}
+ if(typeof value==="string"){if(/^\d{4}-\d{2}-\d{2}T/.test(value)){const d=new Date(value);if(!Number.isNaN(d.getTime()))return esc(d.toLocaleString("ar-EG"));}return esc(value);}
+ if(Array.isArray(value)){if(!value.length)return '<span class="manager-history-empty">لا توجد بيانات</span>';return '<div class="manager-history-array">'+value.map((item,index)=>'<section class="manager-history-nested"><b>البند '+(index+1)+'</b>'+humanObject(item)+'</section>').join("")+'</div>';}
+ if(typeof value==="object")return humanObject(value);
+ return esc(value);
+}
+function humanObject(value){if(!value||typeof value!=="object")return humanValue(value);const entries=Object.entries(value).filter(([key])=>!["raw_json","__proto__"].includes(key));if(!entries.length)return '<span class="manager-history-empty">لا توجد تفاصيل إضافية</span>';return '<dl class="manager-history-fields">'+entries.map(([key,val])=>'<div class="manager-history-field"><dt>'+esc(fieldLabel(key))+'</dt><dd>'+humanValue(val,key)+'</dd></div>').join("")+'</dl>';}
+function renderPayload(payload){return '<div class="manager-history-payload">'+humanObject(payload||{})+'</div>';}
 function renderRows(){
  const root=$("#manager-history-content");if(!root)return;
  if(!activeJob){root.innerHTML='<div class="card mu">اختر عملية جلب لعرض سجلات المصدر.</div>';return;}
@@ -79,7 +92,7 @@ function renderRows(){
  const rows=stagedRows.filter(row=>!q||[row.entity,row.external_key,row.label,JSON.stringify(row.payload)].join(" ").toLowerCase().includes(q));
  const grouped=[...new Set(rows.map(row=>row.entity))];
  root.innerHTML='<section class="card"><h3>العملية #'+activeJob.id+' — '+esc(activeJob.business_name||activeJob.business_key)+'</h3><p class="mu">'+esc(activeJob.report?.message||"نسخة مصدر محفوظة للمعاينة.")+'</p><p>إجمالي السجلات المحفوظة: <b>'+stagedRows.length.toLocaleString("en-US")+'</b> — المعروض بعد البحث: <b>'+rows.length.toLocaleString("en-US")+'</b></p><input id="manager-history-search" type="search" placeholder="بحث في البيانات التاريخية..." value="'+esc(searchText)+'"></section>'+
- grouped.map(entity=>'<section class="card"><h3>'+esc(entity)+' ('+rows.filter(row=>row.entity===entity).length+')</h3><div style="overflow:auto"><table class="l"><thead><tr><th>المعرف الخارجي</th><th>الاسم / المرجع</th><th>بيانات المصدر</th></tr></thead><tbody>'+rows.filter(row=>row.entity===entity).slice(0,500).map(row=>'<tr><td dir="ltr">'+esc(row.external_key)+'</td><td>'+esc(row.label)+'</td><td><details><summary>عرض التفاصيل</summary><pre style="white-space:pre-wrap;direction:ltr;text-align:left;max-height:360px;overflow:auto">'+esc(JSON.stringify(row.payload,null,2))+'</pre></details></td></tr>').join("")+'</tbody></table></div></section>').join("");
+ grouped.map(entity=>'<section class="card manager-history-group"><h3>'+esc(entity)+' ('+rows.filter(row=>row.entity===entity).length+')</h3><div style="overflow:auto"><table class="l"><thead><tr><th>المعرف الخارجي</th><th>الاسم / المرجع</th><th>التفاصيل</th></tr></thead><tbody>'+rows.filter(row=>row.entity===entity).slice(0,500).map(row=>'<tr><td dir="ltr">'+esc(row.external_key)+'</td><td>'+esc(row.label)+'</td><td><details class="manager-history-details"><summary>عرض التفاصيل</summary>'+renderPayload(row.payload)+'</details></td></tr>').join("")+'</tbody></table></div></section>').join("");
  $("#manager-history-search")?.addEventListener("input",event=>{searchText=event.target.value;renderRows();const input=$("#manager-history-search");if(input){input.focus();input.setSelectionRange(searchText.length,searchText.length);}});
 }
 async function selectJob(id){
