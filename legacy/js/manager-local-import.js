@@ -7,19 +7,11 @@ let ctx=null,lastJob=null,rows=[],entity="transaction",query="",offset=0;
 const pageSize=100;
 const entityLabels={transaction:"المعاملات المجمعة",transaction_line:"سطور الحركات",customer:"العملاء",supplier:"الموردون",item:"الأصناف",account:"الحسابات",cash_account:"الحسابات النقدية والبنكية",balance_sheet_account:"حسابات الميزانية",profit_loss_account:"حسابات الأرباح والخسائر"};
 
-const DETAIL_LABELS={date:"التاريخ",operation:"العملية",reference:"المرجع",customer:"العميل",supplier:"المورد",employee:"الموظف",description:"البيان",item:"البند",account:"الحساب",quantity:"الكمية",unit_price:"سعر الوحدة",debit:"مدين",credit:"دائن",amount:"المبلغ",total:"الإجمالي",timestamp:"وقت التسجيل",line_count:"عدد البنود",debit_total:"إجمالي المدين",credit_total:"إجمالي الدائن",balanced:"متزن",source_row_number:"صف المصدر",source_name:"الاسم",first_source_row:"أول صف",code:"الكود",name:"الاسم",phone:"الهاتف",email:"البريد الإلكتروني",address:"العنوان",unit:"الوحدة",type:"النوع",status:"الحالة",notes:"ملاحظات",tax:"الضريبة",discount:"الخصم"};
+const ENTITY_DETAIL_FIELDS={transaction:["date","operation","reference","line_count","debit_total","credit_total","balanced"],transaction_line:["التاريخ","العملية","المرجع","العميل","المورد","البيان","البند","الحساب","الكمية","سعر الوحدة","مدين","دائن","المبلغ"],customer:["source_name"],supplier:["source_name"],item:["source_name"],account:["source_name"],cash_account:["source_name"],balance_sheet_account:["source_name"],profit_loss_account:["source_name"]};
+const DETAIL_LABELS={date:"التاريخ",operation:"العملية",reference:"المرجع",customer:"العميل",supplier:"المورد",description:"البيان",item:"الصنف",account:"الحساب",quantity:"الكمية",unit_price:"سعر الوحدة",debit:"مدين",credit:"دائن",amount:"المبلغ",line_count:"عدد البنود",debit_total:"إجمالي المدين",credit_total:"إجمالي الدائن",balanced:"متزن",source_name:"الاسم"};
 function detailLabel(key){return DETAIL_LABELS[String(key).toLowerCase()]||String(key).replace(/_/g," ");}
-function detailValue(value,key=""){
- if(value===null||value===undefined||value==="")return '<span class="mu">—</span>';
- if(typeof value==="boolean")return value?"نعم":"لا";
- if(typeof value==="number"){const formatted=money(value);return /amount|total|debit|credit|price|cost|balance|discount|tax/i.test(key)?'<b>'+esc(formatted)+' ج.م</b>':esc(formatted);}
- if(typeof value==="string"){if(/^\\d{4}-\\d{2}-\\d{2}T/.test(value)){const d=new Date(value);if(!Number.isNaN(d.getTime()))return esc(d.toLocaleString("ar-EG"));}return esc(value);}
- if(Array.isArray(value)){if(!value.length)return '<span class="mu">لا توجد بنود</span>';return '<div class="manager-local-nested">'+value.map((item,i)=>'<section class="card"><b>البند '+(i+1)+'</b>'+detailObject(item)+'</section>').join("")+'</div>';}
- if(typeof value==="object")return detailObject(value);
- return esc(value);
-}
-function detailObject(value){if(!value||typeof value!=="object")return detailValue(value);const entries=Object.entries(value).filter(([k])=>!["__proto__","raw_json"].includes(k));return entries.length?'<dl class="manager-local-fields">'+entries.map(([k,v])=>'<div><dt>'+esc(detailLabel(k))+'</dt><dd>'+detailValue(v,k)+'</dd></div>').join("")+'</dl>':'<span class="mu">لا توجد تفاصيل إضافية</span>';}
-function renderSourceDetails(payload){return '<div class="manager-local-details">'+detailObject(payload||{})+'</div>';}
+function detailValue(value,key=""){if(value===null||value===undefined||value==="")return '<span class="mu">—</span>';if(typeof value==="boolean")return value?"نعم":"لا";if(typeof value==="number"){const formatted=money(value);return /amount|total|debit|credit|price|cost|balance/i.test(key)?'<b>'+esc(formatted)+' ج.م</b>':esc(formatted);}if(typeof value==="string"){if(/^\\d{4}-\\d{2}-\\d{2}(?:T|$)/.test(value)){const d=new Date(value);if(!Number.isNaN(d.getTime()))return esc(d.toLocaleString("ar-EG"));}return esc(value);}return esc(value);}
+function renderSourceDetails(payload,entityName){const allowed=ENTITY_DETAIL_FIELDS[entityName]||[];const entries=allowed.map(key=>[key,payload?.[key]]).filter(([,value])=>value!==undefined&&value!==null&&value!=="");if(!entries.length)return '<div class="manager-local-details"><span class="mu">لا توجد بيانات إضافية لهذا العنصر.</span></div>';return '<div class="manager-local-details"><dl class="manager-local-fields">'+entries.map(([key,value])=>'<div><dt>'+esc(detailLabel(key))+'</dt><dd>'+detailValue(value,key)+'</dd></div>').join("")+'</dl></div>';}
 async function archiveImportCopy(jobId,button){
  if(!confirm("سيتم حذف نسخة البيانات المحفوظة وملفات المصدر من مساحة المراجعة، مع الإبقاء على أعداد السجلات في العدادات فقط. لن يتم حذف العملاء أو الموردين أو الأصناف أو أي أرصدة تشغيلية سبق اعتمادها. هل تريد المتابعة؟"))return;
  if(button)button.disabled=true;
@@ -97,7 +89,7 @@ async function loadRows(){
   let request=supabase.from("manager_import_staging").select("id,entity,external_key,label,payload,source_row_number,mapping_status").eq("company_id",ctx.company.id).eq("job_id",lastJob).eq("entity",entity).order("id",{ascending:true}).range(offset,offset+pageSize-1);
   if(query)request=request.or("label.ilike.%"+query.replace(/[,%()]/g," ")+"%,external_key.ilike.%"+query.replace(/[,%()]/g," ")+"%");
   const {data,error}=await request;if(error)throw error;rows=data||[];
-  grid.innerHTML=rows.length?'<table class="l"><thead><tr><th>صف المصدر</th><th>الاسم / المرجع</th><th>حالة المطابقة</th><th>تفاصيل المصدر</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.source_row_number||"—")+'</td><td>'+esc(r.label||r.external_key)+'</td><td>'+esc(r.mapping_status)+'</td><td><details class="manager-local-detail-row"><summary>عرض التفاصيل</summary>'+renderSourceDetails(r.payload)+'</details></td></tr>').join("")+'</tbody></table>':'لا توجد سجلات في هذا التصنيف.';
+  grid.innerHTML=rows.length?'<table class="l"><thead><tr><th>صف المصدر</th><th>الاسم / المرجع</th><th>حالة المطابقة</th><th>تفاصيل المصدر</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.source_row_number||"—")+'</td><td>'+esc(r.label||r.external_key)+'</td><td>'+esc(r.mapping_status)+'</td><td><details class="manager-local-detail-row"><summary>عرض التفاصيل</summary>'+renderSourceDetails(r.payload,entity)+'</details></td></tr>').join("")+'</tbody></table>':'لا توجد سجلات في هذا التصنيف.';
   $("#manager-local-page").textContent="من "+(offset+1)+" إلى "+(offset+rows.length);
  }catch(error){grid.textContent=error.message||"تعذر تحميل السجلات.";}
 }
