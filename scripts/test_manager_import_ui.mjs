@@ -6,6 +6,8 @@ const source = await readFile(new URL("../legacy/js/manager-local-import.js", im
 const history = await readFile(new URL("../legacy/js/manager-history.js", import.meta.url), "utf8");
 const legacyApp = await readFile(new URL("../legacy/js/app.js", import.meta.url), "utf8");
 const readBridge = await readFile(new URL("../legacy/js/read-bridge.js", import.meta.url), "utf8");
+const archiveGuard = await readFile(new URL("../supabase/migrations/202611230006_guard_manager_import_archive_reconciliation.sql", import.meta.url), "utf8");
+const stockReconcile = await readFile(new URL("../supabase/migrations/202611230007_fix_manager_import_stock_reconciliation_report.sql", import.meta.url), "utf8");
 
 test("Manager import UI runs the four safe posting stages in order", () => {
   const steps = [
@@ -75,4 +77,19 @@ test("Imported Manager invoices, vouchers, journals, movements and work orders a
   assert.match(readBridge, /manager_read_only: entry\.source_type === 'manager_import'/);
   assert.match(readBridge, /manager_read_only: m\.source_type === 'manager_import'/);
   assert.match(readBridge, /manager_read_only: String\(o\.number \|\| ''\)\.startsWith\('MGR-WO-'\)/);
+});
+
+test("Manager source archive requires completed stock and item reconciliation", () => {
+  assert.match(archiveGuard, /stock_valuation'->>'reconciliation',''\) <> 'reconciled'/);
+  assert.match(archiveGuard, /item_setup_status',''\) <> 'completed'/);
+  assert.match(archiveGuard, /negative_stock_items/);
+  assert.match(archiveGuard, /zero_quantity_nonzero_value_items/);
+  assert.match(archiveGuard, /ledger_to_stock_variance/);
+});
+
+test("Stock reconciliation preserves Manager item-master decode metadata", () => {
+  assert.match(stockReconcile, /coalesce\(report->'financial_import','\{\}'::jsonb\) \|\|/);
+  assert.match(stockReconcile, /coalesce\(report->'financial_import'->'stock_valuation','\{\}'::jsonb\) \|\|/);
+  assert.doesNotMatch(stockReconcile, /'item_setup_status','pending'/);
+  assert.doesNotMatch(stockReconcile, /'manager_database_semantic_decode','not_performed'/);
 });
