@@ -7,6 +7,10 @@ const loginForm = $('auth-form');
 const rememberBox = $('auth-remember');
 const loginButton = $('auth-login');
 const forgotButton = $('auth-forgot');
+const recoveryDialog = $('auth-recovery-dialog');
+const recoveryForm = $('auth-recovery-form');
+const recoveryEmail = $('auth-recovery-email');
+const recoverySendButton = $('auth-recovery-send');
 
 function applyFactoryBranding() {
   const nameNode = $('auth-brand-name');
@@ -152,40 +156,56 @@ async function handleLogin(event) {
   }
 }
 
-async function handleForgotPassword() {
-  if (forgotButton?.disabled) return;
-  const username = currentUsername();
-  if (!validUsername(username)) {
-    say('اكتب اسم المستخدم أولاً في خانة اسم المستخدم لاستعادة كلمة المرور.');
-    $('auth-username')?.focus();
+function openRecoveryDialog() {
+  if (!recoveryDialog) return;
+  const email = localStorage.getItem('factory-login-email') || '';
+  if (recoveryEmail && email) recoveryEmail.value = email;
+  if (typeof recoveryDialog.showModal === 'function') recoveryDialog.showModal();
+  else recoveryDialog.setAttribute('open', '');
+  setTimeout(() => recoveryEmail?.focus(), 40);
+}
+
+async function handleRecoverySubmit(event) {
+  event.preventDefault();
+  if (recoverySendButton?.disabled) return;
+  const email = String(recoveryEmail?.value || '').trim();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    setStatus('اكتب بريدًا إلكترونيًا صحيحًا.', true);
+    recoveryEmail?.focus();
     return;
   }
-  if (!navigator.onLine) return say('استعادة كلمة المرور تحتاج اتصالًا بالإنترنت.');
+  if (!navigator.onLine) {
+    setStatus('استعادة كلمة المرور تحتاج اتصالًا بالإنترنت.', true);
+    return;
+  }
 
-  if (forgotButton) forgotButton.disabled = true;
-  setStatus('جارٍ إرسال رابط استعادة كلمة المرور...');
-  if (msg) msg.hidden = true;
+  if (recoverySendButton) recoverySendButton.disabled = true;
+  setStatus('جارٍ إرسال رابط الاستعادة...');
   try {
-    const { data, error } = await supabase.functions.invoke('request-password-reset', {
-      body: { username },
-    });
-    if (error || data?.success !== true) {
-      throw new Error(data?.error || error?.message || 'تعذر إرسال طلب الاستعادة. حاول مرة أخرى لاحقًا.');
-    }
-    setStatus(data.message || 'إذا كان الحساب مرتبطًا ببريد إلكتروني صالح، فستصلك رسالة تحتوي على رابط الاستعادة.');
+    const redirectTo = new URL('./change-password.html', location.href).toString();
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) throw error;
+    recoveryDialog?.close();
+    setStatus('إذا كان البريد الإلكتروني مرتبطًا بحساب نشط، فستصلك رسالة تحتوي على رابط الاستعادة. راجع صندوق الوارد والرسائل غير المرغوب فيها.');
   } catch (error) {
     console.error('Password recovery request failed:', error);
     setStatus(error?.message || 'تعذر إرسال رابط الاستعادة. حاول مرة أخرى لاحقًا.', true);
   } finally {
-    if (forgotButton) forgotButton.disabled = false;
+    if (recoverySendButton) recoverySendButton.disabled = false;
   }
 }
+
 
 if (!supabase) {
   setStatus('إعداد تسجيل الدخول غير متاح', true);
   say('تعذر تهيئة Supabase Auth. راجع إعدادات الاتصال.');
 } else {
   loginForm?.addEventListener('submit', handleLogin);
-  forgotButton?.addEventListener('click', handleForgotPassword);
+  forgotButton?.addEventListener('click', openRecoveryDialog);
+  recoveryForm?.addEventListener('submit', handleRecoverySubmit);
+  $('auth-recovery-cancel')?.addEventListener('click', () => recoveryDialog?.close());
+  recoveryDialog?.addEventListener('click', (event) => {
+    if (event.target === recoveryDialog) recoveryDialog.close();
+  });
   void resumeExistingSession();
 }
