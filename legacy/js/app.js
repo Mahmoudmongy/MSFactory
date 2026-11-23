@@ -268,7 +268,7 @@ function toggleHomePeriod(btn){
  btn.textContent=HOME_PERIOD_OPEN?"إخفاء الفترة":"تحديد الفترة";
 }
 function closeHomePeriod(card){
- HOME_PERIOD_OPEN=false;
+ HOME_PERIOD_OPEN=true;
  card.classList.remove("is-open");
  const panel=card.querySelector(".home-period-fields"),btn=card.querySelector(".home-period-toggle");
  if(panel)panel.hidden=true;
