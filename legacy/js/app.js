@@ -2138,13 +2138,54 @@ migrate();applyPref();netUp();go("home");
 
 /* ===== MS Factory UX, hierarchy and persistent view preferences ===== */
 function factoryEsc(v){return String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
-function factorySearchMatch(text,query){const raw=String(query||"").trim();if(!raw)return true;const row=String(text||"").toLocaleLowerCase("ar");return raw.split(/\s+(?:OR|أو)\s+/i).some(group=>group.split(/\s+(?:AND|و)\s+/i).map(x=>x.trim()).filter(Boolean).every(term=>{const m=term.match(/^(>=|<=|>|<|=)\s*(-?\d+(?:\.\d+)?)$/);if(m){const n=Number(m[2]),vals=(row.match(/-?\d[\d,]*(?:\.\d+)?/g)||[]).map(x=>Number(x.replace(/,/g,"")));return vals.some(v=>m[1]==">="?v>=n:m[1]=="<="?v<=n:m[1]==">"?v>n:m[1]=="<"?v<n:Math.abs(v-n)<.000001)}return row.includes(term.replace(/^["']|["']$/g,"").toLocaleLowerCase("ar"))}));}
-function factorySearchApply(input){const q=input.value||"",scope=input.dataset.searchScope||"all";try{sessionStorage.setItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+scope,q)}catch(_){};(ACT||document).querySelectorAll("table.l tr").forEach(r=>{if(r.querySelector("td"))r.style.display=factorySearchMatch(r.textContent,q)?"":"none"});if(typeof factoryUpdateTableSummary==="function")(ACT||document).querySelectorAll("table.l").forEach(factoryUpdateTableSummary);}
+function factorySearchNormalize(value){
+ return String(value??"").normalize("NFKD")
+  .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,"")
+  .replace(/[\\u0623\\u0625\\u0622\\u0671]/g,"\\u0627")
+  .replace(/\\u0649/g,"\\u064a")
+  .toLocaleLowerCase("ar");
+}
+function factorySearchMatch(text,query){
+ const raw=String(query||"").trim();
+ if(!raw)return true;
+ const original=String(text||"");
+ const row=factorySearchNormalize(original);
+ return raw.split(/\\s+(?:OR|أو)\\s+/i).some(group=>
+  group.split(/\\s+(?:AND|و)\\s+/i).map(x=>x.trim()).filter(Boolean).every(term=>{
+   const clean=term.replace(/^["']|["']$/g,"");
+   const numeric=clean.match(/^(>=|<=|>|<|=)\\s*(-?\\d+(?:\\.\\d+)?)$/);
+   if(numeric){
+    const target=Number(numeric[2]);
+    const values=(original.match(/-?\\d[\\d,]*(?:\\.\\d+)?/g)||[]).map(value=>Number(value.replace(/,/g,"")));
+    return values.some(value=>numeric[1]==">="?value>=target:numeric[1]=="<="?value<=target:numeric[1]==">"?value>target:numeric[1]=="<"?value<target:Math.abs(value-target)<.000001);
+   }
+   return row.includes(factorySearchNormalize(clean));
+  })
+ );
+}
+function factorySearchApply(input){
+ const query=input.value||"",scope=input.dataset.searchScope||"all";
+ try{sessionStorage.setItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+scope,query)}catch(_){}
+ const root=ACT||document;
+ root.querySelectorAll("table.l tr").forEach(row=>{
+  if(!row.querySelector("td"))return;
+  const visible=factorySearchMatch(row.textContent,query);
+  row.hidden=!visible;
+  if(visible)row.style.removeProperty("display");
+  else row.style.setProperty("display","none","important");
+ });
+ if(typeof factoryUpdateTableSummary==="function")root.querySelectorAll("table.l").forEach(factoryUpdateTableSummary);
+}
+function factoryHandleGlobalSearchEvent(event){
+ const input=event.target;
+ if(!(input instanceof HTMLInputElement)||!input.matches("[data-factory-global-search]"))return;
+ factorySearchApply(input);
+}
 function clearFactoryFilters(k){
  FL[k]={};if(typeof FILTER_DATE_PENDING!=="undefined")delete FILTER_DATE_PENDING[k];
  const sid=String((CUR&&CUR.sid)||tab||"");
  try{for(let i=sessionStorage.length-1;i>=0;i--){const key=sessionStorage.key(i);if(key&&(key.startsWith("factory-search:"+sid+":")||key.startsWith("factory-table-search:"+sid+"|")))sessionStorage.removeItem(key);}}catch(_){}
- try{(ACT||document).querySelectorAll("[data-search-scope],[data-filter-key]").forEach(el=>{if(el instanceof HTMLInputElement||el instanceof HTMLSelectElement)el.value="";});}catch(_){}
+ try{(ACT||document).querySelectorAll("[data-search-scope],[data-filter-key],.factory-table-tools input[type=search]").forEach(el=>{if(el instanceof HTMLInputElement||el instanceof HTMLSelectElement)el.value="";});}catch(_){}
  render();
 }
 function factoryFbar(k,cfg){
@@ -2172,8 +2213,15 @@ function factoryFbar(k,cfg){
  return '<div class="card filter-card '+(dateOpen?"date-range-open":"")+'" data-filter-group="'+k+'"><div class="row filter-controls">'+search+fields+'<div class="filter-actions">'+actions+'</div></div><div class="filter-date-panel" '+(dateOpen?'':'hidden')+'" aria-hidden="'+(!dateOpen)+'">'+dateFields+'</div>'+advPanel+'</div>';
 }
 function filterAdvancedToggle(d){const card=d?.closest?.(".filter-card[data-filter-group]")||d?.parentElement?.closest?.(".filter-card[data-filter-group]");const key=card?.dataset?.filterGroup;if(!key)return;FL[key]=FL[key]||{};FL[key]._advOpen=!!d.open;}
-document.addEventListener("input",e=>{if(e.target instanceof HTMLInputElement&&e.target.matches("[data-factory-global-search]"))factorySearchApply(e.target)});
-document.addEventListener("search",e=>{const el=e.target;if(!(el instanceof HTMLInputElement))return;if(el.matches("[data-factory-global-search]")){factorySearchApply(el);return;}if(el.hasAttribute("data-filter-search")){fbarType(el.dataset.filterKey,el.dataset.filterId,el);fbarCommit(el.dataset.filterKey,el.dataset.filterId,el);}});
+// Capture events so mobile WebViews and native search-field clear buttons use
+// the same filtering path as desktop browsers.
+document.addEventListener("input",factoryHandleGlobalSearchEvent,true);
+document.addEventListener("search",factoryHandleGlobalSearchEvent,true);
+document.addEventListener("change",factoryHandleGlobalSearchEvent,true);
+document.addEventListener("keyup",event=>{
+ if(event.key==="Enter"||event.key==="Backspace"||event.key==="Delete")factoryHandleGlobalSearchEvent(event);
+},true);
+document.addEventListener("compositionend",factoryHandleGlobalSearchEvent,true);
 
 fbar=factoryFbar;
 
