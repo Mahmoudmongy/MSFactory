@@ -30,7 +30,8 @@ function safeUnicode(value:string) {
     if (code>=0xDC00 && code<=0xDFFF) { out+="�"; continue; }
     out+=value[i];
   }
-  return out;
+  // JSONB interprets a literal backslash-u0000 escape as U+0000 too.
+  return out.replace(/\\\\u0000/gi, "");
 }
 function text(v:unknown) { return v == null ? "" : safeUnicode(String(v)).trim(); }
 function clean(v:unknown):unknown {
@@ -93,7 +94,7 @@ Deno.serve(async (request:Request) => {
     const workbookHash=await sha256(workbookBytes);
     phase="parse_workbook";
     const book=XLSX.read(workbookBytes,{type:"array",cellDates:true});
-    const sheetName=book.SheetNames[0];
+    const sheetName=safeUnicode(String(book.SheetNames[0]??""));
     if(!sheetName) throw new Error("ملف Excel لا يحتوي على ورقة بيانات.");
     const sheet=book.Sheets[sheetName];
     const rawRows=XLSX.utils.sheet_to_json<Record<string,unknown>>(sheet,{defval:null,raw:false});
@@ -128,8 +129,8 @@ Deno.serve(async (request:Request) => {
     }
     phase="register_source_files";
     const {data:fileRows,error:fileError}=await admin.from("manager_import_source_files").insert([
-      {company_id:companyId,job_id:jobId,file_role:"manager_database",original_filename:managerName,content_type:"application/octet-stream",byte_size:manager.size,sha256:managerHash,storage_path:managerPath,parse_status:"inspected",metadata:{sqlite_header:sqliteHeader,semantic_decode:"not_performed"}},
-      {company_id:companyId,job_id:jobId,file_role:"transactions_workbook",original_filename:workbookName,content_type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",byte_size:workbook.size,sha256:workbookHash,storage_path:workbookPath,parse_status:"staged",metadata:{sheet_name:sheetName,source_rows:rawRows.length,columns:headers}}
+      clean({company_id:companyId,job_id:jobId,file_role:"manager_database",original_filename:managerName,content_type:"application/octet-stream",byte_size:manager.size,sha256:managerHash,storage_path:managerPath,parse_status:"inspected",metadata:{sqlite_header:sqliteHeader,semantic_decode:"not_performed"}}) as Record<string,unknown>,
+      clean({company_id:companyId,job_id:jobId,file_role:"transactions_workbook",original_filename:workbookName,content_type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",byte_size:workbook.size,sha256:workbookHash,storage_path:workbookPath,parse_status:"staged",metadata:{sheet_name:sheetName,source_rows:rawRows.length,columns:headers}}) as Record<string,unknown>
     ]).select("id,file_role");
     if(fileError||!fileRows) throw fileError||new Error("تعذر تسجيل ملفات المصدر.");
     const workbookFileId=Number(fileRows.find(x=>x.file_role==="transactions_workbook")?.id);
