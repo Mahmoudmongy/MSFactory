@@ -182,3 +182,21 @@ main .dash-period-field input[type="date"]:focus-visible {
   border-color: var(--pr) !important;
   color: #fff !important;
 }
+
+.dash-period-apply {
+  padding: 6px 11px;
+  border: 1px solid var(--pr, var(--pr));
+  border-radius: 999px;
+  background: var(--pr, var(--pr));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dash-period-apply:hover,
+.dash-period-apply:focus-visible {
+  background: var(--pr, var(--pr));
+  color: #fff;
+}
