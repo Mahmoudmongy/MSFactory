@@ -16,14 +16,18 @@ async function archiveImportCopy(jobId,button){
  if(!confirm("سيتم حذف نسخة البيانات المحفوظة وملفات المصدر من مساحة المراجعة، مع الإبقاء على أعداد السجلات في العدادات فقط. لن يتم حذف العملاء أو الموردين أو الأصناف أو أي أرصدة تشغيلية سبق اعتمادها. هل تريد المتابعة؟"))return;
  if(button)button.disabled=true;
  try{
+  const {data:sourceFiles,error:sourceError}=await supabase.from("manager_import_source_files").select("storage_path").eq("job_id",Number(jobId));
+  if(sourceError)throw sourceError;
+  const paths=(sourceFiles||[]).map(file=>file.storage_path).filter(Boolean);
+  if(paths.length){const {error:storageError}=await supabase.storage.from("manager-import-source").remove(paths);if(storageError)throw new Error("لم تكتمل إزالة ملفات المصدر من التخزين، ولم تُحذف بيانات المراجعة. "+storageError.message);}
   const {data,error}=await supabase.rpc("archive_manager_import_copy",{p_job_id:Number(jobId)});
   if(error)throw error;
   if(!data?.success)throw new Error(data?.message||"تعذر حذف نسخة الاستيراد.");
-  const paths=data.storage_paths||[];let warning="";
-  if(paths.length){const {error:storageError}=await supabase.storage.from("manager-import-source").remove(paths);if(storageError)warning="تعذر حذف بعض الملفات الأصلية من التخزين: "+storageError.message;}
   const result=$("#manager-local-result");
   if(result)result.innerHTML='<div class="card"><h3>تم حذف نسخة البيانات — العدادات محفوظة</h3><p>تم الاحتفاظ بأعداد السجلات فقط. لم يتم حذف أي بيانات تشغيلية.</p><div>'+Object.entries(data.counts||{}).map(([k,v])=>'<span class="tag">'+esc(entityLabels[k]||k)+': '+money(v)+'</span>').join(" ")+'</div><p class="mu">'+esc(warning)+'</p></div>';
-  $("#manager-local-status").textContent="تم الاحتفاظ بالعدادات فقط.";
+  $("#manager-local-status").textContent="تم حذف النسخة وملفاتها بالكامل، والعدادات محفوظة فقط.";
+  const browser=$("#manager-local-browser");if(browser)browser.style.display="none";
+  rows=[];query="";offset=0;
   window.dispatchEvent(new Event("factory-manager-history-refresh"));
  }catch(error){if(button)button.disabled=false;$("#manager-local-status").textContent=error.message||"تعذر حذف نسخة الاستيراد.";}
 }
@@ -79,7 +83,7 @@ async function refreshLastJob(){
   ctx=ctx||await getCurrentContext();
   const {data,error}=await supabase.from("import_jobs").select("id,report,status,created_at").eq("company_id",ctx.company.id).eq("source","manager_local_file").order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(error)throw error;
-  if(data){lastJob=data.id;const counts=data.report?.counts||{};const archived=!!data.report?.archived;const result=$("#manager-local-result");if(result&&!result.innerHTML)result.innerHTML='<div class="card"><h3>آخر عملية استيراد — #'+esc(data.id)+'</h3><p>'+esc(data.report?.message||data.status)+'</p><div>'+Object.entries(counts).map(([k,v])=>'<span class="tag">'+esc(entityLabels[k]||k)+': '+money(v)+'</span>').join(" ")+'</div>'+(archived?'<p class="mu">نسخة البيانات محذوفة؛ العدادات محفوظة فقط.</p>':'<button id="manager-local-reopen-data" class="g">استعراض السجلات المحفوظة</button><button id="manager-local-delete-copy" class="g">حذف النسخة والاحتفاظ بالعدادات فقط</button>')+'</div>';$("#manager-local-reopen-data")?.addEventListener("click",()=>{const b=$("#manager-local-browser");b.style.display="block";populateEntities(counts);loadRows();});$("#manager-local-delete-copy")?.addEventListener("click",e=>archiveImportCopy(lastJob,e.currentTarget));renderApprovalButton(result,lastJob,data.status==="completed"&&!archived);}
+  if(data){lastJob=data.id;const counts=data.report?.counts||{};const archived=!!data.report?.archived;const result=$("#manager-local-result");if(result&&!result.innerHTML)result.innerHTML='<div class="card"><h3>آخر عملية استيراد — #'+esc(data.id)+'</h3><p>'+esc(data.report?.message||data.status)+'</p><div>'+Object.entries(counts).map(([k,v])=>'<span class="tag">'+esc(entityLabels[k]||k)+': '+money(v)+'</span>').join(" ")+'</div>'+(archived?'<p class="mu">نسخة البيانات محذوفة؛ العدادات محفوظة فقط.</p>':'<button id="manager-local-reopen-data" class="g">استعراض السجلات المحفوظة</button><button id="manager-local-delete-copy" class="g">حذف النسخة والاحتفاظ بالعدادات فقط</button>')+'</div>';$("#manager-local-reopen-data")?.addEventListener("click",()=>{const b=$("#manager-local-browser");b.style.display="block";populateEntities(counts);loadRows();});$("#manager-local-delete-copy")?.addEventListener("click",e=>archiveImportCopy(lastJob,e.currentTarget));if(!archived)renderApprovalButton(result,lastJob,data.status==="completed");}
  }catch(e){console.warn("تعذر تحميل آخر عملية استيراد محلية",e);}
 }
 async function loadRows(){
