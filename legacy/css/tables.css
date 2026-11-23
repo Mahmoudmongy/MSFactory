@@ -1397,3 +1397,31 @@ table.l td {
     white-space: nowrap;
   }
 }
+
+
+/* ---------- MS Factory branded table headers and selected filters ---------- */
+.factory-table-scroll table.l thead th,
+.factory-universal-table-scroll table.l thead th,
+table.l thead th,
+.factory-voucher-split th {
+  background: var(--pr) !important;
+  color: #fff !important;
+  border-bottom-color: color-mix(in srgb, var(--pr) 72%, #000 28%);
+}
+main button.g.on,
+main button.g[aria-pressed="true"],
+main .filter-card button.on,
+main .filter-card button[aria-pressed="true"],
+main button.filter-quick-period.on,
+main button.filter-date-apply,
+main button.home-period-apply {
+  background: var(--pr) !important;
+  border-color: var(--pr) !important;
+  color: #fff !important;
+}
+.factory-date-wrap > input[type="date"]:focus,
+.factory-date-wrap > input[type="date"]:focus-visible {
+  outline: none !important;
+  border-color: var(--pr) !important;
+  box-shadow: none !important;
+}
