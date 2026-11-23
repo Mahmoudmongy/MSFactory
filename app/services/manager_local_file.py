@@ -29,7 +29,7 @@ class ManagerFileError(ValueError):
 def _normalise_label(value: Any) -> str:
     text = str(value or "").strip().casefold()
     text = text.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ى", "ي")
-    return " ".join(text.split())
+    return "".join(text.split())
 
 
 def _read_workbook(data: bytes) -> dict[str, Any]:
