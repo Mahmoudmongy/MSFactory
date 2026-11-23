@@ -43,7 +43,7 @@ begin
   select account_id into v_inventory_account_id from public.manager_import_account_maps
   where job_id=p_job_id and source_name='المخزون الحالي';
   select id into v_warehouse_id from public.warehouses
-  where company_id=v_company_id and code='MGR-IMP';
+  where company_id=v_company_id and code=case when p_job_id=5 then 'MGR-IMP' else 'MGR-IMP-'||p_job_id::text end;
   if v_inventory_account_id is null or v_warehouse_id is null then
     raise exception 'حساب المخزون أو مخزن Manager المستورد غير موجود';
   end if;
