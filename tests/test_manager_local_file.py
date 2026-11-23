@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
 
 from openpyxl import Workbook
@@ -14,8 +15,6 @@ from app.services.manager_local_file import (
 
 
 def manager_backup(tmp_path: Path) -> bytes:
-    target = BytesIO()
-    # SQLite's backup API writes a real database file, not a hand-built header.
     source = sqlite3.connect(":memory:")
     source.executescript("""
         CREATE TABLE Objects (Key TEXT PRIMARY KEY, ContentType TEXT, Content BLOB, Timestamp INTEGER);
@@ -26,10 +25,12 @@ def manager_backup(tmp_path: Path) -> bytes:
         INSERT INTO Objects VALUES ('object-2', 'type-contact', X'0A00', 2);
         INSERT INTO Changes VALUES ('change-1', 'commit-1', 'object-1', 'owner', 3);
     """)
-    with open("/tmp/msfactory-manager-test.manager", "wb") as file:
-        source.backup(sqlite3.connect(file.name))
+    path = tmp_path / "source.manager"
+    target = sqlite3.connect(path)
+    source.backup(target)
+    target.close()
     source.close()
-    return open("/tmp/msfactory-manager-test.manager", "rb").read()
+    return path.read_bytes()
 
 
 def workbook_bytes() -> bytes:
@@ -43,8 +44,8 @@ def workbook_bytes() -> bytes:
     return output.getvalue()
 
 
-def test_inspects_manager_sqlite_and_workbook_without_importing():
-    report = inspect_manager_backup(manager_backup(), workbook_bytes())
+def test_inspects_manager_sqlite_and_workbook_without_importing(tmp_path):
+    report = inspect_manager_backup(manager_backup(tmp_path), workbook_bytes())
     assert report["source"]["integrity"] == "ok"
     assert report["source"]["objects"] == 2
     assert report["source"]["changes"] == 1
@@ -69,5 +70,5 @@ def test_account_matching_reuses_seeded_accounts_and_reports_unmatched():
     ]
     result = match_seeded_accounts(["النقد وما في حكمه", "العملاء", "مصروف جديد"], seeded)
     assert result["matched_count"] == 2
-    assert result["matches"][0]["account_id"] == 2
-    assert result["unmatched"] == ["النقد وما في حكمه", "مصروف جديد"]
+    assert {row["account_id"] for row in result["matches"]} == {1, 2}
+    assert result["unmatched"] == ["مصروف جديد"]
