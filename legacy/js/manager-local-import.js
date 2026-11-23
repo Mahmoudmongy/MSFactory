@@ -7,6 +7,34 @@ let ctx=null,lastJob=null,rows=[],entity="transaction",query="",offset=0;
 const pageSize=100;
 const entityLabels={transaction:"المعاملات المجمعة",transaction_line:"سطور الحركات",customer:"العملاء",supplier:"الموردون",item:"الأصناف",account:"الحسابات",cash_account:"الحسابات النقدية والبنكية",balance_sheet_account:"حسابات الميزانية",profit_loss_account:"حسابات الأرباح والخسائر"};
 
+const DETAIL_LABELS={date:"التاريخ",operation:"العملية",reference:"المرجع",customer:"العميل",supplier:"المورد",employee:"الموظف",description:"البيان",item:"البند",account:"الحساب",quantity:"الكمية",unit_price:"سعر الوحدة",debit:"مدين",credit:"دائن",amount:"المبلغ",total:"الإجمالي",timestamp:"وقت التسجيل",line_count:"عدد البنود",debit_total:"إجمالي المدين",credit_total:"إجمالي الدائن",balanced:"متزن",source_row_number:"صف المصدر",source_name:"الاسم",first_source_row:"أول صف",code:"الكود",name:"الاسم",phone:"الهاتف",email:"البريد الإلكتروني",address:"العنوان",unit:"الوحدة",type:"النوع",status:"الحالة",notes:"ملاحظات",tax:"الضريبة",discount:"الخصم"};
+function detailLabel(key){return DETAIL_LABELS[String(key).toLowerCase()]||String(key).replace(/_/g," ");}
+function detailValue(value,key=""){
+ if(value===null||value===undefined||value==="")return '<span class="mu">—</span>';
+ if(typeof value==="boolean")return value?"نعم":"لا";
+ if(typeof value==="number"){const formatted=money(value);return /amount|total|debit|credit|price|cost|balance|discount|tax/i.test(key)?'<b>'+esc(formatted)+' ج.م</b>':esc(formatted);}
+ if(typeof value==="string"){if(/^\\d{4}-\\d{2}-\\d{2}T/.test(value)){const d=new Date(value);if(!Number.isNaN(d.getTime()))return esc(d.toLocaleString("ar-EG"));}return esc(value);}
+ if(Array.isArray(value)){if(!value.length)return '<span class="mu">لا توجد بنود</span>';return '<div class="manager-local-nested">'+value.map((item,i)=>'<section class="card"><b>البند '+(i+1)+'</b>'+detailObject(item)+'</section>').join("")+'</div>';}
+ if(typeof value==="object")return detailObject(value);
+ return esc(value);
+}
+function detailObject(value){if(!value||typeof value!=="object")return detailValue(value);const entries=Object.entries(value).filter(([k])=>!["__proto__","raw_json"].includes(k));return entries.length?'<dl class="manager-local-fields">'+entries.map(([k,v])=>'<div><dt>'+esc(detailLabel(k))+'</dt><dd>'+detailValue(v,k)+'</dd></div>').join("")+'</dl>':'<span class="mu">لا توجد تفاصيل إضافية</span>';}
+function renderSourceDetails(payload){return '<div class="manager-local-details">'+detailObject(payload||{})+'</div>';}
+async function archiveImportCopy(jobId,button){
+ if(!confirm("سيتم حذف نسخة البيانات المحفوظة وملفات المصدر من مساحة المراجعة، مع الإبقاء على أعداد السجلات في العدادات فقط. لن يتم حذف العملاء أو الموردين أو الأصناف أو أي أرصدة تشغيلية سبق اعتمادها. هل تريد المتابعة؟"))return;
+ if(button)button.disabled=true;
+ try{
+  const {data,error}=await supabase.rpc("archive_manager_import_copy",{p_job_id:Number(jobId)});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.message||"تعذر حذف نسخة الاستيراد.");
+  const paths=data.storage_paths||[];let warning="";
+  if(paths.length){const {error:storageError}=await supabase.storage.from("manager-import-source").remove(paths);if(storageError)warning="تعذر حذف بعض الملفات الأصلية من التخزين: "+storageError.message;}
+  const result=$("#manager-local-result");
+  if(result)result.innerHTML='<div class="card"><h3>تم حذف نسخة البيانات — العدادات محفوظة</h3><p>تم الاحتفاظ بأعداد السجلات فقط. لم يتم حذف أي بيانات تشغيلية.</p><p class="mu">'+esc(warning)+'</p></div>';
+  $("#manager-local-status").textContent="تم الاحتفاظ بالعدادات فقط.";
+  window.dispatchEvent(new Event("factory-manager-history-refresh"));
+ }catch(error){if(button)button.disabled=false;$("#manager-local-status").textContent=error.message||"تعذر حذف نسخة الاستيراد.";}
+}
 function ensurePanel(){
  if($("#manager-local-import-panel"))return;
  const panel=document.createElement("section");
@@ -58,7 +86,7 @@ async function refreshLastJob(){
   ctx=ctx||await getCurrentContext();
   const {data,error}=await supabase.from("import_jobs").select("id,report,status,created_at").eq("company_id",ctx.company.id).eq("source","manager_local_file").order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(error)throw error;
-  if(data){lastJob=data.id;const counts=data.report?.counts||{};const result=$("#manager-local-result");if(result&&!result.innerHTML)result.innerHTML='<div class="card"><h3>آخر عملية استيراد — #'+esc(data.id)+'</h3><p>'+esc(data.report?.message||data.status)+'</p><button id="manager-local-reopen-data" class="g">استعراض السجلات المحفوظة</button></div>';$("#manager-local-reopen-data")?.addEventListener("click",()=>{const b=$("#manager-local-browser");b.style.display="block";populateEntities(counts);loadRows();});renderApprovalButton(result,lastJob,data.status==="completed");}
+  if(data){lastJob=data.id;const counts=data.report?.counts||{};const archived=!!data.report?.archived;const result=$("#manager-local-result");if(result&&!result.innerHTML)result.innerHTML='<div class="card"><h3>آخر عملية استيراد — #'+esc(data.id)+'</h3><p>'+esc(data.report?.message||data.status)+'</p><div>'+Object.entries(counts).map(([k,v])=>'<span class="tag">'+esc(entityLabels[k]||k)+': '+money(v)+'</span>').join(" ")+'</div>'+(archived?'<p class="mu">نسخة البيانات محذوفة؛ العدادات محفوظة فقط.</p>':'<button id="manager-local-reopen-data" class="g">استعراض السجلات المحفوظة</button><button id="manager-local-delete-copy" class="g">حذف النسخة والاحتفاظ بالعدادات فقط</button>')+'</div>';$("#manager-local-reopen-data")?.addEventListener("click",()=>{const b=$("#manager-local-browser");b.style.display="block";populateEntities(counts);loadRows();});$("#manager-local-delete-copy")?.addEventListener("click",e=>archiveImportCopy(lastJob,e.currentTarget));renderApprovalButton(result,lastJob,data.status==="completed"&&!archived);}
  }catch(e){console.warn("تعذر تحميل آخر عملية استيراد محلية",e);}
 }
 async function loadRows(){
@@ -68,7 +96,7 @@ async function loadRows(){
   let request=supabase.from("manager_import_staging").select("id,entity,external_key,label,payload,source_row_number,mapping_status").eq("company_id",ctx.company.id).eq("job_id",lastJob).eq("entity",entity).order("id",{ascending:true}).range(offset,offset+pageSize-1);
   if(query)request=request.or("label.ilike.%"+query.replace(/[,%()]/g," ")+"%,external_key.ilike.%"+query.replace(/[,%()]/g," ")+"%");
   const {data,error}=await request;if(error)throw error;rows=data||[];
-  grid.innerHTML=rows.length?'<table class="l"><thead><tr><th>صف المصدر</th><th>الاسم / المرجع</th><th>حالة المطابقة</th><th>تفاصيل المصدر</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.source_row_number||"—")+'</td><td>'+esc(r.label||r.external_key)+'</td><td>'+esc(r.mapping_status)+'</td><td><details><summary>عرض التفاصيل</summary><pre style="white-space:pre-wrap;direction:ltr;text-align:left;max-height:320px;overflow:auto">'+esc(JSON.stringify(r.payload,null,2))+'</pre></details></td></tr>').join("")+'</tbody></table>':'لا توجد سجلات في هذا التصنيف.';
+  grid.innerHTML=rows.length?'<table class="l"><thead><tr><th>صف المصدر</th><th>الاسم / المرجع</th><th>حالة المطابقة</th><th>تفاصيل المصدر</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.source_row_number||"—")+'</td><td>'+esc(r.label||r.external_key)+'</td><td>'+esc(r.mapping_status)+'</td><td><details class="manager-local-detail-row"><summary>عرض التفاصيل</summary>'+renderSourceDetails(r.payload)+'</details></td></tr>').join("")+'</tbody></table>':'لا توجد سجلات في هذا التصنيف.';
   $("#manager-local-page").textContent="من "+(offset+1)+" إلى "+(offset+rows.length);
  }catch(error){grid.textContent=error.message||"تعذر تحميل السجلات.";}
 }
