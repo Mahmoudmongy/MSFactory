@@ -895,6 +895,10 @@ function vchRep(dir){return tb2(["وقت التسجيل","المرجع","الع�
 /* ================= V2 PATCH 1: infrastructure ================= */
 let ACT=null,CUR=null,TB=[],SAVING=0,LANGEN=false,TRON=false,PRF={theme:"",lang:"ar"},FL={},WZ={};
 try{PRF=Object.assign(PRF,JSON.parse(localStorage.getItem("mgr6pref")||"{}"));if(PRF.theme==="auto")PRF.theme=""}catch(e){}
+// Remember each screen's date-range panel state across navigation and sessions.
+const FILTER_DATE_UI_KEY="msfactory.filter-date-ui.v1";
+try{const saved=JSON.parse(localStorage.getItem(FILTER_DATE_UI_KEY)||"{}");if(saved&&typeof saved==="object"&&!Array.isArray(saved)){for(const [key,open] of Object.entries(saved)){if(typeof open==="boolean"){FL[key]=FL[key]||{};FL[key]._dateOpen=open;}}}}catch(_){}
+function persistFilterDateUi(key,open){if(!key)return;try{const saved=JSON.parse(localStorage.getItem(FILTER_DATE_UI_KEY)||"{}");saved[key]=!!open;localStorage.setItem(FILTER_DATE_UI_KEY,JSON.stringify(saved));}catch(_){}}
 const guard=()=>{if(SAVING)return false;SAVING=1;setTimeout(()=>SAVING=0,700);return true};
 const toast=m=>{const e=$g("#toast");e.textContent=m;e.style.display="block";if(LANGEN)e.textContent=trs(m);clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2800)};
 const bk=`<button class="g" onclick="tryClose()">رجوع / إلغاء</button>`;
@@ -1165,9 +1169,9 @@ function drillAcct(id,fr,to){const a=ac_(id),pl="IX".includes(a.t);fr=fr??(pl?S.
 function bsHtml(to){const B=a=>bal(a.id,"",to),A_=S.accts.filter(a=>a.t=="A"&&Math.abs(B(a))>.005),Ls=S.accts.filter(a=>a.t=="L"&&Math.abs(B(a))>.005),Qs=S.accts.filter(a=>a.t=="Q"&&Math.abs(B(a))>.005),sm=t=>S.accts.filter(x=>x.t==t).reduce((s,x)=>s+B(x),0),re=sm("I")-sm("X"),cashT=A_.filter(a=>a.cash).reduce((s,a)=>s+B(a),0),fo=A_.filter(a=>a.cash&&cur_(a)!="EGP");
  return `<h4 class="mu">قائمة المركز المالي — كما في ${dfm(to)}</h4>`+card("الأصول",sm("A"),U(A_.filter(a=>!a.cash),a=>lr(a.name,B(a),`drillAcct(${a.id})`))+lr("النقد وما في حكمه",cashT,"go('bank')")+U(fo,a=>`<div class="mu" style="padding:2px 24px">${a.name}: ${cf(a,balc(a.id,"",to))} ≈ ${f(B(a))} ج.م (بسعر الصرف المسجّل)</div>`))+card("الالتزامات",sm("L"),U(Ls,a=>lr(a.name,B(a),`drillAcct(${a.id})`)))+card("حقوق الملكية",Qs.reduce((s,a)=>s+B(a),0)+re,U(Qs,a=>lr(a.name,B(a),`drillAcct(${a.id})`))+lr("الأرباح المحتجزة",re,`R.rep='is';R.from='';R.to='${to}';go('rep')`))}
 function vStatements(){
- const from=S.per?.from||"",to=S.per?.to||td();
+ const from=S.per?.from||"",to=S.per?.to||td(),dateOpen=!!FL.statements?._dateOpen;
  return ph(N.statements,'<button type="button" class="g" onclick="printStatements()" title="طباعة القوائم أو حفظها PDF" aria-label="طباعة القوائم المالية">🖨️ طباعة / PDF</button>')+
- '<div class="card row factory-statement-period"><div><label for="stmt-from">من تاريخ</label><input id="stmt-from" type="date" value="'+from+'"></div><div><label for="stmt-to">إلى تاريخ</label><input id="stmt-to" type="date" value="'+to+'"></div><button type="button" onclick="updateStatements()">تحديث العرض</button></div>'+
+ '<div class="card filter-card factory-statement-period '+(dateOpen?"date-range-open":"")+'" data-filter-group="statements"><div class="filter-controls"><div class="filter-actions"><button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"⌃ إخفاء الفترة":"⌄ تحديد الفترة")+'</button></div></div><div class="filter-date-panel" '+(dateOpen?'':'hidden')+' aria-hidden="'+(!dateOpen)+'"><div class="filter-date-field"><label for="stmt-from">من تاريخ</label><input id="stmt-from" type="date" value="'+from+'"></div><div class="filter-date-field"><label for="stmt-to">إلى تاريخ</label><input id="stmt-to" type="date" value="'+to+'"></div><div class="filter-date-actions"><button type="button" class="g filter-date-apply" onclick="updateStatements()">تحديث العرض</button></div></div></div>'+
  '<div class="statement-note">تعرض القوائم الأرصدة المحسوبة من الحركات والقيود المسجلة في النظام للفترة المختارة، ولا تستخدم أرقامًا ثابتة من ملف المعاينة.</div>'+
  '<div class="factory-statements-grid"><section class="card"><h3>قائمة الدخل</h3>'+isHtml(from,to)+'</section><section class="card"><h3>قائمة المركز المالي</h3>'+bsHtml(to)+'</section></div>';
 }
@@ -1255,25 +1259,7 @@ function fbar(k,cfg){
  return '<div class="card filter-card '+(dateOpen?"date-range-open":"")+'" data-filter-group="'+k+'"><div class="row filter-controls">'+fields+'<div class="filter-actions">'+actions+'</div></div><div class="filter-date-panel" '+(dateOpen?'':'hidden')+' aria-hidden="'+(!dateOpen)+'">'+dateFields+(hasD?'<div class="filter-date-actions"><button type="button" class="g filter-date-apply" onclick="commitFilterDateGroup(\''+k+'\')">تطبيق الفترة</button></div>':'')+'</div>'+advPanel+'</div>';
 }
 function filterAdvancedToggle(d){const card=d?.closest(".filter-card[data-filter-group]"),key=card?.dataset.filterGroup;if(!key)return;FL[key]=FL[key]||{};FL[key]._advOpen=!!d.open;}
-function toggleFilterDates(btn){const card=btn?.closest(".filter-card");if(!card)return;const open=card.classList.toggle("date-range-open"),key=card.dataset.filterGroup,panel=card.querySelector(".filter-date-panel");if(key){FL[key]=FL[key]||{};FL[key]._dateOpen=open;}if(panel){panel.hidden=!open;panel.setAttribute("aria-hidden",String(!open));}btn.setAttribute("aria-expanded",String(open));btn.textContent=open?"إخفاء الفترة":"تحديد الفترة";}
-function closeFilterDatePanel(card){
- const key=card.dataset.filterGroup;
- if(key&&FL[key])FL[key]._dateOpen=false;
- card.classList.remove("date-range-open");
- const panel=card.querySelector(".filter-date-panel"),btn=card.querySelector(".filter-date-toggle");
- if(panel){panel.hidden=true;panel.setAttribute("aria-hidden","true");}
- if(btn){btn.setAttribute("aria-expanded","false");btn.textContent="تحديد الفترة";}
-}
-function dismissDatePanels(event){
- if(event.type==="pointerdown"){
-  const target=event.target instanceof Element?event.target:null;
-  if(target?.closest(".filter-card.date-range-open, .home-period-card, .dash-period-bar, .filter-date-toggle, .home-period-toggle"))return;
- }else if(event.key!=="Escape")return;
- document.querySelectorAll(".filter-card.date-range-open").forEach(closeFilterDatePanel);
- document.querySelectorAll(".home-period-card.is-open").forEach(closeHomePeriod);
-}
-document.addEventListener("pointerdown",dismissDatePanels);
-document.addEventListener("keydown",dismissDatePanels);
+function toggleFilterDates(btn){const card=btn?.closest(".filter-card");if(!card)return;const open=card.classList.toggle("date-range-open"),key=card.dataset.filterGroup,panel=card.querySelector(".filter-date-panel");if(key){FL[key]=FL[key]||{};FL[key]._dateOpen=open;persistFilterDateUi(key,open);}if(panel){panel.hidden=!open;panel.setAttribute("aria-hidden",String(!open));}btn.setAttribute("aria-expanded",String(open));btn.textContent=open?"⌃ إخفاء الفترة":"⌄ تحديد الفترة";}
 function fbarType(k,id,el){
  FL[k]=FL[k]||{};FL[k][id]=el.value;
  const key=k+":"+id;
@@ -1308,7 +1294,6 @@ function commitFilterDateGroup(key){
  FL[key]=FL[key]||{};
  Object.assign(FL[key],FILTER_DATE_PENDING[key]||{});
  delete FILTER_DATE_PENDING[key];
- FL[key]._dateOpen=false;
  render();
 }
 document.addEventListener("input",event=>{
@@ -2315,7 +2300,7 @@ function factoryFbar(k,cfg){
  const fields=mainCfg.filter(c=>c[1]==="sel").map(field).join("");
  const dateFields=mainCfg.filter(c=>c[1]==="date").map(field).join("");
  const periods=hasD?[["d","اليوم"],["w","هذا الأسبوع"],["m","هذا الشهر"]].map(x=>'<button type="button" class="g filter-quick-period" onclick="fpr(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>').join(""):"";
- const actions=(hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"إخفاء الفترة":"تحديد الفترة")+'</button>':"")+periods+'<button type="button" class="g filter-clear" onclick="clearFactoryFilters(\''+k+'\')">مسح الفلاتر</button>';
+ const actions=(hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"⌃ إخفاء الفترة":"⌄ تحديد الفترة")+'</button>':"")+periods+'<button type="button" class="g filter-clear" onclick="clearFactoryFilters(\''+k+'\')">مسح الفلاتر</button>';
  const advPanel=advCfg.length?'<details class="filter-advanced" '+(advOpen?"open":"")+' ontoggle="filterAdvancedToggle(this)"><summary>'+(LANGEN?"Additional filters":"فلاتر إضافية")+'</summary><div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]!=="date").map(field).join("")+'</div>'+(advCfg.some(c=>c[1]==="date")?'<div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]==="date").map(field).join("")+'</div>':"")+'</details>':"";
  return '<div class="card filter-card '+(dateOpen?"date-range-open":"")+'" data-filter-group="'+k+'"><div class="row filter-controls">'+search+fields+'<div class="filter-actions">'+actions+'</div></div><div class="filter-date-panel" '+(dateOpen?'':'hidden')+'" aria-hidden="'+(!dateOpen)+'">'+dateFields+'</div>'+advPanel+'</div>';
 }
