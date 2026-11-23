@@ -81,9 +81,9 @@ async function uploadFiles(){
   lastJob=payload.job_id;
   status.textContent="تم حفظ الملفات والبيانات للمراجعة.";
   const counts=payload.counts||{};
-  result.innerHTML='<div class="card"><div class="manager-local-heading"><h3>تم تجهيز نسخة المصدر — عملية رقم '+esc(lastJob)+'</h3></div><p>'+esc(payload.message)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'+Object.entries(counts).map(([k,v])=>'<div class="card"><b>'+esc(entityLabels[k]||k)+'</b><div style="font-size:22px;font-weight:700">'+money(v)+'</div></div>').join("")+'</div><p>إجمالي المدين: <b>'+money(payload.totals?.debit)+' ج.م</b> — إجمالي الدائن: <b>'+money(payload.totals?.credit)+' ج.م</b></p><p class="mu">تم حفظ الملف الأصلي في التخزين الخاص. لم يتم إنشاء فواتير أو قيود أو أرصدة تشغيلية.</p><button id="manager-local-show-data" class="b">عرض البيانات على الشاشة</button></div>';
+  result.innerHTML='<div class="card"><div class="manager-local-heading"><h3>تم تجهيز نسخة المصدر — عملية رقم '+esc(lastJob)+'</h3></div><p>'+esc(payload.message)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'+Object.entries(counts).map(([k,v])=>'<div class="card"><b>'+esc(entityLabels[k]||k)+'</b><div style="font-size:22px;font-weight:700">'+money(v)+'</div></div>').join("")+'</div><p>إجمالي المدين: <b>'+money(payload.totals?.debit)+' ج.م</b> — إجمالي الدائن: <b>'+money(payload.totals?.credit)+' ج.م</b></p><p class="mu">تم حفظ الملف الأصلي في التخزين الخاص. لم يتم ترحيل الحركات بعد؛ استخدم الخطوتين الثالثة والرابعة لإظهارها في شاشات البرنامج.</p><button id="manager-local-show-data" class="b">عرض البيانات على الشاشة</button></div>';
   renderApprovalButton(result, lastJob, false);
-  const deleteCopy=document.createElement("button");deleteCopy.type="button";deleteCopy.className="g manager-local-delete-icon";deleteCopy.title="حذف نسخة الاستيراد";deleteCopy.setAttribute("aria-label","حذف نسخة الاستيراد");deleteCopy.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg>';deleteCopy.onclick=()=>archiveImportCopy(lastJob,deleteCopy);result.querySelector(".manager-local-heading")?.appendChild(deleteCopy);
+  const deleteCopy=document.createElement("button");deleteCopy.type="button";deleteCopy.className="g manager-local-delete-icon";deleteCopy.disabled=Number(counts.transaction||0)>0;deleteCopy.title=deleteCopy.disabled?"ملفات المصدر ستظل محفوظة حتى اكتمال الترحيل والمراجعة.":"حذف نسخة الاستيراد";deleteCopy.setAttribute("aria-label",deleteCopy.title);deleteCopy.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg>';deleteCopy.onclick=()=>archiveImportCopy(lastJob,deleteCopy);result.querySelector(".manager-local-heading")?.appendChild(deleteCopy);
   $("#manager-local-show-data").onclick=()=>{const browser=$("#manager-local-browser");browser.style.display="block";populateEntities(counts);entity="transaction";$("#manager-local-entity").value=entity;offset=0;query="";$("#manager-local-search").value="";loadRows();browser.scrollIntoView({behavior:"smooth"});};
   $("#manager-local-db").value="";$("#manager-local-xlsx").value="";
   window.dispatchEvent(new Event("factory-manager-history-refresh"));
@@ -241,7 +241,11 @@ function renderApprovalButton(container,jobId,approved=false){
    status.textContent=data.message||"تم الاعتماد بنجاح.";
    button.textContent="تم اعتماد المراجعة";
    const report=$("#manager-local-approve-report",box);
-   report.innerHTML='<div class="card"><b>ملخص الاعتماد</b><p>عملاء جدد: '+money(data.customers_created)+' — موردون جدد: '+money(data.suppliers_created)+' — أصناف جديدة: '+money(data.items_created)+'</p><p>سجلات تمت مطابقتها مع بيانات موجودة: '+money(data.existing_matched)+' — سجلات مستبعدة: '+money(data.skipped_or_rejected)+'</p><p>الحركات المالية المرحلة: 0 — الحسابات المالية المرحلة: 0</p></div>';
+   report.innerHTML='<div class="card"><b>ملخص اعتماد البيانات التعريفية</b><p>عملاء جدد: '+money(data.customers_created)+' — موردون جدد: '+money(data.suppliers_created)+' — أصناف جديدة: '+money(data.items_created)+'</p><p>سجلات تمت مطابقتها مع بيانات موجودة: '+money(data.existing_matched)+' — سجلات مستبعدة: '+money(data.skipped_or_rejected)+'</p><p>تم اعتماد البيانات التعريفية. انتقل الآن للخطوة الرابعة لترحيل الفواتير والسندات والقيود والمخزون والإنتاج.</p></div>';
+   const {data:job,error:jobError}=await supabase.from("import_jobs").select("report").eq("id",Number(jobId)).maybeSingle();
+   if(jobError)throw jobError;
+   renderFinancialImportButton(container,jobId,job?.report||{});
+   await window.__factoryDatabaseSyncNow?.();
    window.dispatchEvent(new Event("factory-manager-history-refresh"));
    window.dispatchEvent(new Event("factory-database-ready"));
   }catch(error){
