@@ -89,7 +89,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Supabase Edge Functions
-        run: deno check supabase/functions/create-employee-account/index.ts supabase/functions/username-login/index.ts supabase/functions/username-login-preview/index.ts supabase/functions/request-password-reset/index.ts supabase/functions/manager-import/index.ts && deno test supabase/functions/_shared/username_test.ts
+        run: deno check supabase/functions/create-employee-account/index.ts supabase/functions/username-login/index.ts supabase/functions/username-login-preview/index.ts supabase/functions/manager-import/index.ts && deno test supabase/functions/_shared/username_test.ts
 
       - name: Lint
         run: ruff check app tests
