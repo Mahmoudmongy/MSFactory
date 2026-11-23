@@ -417,12 +417,15 @@ function mapSettings(settings) {
     },
     // The financial-statements screen owns the company's default reporting
     // period. Other screens may use temporary filters without mutating it.
-    ...(settings.report_period_from && settings.report_period_to ? {
-      per: {
-        from: String(settings.report_period_from).slice(0, 10),
-        to: String(settings.report_period_to).slice(0, 10),
-      },
-    } : {}),
+    // First-run default is 2025-01-01 through the user's local current date.
+    per: {
+      from: settings.report_period_from
+        ? String(settings.report_period_from).slice(0, 10)
+        : '2025-01-01',
+      to: settings.report_period_to
+        ? String(settings.report_period_to).slice(0, 10)
+        : (() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); })(),
+    },
   };
 }
 
