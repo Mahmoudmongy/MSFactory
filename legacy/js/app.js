@@ -1710,10 +1710,10 @@ function vSet(){
 let managerImportState={businesses:[],selected:null,lastResult:null};
 function managerImportForm(){
  if(!canManageManagerImport())return;
- sh(`<h3>استيراد بيانات Manager.io</h3><p class="mu">يمكنك معاينة نسخة Manager المحلية وملف الحركات Excel من جهازك قبل اتخاذ قرار النقل. المعاينة محلية للقراءة فقط ولا تحفظ أي بيانات. استيراد Manager Cloud يظل متاحًا بالأسفل.</p>
+ sh(`<h3>استيراد بيانات Manager.io</h3><p class="mu">يمكنك مراجعة النسخة المحلية وملف الحركات، واعتماد البيانات التعريفية، ثم متابعة ترحيل المستندات والحركات إلى شاشات البرنامج. إذا سبق رفع الملفات فافتح لوحة الاستيراد لمراجعة آخر عملية وروابط الحركات المرحّلة.</p>
  <section class="card" style="padding:12px;margin:12px 0">
   <h4>استيراد نسخة من جهازك</h4>
-  <p class="mu">ارفع ملف قاعدة بيانات Manager وملف الحركات Excel، ثم راجع البيانات واعتمد العملاء والموردين والأصناف من شاشة الاستيراد المخصصة.</p>
+  <p class="mu">افتح لوحة استيراد ملفات Manager لمراجعة الملفات المحفوظة ونتيجة الترحيل، أو ارفع نسخة جديدة عند الحاجة. بعد اكتمال الترحيل ستجد روابط مباشرة للفواتير والسندات والقيود والمخزون والإنتاج.</p>
   <div class="row"><button class="b" type="button" onclick="window.dispatchEvent(new Event('factory-manager-local-import-open'))">فتح استيراد ملفات Manager.io</button></div>
  </section>
  <hr><h4>استيراد Manager Cloud</h4><p class="mu">مفتاح API يُستخدم أثناء الطلب ولا يُحفظ في قاعدة البيانات أو التخزين المحلي. المرحلة الحالية تجلب نسخة مصدر للمعاينة والسجل التاريخي، ولا ترحّل الأرصدة إلى دفاتر MSFactory التشغيلية.</p><label>مفتاح Manager API</label><input id="manager-api-key" type="password" dir="ltr" autocomplete="off" placeholder="Manager API Key"><div class="row"><button onclick="loadManagerBusinesses()">جلب الشركات المتاحة</button></div><label>الشركة المصدر</label><select id="manager-business"><option value="">جلب الشركات أولًا</option></select><div id="manager-import-status" class="mu" role="status"></div><div class="row"><button class="g" onclick="runManagerImport('preview')">معاينة الأعداد والعينات</button><button onclick="runManagerImport('stage')">تحميل نسخة للمراجعة</button></div><p class="mu">التحميل يحفظ بيانات المصدر الخام بصورة خاصة لكل شركة. لا ينشئ فواتير أو قيودًا أو أرصدة مخزون تشغيلية قبل استكمال قواعد التحويل والمطابقة.</p>`+bk);
