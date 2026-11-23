@@ -108,7 +108,7 @@ function renderFinancialImportSummary(report){
  const valuation=fi.stock_valuation||{},allocation=fi.payment_allocation||{};
  const variance=Number(valuation.ledger_to_stock_variance||0);
  const warning=valuation.reconciliation&&valuation.reconciliation!=="reconciled"
-  ?'<p style="color:#b45309;font-weight:700">مراجعة المخزون مطلوبة: فرق '+money(Math.abs(variance))+' ج.م بين قيمة المخزون ودفتر الأستاذ، وعدد الأصناف ذات الرصيد السالب: '+money(valuation.negative_stock_items||0)+'.</p>'
+  ?'<p style="color:#b45309;font-weight:700">مراجعة المخزون مطلوبة: فرق '+money(Math.abs(variance))+' ج.م بين قيمة المخزون ودفتر الأستاذ، وعدد الأصناف ذات الرصيد السالب: '+money(valuation.negative_stock_items||0)+'، وأصناف بكمية صفر وقيمة غير صفرية: '+money(valuation.zero_quantity_nonzero_value_items||0)+'.</p>'
   :'<p style="color:#15803d;font-weight:700">مطابقة المخزون مع دفتر الأستاذ مكتملة.</p>';
  return '<div class="card" style="margin-top:10px"><h4>نتيجة الترحيل إلى شاشات البرنامج</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px">'+cards.map(([label,value])=>'<div class="card"><span class="mu">'+label+'</span><div style="font-size:20px;font-weight:800">'+money(value||0)+'</div></div>').join("")+'</div><p>المدين والدائن: '+money(fi.source_debit_total)+' ج.م — '+money(fi.source_credit_total)+' ج.م.</p>'+warning+(allocation.unallocated_total>0?'<p class="mu">سندات لم تُخصص على فواتير مفتوحة: '+money(allocation.unallocated_total)+' ج.م؛ تم إبقاؤها كسندات مستقلة دون تحميلها على فاتورة غير مطابقة.</p>':'')+'<p class="mu">'+esc(fi.manager_database_note||'ملفات المصدر محفوظة لأغراض التدقيق.')+'</p><p class="mu">'+esc(fi.item_setup_note||'')+'</p></div>';
 }
@@ -169,13 +169,14 @@ function renderFinancialImportButton(container,jobId,report={}){
  box.className="card";
  box.dataset.managerFinancialImport="1";
  box.style.cssText="margin-top:12px;border:1px solid var(--line,#d1d5db)";
- box.innerHTML='<h3 style="margin-top:0">4 ـ ترحيل الحركات إلى البرنامج</h3><p>هذه الخطوة تنشئ المستندات التشغيلية وتربطها بالقيود الأصلية، ثم تعيد بناء تقييم المخزون وتخصص السندات المطابقة. يمكن إعادة المحاولة دون تكرار الحركات.</p><button type="button" class="b" data-import-run '+(done?'disabled':'')+'>'+(done?'اكتمل ترحيل الحركات':'ابدأ / استكمل ترحيل الحركات')+'</button><span class="mu" data-import-status style="margin-inline-start:10px"></span><div data-import-report style="margin-top:10px"></div>';
+ const stockNeedsReview=fi.stock_valuation?.reconciliation==="variance_requires_review";
+ box.innerHTML='<h3 style="margin-top:0">4 ـ ترحيل الحركات إلى البرنامج</h3><p>هذه الخطوة تنشئ المستندات التشغيلية وتربطها بالقيود الأصلية، ثم تعيد بناء تقييم المخزون وتخصص السندات المطابقة. يمكن إعادة المحاولة دون تكرار الحركات.</p><button type="button" class="b" data-import-run '+(done?'disabled':'')+'>'+(done?(stockNeedsReview?'تم الترحيل — مراجعة المخزون مطلوبة':'اكتمل ترحيل الحركات'):'ابدأ / استكمل ترحيل الحركات')+'</button><span class="mu" data-import-status style="margin-inline-start:10px"></span><div data-import-report style="margin-top:10px"></div>';
  container.appendChild(box);
  const button=box.querySelector("[data-import-run]");
  const status=box.querySelector("[data-import-status]");
  const output=box.querySelector("[data-import-report]");
  if(done){
-  status.textContent="تم الترحيل إلى جداول التشغيل.";
+  status.textContent=stockNeedsReview?"تم الترحيل إلى جداول التشغيل؛ لا تزال مطابقة المخزون بحاجة إلى مراجعة.":"تم الترحيل إلى جداول التشغيل.";
   output.innerHTML=renderFinancialImportSummary(report);
   renderOperationalLinks(box);
  }else{
