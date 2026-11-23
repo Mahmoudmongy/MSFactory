@@ -51,6 +51,11 @@ def test_inspects_manager_sqlite_and_workbook_without_importing(tmp_path):
     assert report["source"]["changes"] == 1
     assert report["workbook"]["row_count"] == 2
     assert report["workbook"]["transaction_count"] == 2
+    preview = report["transaction_preview"]
+    assert preview["transaction_count"] == 2
+    assert preview["line_count"] == 2
+    assert preview["transactions"][0]["reference"] in {"1", "2"}
+    assert preview["transactions"][0]["line_count"] == 1
     assert report["imported"] is False
 
 
