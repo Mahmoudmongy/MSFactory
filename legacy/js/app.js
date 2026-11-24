@@ -2776,7 +2776,9 @@ function factoryEnhanceCombos(root){
   select.classList.add("fc-native");
 
   let open=false,active=-1,picked=false;
-  const label=()=>{const opt=select.options[select.selectedIndex];return opt?(opt.textContent||"").trim():""};
+  // The empty-valued first option is a prompt, not a choice. Copying its text
+  // into the proxy turned every untouched picker into a filled-looking box.
+  const label=()=>{const opt=select.options[select.selectedIndex];return opt&&opt.value!==""?(opt.textContent||"").trim():""};
   const syncInput=()=>{input.value=label()};
 
   const options=()=>[...select.options];
