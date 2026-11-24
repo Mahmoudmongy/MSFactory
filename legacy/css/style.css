@@ -1305,3 +1305,55 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
 @media (max-width: 480px) {
   .filter-card>.filter-controls>.filter-actions{grid-column:1/-1!important}
 }
+
+
+/* Prevent the browser locale date text from showing through the dd/mm/yyyy overlay. */
+.factory-date-native {
+  min-height: 38px !important;
+  font-size: 0 !important;
+  -webkit-text-fill-color: transparent !important;
+}
+.factory-date-native::-webkit-datetime-edit,
+.factory-date-native::-webkit-datetime-edit-fields-wrapper,
+.factory-date-native::-webkit-datetime-edit-text,
+.factory-date-native::-webkit-datetime-edit-month-field,
+.factory-date-native::-webkit-datetime-edit-day-field,
+.factory-date-native::-webkit-datetime-edit-year-field {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  font-size: 0 !important;
+  opacity: 0 !important;
+}
+
+/* Keep filter inputs and document fields comfortable to tap and read. */
+#cn main .filter-card input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),
+#cn main .filter-card textarea {
+  min-height: 38px;
+  font-size: 14px;
+}
+#cn main .fpage input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=date]),
+#cn main .fpage textarea {
+  min-height: 40px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* Increase the dashboard hierarchy without changing its information density. */
+#cn main .dash-kpi-title { font-size: 14px; line-height: 1.45; }
+#cn main .dash-kpi-value { font-size: 19px; line-height: 1.3; }
+#cn main .dash-kpi-note { font-size: 13px; line-height: 1.45; }
+#cn main .dash-period-chip { min-height: 36px; font-size: 13px; }
+#cn main .dash-period-heading > span { font-size: 15px; }
+
+@media (max-width: 520px) {
+  .factory-date-native { min-height: 42px !important; }
+  #cn main .filter-card input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),
+  #cn main .filter-card textarea,
+  #cn main .fpage input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=date]),
+  #cn main .fpage textarea { min-height: 42px; }
+  #cn main .dash-kpi { padding: 10px; }
+  #cn main .dash-kpi-title { font-size: 13px; }
+  #cn main .dash-kpi-value { font-size: 16px; }
+  #cn main .dash-kpi-note { font-size: 12px; }
+  #cn main .dash-period-chip { min-height: 34px; font-size: 12.5px; padding: 5px 8px; }
+}
