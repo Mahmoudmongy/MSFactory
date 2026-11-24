@@ -136,3 +136,18 @@ Known commits that introduced or copied the data:
 - `953a10a5ebd2ab00d43fc72950f1ffb5c330977c` — promotion into active/legacy migration copies.
 
 Known affected pull requests to mention to GitHub Support: #10 (merged after the original data commit), #11, and #12. GitHub Support should be asked to dereference affected PR diff references, purge cached views, and garbage-collect the sensitive historical Git objects. The GitHub documentation explains that force-pushing alone does not remove cached views or references held by pull requests. No contact data should be reintroduced into public source files.
+
+## Supabase Edge Function rollout
+
+The following functions have been deployed to the target project and verified through the Supabase function listing/source read-back:
+- `username-login` v2 — `verify_jwt=false` preserved; exact Worker-origin CORS policy deployed.
+- `username-login-preview` v4 — `verify_jwt=false` preserved; exact Worker-origin CORS policy deployed.
+- `create-employee-account` v2 — `verify_jwt=true` preserved; now accepts the username/password payload sent by the current application and bundles the shared username helper.
+
+The previous deployed employee-account function expected an email-invitation payload, while the current UI sends username/password. The new deployment closes that production interface mismatch. The helper source in the deployment was read back and verified byte-for-byte against the repository bundle. No production test employee account was created.
+
+Unchanged Edge Functions:
+- `manager-import` v2
+- `manager-local-file-import` v7
+
+These are code-only Edge Function deployments. No production database schema, migration ledger, business data, Auth settings, or Storage objects were changed.
