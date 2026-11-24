@@ -1091,7 +1091,10 @@ html[dir="ltr"] .factory-universal-table-scroll table.l td.factory-col-sticky{ri
 .factory-layout-actions select{margin:0;padding:4px 8px;font-size:13px}
 .factory-layout-toggle{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
 .factory-layout-toggle input{margin:0}
-@media(max-width:560px){.factory-layout-row{align-items:flex-start}.factory-layout-actions{width:100%}}
+@media(max-width:560px){.factory-layout-row{align-items:flex-start}.factory-layout-actions{width:100%}
+/* Reorder arrows are tapped with a thumb: 29px wide is too narrow. */
+.factory-layout-actions .g{min-width:44px;height:44px;padding:0 10px}}
+@media(hover:none){.factory-layout-actions .g{min-width:44px;height:44px;padding:0 10px}}
 
 /* Settings layout: compact, balanced cards without large empty areas. */
 .factory-settings-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:start;margin:12px auto 0;max-width:1120px}
