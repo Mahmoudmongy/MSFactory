@@ -858,7 +858,9 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
    the page is rasterised into the PDF. Break at spaces only, and only split a
    word when it genuinely cannot fit on a line of its own. */
 #pr .factory-pdf-text{white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;hyphens:none!important;line-height:1.6!important;padding-block:7px!important;letter-spacing:0!important}
-#pr table{font-family:"Times New Roman",Times,serif!important}
+/* Print tables must not fall back to Times New Roman: it has no Arabic
+   coverage, so the rasterised PDF substituted glyphs from an unknown face. */
+#pr table{font-family:"Noto Naskh Arabic",Tahoma,Arial,sans-serif!important}
 #pr th{line-height:1.5!important;letter-spacing:0!important}
 /* A4 is 210mm; at 96dpi a 190mm document is ~718px, so the raster is enlarged
    ~1.16x. Rendering at a higher scale keeps the Arabic glyph edges clean. */
