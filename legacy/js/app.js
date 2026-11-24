@@ -2355,7 +2355,8 @@ vScreens=function(){
  return ph("شاشات القائمة الجانبية",
   '<button type="button" class="g" onclick="screensShowAll()">إظهار كل الشاشات</button>')+
   '<section class="card factory-screens-summary"><div class="factory-panel-head"><b>الشاشات الظاهرة في القائمة الجانبية</b><span><b id="factory-screens-shown">'+shown+'</b> ظاهرة من '+editable.length+'</span></div>'+
-  '<p class="mu">اختر الشاشات التي تريد رؤيتها في القائمة الجانبية. لوحة المعلومات والملخص والإعدادات تظل ظاهرة دائمًا حتى تستطيع الرجوع لهذه الشاشة.</p></section>'+
+  '<p class="mu">اختر الشاشات التي تريد رؤيتها في القائمة الجانبية. لوحة المعلومات والملخص والإعدادات تظل ظاهرة دائمًا حتى تستطيع الرجوع لهذه الشاشة.</p>'+
+  '<div class="row"><button type="button" class="g" onclick="sidebarOrderForm()">ترتيب أقسام القائمة</button></div></section>'+
   groups.map(title=>{
    const items=editable.filter(t=>screensGroupOf(t[0])===title);
    return '<section class="card factory-screens-group"><div class="factory-panel-head"><b>'+title+'</b><span>'+items.filter(t=>!screenHidden(t[0])).length+' / '+items.length+'</span></div><div class="factory-screen-list">'+items.map(row).join('')+'</div></section>';
@@ -3681,8 +3682,8 @@ function openStockMovement(){const id=Number($("#stock-movement-item")?.value);i
 vSet=function(){
  const groups=[
   {title:"إعدادات الشركة",items:[["company","بيانات الشركة","bizForm()"]]},
-  {title:"إدارة الحسابات والموارد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"],["layout","ترتيب العرض","layoutForm()"]]},
-  {title:"الأدوات والمظهر",items:[["appearance","الألوان والمظهر","factoryAppearance()"],["customize","شاشات القائمة الجانبية","go('screens')"]]},
+  {title:"إدارة الحسابات والموارد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"],["customize","شاشات القائمة الجانبية","go('screens')"],["sidebar","ترتيب القائمة الجانبية","sidebarOrderForm()"],["layout","ترتيب العرض","layoutForm()"]]},
+  {title:"الأدوات والمظهر",items:[["appearance","الألوان والمظهر","factoryAppearance()"]]},
   {title:"الأدوات والملفات",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"]]},
   {title:"التسعير",items:[["margin","هامش الربح المقترح","pctForm()"]]}
  ];

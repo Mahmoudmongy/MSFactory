@@ -461,6 +461,12 @@ def test_live_screen_definitions_keep_their_entry_points():
     assert "cashTransferForm()" in bank
     assert "bForm()" in bank
 
+    # vSet is also defined twice; the live one dropped the reorder tile, so the
+    # dialog existed but no settings tile opened it.
+    settings = live_definition("vSet")
+    assert "sidebarOrderForm()" in settings
+    assert "go('screens')" in settings
+
     # the transfer forms themselves must exist and post through the shared ledger
     assert "function cashTransferForm()" in source
     assert "function saveCashTransfer()" in source
