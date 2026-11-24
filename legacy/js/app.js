@@ -3189,10 +3189,17 @@ updateColumnChooserLanguage();
     const rows=entries.filter(x=>{const date=x.ts?lday(new Date(x.ts)):"";return !!x.ts&&(!from||date>=from)&&(!to||date<=to)&&(!kind||x.source===kind)&&(!query||[x.type,x.ref,x.party,x.user,x.desc].join(" ").toLocaleLowerCase("ar").includes(query.toLocaleLowerCase("ar")));}).sort((a,b)=>b.ts-a.ts);
     const html=U(rows,x=>{
       const posted=x.source==="undo"||x.source==="wo"?(S.mv||[]).some(m=>String(m.rid)===String(x.id)&&m.src===x.source):(S.L||[]).some(l=>String(l.rid)===String(x.id)&&l.src===(x.source==="doc"?"doc":x.source==="vch"?"vch":x.source==="je"?"je":"po"));
+      // An imported Manager.io record is not "unposted work" — it is a
+      // historical record kept on purpose. Labelling it "غير مرحّل" told the
+      // accountant a finished transaction still needed posting.
+      const sourceRow=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[x.source]?.find?.(r=>String(r.id)===String(x.id));
+      const historical=!!sourceRow?.manager_read_only;
+      const chipClass=x.source==="undo"||historical?"is-paid":posted?"is-paid":"is-unpaid";
+      const chipLabel=x.source==="undo"?"تم إنشاء عكس آمن":historical?"سجل تاريخي":posted?"مسجلة":"غير مرحّل";
       const view=x.source==="undo"?'<button type="button" class="g" title="عرض تفاصيل حركة التراجع" aria-label="عرض تفاصيل حركة التراجع" onclick="undoView('+jsArg(String(x.id))+')">◉</button>':'<button type="button" class="g" title="عرض تفاصيل الحركة" aria-label="عرض تفاصيل الحركة" onclick="openRef('+jsArg(x.source)+','+jsArg(String(x.id))+')">◉</button>';
       const edit=x.source!=="wo"&&x.source!=="undo"&&can("edit")?'<button type="button" class="g" title="تعديل الحركة" aria-label="تعديل الحركة" onclick="editRef('+jsArg(x.source)+','+jsArg(String(x.id))+')">✎</button>':'';
       const reverse=x.source!=="undo"&&can("del")?'<button type="button" class="d" title="تراجع آمن عن الحركة" aria-label="تراجع آمن عن الحركة" onclick="delRef('+jsArg(x.source)+','+jsArg(String(x.id))+')">↶</button>':'';
-      return '<tr><td>'+factoryEsc(fts(x.ts))+'</td><td>'+factoryEsc(x.user||"—")+'</td><td>'+factoryEsc(x.type)+'</td><td>'+factoryEsc([x.ref,x.party,x.desc].filter(Boolean).join(" — "))+'</td><td><span class="factory-status-chip '+(posted?"is-paid":"is-unpaid")+'">'+(x.source==="undo"?"تم إنشاء عكس آمن":posted?"مسجلة":"غير مرحّل")+'</span></td><td class="factory-row-actions">'+view+edit+reverse+'</td></tr>';
+      return '<tr><td>'+factoryEsc(fts(x.ts))+'</td><td>'+factoryEsc(x.user||"—")+'</td><td>'+factoryEsc(x.type)+'</td><td>'+factoryEsc([x.ref,x.party,x.desc].filter(Boolean).join(" — "))+'</td><td><span class="factory-status-chip '+chipClass+'">'+chipLabel+'</span></td><td class="factory-row-actions">'+view+edit+reverse+'</td></tr>';
     });
     return ph(N.tl,'<button type="button" class="g" onclick="exportActiveTable()">تصدير السجل</button><button type="button" class="g" onclick="FL.timeline={};render()">× مسح الفلاتر</button>')+
       fbar(key,[["q","text","المستخدم أو الإجراء أو المرجع أو البيان"],["from","date","من تاريخ"],["to","date","إلى تاريخ"],["kind","sel","نوع الحركة",[["","الكل"],["doc","الفواتير والمرتجعات"],["vch","السندات"],["po","أوامر الإنتاج"],["je","القيود"],["wo","الهالك"],["undo","التراجع الآمن"]]]])+
@@ -3209,7 +3216,11 @@ const factoryUpdateTableSummary = function(table){
   const currencySuffix=/(ج\.?\s*م|EGP|USD|EUR|SAR|AED|GBP|دولار|ريال|جنيه(?:\s*مصري)?)/i;
   const amountPattern=/-?\d[\d,٬]*(?:\.\d+)?/;
   const currencyIndex=meta.headers.findIndex(header=>/(العملة|currency)/i.test(header.textContent||""));
-  const addTotal=(label,index,sourceRows=visible,defaultCurrency="")=>{
+  // Ledger amounts are booked in the base currency. A table with no currency
+  // column therefore still has a known currency; leaving it empty printed
+  // "عملة غير محددة" under invoices, the trial balance and journal entries.
+  const baseCurrency=LANGEN?"EGP":"ج.م";
+  const addTotal=(label,index,sourceRows=visible,defaultCurrency=baseCurrency)=>{
     const totals=new Map();
     sourceRows.forEach(row=>{
       const cell=row.children[index];if(!cell)return;
@@ -3807,10 +3818,16 @@ vTl=function(){
  const rows=entries.filter(x=>{const date=x.ts?lday(new Date(x.ts)):"";return !!x.ts&&(!from||date>=from)&&(!to||date<=to)&&(!kind||x.source===kind)&&(!query||[x.type,x.ref,x.party,x.user,x.desc].join(" ").toLocaleLowerCase("ar").includes(query.toLocaleLowerCase("ar")));}).sort((a,b)=>b.ts-a.ts);
  const html=U(rows,x=>{
   const posted=x.source==="undo"||(S.L||[]).some(l=>String(l.rid)===String(x.id)&&l.src===(x.source==="doc"?"doc":x.source==="vch"?"vch":x.source==="je"?"je":"po"));
+  // An imported Manager.io record is a kept historical record, not pending
+  // work; showing "غير مرحّلة" misreported it as unposted.
+  const sourceRow=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[x.source]?.find?.(r=>String(r.id)===String(x.id));
+  const historical=!!sourceRow?.manager_read_only;
+  const chipClass=x.source==="undo"||historical?"is-paid":posted?"is-paid":"is-unpaid";
+  const chipLabel=x.source==="undo"?"تم إنشاء عكس آمن":historical?"سجل تاريخي":posted?"مسجلة":"غير مرحّلة";
   const details=x.source==="undo"?'<button type="button" class="g" title="عرض تفاصيل حركة التراجع" aria-label="عرض تفاصيل حركة التراجع" onclick="undoView('+Number(x.id)+')">◉</button>':'<button type="button" class="g" title="عرض تفاصيل الحركة" aria-label="عرض تفاصيل الحركة" onclick="openRef('+jsArg(x.source)+','+Number(x.id)+')">◉</button>';
   const edit=x.source!=="wo"&&x.source!=="undo"&&can("edit")?'<button type="button" class="g" title="تعديل الحركة" aria-label="تعديل الحركة" onclick="editRef('+jsArg(x.source)+','+Number(x.id)+')">✎</button>':'';
   const reverse=x.source!=="undo"&&can("del")?'<button type="button" class="d" title="تراجع آمن عن الحركة" aria-label="تراجع آمن عن الحركة" onclick="delRef('+jsArg(x.source)+','+Number(x.id)+')">↶</button>':'';
-  return '<tr><td>'+factoryEsc(fts(x.ts))+'</td><td>'+factoryEsc(x.user||"—")+'</td><td>'+factoryEsc(x.type)+'</td><td>'+factoryEsc([x.ref,x.party,x.desc].filter(Boolean).join(" — "))+'</td><td><span class="factory-status-chip '+(posted?"is-paid":"is-unpaid")+'">'+(x.source==="undo"?"تم إنشاء عكس آمن":posted?"مسجلة":"غير مرحّلة")+'</span></td><td class="factory-row-actions">'+details+edit+reverse+'</td></tr>';
+  return '<tr><td>'+factoryEsc(fts(x.ts))+'</td><td>'+factoryEsc(x.user||"—")+'</td><td>'+factoryEsc(x.type)+'</td><td>'+factoryEsc([x.ref,x.party,x.desc].filter(Boolean).join(" — "))+'</td><td><span class="factory-status-chip '+chipClass+'">'+chipLabel+'</span></td><td class="factory-row-actions">'+details+edit+reverse+'</td></tr>';
  });
  return ph(N.tl,'<button type="button" class="g" onclick="exportActiveTable()">تصدير السجل</button><button type="button" class="g" onclick="FL.timeline={};render()">× مسح الفلاتر</button>')+
   fbar(key,[["q","text","المستخدم أو الإجراء أو المرجع أو البيان"],["from","date","من تاريخ"],["to","date","إلى تاريخ"],["kind","sel","نوع الحركة",[["","الكل"],["doc","الفواتير والمرتجعات"],["vch","السندات"],["po","أوامر الإنتاج"],["je","القيود"],["wo","الهالك"],["undo","التراجع الآمن"]]]])+
