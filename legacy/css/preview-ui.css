@@ -141,8 +141,12 @@ body.factory-preview-viewport .factory-fin-result,body.factory-preview-viewport 
  .factory-kpi strong{font-size:16px}
  .factory-summary-panels,.factory-fin-grid{grid-template-columns:1fr}
  .factory-summary-settings,.factory-settings-extra .factory-summary-settings{grid-template-columns:1fr}
- .factory-summary-period{align-items:flex-start}
- .factory-summary-period .home-period-fields>div{flex-basis:100%}
+ .factory-summary-period{align-items:stretch;flex-wrap:wrap}
+ /* From and to belong on one row: they are two halves of a single range, and
+    stacking them hid the range behind an extra scroll on phones. */
+ .factory-summary-period .home-period-heading{flex:1 1 100%}
+ .factory-summary-period .home-period-fields{display:grid;grid-template-columns:1fr 1fr;flex:1 1 100%;min-width:0}
+ .factory-summary-period .home-period-fields>div{flex-basis:auto;min-width:0}
  .factory-fin-result,.factory-fin-equity-note,.factory-fin-check{align-items:flex-start;flex-direction:column}
 }
 @media(max-width:390px){#top{grid-template-columns:30px minmax(0,1fr) 28px 29px 29px 68px 29px 29px!important}#top #who{width:68px!important;max-width:68px!important}}
@@ -577,9 +581,10 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
 .filter-advanced>summary{cursor:pointer;font-weight:600;color:var(--tx);list-style:revert}
 .filter-advanced>summary::marker{color:var(--mu)}
 .filter-advanced[open]>summary{margin-bottom:8px}
-/* Settings tiles: a fixed, compact card width so a group with one tile does not
-   stretch a single giant box, and groups fill the row evenly. */
-.factory-settings-group .tiles{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))!important;align-items:start}
+/* Settings tiles: `auto-fit` (not `auto-fill`) so the tracks collapse when a
+   group holds a single tile. With auto-fill that tile kept a half-width track
+   and left an empty hole beside it, which read as misaligned boxes. */
+.factory-settings-group .tiles{grid-template-columns:repeat(auto-fit,minmax(168px,1fr))!important;align-items:start}
 .factory-settings-group .tile{min-height:52px;justify-content:flex-start;text-align:start}
 .factory-settings-group .tile:after{margin-inline-start:auto}
 @media(min-width:1100px){
@@ -850,7 +855,7 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
    the page is rasterised into the PDF. Break at spaces only, and only split a
    word when it genuinely cannot fit on a line of its own. */
 #pr .factory-pdf-text{white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;hyphens:none!important;line-height:1.6!important;padding-block:7px!important;letter-spacing:0!important}
-#pr table{font-family:"Segoe UI","Tahoma","Noto Naskh Arabic","Droid Arabic Naskh",Arial,sans-serif!important}
+#pr table{font-family:"Times New Roman",Times,serif!important}
 #pr th{line-height:1.5!important;letter-spacing:0!important}
 /* A4 is 210mm; at 96dpi a 190mm document is ~718px, so the raster is enlarged
    ~1.16x. Rendering at a higher scale keeps the Arabic glyph edges clean. */

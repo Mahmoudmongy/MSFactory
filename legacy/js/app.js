@@ -1420,11 +1420,13 @@ function nav(){
  if(cp&&!cp.is_admin){$g("#who").innerHTML='<option value="0">حساب الموظف</option>';$g("#who").disabled=true;}
  else{$g("#who").disabled=false;$g("#who").innerHTML=`<option value="0">الأدمن / Admin</option>`+U(S.emp,e=>`<option value="${e.id}" ${who==e.id?"selected":""}>${e.name}</option>`);}
  const items=allowed();
- // The highlight follows the open screen, but a drill-down (a page tab) has no
- // sidebar entry of its own. Remember the last screen the user picked so the
- // menu stays pinned to it until they choose another.
- if(CUR&&CUR.kind=="screen"&&items.some(t=>t[0]===CUR.sid)){SB_LAST=CUR.sid;try{localStorage.setItem("factory-sidebar-last",SB_LAST)}catch(e){}}
- const cs=items.some(t=>t[0]===SB_LAST)?SB_LAST:(CUR&&CUR.kind=="screen"?CUR.sid:tab);
+ // The highlight follows the open screen. SB_LAST only exists to keep the menu
+ // pinned while a drill-down tab (which has no sidebar entry) is open, so it must
+ // never win over a screen that is actually open: doing that marked one entry in
+ // the sidebar and a different screen in the tab strip.
+ const openSid=CUR&&CUR.kind=="screen"?CUR.sid:null;
+ if(openSid&&items.some(t=>t[0]===openSid)){SB_LAST=openSid;try{localStorage.setItem("factory-sidebar-last",SB_LAST)}catch(e){}}
+ const cs=openSid&&items.some(t=>t[0]===openSid)?openSid:(items.some(t=>t[0]===SB_LAST)?SB_LAST:tab);
  const renderLink=t=>`<a href="#" class="${t[0]==cs?"on":""}" ${t[0]==cs?'aria-current="page"':""}
   onclick="handleNavClick(event, '${t[0]}')"
   ondblclick="event.preventDefault(); go('${t[0]}',0,true);"
@@ -2755,6 +2757,9 @@ function factoryEnhanceCombos(root){
  if(!root?.querySelectorAll)return;
  root.querySelectorAll("select:not(#who):not([multiple])").forEach(select=>{
   if(select.dataset.factoryCombo==="1")return;
+  // The name-search enhancer already draws its own input for these selects.
+  // Wrapping them here as well stacked two boxes on the same field.
+  if(select.dataset.factorySearchReady==="1")return;
   if(select.disabled||select.closest("table")||select.closest("#top"))return;
   if(select.options.length<2)return;
   select.dataset.factoryCombo="1";
@@ -3065,6 +3070,9 @@ function factoryEnhanceNameSelects(root){
  const ids=["pt","vp","wi","it","materialItem","materialWarehouse","a0","pwh","ty","ww","rw"];
  root.querySelectorAll("select").forEach(sel=>{
   if(!ids.includes(sel.id)||sel.multiple||sel.dataset.factorySearchReady==="1")return;
+  // This enhancer owns the field once it runs, so the generic combo wrapper must
+  // not add a second box for the same select.
+  if(sel.dataset.factoryCombo==="1")return;
   sel.dataset.factorySearchReady="1";
   const wrapper=document.createElement("div");wrapper.className="factory-search-select";
   const input=document.createElement("input");input.type="search";input.autocomplete="off";input.spellcheck=false;

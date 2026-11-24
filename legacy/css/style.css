@@ -586,7 +586,10 @@ button,input,select,table,textarea{font-family:inherit}
 .tiles .tile{color:var(--tx);font-family:inherit;line-height:1.4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
 .tiles .tile:hover{transform:translateY(-2px);border-color:var(--pr);box-shadow:0 5px 16px rgba(15,118,110,.12)}
 .tiles .tile-ico{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--pr2);background:color-mix(in srgb,var(--icon-color,var(--pr)) 14%,var(--card))}
-.tiles .tile-ico .nav-ico{width:27px;height:27px;color:var(--icon-color,var(--pr));stroke-width:1.9}
+/* The tile badge is 26px with 3px padding, leaving a 20px content box. The icon
+   was declared 27px, so it shrank horizontally but not vertically and rendered
+   distorted at 20x27. Size it to the content box instead. */
+.tiles .tile-ico .nav-ico{width:100%;height:100%;max-width:20px;max-height:20px;color:var(--icon-color,var(--pr));stroke-width:1.9}
 @media(prefers-reduced-motion:reduce){
  #sb a .nav-ico,.tiles .tile{transition:none}
  #sb a:hover .nav-ico,.tiles .tile:hover{transform:none}
