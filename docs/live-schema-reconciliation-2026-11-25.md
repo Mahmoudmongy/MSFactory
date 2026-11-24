@@ -212,3 +212,20 @@ The evidence supports the following provisional per-file classification:
 | `20261125100001_manager_import_approval_preserve_unclassified_items.sql` | Pending final approval-RPC behavior update |
 
 “Present and equivalent” above is supported by exact column-definition hashes and matching constraint/index/policy definitions for the named tables, plus function-body comparison where applicable. “Function body already present” means the body matches byte-for-byte after trimming, while the live function's `search_path` setting is still `public`; the replay version pins it to empty. All remaining business-logic updates require review and a controlled production rollout.
+
+## Production data preflight (read-only)
+
+A read-only aggregate check was run before considering any data-affecting rollout:
+
+| Table | Rows | Additional finding |
+|---|---:|---|
+| `stock_layers` | 169 | All 169 have a warehouse; all 169 have `variant_id IS NULL` |
+| `stock_movements` | 444 | All 444 have a warehouse; all 444 have `variant_id IS NULL` |
+| `stock_consumptions` | 0 | No existing consumption rows |
+| `stock_damage_events` | 0 | No existing damage events |
+| `manager_import_staging` | 3,780 | 2,712 pending; 1,068 non-pending |
+| `manager_import_postings` | 3,070 | Existing posting history must remain untouched |
+| `manager_import_item_master` | 68 | 67 mapped to local items; 1 remains unmapped |
+| `manager_import_account_maps` | 28 | Existing account mappings must remain untouched |
+
+This confirms that optional-variant logic must preserve the 613 existing null-variant stock rows, and warehouse scoping must preserve the current warehouse assignment on every existing stock layer/movement. There are no existing damage or consumption rows to backfill. The one unmapped item-master row and 2,712 pending staging rows are explicit preservation cases for Manager approval; do not auto-create or post them during migration. The 3,070 existing posting rows and 28 account mappings must not be rewritten by the rollout.
