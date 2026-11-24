@@ -169,7 +169,9 @@
     );
   }
 
-  /** Grouped columns, chronological left to right. */
+  /** Grouped columns, chronological left to right.
+      Every bar is a real button so a tap on a phone opens the movements behind
+      it; a bare <rect> is invisible to touch users, who have no hover. */
   function columnsChart(buckets, series, ariaLabel) {
     const W = 340, H = 168, padL = 6, padR = 6, padT = 12, padB = 26;
     const innerW = W - padL - padR, innerH = H - padT - padB;
@@ -193,8 +195,17 @@
         const h = (v / max) * innerH;
         const x = groupX - (barW * series.length) / 2 + si * barW;
         const y = padT + innerH - h;
+        const tip = `${b.label} ${b.year} · ${s.label}: ${mf(s.values[bi])}`;
+        // A zero bar still needs a hit area, otherwise the month is unreachable
+        // on the exact column the user is asking about.
+        const hitH = Math.max(h, 6);
         bars +=
-          `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(barW - 1.5).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="2" fill="${s.color}"><title>${esc(b.label)} ${b.year} · ${esc(s.label)}: ${esc(mf(s.values[bi]))}</title></rect>`;
+          `<g class="dash-bar" role="button" tabindex="0" data-dash-bucket="${esc(b.from)}" data-dash-to="${esc(b.to)}"` +
+          ` data-dash-series="${esc(s.key || s.label)}" data-dash-label="${esc(`${b.label} ${b.year}`)}">` +
+          `<title>${esc(tip)}</title>` +
+          `<rect x="${(x - 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" width="${(barW + 3).toFixed(1)}" height="${(hitH + 6).toFixed(1)}" fill="transparent"/>` +
+          `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(barW - 1.5).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="2" fill="${s.color}"/>` +
+          `</g>`;
         if (showValues && v > 0 && si === 0) {
           bars += `<text x="${(groupX).toFixed(1)}" y="${(y - 3).toFixed(1)}" class="dash-val" text-anchor="middle">${esc(short(v))}</text>`;
         }
@@ -203,7 +214,7 @@
     });
 
     return (
-      `<svg class="dash-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">` +
+      `<svg class="dash-svg dash-svg-bars" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(ariaLabel)}">` +
       grid +
       `<line x1="${padL}" y1="${padT + innerH}" x2="${W - padR}" y2="${padT + innerH}" class="dash-axis"/>` +
       bars +
@@ -426,6 +437,100 @@
     );
   }
 
+  /* ---------- chart drill-down ---------- */
+
+  /** Documents behind one column, so a bar is a question the user can answer. */
+  function bucketDocuments(kind, from, to) {
+    const wanted =
+      kind === 'purchases' ? ['pur', 'pret'] : kind === 'sales' ? ['sale', 'sret'] : [];
+    if (!wanted.length) return [];
+    // The column is drawn net of returns, so each row carries its sign and the
+    // rows add up to the bar the user tapped.
+    const negative = kind === 'purchases' ? 'pret' : 'sret';
+    return docs()
+      .filter((d) => wanted.includes(d.t) && (!from || d.date >= from) && (!to || d.date <= to))
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .map((d) => ({ ...d, signed: d.t === negative ? -(Number(d.total) || 0) : Number(d.total) || 0 }));
+  }
+
+  function bucketMovements(from, to) {
+    return movements()
+      .filter((m) => m.kind === 'production_receipt' && (!from || m.d >= from) && (!to || m.d <= to))
+      .sort((a, b) => String(a.d).localeCompare(String(b.d)));
+  }
+
+  function seriesKeyOf(series) {
+    if (series === 'sales' || series === 'purchases' || series === 'manufacturing') return series;
+    if (series === L('المبيعات', 'Sales')) return 'sales';
+    if (series === L('المشتريات', 'Purchases')) return 'purchases';
+    return 'manufacturing';
+  }
+
+  function seriesLabelOf(series) {
+    if (series === 'sales') return L('المبيعات', 'Sales');
+    if (series === 'purchases') return L('المشتريات', 'Purchases');
+    if (series === 'manufacturing') return L('التصنيع', 'Manufacturing');
+    return series;
+  }
+
+  /**
+   * The screen a chart column opens: every movement the column was built from,
+   * with the figures that produced the height, so the number is auditable
+   * instead of decorative.
+   */
+  function bucketDrillHtml({ from, to, label, series }) {
+    const kind = seriesKeyOf(series);
+    const docRows = bucketDocuments(kind, from, to);
+    const mvRows = kind === 'manufacturing' ? bucketMovements(from, to) : [];
+    const docTotalValue = docRows.reduce((sum, d) => sum + d.signed, 0);
+    const mvTotalValue = mvRows.reduce((sum, m) => sum + Math.abs(Number(m.val) || 0), 0);
+    const total = kind === 'manufacturing' ? mvTotalValue : docTotalValue;
+    const count = kind === 'manufacturing' ? mvRows.length : docRows.length;
+
+    const body = kind === 'manufacturing'
+      ? mvRows.length
+        ? '<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>الصنف</th><th>الكمية</th><th>القيمة</th></tr>' +
+          mvRows.map((m) => {
+            const item = typeof it_ === 'function' ? safeCall(() => it_(m.iid), null) : null;
+            return `<tr><td>${esc(m.d || '')}</td><td>${esc(m.ref || '')}</td>` +
+              `<td>${esc((item && item.name) || '')}</td>` +
+              `<td>${esc(nf(m.q))}</td><td>${esc(mf(Math.abs(Number(m.val) || 0)))}</td></tr>`;
+          }).join('') +
+          '</table>'
+        : `<p class="dash-empty">${esc(L('لا توجد حركات تصنيع في هذا الشهر.', 'No manufacturing movements in this month.'))}</p>`
+      : docRows.length
+        ? '<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>النوع</th><th>الطرف</th><th>الإجمالي</th><th></th></tr>' +
+          docRows.map((d) => {
+            const type = (typeof TN !== 'undefined' && TN[d.t]) || d.t;
+            const party = typeof pn === 'function' ? safeCall(() => pn(d.pid), '') : '';
+            return `<tr><td>${esc(d.date || '')}</td><td>${esc(d.no || '')}</td>` +
+              `<td>${esc(type)}</td><td>${esc(party || '')}</td>` +
+              `<td${d.signed < 0 ? ' class="dash-negative"' : ''}>${esc(mf(d.signed))}</td>` +
+              `<td><button class="g" type="button" data-dash-open="doc" data-dash-open-id="${esc(d.id)}">` +
+              `${esc(L('عرض', 'Open'))}</button></td></tr>`;
+          }).join('') +
+          '</table>'
+        : `<p class="dash-empty">${esc(L('لا توجد مستندات في هذا الشهر.', 'No documents in this month.'))}</p>`;
+
+    return (
+      '<div class="ph"><h3>' + esc(L('تفاصيل العمود', 'Column details')) + '</h3>' +
+      `<button class="g" type="button" data-dash-back="1">${esc(L('رجوع', 'Back'))}</button></div>` +
+      '<div class="card">' +
+      `<p><b>${esc(seriesLabelOf(series))}</b> · ${esc(label)}</p>` +
+      `<p class="mu">${esc(L('من', 'From'))} ${esc(from)} — ${esc(L('إلى', 'To'))} ${esc(to)}</p>` +
+      `<p><b>${esc(L('الإجمالي', 'Total'))}:</b> ${esc(mf(total))} ${esc(L('ج.م', 'EGP'))} · ` +
+      `${esc(L('عدد الحركات', 'Movements'))}: ${esc(nf(count))}</p>` +
+      '</div>' +
+      body
+    );
+  }
+
+  function openBucketDrill(from, to, label, series) {
+    if (typeof sh !== 'function') return;
+    sh(bucketDrillHtml({ from, to, label, series }), L('تفاصيل العمود', 'Column details'));
+  }
+  window.factoryOpenBucketDrill = openBucketDrill;
+
   /* ---------- data assembly ---------- */
 
   function salesPurchasesSeries() {
@@ -439,16 +544,18 @@
       buckets,
       series: [
         {
+          key: 'sales',
           label: L('المبيعات', 'Sales'),
           color: 'var(--chart-1)',
           values: buckets.map((b) => docTotal('sale', b.from, b.to) - docTotal('sret', b.from, b.to)),
         },
         {
+          key: 'purchases',
           label: L('المشتريات', 'Purchases'),
           color: 'var(--chart-4)',
           values: buckets.map((b) => docTotal('pur', b.from, b.to) - docTotal('pret', b.from, b.to)),
         },
-        { label: L('التصنيع', 'Manufacturing'), color: 'var(--chart-2)', values: manufacturing },
+        { key: 'manufacturing', label: L('التصنيع', 'Manufacturing'), color: 'var(--chart-2)', values: manufacturing },
       ],
     };
   }
@@ -1012,6 +1119,19 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAlertSheet();
+    // Bars are focusable so the drill-down is reachable without a pointer.
+    if (e.key === 'Enter' || e.key === ' ') {
+      const bar = e.target.closest?.('[data-dash-bucket]');
+      if (bar) {
+        e.preventDefault();
+        openBucketDrill(
+          bar.dataset.dashBucket,
+          bar.dataset.dashTo,
+          bar.dataset.dashLabel || '',
+          bar.dataset.dashSeries || '',
+        );
+      }
+    }
   });
 
   function agingPanel() {
@@ -1317,6 +1437,28 @@
     if (typeof CLOUD_SCREEN_PERMISSIONS !== 'undefined') CLOUD_SCREEN_PERMISSIONS.dash = null;
 
     document.addEventListener('click', (e) => {
+      const bar = e.target.closest?.('[data-dash-bucket]');
+      if (bar) {
+        e.preventDefault();
+        openBucketDrill(
+          bar.dataset.dashBucket,
+          bar.dataset.dashTo,
+          bar.dataset.dashLabel || '',
+          bar.dataset.dashSeries || '',
+        );
+        return;
+      }
+      const opener = e.target.closest?.('[data-dash-open]');
+      if (opener) {
+        e.preventDefault();
+        if (typeof openRef === 'function') openRef(opener.dataset.dashOpen, coerceRowId(opener.dataset.dashOpenId));
+        return;
+      }
+      if (e.target.closest?.('[data-dash-back]')) {
+        e.preventDefault();
+        if (typeof cl === 'function') cl();
+        return;
+      }
       const alertBtn = e.target.closest('[data-alert]');
       if (alertBtn) {
         e.preventDefault();

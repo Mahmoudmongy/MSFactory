@@ -258,6 +258,11 @@ function mapPayments(rows) {
         total: 0,
         who: '',
         desc: p.reference || '',
+        // The voucher's real line details live in the journal entry it posted.
+        // Without this link the detail screen and the printed voucher have no
+        // rows to show, because ledger rows are tagged with the entry, not the
+        // payment.
+        jeId: p.journal_entry_id ?? null,
         ac: [],
         ln: [],
         alloc: {},

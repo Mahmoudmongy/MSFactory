@@ -1141,3 +1141,12 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
   .ms-dialog{padding:14px;border-radius:16px;max-height:90vh}
   .ms-dialog .field-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 }
+
+/* Date boxes: the native picker stays, but the visible text is always
+   dd/mm/yyyy whatever locale the phone uses. */
+.factory-date-box{position:relative;display:block;width:100%;min-width:0}
+.factory-date-display{position:absolute;inset-inline-start:0;inset-inline-end:0;top:0;bottom:0;display:flex;align-items:center;padding:0 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg,#fff);pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;color:inherit;box-sizing:border-box}
+.factory-date-display.is-empty::after{content:"يوم/شهر/سنة";color:var(--mu)}
+.factory-date-native{position:relative;z-index:1;width:100%;background:transparent!important;color:transparent!important;caret-color:transparent}
+.factory-date-native::-webkit-datetime-edit{color:transparent}
+.factory-date-native::-webkit-calendar-picker-indicator{opacity:.65;cursor:pointer}

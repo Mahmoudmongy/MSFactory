@@ -344,7 +344,90 @@ function compactFormFields(root){
  });
 }
 
+/* A native date box is drawn by the browser, which uses the phone's locale:
+   an American phone shows 03/07/2026 for 7 March. The app must read dd/mm/yyyy
+   everywhere, so each box keeps its native picker but its text is replaced by a
+   formatted layer while the real input stays transparent on top. */
+const DATE_BOX_DISPLAY='data-factory-date-display';
+function factoryDateBoxValue(el){
+ return /^\d{4}-\d{2}-\d{2}$/.test(el?.value||"")?el.value:"";
+}
+function factoryPaintDateBox(el){
+ if(!el||el.type!=="date"||el.dataset.factoryDateBox!=="1")return;
+ const wrap=el.closest(".factory-date-box");
+ const layer=wrap&&wrap.querySelector("["+DATE_BOX_DISPLAY+"]");
+ if(!layer)return;
+ const v=factoryDateBoxValue(el);
+ layer.textContent=v?dfm(v):"";
+ layer.classList.toggle("is-empty",!v);
+ wrap.classList.toggle("factory-date-filled",!!v);
+}
+function factorySyncDateBoxes(root){
+ (root||document).querySelectorAll('input[type="date"]').forEach(el=>{
+  if(el.dataset.factoryDateBox==="1"){factoryPaintDateBox(el);return;}
+  const host=el.parentElement;
+  if(!host)return;
+  el.dataset.factoryDateBox="1";
+  // The layer must wrap the input alone: the surrounding label also holds the
+  // caption, and stretching over it printed the date on top of that caption.
+  const box=document.createElement("span");
+  box.className="factory-date-box";
+  const layer=document.createElement("span");
+  layer.className="factory-date-display";
+  layer.setAttribute(DATE_BOX_DISPLAY,"1");
+  layer.setAttribute("aria-hidden","true");
+  host.insertBefore(box,el);
+  box.appendChild(layer);
+  box.appendChild(el);
+  el.classList.add("factory-date-native");
+  ["input","change"].forEach(ev=>el.addEventListener(ev,()=>{
+   // A deliberate pick stops the end-date rollover from moving this box.
+   delete el.dataset[FACTORY_TODAY_MARK];
+   factoryPaintDateBox(el);
+  }));
+  factoryPaintDateBox(el);
+ });
+}
+/* End dates follow the calendar. A phone left open overnight would otherwise
+   keep reporting yesterday as "today". Only a box that is still following today
+   advances: once the value is anything else, the user (or a saved period) owns
+   it and the rollover leaves it alone. */
+const FACTORY_TODAY_MARK='factoryFollowsToday';
+function factoryIsEndDateBox(el){
+ return el.dataset.homePeriodField==="to"||el.dataset.periodTo!==undefined
+  ||el.id==="partner-statement-to"||el.id==="stmt-to"||/(^|-)to$/.test(el.id||"");
+}
+function factoryRefreshEndDates(){
+ const t=td();
+ (ACT||document).querySelectorAll('input[type="date"]').forEach(el=>{
+  if(!factoryIsEndDateBox(el))return;
+  const marker=el.dataset[FACTORY_TODAY_MARK];
+  if(!el.value){el.value=t;el.dataset[FACTORY_TODAY_MARK]=t;factoryPaintDateBox(el);return;}
+  // First sighting of a box already showing today: let it keep following.
+  if(marker===undefined){
+   if(el.value===t)el.dataset[FACTORY_TODAY_MARK]=t;
+   return;
+  }
+  if(el.value!==marker)return;
+  if(el.value===t)return;
+  el.value=t;el.dataset[FACTORY_TODAY_MARK]=t;factoryPaintDateBox(el);
+ });
+}
+function factoryStartDayRollover(){
+ if(window.__factoryDayRollover)return;
+ // Checks the clock periodically so a long-lived tab notices midnight.
+ window.__factoryDayRollover=setInterval(()=>{
+  const t=td();
+  if(t===window.__factoryDay)return;
+  window.__factoryDay=t;
+  factoryRefreshEndDates();
+  if(typeof render==="function"&&CUR&&CUR.kind==="screen")render();
+ },60000);
+}
+
 function enh(){tableSync(ACT||document);
+ factorySyncDateBoxes(ACT||document);
+ factoryRefreshEndDates();
  (ACT||document).querySelectorAll("td").forEach(c=>{if(/^\d{4}-\d{2}-\d{2}$/.test(c.textContent.trim())){c.dataset.v=c.textContent.trim();c.textContent=dfm(c.dataset.v)}});
  (ACT||document).querySelectorAll("table.l").forEach((t,ti)=>{if(t.dataset.e)return;t.dataset.e=1;const all=[...t.querySelectorAll("tr")],rows=all.filter(r=>r.querySelector("td")),hd=all[0];if(rows.length&&!t.closest(".factory-table-scroll")&&!t.closest("#pr")){const wrap=document.createElement("div");wrap.className="factory-table-scroll factory-universal-table-scroll";t.parentNode.insertBefore(wrap,t);wrap.appendChild(t);}if(!rows.length)return;
  const sig=(N[tab]||tab)+"|"+[...hd.children].map(x=>x.textContent.trim()).join("|")+"|"+ti,storeKey="factory-table:"+sig;let saved={};try{saved=JSON.parse(localStorage.getItem(storeKey)||"{}")}catch{}
@@ -452,8 +535,20 @@ function editRef(src,id){if(!can("edit"))return;if(src=="doc")editDoc(id);else i
 // voucher that happened to share the id. Match both when the caller knows the
 // source, and fall back to the id only for legacy callers that do not.
 function refView(id,src){
- const rows=(S.L||[]).filter(l=>l.rid==id&&(!src||l.src==src));
+ const rows=src==="vch"?voucherLedgerRows(id):(S.L||[]).filter(l=>l.rid==id&&(!src||l.src==src));
  sh(`<div class="ph"><h3>تفاصيل الحركة</h3>${bk}</div>${lgTbl(srt(rows),1)}`);
+}
+// A voucher posts a journal entry, and the ledger rows carry that entry's id and
+// src="payment". Matching on the voucher id alone finds nothing, which left the
+// detail screen showing a bare table header.
+function voucherLedgerRows(id){
+ const v=S.vch.find(x=>String(x.id)===String(id));
+ const rows=(S.L||[]).filter(l=>l&&String(l.rid)===String(id));
+ if(!v)return rows;
+ const byEntry=(S.L||[]).filter(l=>l&&l.src==="payment"&&v.jeId!=null&&String(l.rid)===String(v.jeId));
+ if(byEntry.length)return byEntry;
+ // Imported vouchers predate the journal link; fall back to the reference.
+ return (S.L||[]).filter(l=>l&&l.src==="payment"&&l.ref&&v.no&&l.ref===v.no);
 }
 function delRef(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}sh(`<h3>تأكيد الحذف</h3><p>سيتم حذف الحركة وعكس أثرها على الحسابات والمخزون. لا يمكن التراجع.</p><div class="row"><button class="rd" onclick="delGo('${src}',${id})">نعم، احذف</button>${bk}</div>`)}
 function queueCloudEffectTombstone(src,id){
@@ -688,12 +783,27 @@ function voucherAccounts(v){
  if(saved.length)return saved;
  if(v?.id==null)return [];
  // Imported historical vouchers can omit account details while their balanced ledger rows remain available.
- return S.L.filter(l=>l&&l.src==="vch"&&String(l.rid)===String(v.id)&&ac_(l.a).cash)
+ return voucherLedgerRows(v.id).filter(l=>l&&ac_(l.a).cash)
   .map(l=>({a:l.a,m:Math.abs(Number(l.dr)||0)+Math.abs(Number(l.cr)||0),fc:Math.abs(Number(l.fc)||0),cur:cur_(l.a),derived:true}));
 }
-function voucherLines(v){return Array.isArray(v?.ln)?v.ln.filter(l=>l&&typeof l==="object"):[];}
+function voucherSavedLines(v){return Array.isArray(v?.ln)?v.ln.filter(l=>l&&typeof l==="object"):[];}
+function voucherLines(v){
+ const saved=voucherSavedLines(v);
+ if(saved.length)return saved;
+ if(v?.id==null)return [];
+ // A voucher keeps its detail in the journal entry it posted: one line per
+ // account, which is exactly what the printed voucher and the detail screen
+ // need. Without this the PDF claimed the lines were unavailable.
+ return voucherLedgerRows(v.id).map(l=>({
+  a:l.a,
+  d:l.desc||"",
+  m:Math.abs(Number(l.dr)||0)+Math.abs(Number(l.cr)||0),
+  x:0,
+  derived:true,
+ }));
+}
 
-function editV(id){if(!can("edit"))return;const v=S.vch.find(x=>x.id==id);if(!v)return;if(v.manager_read_only){toast("السندات المستوردة محفوظة كسجل تاريخي ولا يمكن تعديلها");return}vForm(v.dir,{...v,ln:voucherLines(v).map(l=>({...l})),ac:voucherAccounts(v).map(a=>({...a}))})}
+function editV(id){if(!can("edit"))return;const v=S.vch.find(x=>x.id==id);if(!v)return;if(v.manager_read_only){toast("السندات المستوردة محفوظة كسجل تاريخي ولا يمكن تعديلها");return}vForm(v.dir,{...v,ln:voucherSavedLines(v).map(l=>({...l})),ac:voucherAccounts(v).map(a=>({...a}))})}
 /* ===== inventory ===== */
 function resetStockFilters(){SF={wh:"",nm:"",b1:"",b2:"",q1:"",q2:"",grp:""};render()}
 function vStock(){
@@ -759,7 +869,7 @@ async function saveManualStockMove(){
  if(errorNode)errorNode.textContent="جارٍ ترحيل الحركة والتحقق من الرصيد...";
  try{
   const {apiJson}=await import("./supabase.js");
-  const {hydrateLegacyState}=await import("./read-bridge.js");
+  const {hydrateLegacyState}=await import("./read-bridge.js?v=6");
   const payload={kind,item_id:Number(item.cloudId||item.id),variant_id:variantId,warehouse_id:warehouseId,
    to_warehouse_id:kind==="transfer"?toWarehouseId:null,quantity:kind==="count"?null:quantity,
    counted_quantity:kind==="count"?counted:null,unit_cost:kind==="receipt"?unitCost:null,
@@ -783,7 +893,7 @@ async function inventoryMastersForm(){
  sh('<h3>مجموعات الأصناف ووحدات القياس</h3><div class="card"><b>إضافة مجموعة أصناف</b><input id="ig-name" placeholder="اسم المجموعة"><select id="ig-parent"><option value="">مجموعة رئيسية</option>'+U(S.itemGroups||[],g=>'<option value="'+g.id+'">'+factoryEsc(g.name)+'</option>')+'</select><button onclick="saveInventoryGroup()">إضافة المجموعة</button>'+groups+'</div><div class="card"><b>إضافة وحدة قياس</b><div class="row"><input id="iu-code" dir="ltr" placeholder="الكود مثل PCS"><input id="iu-name" placeholder="الاسم بالعربية"></div><input id="iu-en" placeholder="الاسم بالإنجليزية (اختياري)"><button onclick="saveInventoryUnit()">إضافة الوحدة</button>'+units+'</div>'+bk);
 }
 async function refreshInventoryMasters(){
- const {hydrateLegacyState}=await import("./read-bridge.js");await hydrateLegacyState({fresh:true});
+ const {hydrateLegacyState}=await import("./read-bridge.js?v=6");await hydrateLegacyState({fresh:true});
 }
 async function saveInventoryGroup(){
  const name=$("#ig-name")?.value.trim();if(!name)return toast("اكتب اسم المجموعة");
@@ -2910,6 +3020,7 @@ document.addEventListener("pointerdown",e=>{if(!e.target.closest(".factory-searc
 const factorySelectObserver=new MutationObserver(records=>{if(records.some(r=>r.addedNodes.length))factoryEnhanceNameSelects(document)});
 factorySelectObserver.observe(document.body,{childList:true,subtree:true});
 setTimeout(()=>factoryEnhanceNameSelects(document),0);
+factoryStartDayRollover();
 
 
 // Apply the replacement renderer and saved table preferences on the current screen.
@@ -3350,6 +3461,8 @@ function factoryApplyFixedTableLayout(table){
 const factoryEnhBeforeFixedLayout=enh;
 enh=function(){
   factoryEnhBeforeFixedLayout();
+  factorySyncDateBoxes(ACT||document);
+  factoryRefreshEndDates();
   compactFormFields(ACT||document);
   // Iconize before measuring: the actions column is sized from its cells, and a
   // button that still reads "تعديل الحساب" measures 314px where its 30px icon

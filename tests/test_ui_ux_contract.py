@@ -239,12 +239,27 @@ def test_dashboard_date_range_requires_explicit_apply() -> None:
     assert "root.addEventListener('change'" not in dashboard[dashboard.index("function wirePeriodBar()"):dashboard.index("function setPeriod(next)")]
 
 
-def test_native_date_inputs_have_no_overlaid_duplicate_date_text() -> None:
-    assert "factoryEnhanceDateInputs" not in LEGACY_JS
-    assert "factory-date-display" not in LEGACY_JS
-    assert ".factory-date-display" not in LEGACY_TABLES_CSS
-    assert "color: transparent;" not in LEGACY_TABLES_CSS
-    assert "dd/mm/yyyy" not in LEGACY_JS
+def test_date_boxes_show_one_day_first_date_and_no_duplicate_text() -> None:
+    """A native date box is painted by the browser in the phone's locale.
+
+    The app re-renders the value as dd/mm/yyyy on top, which is only safe if the
+    native text is hidden and the layer wraps the input alone. An earlier version
+    stretched the layer over the whole label and printed the date twice, on top
+    of the caption; these assertions are what that regression broke.
+    """
+    assert "function factorySyncDateBoxes(" in LEGACY_JS
+    assert "factory-date-display" in LEGACY_JS
+    # The native text must be invisible, otherwise two dates are drawn.
+    assert ".factory-date-native{" in LEGACY_CSS
+    native = LEGACY_CSS.split(".factory-date-native{")[1].split("}")[0]
+    assert "color:transparent!important" in native
+    # The layer must not swallow taps: the picker still has to open.
+    layer = LEGACY_CSS.split(".factory-date-display{")[1].split("}")[0]
+    assert "pointer-events:none" in layer
+    # And it must be inserted around the input, never around the whole label.
+    sync = LEGACY_JS.split("function factorySyncDateBoxes(")[1].split("\n}")[0]
+    assert 'document.createElement("span")' in sync
+    assert "box.appendChild(el)" in sync
 
 
 def test_selects_are_typed_into_in_place_not_a_second_box_above_them() -> None:

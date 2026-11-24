@@ -10,6 +10,15 @@
 .dash-legend span{display:inline-flex;align-items:center;gap:5px}
 .dash-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .dash-svg{display:block;width:100%;height:auto;overflow:visible}
+/* Chart columns are buttons: give them a cursor, a focus ring, and enough
+   vertical reach that a thumb hits the month it aimed at. */
+.dash-svg-bars .dash-bar{cursor:pointer;touch-action:manipulation}
+.dash-svg-bars .dash-bar:focus{outline:none}
+.dash-svg-bars .dash-bar:focus-visible rect:last-of-type{stroke:var(--pr);stroke-width:2}
+.dash-svg-bars .dash-bar:hover rect:last-of-type{opacity:.82}
+@media (pointer:coarse){
+  .dash-svg-bars .dash-bar rect:first-of-type{min-height:44px}
+}
 .dash-grid line.dash-grid{stroke:var(--bd);stroke-width:1;stroke-dasharray:3 4}
 .dash-axis{stroke:var(--bd);stroke-width:1}
 .dash-tick{fill:var(--mu);font-size:12px}
@@ -218,3 +227,4 @@ main .dash-period-field input[type="date"]:focus-visible {
  .dash-period-presets .dash-period-chip{min-height:32px;padding:4px 7px;font-size:12px}
  .dash-period-fields{grid-template-columns:minmax(0,1fr)}
 }
+.dash-negative{color:var(--rd,#c0392b)}
