@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "supabase" / "templates" / "auth_rls.sql"
-OUTPUT = ROOT / "supabase" / "migrations" / "202611220001_supabase_auth_schema_rls.sql"
+OUTPUT = ROOT / "supabase" / "migration-preview" / "202611220001_supabase_auth_schema_rls.sql"
 
 
 def render_alembic_sql() -> str:

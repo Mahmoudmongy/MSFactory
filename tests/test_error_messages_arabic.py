@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "legacy" / "js" / "app.js"
 TRACKER = ROOT / "legacy" / "js" / "error-tracker.js"
 PANEL = ROOT / "legacy" / "js" / "error-log-panel.js"
-MIGRATION = ROOT / "supabase" / "migrations" / "202611240001_runtime_error_log.sql"
+MIGRATION = ROOT / "supabase" / "migrations" / "20261124120019_runtime_error_log.sql"
 INDEX = ROOT / "legacy" / "index.html"
 
 

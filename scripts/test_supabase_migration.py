@@ -11,7 +11,18 @@ import psycopg
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 ROOT = Path(__file__).resolve().parents[1]
-MIGRATIONS = sorted((ROOT / "supabase" / "migrations").glob("*.sql"))
+# Default: validate the checked-in active migration chain. Reconciliation CI can
+# supply multiple ordered directories (recovered remote history + forward deltas)
+# without changing the active Supabase migration path.
+MIGRATION_DIRS = [
+    ROOT / part
+    for part in os.environ.get("MSFACTORY_MIGRATION_DIRS", "supabase/migrations").split(os.pathsep)
+    if part
+]
+MIGRATIONS = sorted(
+    (path for directory in MIGRATION_DIRS for path in directory.glob("*.sql")),
+    key=lambda path: path.name,
+)
 
 
 def unpack_json(value):
@@ -31,8 +42,16 @@ def main() -> None:
     test_url = make_conninfo(**params)
     migration_sqls = [path.read_text(encoding="utf-8") for path in MIGRATIONS]
     assert migration_sqls, "No Supabase migrations were generated"
+    legacy_item_id = None
+    print(f"Supabase migration directories: {[str(path.relative_to(ROOT)) for path in MIGRATION_DIRS]}")
+    print(f"Supabase migration count: {len(MIGRATIONS)}; first={MIGRATIONS[0].name}; last={MIGRATIONS[-1].name}")
 
     with psycopg.connect(test_url) as conn:
+        current_database = conn.execute("SELECT current_database()").fetchone()[0]
+        existing_accounts = conn.execute("SELECT to_regclass('public.accounts')").fetchone()[0]
+        print(f"Disposable migration target: {current_database}; accounts_before={existing_accounts}")
+        if current_database != "msfactory_supabase_test" or existing_accounts is not None:
+            raise RuntimeError("Disposable Supabase migration database was not empty before replay")
         # Roles are cluster-wide, so a second run on the same cluster would
         # otherwise abort here before the database-specific checks start.
         for role, options in (
@@ -91,8 +110,23 @@ def main() -> None:
             $$
         """)
         for migration_path, migration_sql in zip(MIGRATIONS, migration_sqls, strict=True):
-            conn.execute(migration_sql, prepare=False)
-            if migration_path.name == "202611220001_supabase_auth_schema_rls.sql":
+            # Seed a legacy Manager product before the item-type guard is
+            # installed. The recovered baseline has already seeded company 1.
+            if migration_path.name.endswith("_items_item_type_integrity.sql"):
+                legacy_item_id = conn.execute(
+                    """INSERT INTO public.items(
+                         code,name,name_ar,description,item_type,track_inventory,has_variants,
+                         purchase_price,sale_price,reorder_level,image_url,notes,is_active,company_id
+                       ) VALUES(
+                         'CI-LEGACY-PRODUCT','Legacy product','صنف قديم','',
+                         'product',FALSE,FALSE,0,0,0,'','',TRUE,1
+                       ) RETURNING id"""
+                ).fetchone()[0]
+            try:
+                conn.execute(migration_sql, prepare=False)
+            except psycopg.Error as exc:
+                raise RuntimeError(f"Failed while applying migration {migration_path.name}: {exc}") from exc
+            if migration_path.name.endswith("_202611220001_supabase_auth_schema_rls.sql") or migration_path.name == "202611220001_supabase_auth_schema_rls.sql":
                 # Later Manager.io data migrations are intentionally scoped to
                 # the already-existing company 1 in the target project. Seed
                 # that tenant in this disposable database before replaying
@@ -111,6 +145,32 @@ def main() -> None:
                     "GREATEST((SELECT COALESCE(MAX(id),1) FROM public.companies),1),TRUE)"
                 )
         conn.commit()
+
+        # The stock_on_hand reporting view must preserve caller RLS and expose
+        # only SELECT to authenticated users; TRUNCATE/TRIGGER/REFERENCES on a
+        # view are unnecessary and must not be granted to API roles.
+        stock_view = conn.execute(
+            """SELECT c.reloptions,
+                      has_table_privilege('authenticated',c.oid,'SELECT'),
+                      has_table_privilege('anon',c.oid,'SELECT'),
+                      has_table_privilege('anon',c.oid,'TRUNCATE'),
+                      has_table_privilege('anon',c.oid,'TRIGGER'),
+                      has_table_privilege('anon',c.oid,'REFERENCES'),
+                      has_table_privilege('authenticated',c.oid,'TRUNCATE'),
+                      has_table_privilege('authenticated',c.oid,'TRIGGER'),
+                      has_table_privilege('authenticated',c.oid,'REFERENCES'),
+                      has_table_privilege('service_role',c.oid,'TRUNCATE'),
+                      has_table_privilege('service_role',c.oid,'TRIGGER'),
+                      has_table_privilege('service_role',c.oid,'REFERENCES')
+               FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+               WHERE n.nspname='public' AND c.relname='stock_on_hand' AND c.relkind='v'"""
+        ).fetchone()
+        assert stock_view is not None, "The stock_on_hand reporting view is missing"
+        assert "security_invoker=true" in (stock_view[0] or []), (
+            "stock_on_hand must execute with caller privileges so base-table RLS applies"
+        )
+        assert stock_view[1] is True and stock_view[2] is False
+        assert not any(stock_view[3:]), "API roles have unnecessary mutation privileges on stock_on_hand"
 
         # Preview username login uses the service-role client for these
         # read-only lookups. BYPASSRLS does not replace SQL table grants.
@@ -155,6 +215,13 @@ def main() -> None:
             # Direct membership DML is intentionally denied to authenticated
             # users; exercise the trigger as the migration-test database owner.
             conn.execute("RESET ROLE")
+            # Company 1 was seeded before the item-type guard. Attach user A
+            # only after create_company succeeds, so the one-company signup
+            # invariant remains exercised by this test.
+            conn.execute(
+                "INSERT INTO public.memberships(user_id,company_id,role,is_active) VALUES(%s,1,'owner',TRUE)",
+                (profile_a,),
+            )
             for statement in (
                 "UPDATE public.memberships SET is_active=FALSE WHERE id=%s",
                 "DELETE FROM public.memberships WHERE id=%s",
@@ -1891,6 +1958,148 @@ def main() -> None:
             conn.execute("SET LOCAL ROLE service_role")
             conn.execute("DELETE FROM public.import_jobs WHERE id=999999")
 
+        # Manager.io zero-value invoices and vouchers are valid historical
+        # source records. Keep their zero journal lines, but do not create
+        # zero-total operational invoices/payments or abort the whole import.
+        zero_job_id = 999998
+        manager_company_id = company_b
+        zero_invoice_payload = {
+            "operation": "فاتورة مبيعات",
+            "reference": "ZERO-INV-TEST",
+            "date": date.today().isoformat(),
+            "balanced": True,
+            "debit_total": 0,
+            "credit_total": 0,
+            "lines": [
+                {"الحساب": "العملاء", "مدين": 0, "دائن": 0, "العميل": "عميل السجلات الصفرية"},
+                {"الحساب": "المخزون - مبيعات", "مدين": 0, "دائن": 0, "العميل": "عميل السجلات الصفرية"},
+            ],
+        }
+        zero_payment_payload = {
+            "operation": "سند قبض",
+            "reference": "ZERO-REC-TEST",
+            "date": date.today().isoformat(),
+            "balanced": True,
+            "debit_total": 0,
+            "credit_total": 0,
+            "lines": [
+                {
+                    "الحساب": "النقد و ما في حكمه",
+                    "حساب بنكي أو نقدي": "النقد و ما في حكمه",
+                    "مدين": 0,
+                    "دائن": 0,
+                    "العميل": "عميل السجلات الصفرية",
+                },
+                {"الحساب": "العملاء", "مدين": 0, "دائن": 0, "العميل": "عميل السجلات الصفرية"},
+            ],
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE service_role")
+            conn.execute(
+                """INSERT INTO public.import_jobs
+                   (id,company_id,source,business_key,business_name,status,dry_run,
+                    started_at,finished_at,created_by_id,report,error)
+                   VALUES (%s,%s,'manager_local_file','zero-value-history-test',
+                    'Zero Value History Test','completed',false,now(),now(),%s,'{}'::jsonb,'')""",
+                (zero_job_id, manager_company_id, profile_b),
+            )
+            conn.execute(
+                """INSERT INTO public.manager_import_staging
+                   (company_id,job_id,entity,external_key,label,payload)
+                   VALUES (%s,%s,'transaction','zero-invoice-1','فاتورة مبيعات صفرية',%s::jsonb),
+                          (%s,%s,'transaction','zero-payment-1','سند قبض صفري',%s::jsonb)""",
+                (
+                    manager_company_id, zero_job_id, json.dumps(zero_invoice_payload),
+                    manager_company_id, zero_job_id, json.dumps(zero_payment_payload),
+                ),
+            )
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_b),))
+            assert conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='1000'",
+                (manager_company_id,),
+            ).fetchone()[0] != 1, "The test tenant must not reuse the first company's account IDs"
+            assert conn.execute(
+                "SELECT id FROM public.warehouses WHERE company_id=%s AND code='MAIN'",
+                (manager_company_id,),
+            ).fetchone()[0] != 1, "The test tenant must not reuse the first company's warehouse IDs"
+            zero_import = unpack_json(conn.execute(
+                "SELECT public.import_manager_transactions(%s)", (zero_job_id,)
+            ).fetchone()[0])
+            conn.execute("RESET ROLE")
+            assert zero_import["success"] is True
+            assert zero_import["source_groups"] == 2
+            assert zero_import["journal_entries"] == 2
+            assert zero_import["journal_lines"] == 4
+            assert zero_import["invoices"] == 0
+            assert zero_import["payments"] == 0
+            assert zero_import["zero_value_invoices_kept_as_history"] == 1
+            assert zero_import["zero_value_payments_kept_as_history"] == 1
+            zero_lines = conn.execute(
+                """SELECT count(*),coalesce(sum(jl.debit),0),coalesce(sum(jl.credit),0)
+                   FROM public.manager_import_postings p
+                   JOIN public.journal_lines jl ON jl.entry_id=p.record_id
+                   WHERE p.job_id=%s AND p.record_type='journal'""",
+                (zero_job_id,),
+            ).fetchone()
+            assert zero_lines == (4, 0, 0), "Zero-value source journal lines were not preserved"
+            assert conn.execute(
+                "SELECT count(*) FROM public.invoices i JOIN public.manager_import_postings p "
+                "ON p.record_id=i.journal_entry_id WHERE p.job_id=%s AND p.record_type='journal'",
+                (zero_job_id,),
+            ).fetchone()[0] == 0, "A zero-total operational invoice was created"
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments pay JOIN public.manager_import_postings p "
+                "ON p.record_id=pay.journal_entry_id WHERE p.job_id=%s AND p.record_type='journal'",
+                (zero_job_id,),
+            ).fetchone()[0] == 0, "A zero-amount operational payment was created"
+            financial_report = unpack_json(conn.execute(
+                "SELECT report->'financial_import' FROM public.import_jobs WHERE id=%s",
+                (zero_job_id,),
+            ).fetchone()[0])
+            assert financial_report["zero_value_invoices_kept_as_history"] == 1
+            assert financial_report["zero_value_payments_kept_as_history"] == 1
+            assert financial_report["reconciliation"] == "passed"
+            assert conn.execute(
+                """SELECT count(*) FROM public.manager_import_account_maps m
+                   JOIN public.accounts a ON a.id=m.account_id
+                   WHERE m.job_id=%s AND a.company_id<>%s""",
+                (zero_job_id, manager_company_id),
+            ).fetchone()[0] == 0, "Manager import mapped an account outside the current company"
+            assert conn.execute(
+                """SELECT count(*) FROM public.warehouses w
+                   JOIN public.warehouses parent ON parent.id=w.parent_id
+                   WHERE w.company_id=%s AND w.code=%s
+                     AND parent.company_id=%s AND parent.code='MAIN' AND parent.is_group=true""",
+                (manager_company_id, f"MGR-IMP-{zero_job_id}", manager_company_id),
+            ).fetchone()[0] == 1, "Manager import warehouse was not parented inside the current company"
+            assert conn.execute(
+                "SELECT count(*) FROM public.manager_import_staging "
+                "WHERE job_id=%s AND entity='transaction' AND mapping_status='validated'",
+                (zero_job_id,),
+            ).fetchone()[0] == 2, "The original zero-value Manager source records were not retained"
+        with conn.transaction():
+            conn.execute("RESET ROLE")
+            conn.execute(
+                """DELETE FROM public.journal_entries
+                   WHERE id IN (
+                     SELECT record_id FROM public.manager_import_postings
+                     WHERE job_id=%s AND record_type='journal'
+                   )""",
+                (zero_job_id,),
+            )
+            conn.execute("DELETE FROM public.import_jobs WHERE id=%s", (zero_job_id,))
+            conn.execute(
+                "DELETE FROM public.warehouses WHERE company_id=%s AND code=%s",
+                (manager_company_id, f"MGR-IMP-{zero_job_id}"),
+            )
+            conn.execute(
+                "DELETE FROM public.contacts WHERE company_id=%s "
+                "AND name IN ('عميل غير محدد (Manager)','مورد غير محدد (Manager)')",
+                (manager_company_id,),
+            )
+
         # Manual stock movements and item-master maintenance use the
         # same authenticated RPC path as the browser. Verify atomicity,
         # idempotency, FIFO valuation, accounting and the SQL report surface.
@@ -2604,6 +2813,163 @@ def main() -> None:
             "SELECT has_table_privilege('authenticated','public.invoices','INSERT')"
         ).fetchone()[0]
         assert company_a != company_b
+
+        # Legacy Manager.io item_type='product' values must remain editable,
+        # while new assignments and reclassification back to product are denied.
+        assert legacy_item_id is not None, "Legacy item was not seeded before the guard migration"
+        item_type_constraint = conn.execute(
+            """SELECT pg_get_constraintdef(oid) FROM pg_constraint
+               WHERE conrelid='public.items'::regclass AND conname='items_item_type_allowed'"""
+        ).fetchone()[0]
+        assert "product" in item_type_constraint
+        assert conn.execute(
+            """SELECT EXISTS(
+                 SELECT 1 FROM pg_trigger
+                 WHERE tgrelid='public.items'::regclass
+                   AND tgname='guard_legacy_item_type' AND NOT tgisinternal
+               )"""
+        ).fetchone()[0]
+        update_item_definition = conn.execute(
+            "SELECT pg_get_functiondef('public.update_item(integer,integer,jsonb)'::regprocedure)"
+        ).fetchone()[0]
+        assert "ELSE v_item.item_type" in update_item_definition
+        assert "v_item.item_type='product'" in update_item_definition
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            legacy_result = conn.execute(
+                "SELECT public.update_item(1,%s,jsonb_build_object('name','Updated legacy product'))",
+                (legacy_item_id,),
+            ).fetchone()[0]
+            assert legacy_result["item_type"] == "product"
+
+        with conn.transaction():
+            purchased_item_id = conn.execute(
+                """INSERT INTO public.items(
+                     code,name,name_ar,description,item_type,item_group_id,base_unit_id,
+                     track_inventory,has_variants,purchase_price,sale_price,tax_code_id,
+                     reorder_level,default_warehouse_id,image_url,notes,is_active,company_id
+                   ) VALUES(
+                     'CI-PURCHASED-ITEM','Purchased item','صنف مشتَرى','','purchased',
+                     NULL,NULL,FALSE,FALSE,0,0,NULL,0,NULL,'','',TRUE,%s
+                   ) RETURNING id""",
+                (company_a,),
+            ).fetchone()[0]
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute("SAVEPOINT legacy_item_reclassification_check")
+            try:
+                conn.execute(
+                    "SELECT public.update_item(%s,%s,jsonb_build_object('item_type','product'))",
+                    (company_a, purchased_item_id),
+                )
+            except psycopg.Error as exc:
+                assert exc.sqlstate == "22023", f"Expected legacy-type assignment denial, got {exc.sqlstate}"
+                conn.execute("ROLLBACK TO SAVEPOINT legacy_item_reclassification_check")
+            else:
+                conn.execute("RELEASE SAVEPOINT legacy_item_reclassification_check")
+                raise AssertionError("A non-legacy item was allowed to change back to item_type=product")
+
+        with conn.transaction():
+            conn.execute("SAVEPOINT legacy_item_insert_check")
+            try:
+                conn.execute(
+                    """INSERT INTO public.items(
+                         code,name,name_ar,description,item_type,item_group_id,base_unit_id,
+                         track_inventory,has_variants,purchase_price,sale_price,tax_code_id,
+                         reorder_level,default_warehouse_id,image_url,notes,is_active,company_id
+                       ) VALUES(
+                         'CI-NEW-LEGACY-PRODUCT','New legacy product','صنف جديد','','product',
+                         NULL,NULL,FALSE,FALSE,0,0,NULL,0,NULL,'','',TRUE,%s
+                       )""",
+                    (company_a,),
+                )
+            except psycopg.Error as exc:
+                assert exc.sqlstate == "22023", f"Expected new legacy-type insert denial, got {exc.sqlstate}"
+                conn.execute("ROLLBACK TO SAVEPOINT legacy_item_insert_check")
+            else:
+                conn.execute("RELEASE SAVEPOINT legacy_item_insert_check")
+                raise AssertionError("New items must not be created with legacy item_type=product")
+
+        # Manager approval must never create new operational items with the
+        # legacy generic type. Unmatched catalog rows remain staged for explicit
+        # classification; existing items may still be matched by name.
+        approval_definition = conn.execute(
+            "SELECT pg_get_functiondef('public.approve_manager_import(integer)'::regprocedure)"
+        ).fetchone()[0]
+        approval_definition_compact = "".join(approval_definition.split()).lower()
+        assert "mapping_status='unmapped'" in approval_definition_compact
+        assert "validation_errors=jsonb_build_array" in approval_definition_compact
+        assert "insertintopublic.items" not in approval_definition_compact, (
+            "Manager approval must not create an item before its type is classified"
+        )
+        assert "setsearch_pathto''" in approval_definition_compact
+
+        hardened_rpc_names = [
+            "update_item",
+            "approve_manager_import",
+            "archive_manager_import_copy",
+            "import_manager_transactions",
+            "reconcile_manager_import_stock",
+            "value_manager_import_stock",
+            "allocate_manager_import_payments",
+            "record_manual_stock_movement",
+            "record_inventory_damage",
+        ]
+        hardened_rpc_settings = conn.execute(
+            """SELECT p.proname,p.proconfig
+               FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+               WHERE n.nspname='public' AND p.prosecdef
+                 AND p.proname = ANY(%s)
+               ORDER BY p.proname""",
+            (hardened_rpc_names,),
+        ).fetchall()
+        assert {name for name, _ in hardened_rpc_settings} == set(hardened_rpc_names), (
+            "A hardened Manager/inventory RPC is missing or is not SECURITY DEFINER"
+        )
+        assert all(
+            any(setting in ('search_path=""', "search_path=''") for setting in (settings or []))
+            for _, settings in hardened_rpc_settings
+        ), f"SECURITY DEFINER RPCs must pin an empty search_path: {hardened_rpc_settings}"
+
+        runtime_logger = (
+            "public.log_runtime_error(integer,character varying,text,text,text,"
+            "character varying,text,text,character varying,jsonb)"
+        )
+        if conn.execute("SELECT to_regprocedure(%s) IS NOT NULL", (runtime_logger,)).fetchone()[0]:
+            assert not conn.execute(
+                "SELECT has_function_privilege('anon', %s, 'EXECUTE')",
+                (runtime_logger,),
+            ).fetchone()[0], "Anonymous users must not execute the runtime error RPC"
+
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                logged_id = conn.execute(
+                    "SELECT public.log_runtime_error(%s,'error','CI runtime logger test')",
+                    (company_a,),
+                ).fetchone()[0]
+                assert logged_id is not None
+
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_b),))
+                conn.execute("SAVEPOINT runtime_logger_membership_check")
+                try:
+                    conn.execute(
+                        "SELECT public.log_runtime_error(%s,'error','cross-company CI test')",
+                        (company_a,),
+                    )
+                except psycopg.Error as exc:
+                    assert exc.sqlstate == "42501", f"Expected membership denial, got {exc.sqlstate}"
+                    conn.execute("ROLLBACK TO SAVEPOINT runtime_logger_membership_check")
+                else:
+                    conn.execute("RELEASE SAVEPOINT runtime_logger_membership_check")
+                    raise AssertionError("A member of another company logged an error against this company")
+
         print(f"Supabase migration/RLS/journal checks passed: {len(rls_rows)} RLS-protected tables")
 
 

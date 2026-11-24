@@ -1,7 +1,7 @@
 name: CI
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: msfactory-supabase-refactor-${{ github.event.pull_request.number || github.ref }}
@@ -87,6 +87,12 @@ jobs:
         run: node --test scripts/test_legacy_search.mjs
       - name: Test Manager import UI workflow
         run: node --test scripts/test_manager_import_ui.mjs
+      - name: Test username login CORS origin policy
+        run: node --test scripts/test_auth_origin_policy.mjs
+      - name: Test Manager zero-value history preservation
+        run: node --test scripts/test_manager_zero_value_history.mjs
+      - name: Test stock reporting view least-privilege grants
+        run: node --test scripts/test_stock_on_hand_security.mjs
       - name: Set up Deno for Supabase Edge Functions
         uses: denoland/setup-deno@v2
         with:
@@ -96,6 +102,9 @@ jobs:
 
       - name: Lint
         run: ruff check app tests
+
+      - name: Prevent contact PII in public SQL migrations
+        run: python scripts/test_migration_privacy.py
 
       - name: Apply migrations
         run: python -m alembic upgrade head
@@ -109,10 +118,25 @@ jobs:
       - name: Test Supabase migration and tenant RLS on disposable PostgreSQL
         run: python scripts/test_supabase_migration.py
 
+      - name: Replay recovered production history plus forward deltas on disposable PostgreSQL
+        env:
+          MSFACTORY_MIGRATION_DIRS: supabase/migration-recovery:supabase/migration-reconciliation-candidate
+        run: python scripts/test_supabase_migration.py
+
+      - name: Export replayed schema manifest for live reconciliation
+        run: python scripts/export_postgres_schema_manifest.py --output replayed-schema-manifest.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: replayed-schema-manifest
+          path: replayed-schema-manifest.json
+          if-no-files-found: error
+          retention-days: 7
+
       - uses: actions/upload-artifact@v4
         with:
           name: supabase-migration-preview
-          path: supabase/migrations/202611220001_supabase_auth_schema_rls.sql
+          path: supabase/migration-preview/202611220001_supabase_auth_schema_rls.sql
           if-no-files-found: error
           retention-days: 7
 
@@ -126,9 +150,30 @@ jobs:
       - name: Run tests with coverage
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80
 
-      - name: Commit generated Supabase migration to the PR branch
-        if: success() && github.event_name == 'pull_request' && github.head_ref == 'refactor/supabase-auth-cloudflare-free'
+
+  # Keep the test job read-only. Only this isolated job can update the
+  # dedicated Supabase-refactor PR, and it does not execute repository code.
+  commit-generated-migration:
+    if: github.event_name == 'pull_request' && github.repository == github.event.pull_request.head.repo.full_name && github.head_ref == 'refactor/supabase-auth-cloudflare-free'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: supabase-migration-preview
+          path: generated-migration
+
+      - name: Commit generated Supabase migration
+        env:
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
         run: |
+          cp generated-migration/202611220001_supabase_auth_schema_rls.sql supabase/migrations/202611220001_supabase_auth_schema_rls.sql
           if ! git diff --quiet -- supabase/migrations/202611220001_supabase_auth_schema_rls.sql; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

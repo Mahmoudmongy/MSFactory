@@ -6,8 +6,8 @@ const source = await readFile(new URL("../legacy/js/manager-local-import.js", im
 const history = await readFile(new URL("../legacy/js/manager-history.js", import.meta.url), "utf8");
 const legacyApp = await readFile(new URL("../legacy/js/app.js", import.meta.url), "utf8");
 const readBridge = await readFile(new URL("../legacy/js/read-bridge.js", import.meta.url), "utf8");
-const archiveGuard = await readFile(new URL("../supabase/migrations/202611230006_guard_manager_import_archive_reconciliation.sql", import.meta.url), "utf8");
-const stockReconcile = await readFile(new URL("../supabase/migrations/202611230007_fix_manager_import_stock_reconciliation_report.sql", import.meta.url), "utf8");
+const archiveGuard = await readFile(new URL("../supabase/migrations/20261124120010_guard_manager_import_archive_reconciliation.sql", import.meta.url), "utf8");
+const stockReconcile = await readFile(new URL("../supabase/migrations/20261124120012_fix_manager_import_stock_reconciliation_report.sql", import.meta.url), "utf8");
 
 test("Manager import UI runs the four safe posting stages in order", () => {
   const steps = [

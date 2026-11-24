@@ -1,0 +1,125 @@
+# Live schema reconciliation — 2026-11-25
+
+## Scope and safety
+
+Target: Supabase project `wgdldjvmjrvpzqivauii` (the secondary/non-Primary connection).
+
+This pass was read-only against the live database. No live migration was applied, no migration-history row was inserted/repaired, and no production data was changed.
+
+## Migration chain and replay
+
+- Live Supabase migration ledger: 36 applied migration records.
+- Canonical active repository directory: 60 SQL migrations.
+- The 60-file chain consists of the 36 recovered migrations (with their exact remote versions) followed by 24 forward migrations with unique versions.
+- The original local migration set is retained under `supabase/migration-legacy-2026-11-24/`.
+- Reconciliation candidate set: 24 forward migrations.
+- The 24 candidate files are byte-for-byte identical to their matching active migration files (verified by Git blob SHA), and every candidate file has a matching active migration filename.
+- GitHub Actions run 903, SHA `3881a45be3bde9098f8a93f6f6bee85090d2e2bf`, passed. In particular:
+  - recovered history + the then-current 23 forward deltas replayed successfully on a disposable PostgreSQL database; the 24-file chain is being revalidated after the additional approval-preservation migration and search_path hardening.
+  - schema manifest export succeeded;
+  - frontend/Worker validation, Supabase Edge Function type-check, lint, migration/RLS integration tests, and other CI checks passed.
+
+## Live schema versus clean replay
+
+| Object category | Live Supabase | Clean replay |
+|---|---:|---:|
+| Columns | 452 | 481 |
+| Constraints | 175 | 185 |
+| Indexes | 145 | 150 |
+| Views | 1 | 1 |
+| Functions/procedures | 72 | 74 |
+| RLS policies | 57 | 60 |
+| Triggers | 38 | 39 |
+| Table privileges | 495 | 386 |
+| Routine privileges | 140 | 144 |
+| Sequences | 39 | 41 |
+
+The column-count difference of 29 is accounted for by two tables absent from live Supabase:
+- `public.manager_import_contact_master` (12 columns)
+- `public.runtime_errors` (17 columns)
+
+Additional confirmed missing objects:
+- `private.guard_legacy_item_type()`
+- `public.log_runtime_error(integer, varchar, text, text, text, varchar, text, text, varchar, jsonb)`
+- `public.items` check constraint `items_item_type_allowed`
+- `public.items` trigger `guard_legacy_item_type`
+
+Two more forward migrations are also confirmed pending:
+- `20261124120022_stock_on_hand_view_least_privilege.sql`: live `stock_on_hand` still grants `REFERENCES`, `TRIGGER`, and `TRUNCATE` to `anon`, `authenticated`, and `service_role`; the candidate migration revokes those unnecessary view privileges while retaining authenticated SELECT.
+- `20261124120023_stock_damage_source_warehouse_costing.sql`: the live `record_inventory_damage` function still consumes FIFO layers across all warehouses and updates weighted-average layers across all warehouses. The candidate version restricts both operations to the selected source warehouse (while allowing legacy layers with NULL warehouse attribution). This is a material inventory-costing correctness fix and must be applied after its exact function review.
+
+The live database has 71 existing `items.item_type = 'product'` rows and no invalid item-type values. The item-type migration explicitly preserves those 71 legacy rows while preventing new rows or reclassification back to the legacy value.
+
+The `runtime_errors` forward migration adds three RLS policies and a guarded logging RPC. Its migration and authorization tests passed in the disposable replay.
+
+## Contact-master migration data impact
+
+The contact-master migration is now schema-only. It creates the protected staging table but does not seed names, telephone numbers, addresses, or modify existing contacts. The data enrichment logic was removed from the active, candidate, and legacy migration copies because this GitHub repository is public. Customer/supplier master data must be imported through the authenticated application from private storage, not embedded in SQL source.
+
+## Remaining reconciliation gates
+
+1. Compare exact definitions (not only counts) for all existing functions, constraints, indexes, triggers, policies, views, and grants.
+2. Resolve why live table privileges exceed clean replay by 109 entries and why routine privileges differ by 4. Do not blindly revoke grants: SECURITY DEFINER RPCs and service-role access require explicit review.
+3. Produce a precise disposition for each of the 23 forward migrations:
+   - already present and definition-equivalent in live schema;
+   - partially present and requiring a safe forward-only repair;
+   - genuinely absent and safe to apply.
+4. Only then reconcile the remote migration ledger for already-present changes and apply the genuinely missing migrations in dependency order.
+5. Re-run live schema and security-advisor checks after any approved production change.
+
+## Decision
+
+The canonical 59-migration chain is syntactically/replay validated, but production migration reconciliation is **not yet complete**. Do not run a blanket `db push`, and do not mark all 23 forward migrations as applied until exact object and privilege comparisons are complete.
+
+## Privilege-count interpretation
+
+The raw privilege totals are not directly comparable as a security verdict: the live Supabase project uses `postgres` as the owner of public objects and has a production default-privilege ACL that grants `DELETE, REFERENCES, TRIGGER, TRUNCATE` to `service_role` for newly created public tables. The disposable replay uses a different owner role and does not reproduce this Supabase platform default ACL. Therefore the large service-role count delta is partly an environment/owner-default difference, not proof of 109 individually misconfigured grants.
+
+The explicit `stock_on_hand` API-role grants above are different: they are on the view itself and are directly targeted by the pending least-privilege migration. The broader default ACL should be reviewed separately and must not be revoked without checking service-role workflows and Supabase platform expectations.
+
+## Updated disposition
+
+At least seven forward migrations are now confirmed as not fully reflected in live schema:
+1. `20261124120017_manager_contact_master_decode.sql` — absent table; the safe migration now creates schema only and leaves all existing contact data unchanged.
+2. `20261124120018_items_item_type_integrity.sql` — absent check constraint, guard function, and trigger; 71 legacy rows require preservation.
+3. `20261124120019_runtime_error_log.sql` — absent table and logging RPC.
+4. `20261124120020_optional_variant_manual_movements.sql` — live `record_manual_stock_movement` still rejects an item with zero active variants and values FIFO layers across all warehouses; candidate supports NULL variants and limits consumption to the source warehouse.
+5. `20261124120021_manager_import_zero_value_history.sql` — live `import_manager_transactions` has none of the zero-value invoice/payment history markers; candidate preserves zero-value journal lines and source documents without creating zero-total operational invoices/payments.
+6. `20261124120022_stock_on_hand_view_least_privilege.sql` — unnecessary view privileges remain for `anon`, `authenticated`, and `service_role`.
+7. `20261124120023_stock_damage_source_warehouse_costing.sql` — live damage-posting function consumes/updates FIFO layers across warehouses; candidate scopes the valuation to the selected source warehouse.
+
+A definition-hash comparison against the clean-replay manifest also found that these existing live functions are not definition-equivalent to the final replay:
+- `public.update_item`
+- `public.factory_load_bootstrap`
+- `public.approve_manager_import`
+- `public.import_manager_transactions`
+- `public.reconcile_manager_import_stock`
+- `public.record_manual_stock_movement`
+- `public.record_inventory_damage`
+
+The exact semantic delta for each must be reviewed before deciding whether the corresponding forward migration can be applied as-is. In particular, the mismatches for item update, Manager approval, Manager transaction posting, stock reconciliation, and inventory damage affect business controls or financial/inventory correctness.
+
+This is not yet a complete per-file disposition of the remaining forward migrations. Exact object-definition, RLS policy, and grant comparisons remain required before reconciling the migration ledger.
+
+## Live Supabase security-advisor snapshot
+
+The live security advisor reported:
+- 4 RLS-enabled tables with no policies: `idempotency_keys`, `manager_import_item_master`, `manager_import_postings`, and `sequences`. These may intentionally be inaccessible to API roles, but access paths through service-role RPCs need explicit verification.
+- 51 SECURITY DEFINER functions executable by `authenticated`. This warning is not, by itself, proof of a vulnerability because these are intended RPC endpoints; each function still needs review for authentication, tenant/role/permission checks, and safe search_path.
+- 1 Auth warning: leaked/compromised-password protection is disabled.
+
+The performance advisor also reports 12 tables with multiple permissive SELECT policies and 34 unused indexes. These are follow-up optimization items, not reasons to drop indexes or policies automatically.
+
+A source-level spot check found several exposed SECURITY DEFINER Manager import RPCs still configured with `search_path=public` (`approve_manager_import`, `archive_manager_import_copy`, `import_manager_transactions`, `reconcile_manager_import_stock`, `value_manager_import_stock`, and `allocate_manager_import_payments`). Their forward migration definitions should be reviewed for full schema qualification and moved to an empty search_path where safe. Do not blanket-revoke authenticated EXECUTE on business RPCs: their authorization logic must be verified function by function.
+
+## Additional forward approval safeguard and SECURITY DEFINER hardening
+
+A new forward migration, `20261125100001_manager_import_approval_preserve_unclassified_items.sql`, was added after the 23-file candidate replay. It replaces the Manager approval RPC so unmatched catalog rows remain `unmapped` for explicit classification; it does not create a new item with the legacy generic `product` type. The canonical chain now contains 24 forward migrations.
+
+The forward migration copies for the exposed Manager import SECURITY DEFINER RPCs were also hardened to use an empty `search_path` rather than `public`. All referenced application relations in those function bodies are schema-qualified; built-in functions resolve through PostgreSQL's implicit `pg_catalog`. This change is being checked by the disposable replay before it can be considered validated.
+
+The live production functions still retain their previous definitions until a controlled migration rollout occurs.
+
+## Public-repository privacy remediation
+
+The repository visibility is public. A previous revision of the contact-master SQL migration contained customer/supplier names, phone numbers, and addresses. Those values have been removed from all current active, candidate, and legacy file copies. The branch history may still contain earlier commits with the old content; a normal follow-up commit does not erase historical Git objects or GitHub caches. The branch history therefore needs a privacy-safe rewrite, followed by a GitHub Support sensitive-data removal request if the old commit/raw views remain reachable. No contact data should be reintroduced into public source files.

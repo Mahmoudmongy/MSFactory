@@ -90,14 +90,39 @@ CREATE OR REPLACE FUNCTION public.log_runtime_error(
   p_app_version varchar DEFAULT '',
   p_context jsonb DEFAULT '{}'::jsonb
 ) RETURNS bigint
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_id bigint;
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $runtime_error$
+DECLARE
+  v_id bigint;
+  v_profile_id integer;
+  v_severity text;
 BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  v_profile_id := private.current_profile_id();
+  IF v_profile_id IS NULL THEN
+    RAISE EXCEPTION 'Active user profile required' USING ERRCODE = '42501';
+  END IF;
+
+  IF p_company_id IS NOT NULL AND NOT private.is_company_member(p_company_id) THEN
+    RAISE EXCEPTION 'Active company membership required' USING ERRCODE = '42501';
+  END IF;
+
+  IF NULLIF(btrim(p_message), '') IS NULL THEN
+    RAISE EXCEPTION 'Error message is required' USING ERRCODE = '22023';
+  END IF;
+
+  v_severity := COALESCE(NULLIF(p_severity, ''), 'error');
+  IF v_severity NOT IN ('error', 'warning', 'info') THEN
+    RAISE EXCEPTION 'Invalid runtime error severity' USING ERRCODE = '22023';
+  END IF;
+
   INSERT INTO public.runtime_errors(
     company_id, profile_id, severity, message, message_ar, stack,
     screen, url, user_agent, app_version, context)
   VALUES (
-    p_company_id, private.current_profile_id(), COALESCE(NULLIF(p_severity,''),'error'),
+    p_company_id, v_profile_id, v_severity,
     LEFT(p_message, 4000), LEFT(p_message_ar, 4000), LEFT(p_stack, 8000),
     LEFT(p_screen, 120), LEFT(p_url, 1000), LEFT(p_user_agent, 500),
     LEFT(p_app_version, 40), COALESCE(p_context, '{}'::jsonb))
@@ -110,8 +135,14 @@ BEGIN
     app_version = EXCLUDED.app_version
   RETURNING id INTO v_id;
   RETURN v_id;
-END $$;
+END $runtime_error$;
 
+REVOKE ALL ON FUNCTION public.log_runtime_error(
+  integer, varchar, text, text, text, varchar, text, text, varchar, jsonb
+) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.log_runtime_error(
+  integer, varchar, text, text, text, varchar, text, text, varchar, jsonb
+) FROM anon;
 GRANT EXECUTE ON FUNCTION public.log_runtime_error(
   integer, varchar, text, text, text, varchar, text, text, varchar, jsonb
-) TO authenticated;
+) TO authenticated, service_role;
