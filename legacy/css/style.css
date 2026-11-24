@@ -1170,24 +1170,27 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
 
 /* ---- Document forms (invoices, vouchers) --------------------------------
    Field widths follow the data they hold instead of sharing the row evenly: a
-   date is always 10 characters and a total is short, while a customer name or
-   an item name needs the room. The triad row keeps the item picker wide and the
-   two small selectors narrow, all on one line. */
-.fpage .row.doc-row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px 10px}
-.fpage .row.doc-row-head{grid-auto-columns:minmax(0,1fr);grid-template-columns:none}
-/* A date never needs half the row; give the rest to the party picker. */
-.fpage .row.doc-row-head{grid-template-columns:minmax(120px,150px) minmax(0,1fr)!important;grid-auto-flow:row}
-.fpage .row.doc-row-triad{grid-template-columns:minmax(84px,110px) minmax(96px,140px) minmax(0,1fr)!important;grid-auto-flow:row}
+   date is always 10 characters, a quantity is short, while a customer name or
+   an item name needs the room. Rows are grid tracks with a minimum width, so a
+   narrow phone wraps a group onto its own line instead of squeezing every field
+   until the labels clip. */
+.fpage .row.doc-row{
+ display:grid!important;grid-template-columns:repeat(auto-fit,minmax(var(--doc-min,140px),1fr));
+ gap:8px 10px;align-items:end;
+}
+.fpage .row.doc-row>div{min-width:0}
+.fpage .row.doc-row>div>input,
+.fpage .row.doc-row>div>select{width:100%;min-width:0}
+/* Date + party: the date is a fixed, small track and the party takes the rest. */
+.fpage .row.doc-row-head{grid-template-columns:minmax(132px,150px) minmax(0,1fr)}
+/* Tab + warehouse + item: the two pickers are sized to their own labels and the
+   item picker absorbs the slack, so the item name is never the narrowest field. */
+.fpage .row.doc-row-triad{grid-template-columns:minmax(78px,104px) minmax(96px,132px) minmax(0,1fr)}
 .fpage .row.doc-row-triad>div>select,
 .fpage .row.doc-row-triad>div>input{width:100%;min-width:0}
-/* On a phone the two small pickers must give way to the item name, which is the
-   field people read; a fixed split left it barely wider than the tab selector. */
-@media(max-width:520px){
- .fpage .row.doc-row-triad{grid-template-columns:minmax(60px,74px) minmax(76px,100px) minmax(0,1fr)!important}
-}
-/* The item picker is the field people actually read, so it takes the slack. */
 .fpage .doc-item-field{min-width:0}
-.fpage .row.doc-row-media{grid-template-columns:minmax(0,1fr) minmax(120px,180px)!important;grid-auto-flow:row}
+/* Model image + discount share a row; the note below takes the full width. */
+.fpage .row.doc-row-media{grid-template-columns:minmax(0,1fr) minmax(124px,180px)}
 .fpage .row.doc-row-media>div{min-width:0}
 .fpage .row.doc-row-media .doc-media-field{display:flex;flex-direction:column;gap:2px}
 .fpage .row.doc-row-media input[type="file"]{height:auto;min-height:38px;padding:5px 8px;font-size:13px!important}
@@ -1195,23 +1198,84 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
 .fpage .row.doc-row>.doc-note-field{min-width:0}
 .fpage .row.doc-row>.doc-note-field>input{width:100%}
 
-/* Save and Back sit at the end of the form, side by side, equal width, each
-   with the same icon treatment. The pair is pushed to the bottom of the page so
-   it is the last thing under the fields rather than floating mid-form. */
+/* Barcode and line-item entry: short numeric fields stay small, the code and
+   the description keep the space they need, and the add button never shrinks. */
+.fpage .row.doc-row-barcode{
+ grid-template-columns:minmax(96px,150px) minmax(150px,1fr) auto auto;
+}
+.fpage .row.doc-row-line{
+ grid-template-columns:minmax(78px,1fr) minmax(66px,.8fr) minmax(74px,.8fr) minmax(84px,1fr) minmax(96px,1.2fr) auto;
+}
+/* Voucher rows: the amount and the account it lands in wrap on their own as the
+   screen narrows, so no track can be pushed off the edge. */
+.fpage .row.doc-row-amount{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+.fpage .row.doc-row-amount-actions{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.fpage .row.doc-row-amount-actions>button{justify-self:stretch;width:100%}
+.fpage .row.doc-row-party{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+.fpage .row.doc-row-party>div:last-child{grid-column:span 2}
+.fpage .row.doc-row-meta{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+@media(max-width:560px){
+ .fpage .row.doc-row-party{grid-template-columns:minmax(0,1fr)}
+ .fpage .row.doc-row-party>div:last-child{grid-column:auto}
+}
+/* A checkbox that belongs to the field above it reads as part of that field, so
+   it sits inline instead of taking a row of its own. */
+.fpage .doc-inline-check{
+ display:inline-flex;align-items:center;gap:6px;margin:5px 0 0;
+ font-size:13px;font-weight:400;line-height:1.4;
+}
+.fpage .doc-inline-check>input[type="checkbox"]{width:auto;min-height:0;height:auto;margin:0;flex:none}
+.fpage .row.doc-row-barcode>button,
+.fpage .row.doc-row-line>button{min-height:38px;height:38px;padding:6px 12px;font-size:14px;justify-self:stretch}
+/* A phone keeps the barcode pair on one line and lets the two buttons share the
+   next one; the line-entry fields wrap two per row with the add button last. */
+@media(max-width:560px){
+ .fpage .row.doc-row-barcode{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+ .fpage .row.doc-row-barcode>button{grid-column:span 1}
+ .fpage .row.doc-row-line{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
+ .fpage .row.doc-row-line>button{grid-column:1/-1;width:100%}
+}
+@media(max-width:400px){
+ .fpage .row.doc-row-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .fpage .row.doc-row-line>#ln{grid-column:1/-1}
+}
+
+/* Under ~560px a phone cannot hold the three-field rows side by side without
+   starving the item name, so the small pickers pair up and the item keeps the
+   full width on its own line. */
+@media(max-width:560px){
+ .fpage .row.doc-row-triad{
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+ }
+ .fpage .row.doc-row-triad>.doc-item-field{grid-column:1/-1}
+ .fpage .row.doc-row-media{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+/* The date never needs more than its own short track, even on the narrowest
+   phone, so the party picker keeps the remaining width on the same line. */
+@media(max-width:400px){
+ .fpage .row.doc-row-head{grid-template-columns:minmax(118px,132px) minmax(0,1fr)}
+}
+
+/* Save and Back close the form at the bottom, side by side, equal width, each
+   with the same icon treatment. */
 .fpage .row.fpage-actions.doc-actions{
  display:flex!important;flex-wrap:nowrap;justify-content:center;
  align-items:stretch;gap:10px;margin-top:16px;padding-top:14px;
  border-top:1px solid var(--bd);
 }
 .fpage .row.fpage-actions.doc-actions>button{
- flex:0 1 220px;min-width:0;display:inline-flex;align-items:center;justify-content:center;
+ flex:1 1 0;max-width:220px;min-width:0;display:inline-flex;align-items:center;justify-content:center;
  gap:7px;min-height:44px!important;height:44px!important;font-size:15px;padding:8px 12px;
+ /* Both buttons must carry the same border, otherwise the bordered one renders
+    2px wider than the borderless one at the same flex basis. */
+ border:1px solid var(--bd);
 }
-.fpage .row.fpage-actions.doc-actions>button>span{white-space:nowrap}
+.fpage .row.fpage-actions.doc-actions>button>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fpage .row.fpage-actions.doc-actions .nav-ico{width:18px;height:18px;flex:none}
 .fpage .row.fpage-actions.doc-actions>button.doc-save{font-weight:600}
-@media(max-width:380px){
- .fpage .row.fpage-actions.doc-actions>button{font-size:14px;gap:5px;padding:8px 8px}
+@media(max-width:400px){
+ .fpage .row.fpage-actions.doc-actions>button{font-size:14px;gap:5px;padding:8px 6px}
+ .fpage .row.fpage-actions.doc-actions .nav-ico{width:16px;height:16px}
 }
 
 /* ---- Log toolbar icons ---------------------------------------------------

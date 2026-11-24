@@ -686,8 +686,8 @@ function docForm(t,p){p=p||{};D={t,lines:p.lines||[],img:p.img||"",edit:p.edit||
  <div class="row doc-row doc-row-head"><div><label>التاريخ</label><input id="dd" type="date" value="${p.date||td()}"></div><div><label>${s?"العميل":"المورد"}</label><select id="pt"><option value="">${LANGEN?"— Select customer/supplier —":"— اختر عميلًا أو موردًا —"}</option>${U(S.partners.filter(x=>(s?x.c:x.s)&&x.active!==false),x=>`<option value="${x.id}">${x.name}${x.type=="w"?" — جملة":""}</option>`)}</select></div></div>
  <div class="row doc-row doc-row-triad"><div><label>التبويب</label><select id="ct"><option value="mfg">تصنيع</option><option value="sup">مشتريات</option></select></div><div><label>${t=="pur"?"مخزن الإضافة":"مخزن الصرف"}</label><select id="ty" onchange="fillIt()"><option value="0">المخزن الافتراضي للصنف</option>${U(S.wh.filter(w=>w.active!==false||D.warehouseId==w.id),w=>`<option value="${w.id}" ${D.warehouseId==w.id?"selected":""}>${whPath(w.id)}</option>`)}</select></div><div class="doc-item-field"><label>الصنف ${pur?"(اكتب اسم جديد لإضافته للمخزن تلقائيًا)":""}</label>${pur?`<input id="in" list="itl" placeholder="اسم الصنف: قماش جيرسي" onchange="unitSet()"><datalist id="itl"></datalist>`:`<select id="it" onchange="unitSet()"></select>`}</div></div>${pur?`<div class="row doc-row"><div><label>تُضاف إلى</label><select id="ds"><option value="wh">مخزن الصنف</option>${U(S.po,o=>`<option value="${o.id}">أمر إنتاج ${o.no}</option>`)}</select></div></div>`:""}
 
- <div class="row"><input id="un" list="units" placeholder="الوحدة: متر / كيلو / قطعة"><input id="bcd" placeholder="الباركود أو كود الصنف: TS001" onkeydown="if(event.key=='Enter')addBc()"><button class="g" onclick="addBc()">إضافة بالكود</button><button class="g" onclick="scanCam()">📷 مسح</button></div><div id="bcam"></div><p id="bmsg" class="mu"></p><div id="info"></div>
- <div class="row"><input id="cl" list="cols" placeholder="اللون: أحمر" onchange="unitSet()"><input id="sz" placeholder="المقاس: M" onchange="unitSet()"><input id="q" type="number" placeholder="الكمية: 10"><input id="pc" type="number" placeholder="السعر (تلقائي)"><input id="ln" placeholder="بيان البند"><button onclick="addL()">+</button></div>
+ <div class="row doc-row doc-row-barcode"><input id="un" list="units" placeholder="الوحدة: متر / كيلو / قطعة"><input id="bcd" placeholder="الباركود أو كود الصنف: TS001" onkeydown="if(event.key=='Enter')addBc()"><button class="g" onclick="addBc()">إضافة بالكود</button><button class="g" onclick="scanCam()">📷 مسح</button></div><div id="bcam"></div><p id="bmsg" class="mu"></p><div id="info"></div>
+ <div class="row doc-row doc-row-line"><input id="cl" list="cols" placeholder="اللون: أحمر" onchange="unitSet()"><input id="sz" placeholder="المقاس: M" onchange="unitSet()"><input id="q" type="number" placeholder="الكمية: 10"><input id="pc" type="number" placeholder="السعر (تلقائي)"><input id="ln" placeholder="بيان البند"><button onclick="addL()">+</button></div>
  ${rt?"":`<label>بند حر (خدمة / مصروف) — بدون باركود</label><div class="row"><input id="nm" placeholder="اسم البند: شحن"><select id="fa"><option value="">— اختر حساب البند —</option>${U(S.accts.filter(a=>a.t==(s?"I":"X")),a=>`<option value="${a.id}">${a.name}</option>`)}</select><input id="fq" type="number" placeholder="الكمية: 1"><input id="fp" type="number" placeholder="السعر: 100"><input id="fn" placeholder="بيان"><button onclick="addF()">+</button></div>`}
  <datalist id="cols">${U(colors(),c=>`<option>${c}</option>`)}</datalist><datalist id="units">${U((S.units||[]).filter(u=>u.is_active!==false),u=>`<option value="${factoryEsc(u.name_ar||u.name)}"></option>`)}<option>متر</option><option>كيلو</option><option>توب</option><option>قطعة</option></datalist>
  <div class="row doc-row doc-row-media"><div class="doc-media-field"><label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>D.img=v)">${D.img?`<img src="${D.img}" width="60">`:""}</div>${rt?"":`<div><label>${s?"خصم مبيعات":"خصم مشتريات"} (في نهاية الفاتورة)</label><input id="dsc" type="number" placeholder="المبلغ: 100" value="${D.disc||""}" oninput="D.disc=+this.value||0;drawL()"></div>`}</div><div id="ls"></div>
@@ -1733,28 +1733,32 @@ function vForm(dir,p){
  const opts=sel=>U(cashAccts,a=>`<option value="${a.id}"${String(sel||"")===String(a.id)?" selected":""}>${a.name} (${cur_(a)})</option>`);
  sh(`<h3>${dir=="in"?ui("سند قبض","Receipt voucher"):ui("سند دفع","Payment voucher")} ${p.id?ui("— تعديل","— edit"):""}</h3>
  <div class="row doc-row doc-row-head"><div><label>${ui("التاريخ","Date")}</label><input id="vd" type="date" value="${p.date||''}"></div>
- <div><label>${ui("المرجع","Reference")}</label><div class="row"><input id="vr" disabled placeholder="${ui("تلقائي","Automatic")}" value="${p.id?p.no:""}"><label><input type="checkbox" id="v0" checked onchange="$('#vr').disabled=this.checked"> ${ui("تلقائي","Automatic")}</label></div></div></div>
+ <div><label>${ui("المرجع","Reference")}</label><input id="vr" disabled placeholder="${ui("تلقائي","Automatic")}" value="${p.id?p.no:""}">
+ <label class="doc-inline-check"><input type="checkbox" id="v0" checked onchange="$('#vr').disabled=this.checked"> ${ui("تلقائي","Automatic")}</label></div></div>
 
- <label>${ui("المبلغ الإجمالي","Total amount")}</label>
- <input id="vtotal" type="number" inputmode="decimal" placeholder="${ui("مثال: 1000","e.g. 1000")}" value="${p.total||""}" oninput="vTot()">
+ <div class="row doc-row doc-row-amount">
+ <div><label>${ui("المبلغ الإجمالي","Total amount")}</label><input id="vtotal" type="number" inputmode="decimal" placeholder="${ui("مثال: 1000","e.g. 1000")}" value="${p.total||""}" oninput="vTot()"></div>
+ <div><label>${dir=="in"?ui("مقبوض في","Received in"):ui("مدفوع من","Paid from")}</label><select id="va" onchange="vcur()">${opts(cashAccts[0]&&cashAccts[0].id)}</select></div>
+ <div><label>${ui("الجزء من هذا الحساب","Share of this account")}</label><input id="vm" type="number" inputmode="decimal" placeholder="${ui("المبلغ","Amount")}"></div>
+ <div><label>${ui("سعر الصرف","Exchange rate")}</label><input id="vfx" type="number" inputmode="decimal" placeholder="${ui("سعر الصرف","Rate")}" style="display:none"></div>
+ </div>
  <p class="mu">${ui("اكتب المبلغ مرة واحدة، ووزّعه بعدها على الحسابات (نقدي وبنك مثلًا).","Enter the amount once, then split it across the accounts below (cash and bank, for example).")}</p>
-
- <label>${dir=="in"?ui("مقبوض في","Received in"):ui("مدفوع من","Paid from")}</label>
- <div class="row"><select id="va" onchange="vcur()">${opts(cashAccts[0]&&cashAccts[0].id)}</select><input id="vm" type="number" inputmode="decimal" placeholder="${ui("الجزء من هذا الحساب","Share of this account")}"><input id="vfx" type="number" inputmode="decimal" placeholder="${ui("سعر الصرف","Exchange rate")}" style="display:none"><button type="button" class="g" onclick="vAc()">${ui("أضف حسابًا","Add account")}</button></div>
- <div class="row"><button type="button" class="g" onclick="vSplit()">${ui("تقسيم بالتساوي","Split evenly")}</button><button type="button" class="g" onclick="vFill()">${ui("ضع الباقي هنا","Put the rest here")}</button></div>
+ <div class="row doc-row doc-row-amount-actions"><button type="button" class="g" onclick="vAc()">${ui("أضف حسابًا","Add account")}</button><button type="button" class="g" onclick="vSplit()">${ui("تقسيم بالتساوي","Split evenly")}</button><button type="button" class="g" onclick="vFill()">${ui("ضع الباقي هنا","Put the rest here")}</button></div>
  <div id="vs"></div>
 
- <label>${dir=="in"?ui("الدافع","Payer"):ui("المستفيد","Payee")}</label><div class="row"><select id="vt" onchange="vpt()"><option value="c">${ui("عميل","Customer")}</option><option value="s">${ui("مورد","Supplier")}</option><option value="o">${ui("آخر","Other")}</option></select><select id="vp" onchange="vlab();lkDraw()"></select><input id="vo" placeholder="${ui("اسم الجهة","Party name")}" style="display:none"></div>
+ <div class="row doc-row doc-row-party"><div><label>${dir=="in"?ui("الدافع","Payer"):ui("المستفيد","Payee")}</label><select id="vt" onchange="vpt()"><option value="c">${ui("عميل","Customer")}</option><option value="s">${ui("مورد","Supplier")}</option><option value="o">${ui("آخر","Other")}</option></select></div><div><label>${ui("الحساب","Account")}</label><select id="vp" onchange="vlab();lkDraw()"></select><input id="vo" placeholder="${ui("اسم الجهة","Party name")}" style="display:none"></div></div>
  <p class="mu" id="vlab"></p>
 
- <label><input type="checkbox" id="lkc" ${V.lk?"checked":""} onchange="lkTog()"> ${ui("ربط السند بفواتير محددة","Link this voucher to specific invoices")}</label>
+ <label class="doc-inline-check"><input type="checkbox" id="lkc" ${V.lk?"checked":""} onchange="lkTog()"> ${ui("ربط السند بفواتير محددة","Link this voucher to specific invoices")}</label>
  <p class="mu">${ui("اتركه بدون تعليم لو الدفعة على الحساب، وعلّمه فقط عند تسديد فواتير معينة.","Leave it unticked for an on-account payment; tick it only to settle specific invoices.")}</p>
  <div id="lkw"></div>
 
- <label>${ui("البيان","Description")}</label><input id="vx" placeholder="${ui("بيان السند: دفعة تحت الحساب","Voucher description: payment on account")}" value="${p.desc||""}">
- <label>${ui("عنوان مخصص","Custom title")}</label><input id="vtl" placeholder="${ui("عنوان مخصص: إيصال صرف نقدية","Custom title: cash payment receipt")}" value="${p.title||''}">
- <label>${ui("تابع لـ","Linked to")}</label><select id="vl"><option value="sales">${ui("المبيعات / عام","Sales / general")}</option>${U(S.po,o=>`<option value="${o.id}">${ui("أمر إنتاج","Production order")} ${o.no}</option>`)}</select>
- <label>${ui("صورة","Image")}</label><input type="file" accept="image/*" onchange="pick(this,v=>V.img=v)">
+ <div class="row doc-row doc-row-meta">
+ <div><label>${ui("البيان","Description")}</label><input id="vx" placeholder="${ui("بيان السند: دفعة تحت الحساب","Voucher description: payment on account")}" value="${p.desc||""}"></div>
+ <div><label>${ui("عنوان مخصص","Custom title")}</label><input id="vtl" placeholder="${ui("إيصال صرف نقدية","Cash payment receipt")}" value="${p.title||''}"></div>
+ <div><label>${ui("تابع لـ","Linked to")}</label><select id="vl"><option value="sales">${ui("المبيعات / عام","Sales / general")}</option>${U(S.po,o=>`<option value="${o.id}">${ui("أمر إنتاج","Production order")} ${o.no}</option>`)}</select></div>
+ </div>
+ <div class="row doc-row"><div><label>${ui("صورة","Image")}</label><input type="file" accept="image/*" onchange="pick(this,v=>V.img=v)"></div></div>
  <p id="ve" class="mu"></p><div class="row fpage-actions doc-actions"><button class="doc-save" onclick="saveV()">${ico("save")}<span>${ui("حفظ","Save")}</span></button>${bk}</div>`);
  if(p.id){const pp=S.partners.find(x=>x.id==p.pid)||{};$("#vt").value=p.pid?(pp.s&&!pp.c?"s":"c"):"o";vpt();if(p.pid)$("#vp").value=p.pid;else $("#vo").value=p.who||"";if(p.link)$("#vl").value=p.link;vlab()}
  else vpt();
