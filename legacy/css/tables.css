@@ -1,3 +1,4 @@
+
 /* MS Factory — one authoritative table system for every screen.
  *
  * Loaded last so it wins over the older per-screen table rules without
@@ -1527,4 +1528,143 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
   position:absolute!important;width:1px!important;height:1px!important;
   padding:0!important;margin:-1px!important;overflow:hidden!important;
   clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;
+}
+
+
+/* ---------- Workspace density and phone-preview parity ---------- */
+#cn main {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  padding: 14px clamp(12px, 1.35vw, 24px) calc(20px + env(safe-area-inset-bottom, 0px));
+}
+#cn main > .ph { align-items: center; gap: 8px 12px; margin: 0 0 8px; }
+#cn main > .tabs { gap: 6px; margin: 0 0 8px; }
+#cn main > .filter-card { padding: 10px 12px; margin: 0 0 8px; }
+#cn main .factory-table-tools { align-items: center; gap: 7px; margin: 4px 0 7px; }
+#cn main .factory-table-tools input[data-factory-global-search] {
+  flex: 1 1 240px;
+  width: auto;
+  min-width: min(220px, 100%);
+  max-width: 100%;
+  min-height: 38px;
+  height: 38px;
+  margin: 0;
+  font-size: 14px;
+}
+#cn main .factory-table-tools button { min-height: 38px; height: 38px; padding: 6px 11px; }
+#cn main .factory-table-count { margin: 0 0 4px; }
+#cn main .factory-table-scroll { max-height: none; }
+#cn main .factory-table-scroll > table.l { margin-block-end: 0; }
+
+/* The built-in phone simulator is a 390px viewport inside a desktop window,
+   so its CSS media queries do not fire. Mirror the real-phone record cards. */
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines):has(> table.l > thead),
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines):has(> table.l > thead) {
+  overflow: visible !important;
+  border-radius: 0;
+}
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead):not([data-table-mode="grid"]),
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead):not([data-table-mode="grid"]) {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent;
+}
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead):not([data-table-mode="grid"]) > thead,
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead):not([data-table-mode="grid"]) > thead { display: none !important; }
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead):not([data-table-mode="grid"]) > tbody,
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead):not([data-table-mode="grid"]) > tbody {
+  display: grid !important;
+  width: 100%;
+  gap: 8px;
+}
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead):not([data-table-mode="grid"]) > tbody > tr,
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead):not([data-table-mode="grid"]) > tbody > tr {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  padding: 3px 2px;
+  border: 1px solid var(--tbl-bd, var(--bd));
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 1px 2px #00000008;
+}
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l > tbody > tr[hidden],
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l > tbody > tr[hidden] { display: none !important; }
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td,
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td {
+  display: grid !important;
+  grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--tbl-bd, var(--bd)) 70%, transparent);
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td:last-child,
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td:last-child { border-bottom: 0; }
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td::before,
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td::before {
+  content: attr(data-label);
+  grid-column: 1;
+  text-align: start;
+  color: var(--mu);
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td:has(> button),
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td:has(> button),
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td:has(> .factory-row-actions),
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td:has(> .factory-row-actions) {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  text-align: start;
+}
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td:has(> button)::before,
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td:has(> button)::before,
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td:has(> .factory-row-actions)::before,
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td:has(> .factory-row-actions)::before { display: none; }
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td[colspan],
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td[colspan] {
+  display: block !important;
+  padding: 14px 10px;
+  text-align: center;
+  border: 0;
+}
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td[colspan]::before,
+body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td[colspan]::before { display: none; }
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td > input,
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td > select,
+body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines) > table.l:has(> thead) > tbody > tr > td > textarea { width: 100%; min-width: 0; margin: 0; }
+body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines { overflow-x: auto !important; }
+body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines > table.l { display: table !important; min-width: 760px !important; }
+body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines > table.l > thead { display: table-header-group !important; }
+body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines > table.l > tbody { display: table-row-group !important; }
+body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines > table.l > tbody > tr { display: table-row !important; }
+body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines > table.l > tbody > tr > td { display: table-cell !important; }
+body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines > table.l > tbody > tr > td::before { content: none !important; }
+
+@media (max-width: 480px) {
+  #cn main { padding: 8px 9px calc(18px + env(safe-area-inset-bottom, 0px)); }
+  #cn main > .ph { gap: 6px 8px; }
+  #cn main > .filter-card { padding: 9px; }
+  #cn main .factory-table-tools { gap: 6px; margin: 3px 0 6px; }
+  #cn main .factory-table-tools input[data-factory-global-search] { flex-basis: 100%; min-width: 0; min-height: 42px; height: 42px; }
+  #cn main .factory-table-tools button { min-height: 40px; height: 40px; }
 }
