@@ -179,3 +179,36 @@ Unchanged Edge Functions:
 - `manager-local-file-import` v7
 
 These are code-only Edge Function deployments. No production database schema, migration ledger, business data, Auth settings, or Storage objects were changed.
+
+## Forward-migration disposition (24 files)
+
+The evidence supports the following provisional per-file classification:
+
+| Forward migration | Live disposition |
+|---|---|
+| `20261123150000_manager_import_posting_prerequisites.sql` | Present and definition-equivalent: account-map/posting columns, constraints, indexes, and policies match |
+| `20261124120002_atomic_item_maintenance.sql` | Partial: `add_item_variant` matches; `update_item` body differs |
+| `20261124120003_manual_stock_movements.sql` | Pending business-logic update to manual movement RPC |
+| `20261124120004_factory_load_bootstrap.sql` | Pending business-logic update to SECURITY INVOKER bootstrap RPC |
+| `20261124120005_profiles_username_auth.sql` | Present and equivalent: profile columns/indexes/policies and username sync function match |
+| `20261124120006_manager_file_staging_and_mapping.sql` | Present and equivalent: staging/source-file/mapping columns, constraints, indexes, and policies match |
+| `20261124120007_manager_import_approval.sql` | Pending approval-RPC behavior update; final behavior is in migration 24 |
+| `20261124120008_manager_import_archive_counters.sql` | Function body already present; empty-search_path hardening pending |
+| `20261124120009_guard_manager_import_archive.sql` | Function body already present; empty-search_path hardening pending |
+| `20261124120010_guard_manager_import_archive_reconciliation.sql` | Function body already present; empty-search_path hardening pending |
+| `20261124120011_manager_import_post_transactions.sql` | Pending Manager transaction-posting function update |
+| `20261124120012_fix_manager_import_stock_reconciliation_report.sql` | Pending stock-reconciliation function update |
+| `20261124120013_manager_import_stock_layers.sql` | Function body already present; empty-search_path hardening pending |
+| `20261124120014_manager_import_payment_allocations.sql` | Function body already present; empty-search_path hardening pending |
+| `20261124120015_manager_import_stock_reconciliation.sql` | Pending stock-reconciliation function update |
+| `20261124120016_manager_item_master_decode.sql` | Present and equivalent: item-master table columns, constraints, and indexes match |
+| `20261124120017_manager_contact_master_decode.sql` | Missing table; schema-only migration, no customer data seed |
+| `20261124120018_items_item_type_integrity.sql` | Missing legacy-type check, guard function, and trigger |
+| `20261124120019_runtime_error_log.sql` | Missing runtime-error table and logging RPC |
+| `20261124120020_optional_variant_manual_movements.sql` | Pending manual-movement RPC update |
+| `20261124120021_manager_import_zero_value_history.sql` | Pending zero-value import-history update |
+| `20261124120022_stock_on_hand_view_least_privilege.sql` | Pending removal of unnecessary view privileges |
+| `20261124120023_stock_damage_source_warehouse_costing.sql` | Pending warehouse-scoped damage-costing update |
+| `20261125100001_manager_import_approval_preserve_unclassified_items.sql` | Pending final approval-RPC behavior update |
+
+“Present and equivalent” above is supported by exact column-definition hashes and matching constraint/index/policy definitions for the named tables, plus function-body comparison where applicable. “Function body already present” means the body matches byte-for-byte after trimming, while the live function's `search_path` setting is still `public`; the replay version pins it to empty. All remaining business-logic updates require review and a controlled production rollout.
