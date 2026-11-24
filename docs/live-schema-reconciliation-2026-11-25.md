@@ -127,4 +127,12 @@ The live production functions still retain their previous definitions until a co
 
 ## Public-repository privacy remediation
 
-The repository visibility is public. A previous revision of the contact-master SQL migration contained customer/supplier names, phone numbers, and addresses. Those values have been removed from all current active, candidate, and legacy file copies. The branch history may still contain earlier commits with the old content; a normal follow-up commit does not erase historical Git objects or GitHub caches. The branch history therefore needs a privacy-safe rewrite, followed by a GitHub Support sensitive-data removal request if the old commit/raw views remain reachable. No contact data should be reintroduced into public source files.
+The repository visibility is public. A previous revision of the contact-master SQL migration contained customer/supplier names, phone numbers, and addresses. Those values have been removed from all current active, candidate, and legacy file copies. The current files on the preview branch, PR #11, and PR #12 are sanitized; the main branch does not contain this migration. The PR #11 and PR #12 heads have been consolidated onto single commits so their own prior branch commits are no longer in their current branch ancestry. However, the preview branch still has the older history in its ancestry, and GitHub may retain cached commit/raw views and pull-request diff references.
+
+Known commits that introduced or copied the data:
+- `527612389e3d5279ca87fdc175be585a008b61e9` — original customer/supplier enrichment migration.
+- `fcca6f1bc04a909d85ac5602e1c6468b52dc17e9` — follow-up change retaining the source rows.
+- `ac73c48b9a2593c57736c6137e94613106b62a1a` — reconciliation-candidate copy.
+- `953a10a5ebd2ab00d43fc72950f1ffb5c330977c` — promotion into active/legacy migration copies.
+
+Known affected pull requests to mention to GitHub Support: #10 (merged after the original data commit), #11, and #12. GitHub Support should be asked to dereference affected PR diff references, purge cached views, and garbage-collect the sensitive historical Git objects. The GitHub documentation explains that force-pushing alone does not remove cached views or references held by pull requests. No contact data should be reintroduced into public source files.
