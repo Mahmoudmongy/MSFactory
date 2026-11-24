@@ -8,117 +8,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-STATIC = Path(__file__).resolve().parent.parent / "static"
-APP_JS = (STATIC / "app.js").read_text(encoding="utf-8")
-CSS = (STATIC / "styles.css").read_text(encoding="utf-8")
-LEGACY_JS = (STATIC.parent / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
-LEGACY_CSS = (STATIC.parent / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
-LEGACY_TABLES_CSS = (STATIC.parent / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
-LEGACY_DASHBOARD_CSS = (STATIC.parent / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
-LEGACY_DASHBOARD_JS = (STATIC.parent / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
-
-
-def test_every_primary_screen_is_reachable_from_the_router() -> None:
-    router = APP_JS[APP_JS.index("function route()") : APP_JS.index("// Global click delegation")]
-    routes = {
-        "dashboard": "renderDashboard",
-        "invoices": "renderInvoices",
-        "payments": "renderPayments",
-        "production": "renderProduction",
-        "contacts": "renderContacts",
-        "reports": "renderReports",
-        "statements": "renderStatements",
-        "ledger": "renderLedger",
-        "accounts": "renderAccounts",
-        "inventory": "renderInventory",
-        "journal": "renderJournal",
-        "settings": "renderSettings",
-        "periods": "renderPeriods",
-        "import": "renderImport",
-        "team": "renderTeam",
-        "timeline": "renderTimeline",
-        "assistant": "renderAssistant",
-    }
-    for route, renderer in routes.items():
-        assert f'case "{route}"' in router, f"route {route} is missing"
-        assert f"function {renderer}" in APP_JS, f"screen {renderer} is missing"
-
-
-def test_nested_screens_and_subviews_remain_routable() -> None:
-    router = APP_JS[APP_JS.index("function route()") : APP_JS.index("// Global click delegation")]
-    for fragment in (
-        'param === "new"',
-        'sub === "edit"',
-        "renderInvoiceDetail(param)",
-        "renderWorkOrderDetail(param)",
-        "renderContactDetail(param)",
-        "renderReport(param)",
-        "renderItemCard(Number(sub))",
-        "renderJournalForm()",
-    ):
-        assert fragment in router
-
-
-def test_sheets_and_confirmations_are_accessible_keyboard_dialogs() -> None:
-    assert "function activateDialog(" in APP_JS
-    assert 'role="dialog" aria-modal="true"' in APP_JS
-    assert 'event.key === "Escape"' in APP_JS
-    assert 'event.key !== "Tab"' in APP_JS
-    assert "previousFocus.focus({ preventScroll: true })" in APP_JS
-    assert 'data-sheet-close' in APP_JS
-    assert 'aria-describedby="${messageId}"' in APP_JS
-
-
-def test_skip_link_targets_the_screen_without_breaking_hash_routing() -> None:
-    assert 'class="skip-link" href="#main-content"' in APP_JS
-    assert 'skipLink.addEventListener("click"' in APP_JS
-    assert "event.preventDefault();" in APP_JS
-    assert 'id="main-content" tabindex="-1"' in APP_JS
-
-
-def test_mobile_navigation_is_scrollable_and_touch_friendly() -> None:
-    mobile = CSS[CSS.index("@media (max-width: 860px)") : CSS.index("@media (min-width: 861px)")]
-    assert ".tabbar" in mobile
-    assert "overflow-x: auto" in mobile
-    assert "min-width: 68px" in mobile
-    assert "scroll-snap-type" in mobile
-
-
-def test_dialogs_adapt_to_desktop_and_respect_reduced_motion() -> None:
-    assert ".sheet-backdrop { align-items: center;" in CSS
-    assert ".sheet {\n    border-radius: var(--radius-lg);" in CSS
-    assert "@media (prefers-reduced-motion: reduce)" in CSS
-    assert ":focus-visible" in CSS
-
-
-def test_action_bar_uses_theme_surface_instead_of_forcing_white() -> None:
-    start = CSS.index(".action-bar {")
-    block = CSS[start : CSS.index("}", start)]
-    assert "background: var(--surface)" in block
-    assert "rgba(255, 255, 255" not in block
-
-
-def test_high_volume_operational_lists_have_live_search() -> None:
-    screens = (
-        ("async function renderInvoices()", "async function openReturnSheet"),
-        ("async function renderPayments(", "async function printDocument"),
-        ("async function renderContacts()", "async function renderContactDetail"),
-        ("async function renderProduction()", "async function renderWorkOrderForm"),
-    )
-    for start_marker, end_marker in screens:
-        start = APP_JS.index(start_marker)
-        end = APP_JS.index(end_marker, start)
-        screen = APP_JS[start:end]
-        assert "data-list-search" in screen
-        assert "data-search-row" in screen
-        assert "bindListSearch(document.querySelector(\".screen\"))" in screen
-
-
-def test_list_search_normalizes_common_arabic_variants() -> None:
-    helper = APP_JS[APP_JS.index("function bindListSearch(") : APP_JS.index("/**", APP_JS.index("function bindListSearch("))]
-    assert '.normalize("NFKC")' in helper
-    assert "replace(/[أإآ]/g, \"ا\")" in helper  # noqa: RUF001 - Arabic normalization is intentional
-    assert "replace(/ى/g, \"ي\")" in helper
+ROOT = Path(__file__).resolve().parent.parent
+LEGACY_JS = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
+LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
+LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
+LEGACY_DASHBOARD_JS = (ROOT / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
 
 
 def test_legacy_workspace_tabs_are_keyboard_operable() -> None:
@@ -156,7 +51,7 @@ def test_legacy_menu_screens_have_registered_renderers() -> None:
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
-    smoke = (STATIC.parent / "scripts" / "check_legacy.py").read_text(encoding="utf-8")
+    smoke = (ROOT / "scripts" / "check_legacy.py").read_text(encoding="utf-8")
     assert 'os.environ["MSFACTORY_DEMO_USERNAME"]' in smoke
     assert 'page.fill("#auth-username", USERNAME)' in smoke
     assert '("ai", "المساعد الذكي")' in smoke
@@ -171,22 +66,18 @@ def test_legacy_tab_renderer_does_not_join_the_joined_html_string() -> None:
     assert 'U(TB,t=>' not in draw_tabs
 
 
-def test_table_headers_use_the_program_brand_color_in_both_interfaces() -> None:
-    assert "th { background: var(--brand-700)" in CSS
+def test_table_headers_use_the_program_brand_color() -> None:
     assert "table th{background:var(--pr);color:#fff}" in LEGACY_CSS
     assert "background: var(--pr) !important;" in LEGACY_TABLES_CSS
     assert ".factory-voucher-split th" in LEGACY_TABLES_CSS
 
 
 def test_selected_filter_controls_use_the_program_brand_color() -> None:
-    assert '.subtabs__btn[aria-pressed="true"]' in CSS
     assert 'button.g.on,button.g[aria-pressed="true"]' in LEGACY_CSS
     assert '.filter-card button[aria-pressed="true"]' in LEGACY_CSS
 
 
 def test_date_inputs_do_not_use_blue_focus_glow_and_home_period_requires_apply() -> None:
-    assert '.input[type="date"]:focus-visible' in CSS
-    assert 'box-shadow: none;' in CSS[CSS.index('.input[type="date"]:focus,'):]
     assert 'box-shadow:none!important' in LEGACY_CSS
     assert 'home-period-apply' in LEGACY_JS
     assert 'el.hasAttribute("data-home-period-field")' not in LEGACY_JS[LEGACY_JS.index('document.addEventListener("focusout",event=>'):LEGACY_JS.index('function vHome()')]
@@ -232,8 +123,8 @@ def test_date_filter_panels_open_on_demand_and_stay_open_within_the_session() ->
 
 
 def test_dashboard_date_range_requires_explicit_apply() -> None:
-    assert "data-period-apply" in (STATIC.parent / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
-    dashboard = (STATIC.parent / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
+    assert "data-period-apply" in (ROOT / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
     assert "setPeriod({" in dashboard
     assert "data-period-apply" in dashboard
     assert "root.addEventListener('change'" not in dashboard[dashboard.index("function wirePeriodBar()"):dashboard.index("function setPeriod(next)")]
@@ -300,12 +191,12 @@ def test_applying_home_period_preserves_the_user_selected_open_state() -> None:
 
 
 
-LEGACY_AUTH_HTML = (STATIC.parent / "legacy" / "auth.html").read_text(encoding="utf-8")
-LEGACY_AUTH_JS = (STATIC.parent / "legacy" / "js" / "auth.js").read_text(encoding="utf-8")
-LEGACY_DATABASE_FIRST = (STATIC.parent / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-LEGACY_SUPABASE_JS = (STATIC.parent / "legacy" / "js" / "supabase.js").read_text(encoding="utf-8")
-LEGACY_CHANGE_PASSWORD_JS = (STATIC.parent / "legacy" / "js" / "change-password.js").read_text(encoding="utf-8")
-PREVIEW_LOGIN_FUNCTION = (STATIC.parent / "supabase" / "functions" / "username-login-preview" / "index.ts").read_text(encoding="utf-8")
+LEGACY_AUTH_HTML = (ROOT / "legacy" / "auth.html").read_text(encoding="utf-8")
+LEGACY_AUTH_JS = (ROOT / "legacy" / "js" / "auth.js").read_text(encoding="utf-8")
+LEGACY_DATABASE_FIRST = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
+LEGACY_SUPABASE_JS = (ROOT / "legacy" / "js" / "supabase.js").read_text(encoding="utf-8")
+LEGACY_CHANGE_PASSWORD_JS = (ROOT / "legacy" / "js" / "change-password.js").read_text(encoding="utf-8")
+PREVIEW_LOGIN_FUNCTION = (ROOT / "supabase" / "functions" / "username-login-preview" / "index.ts").read_text(encoding="utf-8")
 
 
 def test_login_screen_has_compact_remember_and_password_recovery_actions() -> None:

@@ -47,20 +47,20 @@ def test_every_legacy_page_loads_the_config_before_its_app(client, page):
     assert html.index("api-config.js") < html.index("js/config.js")
 
 
-def test_modern_page_loads_the_config(client):
-    html = client.get("/").text
+def test_root_sends_visitors_to_the_app(client):
+    """One application ships now, so the root must not serve a second one."""
+    response = client.get("/", follow_redirects=False)
 
-    assert "/api-config.js" in html
-    assert "/static/config.js" in html
+    assert response.status_code == 307
+    assert response.headers["location"] == "/app/"
 
 
-def test_showcase_page_loads_the_config(client):
-    """The demo tour logs in too, so it must not hard-code the API origin."""
-    html = client.get("/showcase").text
+def test_showcase_tour_sends_visitors_to_the_app(client):
+    """The old demo tour drove the retired SPA, so it now forwards to the app."""
+    response = client.get("/showcase", follow_redirects=False)
 
-    assert "/api-config.js" in html
-    assert "/static/config.js" in html
-    assert '"/api/v1/auth/login"' not in html
+    assert response.status_code == 307
+    assert response.headers["location"] == "/app/"
 
 
 def test_wildcard_origins_drop_credentials(client):
@@ -209,6 +209,8 @@ def test_static_bundle_uses_paths_a_file_host_can_serve(tmp_path):
     # One config file for both interfaces: the legacy pages climb to the root.
     assert 'src="../api-config.js"' in (dist / "app" / "index.html").read_text()
     assert not (dist / "app" / "api-config.js").exists()
+    # The retired SPA must not be published: users would enter a second app.
+    assert not (dist / "static").exists()
 
 
 def test_supabase_transaction_pooler_disables_prepared_statements():

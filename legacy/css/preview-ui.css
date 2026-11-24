@@ -787,8 +787,11 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
  .factory-table-scroll,.factory-universal-table-scroll{padding-inline:8px;max-height:62vh}
  .factory-fin-period-settings{display:grid;grid-template-columns:1fr 1fr}
  .factory-fin-period-settings button{grid-column:1/-1}
- #top{grid-template-columns:34px 30px 30px minmax(0,1fr) 32px 32px minmax(105px,1fr) 32px 32px!important;gap:3px!important;padding-inline:5px!important}
- #top #who{font-size:12px!important;padding-inline:4px!important}
+ /* `mobile` and `logout` are display:none on phones; reserving tracks for them
+    starved the title. Only the six visible controls get a column. */
+ #top{grid-template-columns:34px minmax(72px,1fr) 32px minmax(0,105px) 32px 32px!important;grid-template-areas:"menu title net who accent theme"!important;gap:3px!important;padding-inline:5px!important}
+ #top .top-nav{display:none!important}
+ #top #who{width:100%!important;max-width:100%!important;min-width:0!important;font-size:12px!important;padding-inline:4px!important}
  .factory-summary-customize-window{padding:12px}
 }
 @media print{
