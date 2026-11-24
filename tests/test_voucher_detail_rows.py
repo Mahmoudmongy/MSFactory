@@ -12,7 +12,6 @@ The fix resolves the payment -> journal entry link. These guards fail on the old
 matching rule, so a future refactor cannot quietly reintroduce the empty screen.
 """
 
-import re
 from pathlib import Path
 
 LEGACY = Path(__file__).resolve().parents[1] / "legacy" / "js"

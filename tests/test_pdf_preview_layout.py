@@ -62,7 +62,7 @@ def test_name_columns_get_more_room_than_numeric_columns():
     body = source[source.index("function factoryApplyPdfColumnWidths("):]
     body = body[: body.index("\nfunction ")]
     def weight_for(marker):
-        line = next(l for l in body.splitlines() if marker in l and "return" in l)
+        line = next(row for row in body.splitlines() if marker in row and "return" in row)
         return int(re.search(r"return (\d+)", line).group(1))
 
     assert weight_for("الصنف") > weight_for("الكمية") * 2

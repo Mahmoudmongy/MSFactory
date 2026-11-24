@@ -599,5 +599,4 @@ def test_date_cells_sort_by_day_not_only_by_year() -> None:
 
 def test_tables_default_to_newest_first_without_a_saved_choice() -> None:
     """Opening a list must already show the newest row on top."""
-    source = LEGACY_JS[LEGACY_JS.index("const dateCol=headers.findIndex(") : LEGACY_JS.index("if(pref.sort&&pref.sort.ci<headers.length)sort(")]
     assert "else if(dateCol>=0)sort(dateCol,-1,false)" in LEGACY_JS, "the date column must sort descending by default"
