@@ -708,7 +708,7 @@ function manualStockMoveForm(){
  sh('<h3>حركة مخزون يدوية</h3><p class="mu">تُرحّل الحركة إلى قاعدة البيانات وتُحدّث تكلفة المخزون والقيود المحاسبية في معاملة واحدة.</p>'+
  '<label>نوع الحركة</label><select id="sm-kind" onchange="stockMoveKindChanged()"><option value="receipt">إضافة رصيد / وارد</option><option value="issue">صرف مخزون</option><option value="transfer">تحويل بين مخزنين</option><option value="count">تسوية جرد فعلي</option></select>'+
  '<label>الصنف</label><select id="sm-item" onchange="stockMoveFillVariants()">'+itemOptions+'</select>'+
- '<label>اللون / المقاس</label><select id="sm-variant"></select>'+
+ '<div id="sm-variant-wrap"><label>اللون / المقاس (اختياري)</label><select id="sm-variant"></select></div>'+
  '<label>المخزن المصدر</label><select id="sm-warehouse">'+warehouseOptions+'</select>'+
  '<div id="sm-destination-wrap" hidden><label>المخزن المحول إليه</label><select id="sm-destination">'+warehouseOptions+'</select></div>'+
  '<div id="sm-quantity-wrap"><label>الكمية</label><input id="sm-quantity" type="number" min="0.0001" step="0.0001" placeholder="الكمية"></div>'+
@@ -725,7 +725,9 @@ function stockMoveFillVariants(){
  const item=it_(Number($("#sm-item")?.value)),select=$("#sm-variant");if(!select)return;
  const variants=(item?.variants||[]).filter(v=>v.is_active!==false);
  select.innerHTML=U(variants,v=>'<option value="'+v.id+'">'+factoryEsc([v.colour,v.size].filter(Boolean).join(' / ')||v.v||v.code||'افتراضي')+'</option>');
- if(!variants.length)select.innerHTML='<option value="">لا توجد متغيرات نشطة — راجع بيانات الصنف</option>';
+ // Colour and size are optional: an item that has no variants posts the
+ // movement without one, so the field is hidden rather than left empty.
+ const wrap=$("#sm-variant-wrap");if(wrap)wrap.hidden=!variants.length;
 }
 function stockMoveKindChanged(){
  const kind=$("#sm-kind")?.value||"receipt";
@@ -739,11 +741,11 @@ function stockMoveKindChanged(){
 async function saveManualStockMove(){
  if(!can("edit"))return;
  const errorNode=$("#sm-error"),kind=$("#sm-kind")?.value,item=it_(Number($("#sm-item")?.value));
- const variantId=Number($("#sm-variant")?.value),warehouseId=Number($("#sm-warehouse")?.value);
+ const variantId=Number($("#sm-variant")?.value)||null,warehouseId=Number($("#sm-warehouse")?.value);
  const quantity=Number($("#sm-quantity")?.value),counted=Number($("#sm-counted")?.value);
  const unitCost=Number($("#sm-unit-cost")?.value);
  const date=$("#sm-date")?.value||td();
- if(!item||!variantId||!warehouseId){if(errorNode)errorNode.textContent="اختر صنفًا ومتغيرًا ومخزنًا صحيحًا.";return}
+ if(!item||!warehouseId){if(errorNode)errorNode.textContent="اختر صنفًا ومخزنًا صحيحًا.";return}
  if(kind==="count"&&(!Number.isFinite(counted)||counted<0)){if(errorNode)errorNode.textContent="أدخل الكمية الفعلية بعد الجرد.";return}
  if(kind!=="count"&&(!Number.isFinite(quantity)||quantity<=0)){if(errorNode)errorNode.textContent="أدخل كمية أكبر من صفر.";return}
  if(kind==="receipt"&&(!Number.isFinite(unitCost)||unitCost<0)){if(errorNode)errorNode.textContent="أدخل تكلفة وحدة صحيحة.";return}

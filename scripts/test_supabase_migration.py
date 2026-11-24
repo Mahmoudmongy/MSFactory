@@ -33,9 +33,18 @@ def main() -> None:
     assert migration_sqls, "No Supabase migrations were generated"
 
     with psycopg.connect(test_url) as conn:
-        conn.execute("CREATE ROLE anon NOLOGIN")
-        conn.execute("CREATE ROLE authenticated NOLOGIN")
-        conn.execute("CREATE ROLE service_role NOLOGIN BYPASSRLS")
+        # Roles are cluster-wide, so a second run on the same cluster would
+        # otherwise abort here before the database-specific checks start.
+        for role, options in (
+            ("anon", "NOLOGIN"),
+            ("authenticated", "NOLOGIN"),
+            ("service_role", "NOLOGIN BYPASSRLS"),
+        ):
+            exists = conn.execute(
+                "SELECT 1 FROM pg_roles WHERE rolname=%s", (role,)
+            ).fetchone()
+            if not exists:
+                conn.execute(f"CREATE ROLE {role} {options}")
         conn.execute("CREATE SCHEMA auth")
         conn.execute("GRANT USAGE ON SCHEMA auth TO authenticated")
         conn.execute("CREATE SCHEMA storage")
@@ -1978,6 +1987,99 @@ def main() -> None:
                 (company_a,json.dumps(count_payload))
             ).fetchone()[0])
             assert float(counted["quantity"])==1 and float(counted["total_cost"])==7
+
+            # Colour/size is optional. An item with a single placeholder variant
+            # (the shape created for goods that have no colour or size) must be
+            # receivable and transferable without the caller naming a variant.
+            plain_item = unpack_json(conn.execute(
+                "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                (company_a, json.dumps({
+                    "code": "MANUAL-PLAIN-TEST", "name": "Plain stock test",
+                    "name_ar": "اختبار صنف بلا لون", "item_type": "purchased",
+                    "track_inventory": True, "base_unit_id": unit["id"],
+                    "default_warehouse_id": raw_wh, "purchase_price": 5,
+                    "variants": [{"code": "MANUAL-PLAIN-V1", "colour": "", "size": ""}],
+                }))
+            ).fetchone()[0])
+            plain_item_id = plain_item["id"]
+            plain_variant_id = plain_item["variants"][0]["id"]
+            plain_receipt = unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a, json.dumps({
+                    "kind": "receipt", "item_id": plain_item_id, "warehouse_id": raw_wh,
+                    "quantity": 10, "unit_cost": 5,
+                    "movement_date": date.today().isoformat(),
+                    "reference": "PLAIN-RECEIPT",
+                    "idempotency_key": "manual-stock-plain-receipt-0001",
+                }))
+            ).fetchone()[0])
+            assert plain_receipt["variant_id"] == plain_variant_id
+            assert float(plain_receipt["total_cost"]) == 50
+            plain_transfer = unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a, json.dumps({
+                    "kind": "transfer", "item_id": plain_item_id, "warehouse_id": raw_wh,
+                    "to_warehouse_id": fg_wh, "quantity": 4,
+                    "movement_date": date.today().isoformat(),
+                    "reference": "PLAIN-TRANSFER",
+                    "idempotency_key": "manual-stock-plain-transfer-0001",
+                }))
+            ).fetchone()[0])
+            assert float(plain_transfer["total_cost"]) == 20
+            plain_stock = {
+                row[0]: float(row[1]) for row in conn.execute(
+                    "SELECT warehouse_id,quantity FROM public.stock_on_hand WHERE company_id=%s AND item_id=%s",
+                    (company_a, plain_item_id)
+                ).fetchall()
+            }
+            assert plain_stock[raw_wh] == 6.0 and plain_stock[fg_wh] == 4.0, plain_stock
+
+            # And when the item genuinely has no variant rows, a movement must
+            # still post: colour is optional, so the variant is simply absent.
+            bare_item = unpack_json(conn.execute(
+                "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                (company_a, json.dumps({
+                    "code": "MANUAL-BARE-TEST", "name": "Bare stock test",
+                    "name_ar": "اختبار صنف بلا متغيرات", "item_type": "purchased",
+                    "track_inventory": True, "base_unit_id": unit["id"],
+                    "default_warehouse_id": raw_wh, "purchase_price": 3,
+                    "variants": [],
+                }))
+            ).fetchone()[0])
+            bare_item_id = bare_item["id"]
+            assert bare_item["variants"] == []
+            bare_receipt = unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a, json.dumps({
+                    "kind": "receipt", "item_id": bare_item_id, "warehouse_id": raw_wh,
+                    "quantity": 8, "unit_cost": 3,
+                    "movement_date": date.today().isoformat(),
+                    "reference": "BARE-RECEIPT",
+                    "idempotency_key": "manual-stock-bare-receipt-0001",
+                }))
+            ).fetchone()[0])
+            assert bare_receipt["variant_id"] is None
+            assert float(bare_receipt["total_cost"]) == 24
+            bare_transfer = unpack_json(conn.execute(
+                "SELECT public.record_manual_stock_movement(%s,%s::jsonb)",
+                (company_a, json.dumps({
+                    "kind": "transfer", "item_id": bare_item_id, "warehouse_id": raw_wh,
+                    "to_warehouse_id": fg_wh, "quantity": 3,
+                    "movement_date": date.today().isoformat(),
+                    "reference": "BARE-TRANSFER",
+                    "idempotency_key": "manual-stock-bare-transfer-0001",
+                }))
+            ).fetchone()[0])
+            assert bare_transfer["variant_id"] is None
+            assert float(bare_transfer["total_cost"]) == 9
+            bare_stock = {
+                row[0]: float(row[1]) for row in conn.execute(
+                    "SELECT warehouse_id,quantity FROM public.stock_on_hand WHERE company_id=%s AND item_id=%s",
+                    (company_a, bare_item_id)
+                ).fetchall()
+            }
+            assert bare_stock[raw_wh] == 5.0 and bare_stock[fg_wh] == 3.0, bare_stock
+
             stock_rows=conn.execute(
                 "SELECT warehouse_id,quantity,value FROM public.stock_on_hand WHERE company_id=%s AND item_id=%s",
                 (company_a,manual_item_id)
