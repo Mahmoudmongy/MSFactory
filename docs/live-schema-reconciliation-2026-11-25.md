@@ -52,6 +52,19 @@ The live database has 71 existing `items.item_type = 'product'` rows and no inva
 
 The `runtime_errors` forward migration adds three RLS policies and a guarded logging RPC. Its migration and authorization tests passed in the disposable replay.
 
+## Exact structural-delta accounting
+
+The live-vs-replay count differences are now reconciled by table, not just aggregate totals:
+
+| Missing live object | Columns | Constraints | Indexes | Policies | Sequences | Functions | Triggers |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `manager_import_contact_master` | 12 | 5 | 2 | 0 | 1 | 0 | 0 |
+| `runtime_errors` | 17 | 4 | 3 | 3 | 1 | 1 | 0 |
+| `items` legacy-type guard | 0 | 1 | 0 | 0 | 0 | 1 | 1 |
+| **Total** | **29** | **10** | **5** | **3** | **2** | **2** | **1** |
+
+The table-by-table constraint and index counts for all other existing public tables match the clean replay. The policy count difference is exactly the three missing `runtime_errors` policies. The trigger difference is exactly the missing legacy-item-type guard. This closes the structural-count reconciliation; it does not replace function-definition comparison or RLS/grant semantic review.
+
 ## Contact-master migration data impact
 
 The contact-master migration is now schema-only. It creates the protected staging table but does not seed names, telephone numbers, addresses, or modify existing contacts. The data enrichment logic was removed from the active, candidate, and legacy migration copies because this GitHub repository is public. Customer/supplier master data must be imported through the authenticated application from private storage, not embedded in SQL source.
