@@ -2879,10 +2879,28 @@ function factoryVParty(c){
 }
 vParty=factoryVParty;
 
+/* Period filter panels start closed: on a phone the dates are the bulk of the
+   screen, and most visits only read the statement. Opening is the user's
+   action, so the state is remembered for this screen only, not across reloads. */
+const FACTORY_STATEMENT_FILTERS={};
+function factoryStatementFiltersOpen(key){return !!FACTORY_STATEMENT_FILTERS[key];}
+function factorySetStatementFiltersOpen(key,open){
+ FACTORY_STATEMENT_FILTERS[key]=!!open;
+}
+function togglePartnerStatementFilters(btn){
+ const panel=document.querySelector("[data-partner-period-fields]");
+ if(!panel)return;
+ const open=panel.hidden;
+ panel.hidden=!open;
+ factorySetStatementFiltersOpen("partner",open);
+ btn?.setAttribute("aria-expanded",String(open));
+ if(btn)btn.textContent=open?"⌃ إخفاء الفترة":"⌄ تحديد الفترة";
+ btn?.closest(".factory-partner-statement-filters")?.classList.toggle("is-open",open);
+}
 function factoryPartnerStatementKey(id){return "factory-partner-statement-period:"+String(id);}
 function factoryPartnerStatementSaved(id){try{return JSON.parse(sessionStorage.getItem(factoryPartnerStatementKey(id))||"{}")||{};}catch(_){return {};}}
 function rememberPartnerStatementPeriod(id){const from=$("#partner-statement-from")?.value||"",to=$("#partner-statement-to")?.value||"";if(!partnerStatementValidPeriod(from,to)){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية، وتأكد من صحة التاريخين");return false;}try{sessionStorage.setItem(factoryPartnerStatementKey(id),JSON.stringify({from,to}));}catch(_){}return true;}
-function applyPartnerStatementPeriod(id){if(!rememberPartnerStatementPeriod(id))return;const saved=factoryPartnerStatementSaved(id);factoryDrillPartner(id,saved.from||"",saved.to||"");}
+function applyPartnerStatementPeriod(id){if(!rememberPartnerStatementPeriod(id))return;const saved=factoryPartnerStatementSaved(id);factorySetStatementFiltersOpen("partner",true);factoryDrillPartner(id,saved.from||"",saved.to||"");}
 function clearPartnerStatementPeriod(id){try{sessionStorage.removeItem(factoryPartnerStatementKey(id));}catch(_){}factoryDrillPartner(id,"","");}
 function factoryDrillPartner(id,from,to){
  const p=S.partners.find(x=>String(x.id)===String(id));if(!p)return;
@@ -2895,7 +2913,13 @@ function factoryDrillPartner(id,from,to){
  }).join("");
  const periodText=from||to?"الفترة المحددة: "+(from?dfm(from):"البداية")+" إلى "+(to?dfm(to):"آخر حركة"):"كامل الفترة";
  const header='<div class="ph"><h3>كشف حساب '+factoryEsc(pn(id))+'</h3><div class="row"><button type="button" class="g" onclick="stPrint('+Number(id)+','+jsArg(from)+','+jsArg(to)+')">🖨️ طباعة / PDF</button><button type="button" class="g" onclick="stShare('+Number(id)+','+jsArg(from)+','+jsArg(to)+')">مشاركة PDF</button>'+bk+'</div></div>';
- const filters='<section class="card factory-partner-statement-filters"><div class="factory-fin-filters"><label>من تاريخ<input id="partner-statement-from" type="date" value="'+factoryEsc(from)+'" max="'+factoryEsc(to)+'"></label><label>إلى تاريخ<input id="partner-statement-to" type="date" value="'+factoryEsc(to)+'" min="'+factoryEsc(from)+'"></label><button type="button" onclick="applyPartnerStatementPeriod('+Number(id)+')">تطبيق الفترة</button><button type="button" class="g" onclick="clearPartnerStatementPeriod('+Number(id)+')">مسح الفترة</button></div><span class="mu">'+factoryEsc(periodText)+'</span></section>';
+ // Collapsed by default: the period is already stated, and the date fields
+ // only take screen space on a phone until the user asks for them.
+ const filtersOpen=factoryStatementFiltersOpen('partner');
+ const filters='<section class="card factory-partner-statement-filters'+(filtersOpen?' is-open':'')+'">'+
+  '<div class="factory-fin-period-heading"><span class="mu">'+factoryEsc(periodText)+'</span>'+
+   '<button type="button" class="g" data-partner-period-toggle aria-expanded="'+filtersOpen+'" aria-controls="partner-statement-period-fields" onclick="togglePartnerStatementFilters(this)">'+(filtersOpen?"⌃ إخفاء الفترة":"⌄ تحديد الفترة")+'</button></div>'+
+  '<div id="partner-statement-period-fields" class="factory-fin-filters" data-partner-period-fields '+(filtersOpen?'':'hidden')+'><label>من تاريخ<input id="partner-statement-from" type="date" value="'+factoryEsc(from)+'" max="'+factoryEsc(to)+'"></label><label>إلى تاريخ<input id="partner-statement-to" type="date" value="'+factoryEsc(to)+'" min="'+factoryEsc(from)+'"></label><button type="button" onclick="applyPartnerStatementPeriod('+Number(id)+')">تطبيق الفترة</button><button type="button" class="g" onclick="clearPartnerStatementPeriod('+Number(id)+')">مسح الفترة</button></div></section>';
  const summary='<section class="card factory-partner-statement-summary"><div><span>عدد الحركات</span><b>'+statement.rows.length+'</b></div><div><span>رصيد بداية الفترة</span><b class="'+(statement.opening<-.005?"neg":"")+'">'+f(statement.opening)+' ج.م</b><small>'+signLabel(statement.opening)+'</small></div><div><span>إجمالي المستحق من الطرف</span><b>'+f(statement.dueFromParty)+' ج.م</b></div><div><span>إجمالي المستحق للطرف</span><b>'+f(statement.dueToParty)+' ج.م</b></div><div><span>صافي حركة الفترة</span><b>'+f(statement.movementTotal)+' ج.م</b></div><div><span>الرصيد الختامي</span><b class="'+(statement.closing<-.005?"neg":"")+'">'+f(statement.closing)+' ج.م</b><small>'+signLabel(statement.closing)+'</small></div></section>';
  // The opening balance is the starting point of the balance column, so it is
  // shown under the movements. It stays inside tbody: the table tools move
