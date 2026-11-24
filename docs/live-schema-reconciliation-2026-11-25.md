@@ -113,9 +113,24 @@ A definition-hash comparison against the latest clean-replay manifest also found
 - `public.record_manual_stock_movement`
 - `public.record_inventory_damage`
 
-The six exposed Manager import SECURITY DEFINER RPCs (`approve_manager_import`, `archive_manager_import_copy`, `allocate_manager_import_payments`, `import_manager_transactions`, `reconcile_manager_import_stock`, and `value_manager_import_stock`) still have `search_path=public` in live production. The canonical forward definitions now pin an empty search_path and are checked by CI. The item, manual-movement, and damage functions already have an empty live search_path, but their business logic still differs from the tested replay definitions. `factory_load_bootstrap` is SECURITY INVOKER, not SECURITY DEFINER, and its definition differs from the forward version.
+A direct `pg_proc.prosrc` comparison separates configuration-only changes from business-logic changes:
 
-The exact semantic delta for each must be reviewed before deciding whether the corresponding forward migration can be applied as-is. These mismatches affect item classification, import approval and archive controls, payment allocations, transaction posting, stock reconciliation, stock valuation, manual stock movement, and damage costing.
+| Function | Live body vs replay body | Additional difference |
+|---|---|---|
+| `archive_manager_import_copy` | Exact match | Live `search_path=public`; replay pins empty path |
+| `allocate_manager_import_payments` | Exact match | Live `search_path=public`; replay pins empty path |
+| `value_manager_import_stock` | Exact match | Live `search_path=public`; replay pins empty path |
+| `approve_manager_import` | Different (live body 5,693 chars; replay 6,034) | Replay preserves unmapped rows for explicit classification |
+| `import_manager_transactions` | Different (live 33,094; replay 34,506) | Replay preserves zero-value source documents/journal history |
+| `reconcile_manager_import_stock` | Different (live 4,853; replay 5,298) | Replay includes the newer reconciliation/report safeguards |
+| `update_item` | Different (live 5,611; replay 5,835) | Item-update behavior differs |
+| `factory_load_bootstrap` | Different (live 5,556; replay 6,476) | SECURITY INVOKER function; bootstrap behavior differs |
+| `record_manual_stock_movement` | Different (live 14,064; replay 14,516) | Replay supports optional variants and source-warehouse FIFO |
+| `record_inventory_damage` | Different (live 9,764; replay 9,929) | Replay scopes costing to the source warehouse |
+
+The six exposed Manager import SECURITY DEFINER RPCs still have `search_path=public` in live production. The three configuration-only cases above can be hardened without changing their function bodies; the three other Manager RPCs have actual business-logic changes. The item, bootstrap, manual-movement, and damage functions also have business-logic differences. Two additional functions are absent entirely: `private.guard_legacy_item_type()` and `public.log_runtime_error(...)`.
+
+The exact semantic delta for each business-logic change must be reviewed before deciding whether the corresponding forward migration can be applied as-is. These changes affect item classification, import approval, transaction posting, stock reconciliation, manual stock movement, and damage costing.
 
 This is not yet a complete per-file disposition of the remaining forward migrations. Exact object-definition, RLS policy, and grant comparisons remain required before reconciling the migration ledger.
 
