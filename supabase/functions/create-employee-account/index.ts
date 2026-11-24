@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
-import { isValidUsername, normalizeUsername, syntheticLoginEmail } from "../_shared/username.ts";
+import { isValidUsername, normalizeUsername, syntheticLoginEmail } from "./_shared/username.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
