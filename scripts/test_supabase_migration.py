@@ -110,6 +110,27 @@ def main() -> None:
                     "SELECT setval(pg_get_serial_sequence('public.companies','id'),"
                     "GREATEST((SELECT COALESCE(MAX(id),1) FROM public.companies),1),TRUE)"
                 )
+        # Every privileged RPC must pin an empty search_path after all
+        # migrations; this includes legacy Manager import functions and the
+        # runtime error logger added by the security fix.
+        secured_rpc_signatures = (
+            "public.approve_manager_import(integer)",
+            "public.archive_manager_import_copy(integer)",
+            "public.import_manager_transactions(integer)",
+            "public.value_manager_import_stock(integer)",
+            "public.allocate_manager_import_payments(integer)",
+            "public.reconcile_manager_import_stock(integer)",
+            "public.log_runtime_error(integer,character varying,text,text,text,character varying,text,text,character varying,jsonb)",
+        )
+        for signature in secured_rpc_signatures:
+            config = conn.execute(
+                "SELECT proconfig FROM pg_proc WHERE oid=%s::regprocedure",
+                (signature,),
+            ).fetchone()
+            assert config and config[0] and 'search_path=""' in config[0], (
+                f"SECURITY DEFINER function is missing an empty search_path: {signature}"
+            )
+
         conn.commit()
 
         # Preview username login uses the service-role client for these
@@ -624,8 +645,83 @@ def main() -> None:
                 "SELECT id FROM public.warehouses WHERE company_id=%s AND code='MAIN'", (company_b,)
             ).fetchone()[0]
 
-        # Regression: warehouse quantities come from movements; layer value is
-        # company-wide and prorated across warehouses by quantity share.
+        # Runtime telemetry is a SECURITY DEFINER write path: prove it cannot
+        # append an error to a company the caller does not belong to.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.log_runtime_error(%s,'error','cross-tenant synthetic test')",
+                        (company_b,),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate == "42501"
+            else:
+                raise AssertionError("Runtime error logger accepted a foreign company id")
+            own_error_id = conn.execute(
+                "SELECT public.log_runtime_error(%s,'error','company A synthetic test')",
+                (company_a,),
+            ).fetchone()[0]
+        assert conn.execute(
+            "SELECT company_id FROM public.runtime_errors WHERE id=%s", (own_error_id,)
+        ).fetchone()[0] == company_a
+
+        # Warehouse valuation must use each warehouse's own FIFO layers rather
+        # than spreading all item value evenly by quantity across warehouses.
+        unit_id = conn.execute(
+            "SELECT id FROM public.units_of_measure WHERE company_id=%s AND code='PCS'", (company_a,)
+        ).fetchone()[0]
+        raw_wh = conn.execute(
+            "SELECT id FROM public.warehouses WHERE company_id=%s AND code='RAW'", (company_a,)
+        ).fetchone()[0]
+        fg_wh = conn.execute(
+            "SELECT id FROM public.warehouses WHERE company_id=%s AND code='FG'", (company_a,)
+        ).fetchone()[0]
+        valuation_item_id = conn.execute("""
+            INSERT INTO public.items
+              (code,name,name_ar,description,item_type,item_group_id,base_unit_id,track_inventory,
+               has_variants,purchase_price,sale_price,tax_code_id,reorder_level,default_warehouse_id,
+               image_url,notes,is_active,company_id)
+            VALUES ('WH-VALUATION-TEST','Warehouse valuation test','اختبار تقييم المخازن','',
+                    'purchased',NULL,%s,TRUE,FALSE,10,15,NULL,0,%s,'','',TRUE,%s)
+            RETURNING id
+        """, (unit_id, raw_wh, company_a)).fetchone()[0]
+        for warehouse_id, unit_cost, reference in (
+            (raw_wh, 10, "WH-VALUATION-A"),
+            (fg_wh, 40, "WH-VALUATION-B"),
+        ):
+            movement_id = conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                   created_by_id,created_at,company_id)
+                VALUES (CURRENT_DATE,'receipt',%s,NULL,%s,10,%s,%s*10,'test',NULL,%s,'',
+                        NULL,NULL,%s,now(),%s)
+                RETURNING id
+            """, (valuation_item_id, warehouse_id, unit_cost, unit_cost, reference, profile_a, company_a)).fetchone()[0]
+            conn.execute("""
+                INSERT INTO public.stock_layers
+                  (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+                   warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+                VALUES (%s,NULL,CURRENT_DATE,10,10,%s,%s,%s,'test',NULL,now(),%s)
+            """, (valuation_item_id, unit_cost, warehouse_id, movement_id, company_a))
+        valuation_rows = conn.execute("""
+            SELECT warehouse_id,quantity,value,unit_cost
+            FROM public.stock_on_hand
+            WHERE company_id=%s AND item_id=%s
+        """, (company_a, valuation_item_id)).fetchall()
+        valuation_by_warehouse = {row[0]: row[1:] for row in valuation_rows}
+        assert float(valuation_by_warehouse[raw_wh][0]) == 10
+        assert float(valuation_by_warehouse[raw_wh][1]) == 100
+        assert float(valuation_by_warehouse[raw_wh][2]) == 10
+        assert float(valuation_by_warehouse[fg_wh][0]) == 10
+        assert float(valuation_by_warehouse[fg_wh][1]) == 400
+        assert float(valuation_by_warehouse[fg_wh][2]) == 40
+
+        # Existing inventory fixtures below continue to cover receipt, issue,
+        # production and damage movements using the shared warehouse ledger.
         unit_id = conn.execute(
             "SELECT id FROM public.units_of_measure WHERE company_id=%s AND code='PCS'", (company_a,)
         ).fetchone()[0]

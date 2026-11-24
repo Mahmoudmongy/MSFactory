@@ -130,6 +130,27 @@ function serverIdOf(array, legacyId) {
   return row ? serverRef(row) : 0;
 }
 
+/** Build a posted journal payload without dropping customer/supplier links. */
+function journalPayload(state, entry, keyPrefix = 'journal') {
+  const lines = (state.L || [])
+    .filter((line) => line.src === 'je' && String(line.rid) === String(entry.id))
+    .map((line) => ({
+      account_id: serverIdOf(state.accts || [], line.a),
+      debit: Number(line.dr) || 0,
+      credit: Number(line.cr) || 0,
+      contact_id: line.pid ? serverIdOf(state.partners || [], line.pid) || null : null,
+      description: line.desc || '',
+    }));
+  if (lines.length < 2) return null;
+  return {
+    entry_date: day(entry.date),
+    memo: entry.desc || '',
+    reference: entry.reference || entry.no || '',
+    lines,
+    idempotency_key: keyPrefix + ':' + String(entry.id),
+  };
+}
+
 /** Legacy document type -> API invoice kind. Returns ``null`` for returns. */
 const INVOICE_KIND = { sale: 'sales', pur: 'purchase' };
 
@@ -239,6 +260,26 @@ function wrapBizSave() {
  * invoices are accounting facts and must be voided through a dedicated
  * reversal RPC (not yet wired), so this wrapper refuses to erase them locally.
  */
+function wrapProfitMarginSave() {
+  const original = window.savePct;
+  if (typeof original !== 'function' || original.__factoryWrapped) return;
+
+  const wrapped = function (...args) {
+    const result = original.apply(this, args);
+    const state = window.__factoryGetState?.() || {};
+    const pct = state.pct || {};
+    const settings = {
+      profit_margin_wholesale: Number(pct.w) || 0,
+      profit_margin_retail: Number(pct.r) || 0,
+    };
+    const work = [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }];
+    void writeQueue.enqueue('saveProfitMargins', work, runWork).catch(() => {});
+    return result;
+  };
+  wrapped.__factoryWrapped = true;
+  window.savePct = wrapped;
+}
+
 function wrapDocumentDelete() {
   const original = window.delGo;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
@@ -700,39 +741,33 @@ export function installWriteBridge() {
   // --- manual journal entries ----------------------------------------------
   wrapSave('saveJ', {
     watch: ['je'],
-    plan: ({ state, created, before }) => {
-      const accts = state.accts || [];
-      const partners = state.partners || [];
-      const lines = (state.L || []).filter((l) => l.src === 'je');
+    plan: ({ state, created }) => created
+      .filter((row) => row.key === 'je')
+      .map(({ row }) => {
+        const payload = journalPayload(state, row, 'journal');
+        return payload ? {
+          entity: row,
+          request: () => json('/journal', 'POST', payload),
+        } : null;
+      })
+      .filter(Boolean),
+  });
 
-      const write = (entry) => {
-        const rows = lines.filter((l) => String(l.rid) === String(entry.id));
-        const journalLines = rows.map((row) => ({
-          account_id: serverIdOf(accts, row.a),
-          debit: Number(row.dr) || 0,
-          credit: Number(row.cr) || 0,
-          contact_id: row.pid ? serverIdOf(partners, row.pid) || null : null,
-          description: row.desc || '',
-        }));
-        if (journalLines.length < 2) return null;
-        return {
-          entity: entry,
-          request: () =>
-            json('/journal', 'POST', {
-              entry_date: day(entry.date),
-              memo: entry.desc || '',
-              reference: entry.no || '',
-              lines: journalLines,
-              idempotency_key: 'journal:' + String(entry.id),
-            }),
-        };
-      };
-
-      return created
-        .filter((c) => c.key === 'je')
-        .map(({ row }) => write(row))
-        .filter(Boolean);
-    },
+  // Cash transfers create a balanced journal directly instead of using saveJ.
+  // Persist them through the same atomic journal RPC; state-level sv() is not a
+  // whole-state database write in this database-first application.
+  wrapSave('saveCashTransfer', {
+    watch: ['je', 'L'],
+    plan: ({ state, created }) => created
+      .filter((row) => row.key === 'je')
+      .map(({ row }) => {
+        const payload = journalPayload(state, row, 'cash-transfer');
+        return payload ? {
+          entity: row,
+          request: () => json('/journal', 'POST', payload),
+        } : null;
+      })
+      .filter(Boolean),
   });
 
   // --- items ----------------------------------------------------------------
@@ -917,6 +952,7 @@ export function installWriteBridge() {
   });
 
   wrapBizSave();
+  wrapProfitMarginSave();
   wrapDocumentDelete();
   wrapStatementsPeriod();
   window.__factoryPersistReportingPeriod=persistReportingPeriod;
