@@ -1461,3 +1461,70 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
   color: #fff !important;
   box-shadow: 1px 1px 0 var(--bd, #ddd);
 }
+
+/* ---------- Column separators on wide screens ----------
+ * Only row separators existed, so neighbouring columns ran together — most
+ * visibly between the item name and the description on an invoice. A hairline
+ * between columns makes the grid readable without drawing a full grid. */
+@media (min-width: 481px) {
+  .factory-table-scroll table.l > thead > tr > th + th,
+  .factory-table-scroll table.l > tbody > tr > td + td,
+  .factory-table-scroll table.l > tfoot > tr > th + th,
+  .factory-universal-table-scroll table.l > thead > tr > th + th,
+  .factory-universal-table-scroll table.l > tbody > tr > td + td,
+  .factory-universal-table-scroll table.l > tfoot > tr > th + th {
+    border-inline-start: 1px solid var(--tbl-bd);
+  }
+}
+
+/* ---------- Document line editor ----------
+ * The invoice line table is a real editable grid, not a record list, so the
+ * stacked-card mode would be wrong for it. It keeps the table shape on every
+ * screen and scrolls sideways instead of squeezing seven columns into a phone
+ * and breaking each word onto its own line. */
+/* overflow-x needs !important: the stacked rule above targets
+   `.factory-table-scroll:has(> table.l > thead)` and outranks this selector. */
+.factory-table-scroll.factory-doc-lines{overflow-x:auto!important;overflow-y:visible!important}
+.factory-table-scroll.factory-doc-lines table.l{min-width:760px;table-layout:auto}
+.factory-table-scroll.factory-doc-lines td{white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
+.factory-table-scroll.factory-doc-lines td:nth-child(1),
+.factory-table-scroll.factory-doc-lines td:nth-child(6){white-space:normal;overflow-wrap:anywhere}
+.factory-table-scroll.factory-doc-lines tfoot th{
+  background:var(--pr2);font-size:12.5px;text-align:start;
+}
+.factory-table-scroll.factory-doc-lines tfoot .factory-lines-net th{
+  background:color-mix(in srgb, var(--pr) 12%, var(--card,#fff));
+  font-size:13.5px;font-weight:800;
+}
+@media (max-width: 480px) {
+  .factory-table-scroll.factory-doc-lines > table.l > thead > tr > th + th,
+  .factory-table-scroll.factory-doc-lines > table.l > tbody > tr > td + td,
+  .factory-table-scroll.factory-doc-lines > table.l > tfoot > tr > th + th{
+    border-inline-start:1px solid var(--tbl-bd);
+  }
+  /* The record-list tables switch to cards here; the line editor must not. */
+  .factory-table-scroll.factory-doc-lines > table.l,
+  .factory-table-scroll.factory-doc-lines > table.l > tbody,
+  .factory-table-scroll.factory-doc-lines > table.l > tbody > tr,
+  .factory-table-scroll.factory-doc-lines > table.l > tbody > tr > td{
+    display:revert!important;
+  }
+  .factory-table-scroll.factory-doc-lines > table.l{display:table!important;min-width:760px!important}
+  .factory-table-scroll.factory-doc-lines > table.l > thead{display:table-header-group!important}
+  .factory-table-scroll.factory-doc-lines > table.l > tbody{display:table-row-group!important}
+  .factory-table-scroll.factory-doc-lines > table.l > tfoot{display:table-footer-group!important}
+  .factory-table-scroll.factory-doc-lines > table.l > tbody > tr{display:table-row!important;border:0;padding:0;box-shadow:none}
+  .factory-table-scroll.factory-doc-lines > table.l > tbody > tr > td{
+    display:table-cell!important;border:0;border-bottom:1px solid var(--tbl-bd);
+    padding:6px 8px;text-align:start;width:auto!important;
+  }
+  .factory-table-scroll.factory-doc-lines > table.l > tbody > tr > td::before{content:none!important}
+}
+
+/* Screen-reader-only text: the delete column of the line editor needs a
+   header for assistive tech but must not paint a word above the ✕ buttons. */
+.sr-only{
+  position:absolute!important;width:1px!important;height:1px!important;
+  padding:0!important;margin:-1px!important;overflow:hidden!important;
+  clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;
+}

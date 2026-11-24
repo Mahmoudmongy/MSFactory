@@ -207,7 +207,10 @@
           `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(barW - 1.5).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="2" fill="${s.color}"/>` +
           `</g>`;
         if (showValues && v > 0 && si === 0) {
-          bars += `<text x="${(groupX).toFixed(1)}" y="${(y - 3).toFixed(1)}" class="dash-val" text-anchor="middle">${esc(short(v))}</text>`;
+          // Anchor the number on the column it belongs to: middle of the first
+          // bar of the group, not the middle of the whole group, so a grouped
+          // chart does not leave the value floating over the gap.
+          bars += `<text x="${(x + (barW - 1.5) / 2).toFixed(1)}" y="${(y - 3).toFixed(1)}" class="dash-val" text-anchor="middle">${esc(short(v))}</text>`;
         }
       });
       bars += `<text x="${groupX.toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(b.label)}</text>`;

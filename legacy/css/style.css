@@ -436,7 +436,7 @@ main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
  #top #who{min-width:86px!important;max-width:98px!important;font-size:12px!important}
  #top h1{font-size:12px!important}
  .filter-card>.filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important}
- .filter-card>.filter-controls>.filter-actions{grid-column:1/-1}
+ .filter-card>.filter-controls>.filter-actions{grid-column:auto}
 }
 @media(max-width:340px){
  #top{grid-template-columns:25px 22px 22px minmax(24px,1fr) 26px minmax(78px,84px) 26px 26px!important;gap:1px!important;padding-inline:2px!important}
@@ -995,7 +995,7 @@ table.l tr[hidden]{display:none!important}
 
 .filter-card>.filter-controls>.filter-actions{grid-column:1/-1}
 @media(max-width:860px){
- .filter-card>.filter-controls>.filter-actions{grid-column:1/-1!important}
+ .filter-card>.filter-controls>.filter-actions{grid-column:auto!important}
 }
 
 
@@ -1013,7 +1013,7 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
  min-width:0!important;width:100%;max-width:100%;
 }
 .filter-card>.filter-controls>.filter-actions{
- grid-column:1/-1!important;display:flex;flex-wrap:wrap;justify-content:flex-start;
+ grid-column:auto!important;display:flex;flex-wrap:wrap;justify-content:flex-start;
  align-items:center;gap:7px;min-width:0;
 }
 @media(max-width:860px){
@@ -1153,3 +1153,42 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
 .factory-date-native{position:relative;z-index:1;width:100%;background:transparent!important;color:transparent!important;caret-color:transparent}
 .factory-date-native::-webkit-datetime-edit{color:transparent}
 .factory-date-native::-webkit-calendar-picker-indicator{opacity:.65;cursor:pointer}
+
+/* ---- Document action row ------------------------------------------------
+   .fpage .row is a grid for form fields, so a save/cancel pair landed in two
+   separate tracks and drifted to opposite edges of the page. A form's action
+   row is a button group, not a field grid: opt it out and pack the buttons
+   together at the inline-start edge (the right edge in Arabic). */
+.fpage .row.fpage-actions{
+ display:flex!important;flex-wrap:wrap;justify-content:flex-start;
+ align-items:center;gap:8px;margin-top:12px;
+}
+.fpage .row.fpage-actions>button{justify-self:auto;flex:0 0 auto;min-width:96px}
+
+/* ---- Log toolbar icons ---------------------------------------------------
+   The audit / history / import log icons belong on the left. The app is RTL,
+   so the toolbar is pinned to LTR and the icons are ordered oldest-first;
+   their labels stay RTL so the Arabic tooltips read normally. */
+.factory-history-toolbar,
+#factory-history-toolbar,
+#factory-audit-launcher{
+ justify-content:flex-start!important;
+ direction:ltr!important;
+}
+.factory-history-toolbar>.factory-history-icon{direction:rtl}
+
+/* ---- Filter row: buttons ride beside the fields -------------------------
+   The action group used to be forced onto its own full-width row by five
+   separate rules. Auto-placement lets the buttons fill a free track next to
+   the fields whenever the row has space left, and only wraps when it does
+   not. Below 481px a shared track would squeeze the buttons, so there they
+   keep the full row. */
+@media (min-width: 481px) {
+  .filter-card>.filter-controls>.filter-actions{
+    grid-column:auto!important;
+    align-self:end;
+  }
+}
+@media (max-width: 480px) {
+  .filter-card>.filter-controls>.filter-actions{grid-column:1/-1!important}
+}
