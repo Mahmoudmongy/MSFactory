@@ -8,6 +8,7 @@ const legacyApp = await readFile(new URL("../legacy/js/app.js", import.meta.url)
 const readBridge = await readFile(new URL("../legacy/js/read-bridge.js", import.meta.url), "utf8");
 const archiveGuard = await readFile(new URL("../supabase/migrations/20261124120010_guard_manager_import_archive_reconciliation.sql", import.meta.url), "utf8");
 const stockReconcile = await readFile(new URL("../supabase/migrations/20261124120012_fix_manager_import_stock_reconciliation_report.sql", import.meta.url), "utf8");
+const accountMapsReadRpc = await readFile(new URL("../supabase/migrations/20261125100002_manager_import_account_maps_read_rpc.sql", import.meta.url), "utf8");
 
 test("Manager import UI runs the four safe posting stages in order", () => {
   const steps = [
@@ -92,4 +93,12 @@ test("Stock reconciliation preserves Manager item-master decode metadata", () =>
   assert.match(stockReconcile, /coalesce\(report->'financial_import'->'stock_valuation','\{\}'::jsonb\) \|\|/);
   assert.doesNotMatch(stockReconcile, /'item_setup_status','pending'/);
   assert.doesNotMatch(stockReconcile, /'manager_database_semantic_decode','not_performed'/);
+});
+test("Manager account mappings are read through an owner/admin-guarded RPC", () => {
+  assert.match(source, /supabase\.rpc\("get_manager_import_account_maps"/);
+  assert.doesNotMatch(source, /supabase\.from\("manager_import_account_maps"\)/);
+  assert.match(accountMapsReadRpc, /private\.current_profile_id\(\)/);
+  assert.match(accountMapsReadRpc, /v_role.*IN \('owner', 'admin'\)/s);
+  assert.match(accountMapsReadRpc, /REVOKE ALL ON FUNCTION public\.get_manager_import_account_maps\(integer\) FROM PUBLIC/);
+  assert.match(accountMapsReadRpc, /GRANT EXECUTE ON FUNCTION public\.get_manager_import_account_maps\(integer\) TO authenticated, service_role/);
 });
