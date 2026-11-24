@@ -170,6 +170,8 @@ const APP_ICONS={
  ai:'<path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/>',
  company:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h2m2 0h2M9 14h2m2 0h2M10 21v-4h4v4"/>',
  print:'<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/>',
+ save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/>',
+ back:'<path d="M20 12H4"/><path d="m11 19-7-7 7-7"/>',
  import:'<path d="M12 3v12m-5-5 5 5 5-5M5 20h14"/>',
  margin:'<path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/><circle cx="7" cy="15" r="1"/><circle cx="19" cy="7" r="1"/>',
  warehouse:'<path d="m3 9 9-6 9 6v12H3zM7 21v-8h10v8M8 9h.01M12 9h.01M16 9h.01"/>',
@@ -185,7 +187,8 @@ const APP_ICON_COLORS={
  coa:"var(--chart-4)",journal:"var(--chart-4)",timeline:"var(--chart-5)",employee:"var(--chart-3)",
  report:"var(--chart-2)",ai:"var(--chart-4)",settings:"var(--chart-5)",company:"var(--chart-1)",print:"var(--chart-2)",
  import:"var(--chart-3)",margin:"var(--chart-4)",warehouse:"var(--chart-4)",customize:"var(--chart-4)",
- language:"var(--chart-2)",install:"var(--chart-1)",dashboard:"var(--chart-1)"
+ language:"var(--chart-2)",install:"var(--chart-1)",dashboard:"var(--chart-1)",
+ save:"var(--chart-2)",back:"var(--chart-5)"
 };
 const icoColor=k=>APP_ICON_COLORS[k]||"var(--chart-5)";
 const ico=k=>'<svg class="nav-ico" data-ico="'+k+'" style="--icon-color:'+icoColor(k)+'" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+(APP_ICONS[k]||APP_ICONS.settings)+'</svg>';
@@ -309,15 +312,20 @@ function compactFormFields(root){
   const consumed=new Set();
   let run=[],grid=null;
   const flush=()=>{run=[];grid=null};
-  const ensureGrid=()=>{
+  const ensureGrid=(anchorNode)=>{
    if(grid)return grid;
    grid=document.createElement("div");
    grid.className="field-grid";
-   page.insertBefore(grid,run[0]);
+   // The grid takes the place of the first field it absorbs. That field is still
+   // attached at this point, so it is a valid anchor; using the already-moved
+   // pair instead made insertBefore() append, which pushed whole field groups
+   // (the item picker, the invoice note) below the save buttons.
+   if(anchorNode&&anchorNode.parentElement===page)page.insertBefore(grid,anchorNode);
+   else page.appendChild(grid);
    return grid;
   };
   const pushPair=(label,field)=>{
-   const g=ensureGrid();
+   const g=ensureGrid(label||field);
    const pair=document.createElement("div");
    pair.className="field-pair";
    if(label)pair.appendChild(label);
@@ -675,18 +683,15 @@ function retFrom(id){const d=S.docs.find(x=>String(x.id)===String(id));if(!d||![
 function editDoc(id){if(!can("edit"))return;const d=S.docs.find(x=>x.id==id);if(!d)return;if(d.manager_read_only&&(d.t==="sret"||d.t==="pret")){toast("مرتجعات Manager تُصحح بمستند عكسي مستقل حتى لا تتكرر حركة المخزون أو القيد");return}const source=returnSourceFor(d.t,d.originalId);docForm(d.t,{edit:id,pid:d.pid,cat:d.cat,date:d.date,warehouseId:d.warehouseId,ref:d.ref||"",originalId:d.originalId||0,lines:d.t==="sret"||d.t==="pret"?returnLinesFor(source,id,d.lines):d.lines.map(l=>({...l})),disc:d.disc,note:d.note,img:d.img,dest:d.dest})}
 function docForm(t,p){p=p||{};D={t,lines:p.lines||[],img:p.img||"",edit:p.edit||0,disc:p.disc||0,warehouseId:+(p.warehouseId||p.wh||0),dest:p.dest||"",ref:p.ref||"",originalId:p.originalId||0};const s=t=="sale"||t=="sret",rt=t=="sret"||t=="pret",pur=t=="pur";
  sh(`<h3>${TN[t]}${p.edit?" — تعديل":""}</h3>${rt?returnSourcePanel(t,D.originalId):""}
- <div class="row"><div><label>التاريخ</label><input id="dd" type="date" value="${p.date||td()}"></div><div><label>${s?"العميل":"المورد"}</label><select id="pt"><option value="">${LANGEN?"— Select customer/supplier —":"— اختر عميلًا أو موردًا —"}</option>${U(S.partners.filter(x=>(s?x.c:x.s)&&x.active!==false),x=>`<option value="${x.id}">${x.name}${x.type=="w"?" — جملة":""}</option>`)}</select></div></div>
- <label>التبويب</label><select id="ct"><option value="mfg">تصنيع</option><option value="sup">مشتريات</option></select>${pur?`<label>تُضاف إلى</label><select id="ds"><option value="wh">مخزن الصنف</option>${U(S.po,o=>`<option value="${o.id}">أمر إنتاج ${o.no}</option>`)}</select>`:""}
- <label>${t=="pur"?"مخزن الإضافة":"مخزن الصرف"}</label><select id="ty" onchange="fillIt()"><option value="0">المخزن الافتراضي للصنف</option>${U(S.wh.filter(w=>w.active!==false||D.warehouseId==w.id),w=>`<option value="${w.id}" ${D.warehouseId==w.id?"selected":""}>${whPath(w.id)}</option>`)}</select>
- <label>الصنف ${pur?"(اكتب اسم جديد لإضافته للمخزن تلقائيًا)":""}</label>${pur?`<input id="in" list="itl" placeholder="اسم الصنف: قماش جيرسي" onchange="unitSet()"><datalist id="itl"></datalist>`:`<select id="it" onchange="unitSet()"></select>`}
+ <div class="row doc-row doc-row-head"><div><label>التاريخ</label><input id="dd" type="date" value="${p.date||td()}"></div><div><label>${s?"العميل":"المورد"}</label><select id="pt"><option value="">${LANGEN?"— Select customer/supplier —":"— اختر عميلًا أو موردًا —"}</option>${U(S.partners.filter(x=>(s?x.c:x.s)&&x.active!==false),x=>`<option value="${x.id}">${x.name}${x.type=="w"?" — جملة":""}</option>`)}</select></div></div>
+ <div class="row doc-row doc-row-triad"><div><label>التبويب</label><select id="ct"><option value="mfg">تصنيع</option><option value="sup">مشتريات</option></select></div><div><label>${t=="pur"?"مخزن الإضافة":"مخزن الصرف"}</label><select id="ty" onchange="fillIt()"><option value="0">المخزن الافتراضي للصنف</option>${U(S.wh.filter(w=>w.active!==false||D.warehouseId==w.id),w=>`<option value="${w.id}" ${D.warehouseId==w.id?"selected":""}>${whPath(w.id)}</option>`)}</select></div><div class="doc-item-field"><label>الصنف ${pur?"(اكتب اسم جديد لإضافته للمخزن تلقائيًا)":""}</label>${pur?`<input id="in" list="itl" placeholder="اسم الصنف: قماش جيرسي" onchange="unitSet()"><datalist id="itl"></datalist>`:`<select id="it" onchange="unitSet()"></select>`}</div></div>${pur?`<div class="row doc-row"><div><label>تُضاف إلى</label><select id="ds"><option value="wh">مخزن الصنف</option>${U(S.po,o=>`<option value="${o.id}">أمر إنتاج ${o.no}</option>`)}</select></div></div>`:""}
 
  <div class="row"><input id="un" list="units" placeholder="الوحدة: متر / كيلو / قطعة"><input id="bcd" placeholder="الباركود أو كود الصنف: TS001" onkeydown="if(event.key=='Enter')addBc()"><button class="g" onclick="addBc()">إضافة بالكود</button><button class="g" onclick="scanCam()">📷 مسح</button></div><div id="bcam"></div><p id="bmsg" class="mu"></p><div id="info"></div>
  <div class="row"><input id="cl" list="cols" placeholder="اللون: أحمر" onchange="unitSet()"><input id="sz" placeholder="المقاس: M" onchange="unitSet()"><input id="q" type="number" placeholder="الكمية: 10"><input id="pc" type="number" placeholder="السعر (تلقائي)"><input id="ln" placeholder="بيان البند"><button onclick="addL()">+</button></div>
  ${rt?"":`<label>بند حر (خدمة / مصروف) — بدون باركود</label><div class="row"><input id="nm" placeholder="اسم البند: شحن"><select id="fa"><option value="">— اختر حساب البند —</option>${U(S.accts.filter(a=>a.t==(s?"I":"X")),a=>`<option value="${a.id}">${a.name}</option>`)}</select><input id="fq" type="number" placeholder="الكمية: 1"><input id="fp" type="number" placeholder="السعر: 100"><input id="fn" placeholder="بيان"><button onclick="addF()">+</button></div>`}
  <datalist id="cols">${U(colors(),c=>`<option>${c}</option>`)}</datalist><datalist id="units">${U((S.units||[]).filter(u=>u.is_active!==false),u=>`<option value="${factoryEsc(u.name_ar||u.name)}"></option>`)}<option>متر</option><option>كيلو</option><option>توب</option><option>قطعة</option></datalist>
- <label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>D.img=v)">${D.img?`<img src="${D.img}" width="60">`:""}<div id="ls"></div>
- ${rt?"":`<label>${s?"خصم مبيعات":"خصم مشتريات"} (في نهاية الفاتورة)</label><input id="dsc" type="number" placeholder="المبلغ: 100" value="${D.disc||""}" oninput="D.disc=+this.value||0;drawL()">`}
- <label>بيان الفاتورة</label><input id="dn" placeholder="ملاحظات على الفاتورة" value="${p.note||""}"><div class="row fpage-actions"><button onclick="saveDoc()">حفظ</button>${bk}</div>`);
+ <div class="row doc-row doc-row-media"><div class="doc-media-field"><label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>D.img=v)">${D.img?`<img src="${D.img}" width="60">`:""}</div>${rt?"":`<div><label>${s?"خصم مبيعات":"خصم مشتريات"} (في نهاية الفاتورة)</label><input id="dsc" type="number" placeholder="المبلغ: 100" value="${D.disc||""}" oninput="D.disc=+this.value||0;drawL()"></div>`}</div><div id="ls"></div>
+ <div class="row doc-row"><div class="doc-note-field"><label>بيان الفاتورة</label><input id="dn" placeholder="ملاحظات على الفاتورة" value="${p.note||""}"></div></div><div class="row fpage-actions doc-actions"><button class="doc-save" onclick="saveDoc()">${ico("save")}<span>حفظ</span></button>${bk}</div>`);
  if(p.pid)$("#pt").value=p.pid;if(p.cat)$("#ct").value=p.cat;if(p.dest&&$("#ds"))$("#ds").value=p.dest;fillIt();drawL()}
 function fillIt(){const l=S.items;if($("#it"))$("#it").innerHTML=`<option value="">${LANGEN?"— Select item —":"— اختر صنفًا —"}</option>`+U(l,i=>`<option value="${i.id}">${i.name}</option>`);if($("#itl"))$("#itl").innerHTML=U(l,i=>`<option value="${i.name}">`);unitSet()}
 function curIt(){if($("#it")){const v=$("#it").value;return{i:v?it_(+v):null,n:""}};const n=$("#in").value.trim(),ty=+$("#ty").value;return{i:S.items.find(x=>x.name==n&&(!ty||x.wh==ty)),n}}
@@ -1248,7 +1253,7 @@ try{PRF=Object.assign(PRF,JSON.parse(localStorage.getItem("mgr6pref")||"{}"));if
 function persistFilterDateUi(){/* deliberately not persisted; see above */}
 const guard=()=>{if(SAVING)return false;SAVING=1;setTimeout(()=>SAVING=0,700);return true};
 const toast=m=>{const e=$g("#toast");e.textContent=m;e.style.display="block";if(LANGEN)e.textContent=trs(m);clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2800)};
-const bk=`<button class="g" onclick="tryClose()">رجوع / إلغاء</button>`;
+const bk=`<button class="g doc-back" onclick="tryClose()">${ico("back")}<span>رجوع / إلغاء</span></button>`;
 const SCR={home:()=>vHome(),bank:()=>vBank(),rc:()=>vVch("in"),py:()=>vVch("out"),cust:()=>vParty(1),supp:()=>vParty(0),sale:()=>vDocs("sale"),sret:()=>vDocs("sret"),pur:()=>vDocs("pur"),pret:()=>vDocs("pret"),stock:()=>vStock(),prod:()=>vProd(),coa:()=>vCoa(),je:()=>vJe(),tl:()=>vTl(),emp:()=>vEmp(),rep:()=>vRep(),statements:()=>vStatements(),ai:()=>vAi(),set:()=>vSet(),screens:()=>vScreens()};
 /* ---- preferences: theme + language ---- */
 function savePref(){try{localStorage.setItem("mgr6pref",JSON.stringify(PRF))}catch(e){}}
@@ -1727,7 +1732,7 @@ function vForm(dir,p){
  const cashAccts=S.accts.filter(a=>a.cash);
  const opts=sel=>U(cashAccts,a=>`<option value="${a.id}"${String(sel||"")===String(a.id)?" selected":""}>${a.name} (${cur_(a)})</option>`);
  sh(`<h3>${dir=="in"?ui("سند قبض","Receipt voucher"):ui("سند دفع","Payment voucher")} ${p.id?ui("— تعديل","— edit"):""}</h3>
- <div class="row"><div><label>${ui("التاريخ","Date")}</label><input id="vd" type="date" value="${p.date||''}"></div>
+ <div class="row doc-row doc-row-head"><div><label>${ui("التاريخ","Date")}</label><input id="vd" type="date" value="${p.date||''}"></div>
  <div><label>${ui("المرجع","Reference")}</label><div class="row"><input id="vr" disabled placeholder="${ui("تلقائي","Automatic")}" value="${p.id?p.no:""}"><label><input type="checkbox" id="v0" checked onchange="$('#vr').disabled=this.checked"> ${ui("تلقائي","Automatic")}</label></div></div></div>
 
  <label>${ui("المبلغ الإجمالي","Total amount")}</label>
@@ -1750,7 +1755,7 @@ function vForm(dir,p){
  <label>${ui("عنوان مخصص","Custom title")}</label><input id="vtl" placeholder="${ui("عنوان مخصص: إيصال صرف نقدية","Custom title: cash payment receipt")}" value="${p.title||''}">
  <label>${ui("تابع لـ","Linked to")}</label><select id="vl"><option value="sales">${ui("المبيعات / عام","Sales / general")}</option>${U(S.po,o=>`<option value="${o.id}">${ui("أمر إنتاج","Production order")} ${o.no}</option>`)}</select>
  <label>${ui("صورة","Image")}</label><input type="file" accept="image/*" onchange="pick(this,v=>V.img=v)">
- <p id="ve" class="mu"></p><div class="row fpage-actions"><button onclick="saveV()">${ui("حفظ","Save")}</button>${bk}</div>`);
+ <p id="ve" class="mu"></p><div class="row fpage-actions doc-actions"><button class="doc-save" onclick="saveV()">${ico("save")}<span>${ui("حفظ","Save")}</span></button>${bk}</div>`);
  if(p.id){const pp=S.partners.find(x=>x.id==p.pid)||{};$("#vt").value=p.pid?(pp.s&&!pp.c?"s":"c"):"o";vpt();if(p.pid)$("#vp").value=p.pid;else $("#vo").value=p.who||"";if(p.link)$("#vl").value=p.link;vlab()}
  else vpt();
  vcur();lkDraw();drawV();
@@ -3322,6 +3327,9 @@ function factoryIconizeActions(root){
   else if(/^(?:مشاركة|Share)(?:\s|$)/i.test(label))kind='share';
   else if(/مرتجع|return/i.test(label))kind='return';
   if(!kind)return;button.dataset.factoryActionKind=kind;
+  // Buttons that already render their own labelled icon (the document action
+  // row) must not get a second one inserted next to it.
+  if(button.querySelector(".nav-ico")){button.dataset.factoryIconized='1';return}
   if(kind==='save'){
    button.classList.add('g','factory-save-action');
    button.title=button.title||label;button.setAttribute('aria-label',button.getAttribute('aria-label')||button.title);
