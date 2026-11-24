@@ -485,7 +485,10 @@ function saveJ(){if(!$("#j2").value&&!$("#j3").value||true){if(+$("#j2").value||
 // trail instead of creating a second, parallel record type.
 function cashTransferForm(){
  if(!can("edit"))return;
- const accounts=(S.accts||[]).filter(a=>a.active!==false&&!a.isGroup);
+ // The movements table on this screen only lists cash and bank accounts, so
+ // offering a revenue or expense account here posted a transfer nobody could
+ // then see. Keep the picker to what the screen can show.
+ const accounts=(S.accts||[]).filter(a=>a.active!==false&&!a.isGroup&&a.cash);
  if(accounts.length<2){toast(LANGEN?"Add at least two accounts first":"أضف حسابين على الأقل أولًا");return}
  const opts=sel=>U(accounts,a=>`<option value="${a.id}"${String(sel||"")===String(a.id)?" selected":""}>${factoryEsc(a.code+" — "+a.name)}</option>`);
  const dlg=document.createElement("dialog");
@@ -537,7 +540,7 @@ function saveCashTransfer(){
  const id=uid(),no="JE-"+pad((S.je||[]).length+1),ts=Date.now();
  if(!post(date,reference||no,desc,lines,"je",id,ts)){err("تعذر ترحيل التحويل؛ القيد غير متوازن.");return}
  S.je.push({id,no,date,ts,desc});
- sv();toast(`تم تحويل ${f(amount)} من ${fromName} إلى ${toName}`);closeCashTransfer();
+ sv();toast(`تم تحويل ${f(amount)} من ${fromName} إلى ${toName}`);closeCashTransfer();render();
 }
 
 function editJ(id){
