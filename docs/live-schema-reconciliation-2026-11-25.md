@@ -88,16 +88,21 @@ At least seven forward migrations are now confirmed as not fully reflected in li
 6. `20261124120022_stock_on_hand_view_least_privilege.sql` — unnecessary view privileges remain for `anon`, `authenticated`, and `service_role`.
 7. `20261124120023_stock_damage_source_warehouse_costing.sql` — live damage-posting function consumes/updates FIFO layers across warehouses; candidate scopes the valuation to the selected source warehouse.
 
-A definition-hash comparison against the clean-replay manifest also found that these existing live functions are not definition-equivalent to the final replay:
+A definition-hash comparison against the latest clean-replay manifest also found that these 10 existing live functions are not definition-equivalent to the final replay:
 - `public.update_item`
 - `public.factory_load_bootstrap`
 - `public.approve_manager_import`
+- `public.archive_manager_import_copy`
+- `public.allocate_manager_import_payments`
 - `public.import_manager_transactions`
 - `public.reconcile_manager_import_stock`
+- `public.value_manager_import_stock`
 - `public.record_manual_stock_movement`
 - `public.record_inventory_damage`
 
-The exact semantic delta for each must be reviewed before deciding whether the corresponding forward migration can be applied as-is. In particular, the mismatches for item update, Manager approval, Manager transaction posting, stock reconciliation, and inventory damage affect business controls or financial/inventory correctness.
+The six exposed Manager import SECURITY DEFINER RPCs (`approve_manager_import`, `archive_manager_import_copy`, `allocate_manager_import_payments`, `import_manager_transactions`, `reconcile_manager_import_stock`, and `value_manager_import_stock`) still have `search_path=public` in live production. The canonical forward definitions now pin an empty search_path and are checked by CI. The item, manual-movement, and damage functions already have an empty live search_path, but their business logic still differs from the tested replay definitions. `factory_load_bootstrap` is SECURITY INVOKER, not SECURITY DEFINER, and its definition differs from the forward version.
+
+The exact semantic delta for each must be reviewed before deciding whether the corresponding forward migration can be applied as-is. These mismatches affect item classification, import approval and archive controls, payment allocations, transaction posting, stock reconciliation, stock valuation, manual stock movement, and damage costing.
 
 This is not yet a complete per-file disposition of the remaining forward migrations. Exact object-definition, RLS policy, and grant comparisons remain required before reconciling the migration ledger.
 
