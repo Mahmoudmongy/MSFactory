@@ -121,10 +121,10 @@ loadBootstrap يطلب Signed URL لكل صورة مستند موظف للإدا
 - in-flight Map لمنع أكثر من fetch لنفس URL.
 - إعادة استخدام Cache API قبل الشبكة.
 - جمع مراجع الصفحات في Set.
-- اكتشاف mismatch كان موجودًا: index.html يطلب write-bridge.js?v=5 بينما CORE كان يخزن v6؛ تم توحيدهما إلى v6.
+- اكتشاف mismatch كان موجودًا: index.html يطلب write-bridge.js?v=5 بينما CORE كان يخزن v6؛ تم توحيدهما إلى v6. كما تم توحيد error-log-panel.js?v=1 بعد اكتشاف أن CORE كان يخزنه دون رقم إصدار.
 - رفع نسخ manager-history وmanager-local-import إلى v7 وv10، وإضافة supabase.js وaccount-storage.js وباقي dependencies الأساسية إلى CORE.
 - اختبار graph ثابت للتأكد من أن كل static module dependency المطلوبة للتشغيل الأولي موجودة في direct page assets أو CORE.
-- رفع إصدار Service Worker إلى factory-v209.
+- رفع إصدار Service Worker إلى factory-v210.
 
 لم يتغير سلوك fetch الخاص ببيانات API؛ لا يتم تخزين استجابات API أو بيانات المصادقة.
 
