@@ -1668,3 +1668,148 @@ body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines >
   #cn main .factory-table-tools input[data-factory-global-search] { flex-basis: 100%; min-width: 0; min-height: 42px; height: 42px; }
   #cn main .factory-table-tools button { min-height: 40px; height: 40px; }
 }
+
+
+/* PR 16 — shared form geometry.
+   Keep each screen's own field-column template, but give every field, label and
+   action the same sizing contract. This is loaded after the legacy screen CSS
+   so old per-screen overrides cannot make identical controls render at
+   different heights. */
+#cn main .fpage,
+dialog.ms-dialog .fpage {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+#cn main .fpage .row > *,
+dialog.ms-dialog .fpage .row > * {
+  min-width: 0;
+}
+#cn main .fpage .row > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+#cn main .fpage .row > select,
+#cn main .fpage .row > div > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+#cn main .fpage .row > div > select,
+#cn main .fpage .field-grid .field-pair > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+#cn main .fpage .field-grid .field-pair > select,
+dialog.ms-dialog .fpage .row > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+dialog.ms-dialog .fpage .row > select,
+dialog.ms-dialog .fpage .row > div > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+dialog.ms-dialog .fpage .row > div > select,
+dialog.ms-dialog .fpage .field-grid .field-pair > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+dialog.ms-dialog .fpage .field-grid .field-pair > select {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 42px;
+  min-height: 42px;
+  margin: 0;
+  padding: 7px 10px;
+  line-height: 1.35;
+}
+#cn main .fpage .row > textarea,
+#cn main .fpage .row > div > textarea,
+#cn main .fpage .field-grid .field-pair > textarea,
+dialog.ms-dialog .fpage .row > textarea,
+dialog.ms-dialog .fpage .row > div > textarea,
+dialog.ms-dialog .fpage .field-grid .field-pair > textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 76px;
+  height: auto;
+  margin: 0;
+  padding: 8px 10px;
+  line-height: 1.5;
+  resize: vertical;
+}
+#cn main .fpage .row > div,
+dialog.ms-dialog .fpage .row > div {
+  box-sizing: border-box;
+  min-width: 0;
+}
+#cn main .fpage .row > div > label,
+#cn main .fpage .field-grid .field-pair > label,
+dialog.ms-dialog .fpage .row > div > label,
+dialog.ms-dialog .fpage .field-grid .field-pair > label {
+  display: block;
+  min-width: 0;
+  margin: 0 0 4px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#cn main .fpage .row > button,
+dialog.ms-dialog .fpage .row > button {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 42px;
+  align-self: end;
+}
+#cn main .fpage .fc > .fc-input,
+dialog.ms-dialog .fpage .fc > .fc-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  min-height: 42px;
+  margin: 0;
+}
+#cn main .fpage .row.fpage-actions,
+dialog.ms-dialog .fpage .row.fpage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#cn main .fpage .row.fpage-actions > button,
+dialog.ms-dialog .fpage .row.fpage-actions > button {
+  min-height: 42px;
+}
+dialog.ms-dialog {
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  overscroll-behavior: contain;
+}
+dialog.ms-dialog > div {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+@media (max-width: 860px) {
+  #cn main .fpage .row > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  #cn main .fpage .row > select,
+  #cn main .fpage .row > div > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  #cn main .fpage .row > div > select,
+  #cn main .fpage .field-grid .field-pair > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  #cn main .fpage .field-grid .field-pair > select,
+  dialog.ms-dialog .fpage .row > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  dialog.ms-dialog .fpage .row > select,
+  dialog.ms-dialog .fpage .row > div > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  dialog.ms-dialog .fpage .row > div > select,
+  dialog.ms-dialog .fpage .field-grid .field-pair > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  dialog.ms-dialog .fpage .field-grid .field-pair > select,
+  #cn main .fpage .fc > .fc-input,
+  dialog.ms-dialog .fpage .fc > .fc-input {
+    height: 46px;
+    min-height: 46px;
+    font-size: 16px;
+  }
+  #cn main .fpage .row > button,
+  dialog.ms-dialog .fpage .row > button,
+  #cn main .fpage .row.fpage-actions > button,
+  dialog.ms-dialog .fpage .row.fpage-actions > button {
+    min-height: 44px;
+  }
+  #cn main .fpage .row > textarea,
+  #cn main .fpage .row > div > textarea,
+  #cn main .fpage .field-grid .field-pair > textarea,
+  dialog.ms-dialog .fpage .row > textarea,
+  dialog.ms-dialog .fpage .row > div > textarea,
+  dialog.ms-dialog .fpage .field-grid .field-pair > textarea {
+    min-height: 88px;
+    font-size: 16px;
+  }
+}
