@@ -2278,13 +2278,14 @@ function importGo(){if(WZ.t==="all"){prepareFullImport();return;}const ok=WZ.out
 /* ---- settings ---- */
 function vSet(){
  const groups=[
-  {title:"إعدادات الشركة",items:[["company","بيانات الشركة","bizForm()"],["customize","الألوان والمظهر","window.factoryAppearance()"],["language","اللغة: عربي / English","togLang()"]]},
+  {title:"بيانات الشركة",items:[["company","بيانات الشركة","bizForm()"]]},
+  {title:"الألوان والمظهر",items:[["customize","الألوان والمظهر","window.factoryAppearance()"],["language","اللغة: عربي / English","togLang()"]]},
   {title:"إدارة الحسابات والمواد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"],["margin","هامش الربح المقترح","pctForm()"]]},
   {title:"الأدوات والمظهر",items:[["layout","الأدوات والمظهر","toolsAppearanceForm()"],["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"]]}
  ];
- if(can("settings"))groups[1].items.push(["period","الفترات المحاسبية","periodForm()"]);
- if(can("settings"))groups[2].items.push(["manager","استيراد Manager.io","managerImportForm()"]);
- if(canInstall()&&!isStandalone())groups[2].items.push(["install","تثبيت التطبيق","promptInstall()"]);
+ if(can("settings"))groups[2].items.push(["period","الفترات المحاسبية","periodForm()"]);
+ if(can("settings"))groups[3].items.push(["manager","استيراد Manager.io","managerImportForm()"]);
+ if(canInstall()&&!isStandalone())groups[3].items.push(["install","تثبيت التطبيق","promptInstall()"]);
  const tile=t=>'<button type="button" class="tile" onclick="'+t[2]+'"><span class="tile-ico" style="--icon-color:'+icoColor(t[0])+'">'+ico(t[0])+'</span><span>'+t[1]+'</span></button>';
  return ph(N.set)+'<div class="factory-settings-groups">'+groups.map(group=>'<section class="factory-settings-group"><h3>'+group.title+'</h3><div class="tiles">'+U(group.items,tile)+'</div></section>').join('')+'</div>';
 }
