@@ -575,17 +575,17 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
-    assert "./css/style.css?v=164" in index_html
-    assert "./css/preview-ui.css?v=11" in index_html
-    assert "./css/tables.css?v=8" in index_html
+    assert "./css/style.css?v=165" in index_html
+    assert "./css/preview-ui.css?v=12" in index_html
+    assert "./css/tables.css?v=14" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
     assert "./js/app.js?v=191" in index_html
     assert "./js/database-first.js?v=12" in index_html
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=8" in database_first
     assert "./js/error-tracker.js?v=3" in index_html
-    assert "const VERSION = 'factory-v219';" in service_worker
-    assert "./css/tables.css?v=8" in service_worker
+    assert "const VERSION = 'factory-v226';" in service_worker
+    assert "./css/tables.css?v=14" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
