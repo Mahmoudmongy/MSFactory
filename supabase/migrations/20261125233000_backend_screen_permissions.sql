@@ -517,8 +517,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
-DECLARE
+AS $$DECLARE
   v_profile_id integer;
   v_row public.contacts%ROWTYPE;
   v_before public.contacts%ROWTYPE;
@@ -592,7 +591,7 @@ BEGIN
     v_profile_id,p_company_id,now());
   RETURN to_jsonb(v_row);
 END
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.delete_contact(
   p_company_id integer,
@@ -602,8 +601,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
-DECLARE
+AS $$DECLARE
   v_profile_id integer;
   v_row public.contacts%ROWTYPE;
 BEGIN
@@ -627,7 +625,7 @@ BEGIN
   DELETE FROM public.contacts WHERE id=p_contact_id AND company_id=p_company_id;
   RETURN jsonb_build_object('id',p_contact_id,'deleted',TRUE);
 END
-$;
+$$;
 
 -- Cash/bank accounts are a strict subset of the chart of accounts. These
 -- helpers let the bank screen see only its own account lines and cash transfers.
