@@ -845,3 +845,11 @@ def test_ledger_movement_details_use_draggable_outside_closable_window() -> None
     assert 'if(e.target===backdrop)close()' in detail
     assert 'head.addEventListener("pointermove"' in detail
     assert ".ms-floating-backdrop" in LEGACY_TABLES_CSS
+
+
+def test_native_dialogs_are_draggable_and_close_on_backdrop_click() -> None:
+    assert "All native app dialogs share outside-click dismissal" in LEGACY_JS
+    assert 'dialog instanceof HTMLDialogElement' in LEGACY_JS
+    assert 'dialog.close()' in LEGACY_JS
+    assert 'dialog.ms-dialog .ms-dialog-head' in LEGACY_TABLES_CSS
+    assert '#app .filter-card { padding: 8px !important;' in LEGACY_TABLES_CSS
