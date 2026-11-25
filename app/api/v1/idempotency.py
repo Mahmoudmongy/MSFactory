@@ -27,7 +27,7 @@ def replay_or_execute[T: BaseModel](
     repo = IdempotencyRepository(db, company_id)
 
     if key:
-        existing = repo.find(key)
+        existing = repo.find(key, endpoint)
         if existing:
             if existing.response_status >= 400:
                 raise HTTPException(
@@ -40,6 +40,16 @@ def replay_or_execute[T: BaseModel](
                 # Stored payload no longer matches the schema; fall through and
                 # let the handler produce a fresh, valid response.
                 pass
+        elif repo.find(key):
+            # The key belongs to another endpoint. Storing it again would break
+            # the (company, key) unique constraint, so refuse it clearly.
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "idempotency_key_reused",
+                    "message": "This Idempotency-Key was already used for another request",
+                },
+            )
 
     result = handler()
     if key:

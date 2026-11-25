@@ -100,7 +100,16 @@ Deno.serve(async(request:Request)=>{
   if(action!=="businesses"&&(!Number.isInteger(companyId)||companyId<=0||!/^[0-9a-f-]{36}$/i.test(business)))return reply(400,{success:false,error:"Company and Manager business are required"});
   const {data:profile,error:profileError}=await admin.from("profiles").select("id").eq("auth_user_id",userData.user.id).maybeSingle();
   if(profileError||!profile)return reply(403,{success:false,error:"Manager profile not found"});
-  if(action!=="businesses"){
+  if(action==="businesses"){
+    // Listing source companies still reveals data tied to the supplied Manager
+    // API key, so require an active owner/admin membership before making the
+    // outbound request, even though no MSFactory rows are written.
+    const {data:memberships,error:membershipError}=await admin.from("memberships").select("role")
+      .eq("user_id",profile.id).eq("is_active",true);
+    if(membershipError||!memberships?.some((membership)=>["owner","admin"].includes(membership.role))) {
+      return reply(403,{success:false,error:"Only a company owner or administrator can access Manager import"});
+    }
+  } else {
     const {data:membership,error:membershipError}=await admin.from("memberships").select("role")
       .eq("company_id",companyId).eq("user_id",profile.id).eq("is_active",true).maybeSingle();
     if(membershipError||!membership||!["owner","admin"].includes(membership.role))return reply(403,{success:false,error:"Only a company owner or administrator can import Manager data"});

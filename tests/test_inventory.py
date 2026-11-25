@@ -152,6 +152,35 @@ def test_transfer_moves_quantity_without_changing_value(db, company):
     assert by_warehouse[fabric.id]["quantity"] == D("15.0000")
 
 
+def test_issue_consumes_layers_from_its_own_warehouse_only(db, company):
+    """A warehouse's cost of sale must come from that warehouse's own layers.
+
+    Layers used to be consumed company-wide, so issuing from the cheap
+    warehouse drew the dear warehouse's batch and charged its price. The
+    issuing warehouse then kept value it no longer held.
+    """
+    entity, uid = company
+    inv = svc(db, entity, uid)
+    item = inv.create_item(name="خيط")
+    raw = inv.warehouses.by_code("RAW")
+    fabric = inv.warehouses.by_code("FABRIC")
+
+    inv.receive(item_id=item.id, warehouse_id=raw.id, quantity=10, unit_cost=D("5"),
+                movement_date=date(2026, 1, 1), post_journal=False)
+    inv.receive(item_id=item.id, warehouse_id=fabric.id, quantity=10, unit_cost=D("7"),
+                movement_date=date(2026, 1, 2), post_journal=False)
+    db.commit()
+
+    _, cost = inv.issue(item_id=item.id, warehouse_id=fabric.id, quantity=5,
+                        movement_date=date(2026, 1, 3), post_journal=False)
+    db.commit()
+
+    assert cost == D("35.00"), "cost must come from FABRIC's own 7.00 layers"
+    assert inv.inventory_value(warehouse_id=raw.id) == D("50.00")
+    assert inv.inventory_value(warehouse_id=fabric.id) == D("35.00")
+    assert inv.inventory_value() == D("85.00")
+
+
 def test_damaged_stock_is_valued_and_kept_as_an_asset(db, company):
     entity, uid = company
     inv = svc(db, entity, uid)

@@ -24,6 +24,8 @@ settle.
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -339,6 +341,32 @@ class ManagerImportService:
         parent = self.accounts.get_by_code(parent_code)
         if parent is None:
             raise ValidationError(f"الحساب الأب {parent_code} غير موجود في دليل الحسابات.")
+
+        # Reuse an existing leaf account when its normalized Arabic/Latin name
+        # and accounting type agree. This prevents creating duplicate seeded
+        # accounts such as العملاء or النقد وما في حكمه.
+        normalized = _normalise_account_name(label)
+        existing = list(self.db.scalars(
+            select(Account).where(
+                Account.company_id == self.company_id,
+                Account.type == parent.type,
+                Account.is_group.is_(False),
+                Account.is_active.is_(True),
+            )
+        ))
+        matches = [
+            row for row in existing
+            if normalized and normalized in {
+                _normalise_account_name(row.name),
+                _normalise_account_name(row.name_ar),
+            }
+        ]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            raise ValidationError(
+                f"يوجد أكثر من حساب تأسيسي مطابق للاسم «{label}»؛ يلزم اختيار الحساب الصحيح قبل الاستيراد."
+            )
 
         code = self._next_child_code(parent)
         account = Account(
@@ -723,6 +751,26 @@ class ManagerImportService:
 
 
 # ------------------------------------------------------------------ helpers
+
+
+
+def _normalise_account_name(value: Any) -> str:
+    """Normalize Arabic and Latin account labels for conservative exact matching."""
+    text = str(value or "").casefold()
+    text = "".join(
+        char for char in unicodedata.normalize("NFKD", text)
+        if not unicodedata.combining(char)
+    )
+    # Unicode escapes keep intentional Arabic character mappings clear to Ruff.
+    for source, target in (
+        ("\u0623", "\u0627"),
+        ("\u0625", "\u0627"),
+        ("\u0622", "\u0627"),
+        ("\u0649", "\u064a"),
+        ("\u0629", "\u0647"),
+    ):
+        text = text.replace(source, target)
+    return re.sub(r"[\W_]+", "", text, flags=re.UNICODE)
 
 
 def _heading_for(data: dict[str, Any]) -> str:

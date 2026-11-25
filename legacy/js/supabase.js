@@ -5,7 +5,7 @@
  * refresh-token table, or API-server proxy. Supabase Auth owns the session and
  * PostgREST + RLS own data access.
  */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
+import { createClient } from '../vendor/supabase-js.mjs';
 
 const config = window.MSFACTORY_CONFIG || {};
 if (!config.supabaseUrl || !config.supabasePublishableKey) {
@@ -70,7 +70,7 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
         .map((key) => [key, allowed.has(key)]),
     ),
     must_change_password: false,
-    username: employeeProfile?.username || profile.email,
+    username: employeeProfile?.username || profile.username || '',
     full_name: profile.full_name || profile.email,
   };
 }
@@ -89,9 +89,35 @@ export async function getCurrentContext({ fresh = false } = {}) {
     const user = session?.user;
     if (!user) throw new Error('جلسة الدخول غير موجودة أو انتهت. سجّل الدخول مرة أخرى.');
 
+    // Reuse the short-lived context returned by the preview login endpoint.
+    // This is a client bootstrap optimization only; RLS remains the authority
+    // for every business-data read and write.
+    try {
+      const cached = JSON.parse(sessionStorage.getItem('msfactory.preview-auth-context') || 'null');
+      const ageMs = cached ? Date.now() - Number(cached.savedAt || 0) : Infinity;
+      const activeCompany = localStorage.getItem('msfactory.active-company') || '';
+      const c = cached?.context;
+      if (cached?.userId === user.id && ageMs >= 0 && ageMs < 120000 &&
+          String(cached.companyId) === String(c?.company?.id) &&
+          (!activeCompany || String(activeCompany) === String(cached.companyId)) &&
+          c?.profile?.auth_user_id === user.id && c?.membership?.id && c?.company?.id) {
+        return {
+          user,
+          profile: c.profile,
+          memberships: Array.isArray(c.memberships) ? c.memberships : [c.membership],
+          membership: c.membership,
+          company: c.company,
+          legacyProfile: legacyProfile(c.profile, c.membership, c.permissionRows || [], c.employeeProfile || null),
+        };
+      }
+      if (cached) sessionStorage.removeItem('msfactory.preview-auth-context');
+    } catch (_) {
+      try { sessionStorage.removeItem('msfactory.preview-auth-context'); } catch (_) {}
+    }
+
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('id,auth_user_id,email,full_name,is_active')
+      .select('id,auth_user_id,email,username,full_name,is_active')
       .eq('auth_user_id', user.id)
       .maybeSingle();
     if (profileError) throw profileError;

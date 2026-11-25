@@ -16,7 +16,7 @@
  * created a moment ago.
  */
 import { apiJson } from './supabase.js';
-import { hydrateLegacyState } from './read-bridge.js';
+import { hydrateLegacyState } from './read-bridge.js?v=7';
 import { createWriteQueue } from './write-bridge-queue.mjs';
 
 /** The database id behind a legacy row (local ids live in ``cloudId``). */
@@ -88,9 +88,13 @@ async function runWork(name, work) {
     }
     if (data && entity && data.id != null) entity.cloudId = String(data.id);
   }
-  if (!(await refreshFromServer())) {
-    throw new Error('تم الحفظ لكن تعذر تحديث الشاشة من قاعدة البيانات. أعد تحميل الصفحة قبل متابعة العمل.');
-  }
+  // The legacy handler has already updated the in-memory state, and the
+  // server response above supplies the canonical id. Re-hydrating the entire
+  // company (including thousands of historical ledger lines) after every
+  // successful write caused noticeable UI stalls and could close an open form.
+  // The database remains authoritative on startup and on explicit sync; failed
+  // writes still trigger a full reconciliation in write-bridge-queue.mjs.
+  return true;
 }
 
 /**
@@ -109,6 +113,13 @@ const json = (path, method, body) => apiJson(path, { method, body: JSON.stringif
 
 /** An ISO ``YYYY-MM-DD`` string from whatever date shape the screens hold. */
 const day = (v) => String(v ?? '').slice(0, 10);
+async function persistReportingPeriod(from,to){
+  const start=day(from),end=day(to);
+  if(!start||!end||start>end)throw new Error('فترة التقارير غير صحيحة');
+  const work=[{entity:null,request:()=>json('/settings','PATCH',{settings:{report_period_from:start,report_period_to:end}})}];
+  return writeQueue.enqueue('updateStatementsPeriod',work,runWork);
+}
+
 
 /** Contact kind from the legacy customer/supplier checkboxes. */
 const contactKind = (row) => (row.c && row.s ? 'both' : row.c ? 'customer' : 'supplier');
@@ -117,6 +128,27 @@ const contactKind = (row) => (row.c && row.s ? 'both' : row.c ? 'customer' : 'su
 function serverIdOf(array, legacyId) {
   const row = (array || []).find((x) => String(x.id) === String(legacyId));
   return row ? serverRef(row) : 0;
+}
+
+/** Build a posted journal payload without dropping customer/supplier links. */
+function journalPayload(state, entry, keyPrefix = 'journal') {
+  const lines = (state.L || [])
+    .filter((line) => line.src === 'je' && String(line.rid) === String(entry.id))
+    .map((line) => ({
+      account_id: serverIdOf(state.accts || [], line.a),
+      debit: Number(line.dr) || 0,
+      credit: Number(line.cr) || 0,
+      contact_id: line.pid ? serverIdOf(state.partners || [], line.pid) || null : null,
+      description: line.desc || '',
+    }));
+  if (lines.length < 2) return null;
+  return {
+    entry_date: day(entry.date),
+    memo: entry.desc || '',
+    reference: entry.reference || entry.no || '',
+    lines,
+    idempotency_key: keyPrefix + ':' + String(entry.id),
+  };
 }
 
 /** Legacy document type -> API invoice kind. Returns ``null`` for returns. */
@@ -179,6 +211,22 @@ function invoiceLines(doc, items, codes) {
  * use ``wrapSave``. The screen is the only writer of these fields, so wrapping
  * it directly keeps name and logo in the database with everything else.
  */
+function wrapStatementsPeriod() {
+  const original = window.updateStatements;
+  if (typeof original !== 'function' || original.__factoryWrapped) return;
+  const wrapped = function (...args) {
+    const result = original.apply(this, args);
+    const state = window.__factoryGetState?.() || {};
+    const period = state.per || {};
+    if (period.from && period.to) {
+      void persistReportingPeriod(period.from, period.to).catch(() => {});
+    }
+    return result;
+  };
+  wrapped.__factoryWrapped = true;
+  window.updateStatements = wrapped;
+}
+
 function wrapBizSave() {
   const original = window.saveBiz;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
@@ -212,6 +260,26 @@ function wrapBizSave() {
  * invoices are accounting facts and must be voided through a dedicated
  * reversal RPC (not yet wired), so this wrapper refuses to erase them locally.
  */
+function wrapProfitMarginSave() {
+  const original = window.savePct;
+  if (typeof original !== 'function' || original.__factoryWrapped) return;
+
+  const wrapped = function (...args) {
+    const result = original.apply(this, args);
+    const state = window.__factoryGetState?.() || {};
+    const pct = state.pct || {};
+    const settings = {
+      profit_margin_wholesale: Number(pct.w) || 0,
+      profit_margin_retail: Number(pct.r) || 0,
+    };
+    const work = [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }];
+    void writeQueue.enqueue('saveProfitMargins', work, runWork).catch(() => {});
+    return result;
+  };
+  wrapped.__factoryWrapped = true;
+  window.savePct = wrapped;
+}
+
 function wrapDocumentDelete() {
   const original = window.delGo;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
@@ -673,39 +741,33 @@ export function installWriteBridge() {
   // --- manual journal entries ----------------------------------------------
   wrapSave('saveJ', {
     watch: ['je'],
-    plan: ({ state, created, before }) => {
-      const accts = state.accts || [];
-      const partners = state.partners || [];
-      const lines = (state.L || []).filter((l) => l.src === 'je');
+    plan: ({ state, created }) => created
+      .filter((row) => row.key === 'je')
+      .map(({ row }) => {
+        const payload = journalPayload(state, row, 'journal');
+        return payload ? {
+          entity: row,
+          request: () => json('/journal', 'POST', payload),
+        } : null;
+      })
+      .filter(Boolean),
+  });
 
-      const write = (entry) => {
-        const rows = lines.filter((l) => String(l.rid) === String(entry.id));
-        const journalLines = rows.map((row) => ({
-          account_id: serverIdOf(accts, row.a),
-          debit: Number(row.dr) || 0,
-          credit: Number(row.cr) || 0,
-          contact_id: row.pid ? serverIdOf(partners, row.pid) || null : null,
-          description: row.desc || '',
-        }));
-        if (journalLines.length < 2) return null;
-        return {
-          entity: entry,
-          request: () =>
-            json('/journal', 'POST', {
-              entry_date: day(entry.date),
-              memo: entry.desc || '',
-              reference: entry.no || '',
-              lines: journalLines,
-              idempotency_key: 'journal:' + String(entry.id),
-            }),
-        };
-      };
-
-      return created
-        .filter((c) => c.key === 'je')
-        .map(({ row }) => write(row))
-        .filter(Boolean);
-    },
+  // Cash transfers create a balanced journal directly instead of using saveJ.
+  // Persist them through the same atomic journal RPC; state-level sv() is not a
+  // whole-state database write in this database-first application.
+  wrapSave('saveCashTransfer', {
+    watch: ['je', 'L'],
+    plan: ({ state, created }) => created
+      .filter((row) => row.key === 'je')
+      .map(({ row }) => {
+        const payload = journalPayload(state, row, 'cash-transfer');
+        return payload ? {
+          entity: row,
+          request: () => json('/journal', 'POST', payload),
+        } : null;
+      })
+      .filter(Boolean),
   });
 
   // --- items ----------------------------------------------------------------
@@ -771,15 +833,25 @@ export function installWriteBridge() {
 
   wrapSave('saveAccName', {
     watch: ['accts'],
-    plan: ({ state, created }) => {
+    plan: ({ state, args }) => {
       const accts = state.accts || [];
-      return created
-        .filter((c) => c.key === 'accts')
-        .map(({ row }) => ({
-          entity: row,
-          request: () =>
-            json(`/accounts/${serverRef(row)}`, 'PATCH', { name: row.name, name_ar: row.name }),
-        }));
+      const row = accts.find((account) => String(account.id) === String(args[0]));
+      if (!row) return [];
+      const parent = row.parentId
+        ? accts.find((account) => String(account.id) === String(row.parentId))
+        : null;
+      return [{
+        entity: row,
+        request: () => json(`/accounts/${serverRef(row)}`, 'PATCH', {
+          name: row.name,
+          name_ar: row.name,
+          parent_id: parent ? serverRef(parent) : null,
+          is_group: !!row.isGroup,
+          is_group: !!row.isGroup,
+          is_active: row.active !== false,
+          currency: row.cur || 'EGP',
+        }),
+      }];
     },
   });
 
@@ -880,5 +952,9 @@ export function installWriteBridge() {
   });
 
   wrapBizSave();
+  wrapProfitMarginSave();
   wrapDocumentDelete();
+  wrapStatementsPeriod();
+  window.__factoryPersistReportingPeriod=persistReportingPeriod;
+  window.__factoryWriteBridgeReady = true;
 }

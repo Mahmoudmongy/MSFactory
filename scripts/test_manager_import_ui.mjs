@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const source = await readFile(new URL("../legacy/js/manager-local-import.js", import.meta.url), "utf8");
+const history = await readFile(new URL("../legacy/js/manager-history.js", import.meta.url), "utf8");
+const legacyApp = await readFile(new URL("../legacy/js/app.js", import.meta.url), "utf8");
+const readBridge = await readFile(new URL("../legacy/js/read-bridge.js", import.meta.url), "utf8");
+const archiveGuard = await readFile(new URL("../supabase/migrations/20261125002010_guard_manager_import_archive_reconciliation.sql", import.meta.url), "utf8");
+const stockReconcile = await readFile(new URL("../supabase/migrations/20261125002012_fix_manager_import_stock_reconciliation_report.sql", import.meta.url), "utf8");
+const accountMapsReadRpc = await readFile(new URL("../supabase/migrations/20261125001502_20261125100002_manager_import_account_maps_read_rpc.sql", import.meta.url), "utf8");
+const accountMapsDirectSelect = await readFile(new URL("../supabase/migrations/20261125002656_20261125002020_revoke_manager_import_account_maps_direct_select.sql", import.meta.url), "utf8");
+
+test("Manager import UI runs the four safe posting stages in order", () => {
+  const steps = [
+    "import_manager_transactions",
+    "value_manager_import_stock",
+    "allocate_manager_import_payments",
+    "reconcile_manager_import_stock",
+  ];
+  const positions = steps.map((name) => source.indexOf(name));
+  assert.ok(positions.every((position) => position >= 0));
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+});
+
+test("Manager import UI refreshes authenticated application data after posting", () => {
+  assert.match(source, /window\.__factoryDatabaseSyncNow\?\.\(\)/);
+  assert.match(source, /renderOperationalLinks\(box\)/);
+  for (const page of ["sale", "pur", "sret", "pret", "py", "je", "stock", "prod", "bank"]) {
+    assert.ok(source.includes('["' + ({
+      sale: "فواتير المبيعات", pur: "فواتير المشتريات", sret: "مرتجعات المبيعات", pret: "مرتجعات المشتريات", py: "السندات",
+      je: "القيود اليومية", stock: "حركة المخزون", prod: "أوامر الإنتاج", bank: "البنوك",
+    }[page]) + '","' + page + '"]'));
+  }
+});
+
+test("Manager source copies cannot be deleted while source transactions exist", () => {
+  const archiveStart = source.indexOf("async function archiveImportCopy");
+  const archiveEnd = source.indexOf("function ensurePanel", archiveStart);
+  const archive = source.slice(archiveStart, archiveEnd);
+  assert.match(archive, /if\(transactionCount>0\)/);
+  assert.match(archive, /لا تحذف نسخة Manager/);
+});
+
+test("Completed import summary exposes inventory variance and unallocated vouchers", () => {
+  assert.match(source, /ledger_to_stock_variance/);
+  assert.match(source, /unallocated_total/);
+  assert.match(source, /renderFinancialImportSummary/);
+});
+
+test("Manager import summary discloses SQLite decode and item-setup limitations", () => {
+  assert.match(source, /manager_database_note/);
+  assert.match(source, /item_setup_note/);
+});
+
+test("Manager history distinguishes saved source files from posted operational records", () => {
+  assert.match(history, /تظهر كذلك في شاشات الفواتير والسندات والقيود والمخزون والإنتاج/);
+  assert.match(history, /ترحيل شاشات التشغيل: مكتمل/);
+  assert.match(history, /stock_valuation\?\.reconciliation===\"variance_requires_review\"/);
+  assert.match(history, /ledger_to_stock_variance/);
+  assert.doesNotMatch(history, /لا تمثل قيودًا أو أرصدة مرحّلة/);
+});
+
+test("Manager settings directs users to the completed operational import instead of claiming it is preview-only", () => {
+  assert.match(legacyApp, /افتح لوحة الاستيراد لمراجعة آخر عملية وروابط الحركات المرحّلة/);
+  assert.match(legacyApp, /نتيجة الترحيل، أو ارفع نسخة جديدة عند الحاجة/);
+  assert.doesNotMatch(legacyApp, /المعاينة محلية للقراءة فقط ولا تحفظ أي بيانات/);
+});
+
+test("Manager import completion keeps unresolved stock valuation visible", () => {
+  assert.match(source, /zero_quantity_nonzero_value_items/);
+  assert.match(source, /تم الترحيل — مراجعة المخزون مطلوبة/);
+  assert.match(source, /مطابقة المخزون بحاجة إلى مراجعة/);
+});
+
+test("Imported Manager invoices, vouchers, journals, movements and work orders are read-only in the legacy UI", () => {
+  assert.match(readBridge, /manager_read_only: inv\.source_type === 'manager_import'/);
+  assert.match(readBridge, /manager_read_only: String\(p\.batch_key \|\| ''\)\.startsWith\('manager-import:'\)/);
+  assert.match(readBridge, /manager_read_only: entry\.source_type === 'manager_import'/);
+  assert.match(readBridge, /manager_read_only: m\.source_type === 'manager_import'/);
+  assert.match(readBridge, /manager_read_only: String\(o\.number \|\| ''\)\.startsWith\('MGR-WO-'\)/);
+});
+
+test("Manager source archive requires completed stock and item reconciliation", () => {
+  assert.match(archiveGuard, /v_valuation->>'reconciliation'/);
+  assert.match(archiveGuard, /v_financial->>'item_setup_status'/);
+  assert.match(archiveGuard, /negative_stock_items/);
+  assert.match(archiveGuard, /zero_quantity_nonzero_value_items/);
+  assert.match(archiveGuard, /ledger_to_stock_variance/);
+});
+
+test("Stock reconciliation preserves Manager item-master decode metadata", () => {
+  assert.match(stockReconcile, /coalesce\(report->'financial_import','\{\}'::jsonb\) \|\|/);
+  assert.match(stockReconcile, /coalesce\(report->'financial_import'->'stock_valuation','\{\}'::jsonb\) \|\|/);
+  assert.doesNotMatch(stockReconcile, /'item_setup_status','pending'/);
+  assert.doesNotMatch(stockReconcile, /'manager_database_semantic_decode','not_performed'/);
+});
+test("Manager account mappings are read through an owner/admin-guarded RPC", () => {
+  assert.match(source, /supabase\.rpc\("get_manager_import_account_maps"/);
+  assert.doesNotMatch(source, /supabase\.from\("manager_import_account_maps"\)/);
+  assert.match(accountMapsReadRpc, /private\.current_profile_id\(\)/);
+  assert.match(accountMapsReadRpc, /v_role.*IN \('owner', 'admin'\)/s);
+  assert.match(accountMapsReadRpc, /REVOKE ALL ON FUNCTION public\.get_manager_import_account_maps\(integer\) FROM PUBLIC/);
+  assert.match(accountMapsReadRpc, /GRANT EXECUTE ON FUNCTION public\.get_manager_import_account_maps\(integer\) TO authenticated, service_role/);
+  assert.match(accountMapsDirectSelect, /REVOKE ALL ON public\.manager_import_account_maps FROM anon, authenticated/);
+  assert.match(accountMapsDirectSelect, /GRANT SELECT ON public\.manager_import_account_maps TO service_role/);
+});

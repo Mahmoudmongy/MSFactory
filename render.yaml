@@ -1,0 +1,22 @@
+services:
+  # Free tier: the web service sleeps after 15 minutes idle and wakes on the
+  # next request (~50s). Data lives in Supabase, not on the disk, so nothing is
+  # lost while it sleeps. No Redis: rate limiting degrades to off (see
+  # app/core/middleware.py) and everything else works.
+  - type: web
+    name: msfactory
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: MSFACTORY_ENVIRONMENT
+        value: production
+      - key: MSFACTORY_DATABASE_URL
+        sync: false
+      - key: MSFACTORY_SECRET_KEY
+        generateValue: true
+      - key: MSFACTORY_TRUST_PROXY_HEADERS
+        value: "true"

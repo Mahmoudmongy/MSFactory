@@ -330,6 +330,7 @@ class StockLayerRepository:
         variant_id: int | None,
         quantity: Decimal,
         method: str = "fifo",
+        warehouse_id: int | None = None,
     ) -> tuple[list[tuple[StockLayer, Decimal, Decimal]], Decimal]:
         """Draw ``quantity`` from the pool, priced by the company's costing method.
 
@@ -341,6 +342,10 @@ class StockLayerRepository:
         ``sum(quantity_remaining * unit_cost)`` equal to the true inventory
         value; without it, drawing from differently-priced layers would leave
         the pool misstated.
+
+        ``warehouse_id`` scopes the draw to one warehouse. Without it, issuing
+        from a cheap warehouse would consume a dearer warehouse's layers and
+        charge the wrong cost, leaving the issuing warehouse over-valued.
 
         Rows are locked so two concurrent issues cannot consume the same slice
         twice. Returns ``[(layer, taken, unit_cost)]`` and the total cost.
@@ -357,6 +362,8 @@ class StockLayerRepository:
         )
         if variant_id is not None:
             stmt = stmt.where(StockLayer.variant_id == variant_id)
+        if warehouse_id is not None:
+            stmt = stmt.where(StockLayer.warehouse_id == warehouse_id)
 
         layers = list(self.db.scalars(stmt))
         total_qty = sum((Decimal(str(layer.quantity_remaining)) for layer in layers), ZERO)
@@ -404,9 +411,12 @@ class StockLayerRepository:
     ) -> list[dict]:
         """Stock on hand per item and variant, valued at FIFO cost.
 
-        Quantity per warehouse comes from movements (a transfer moves quantity
-        without touching layers); value is company-wide per item, so a
-        per-warehouse value is prorated by that warehouse's share of quantity.
+        Quantity per warehouse comes from the movement ledger, and value per
+        warehouse from the layers written there: each layer belongs to the
+        warehouse that received it and is drawn from that same warehouse, so
+        the split is exact. Rows whose layer quantity disagrees with the ledger
+        (data written before consumption was warehouse-scoped) fall back to
+        prorating the company value by quantity, which keeps the total right.
         """
         qty_stmt = (
             select(
@@ -434,19 +444,24 @@ class StockLayerRepository:
             qty_by_wh[(i_id, v_id, w_id)] = qty
 
         value_by_key: dict[tuple[int, int | None], Decimal] = {}
+        value_by_wh: dict[tuple[int, int | None, int], Decimal] = {}
         val_stmt = (
             select(
                 StockLayer.item_id,
                 StockLayer.variant_id,
+                StockLayer.warehouse_id,
                 func.coalesce(func.sum(StockLayer.quantity_remaining * StockLayer.unit_cost), 0),
             )
             .where(StockLayer.company_id == self.company_id)
-            .group_by(StockLayer.item_id, StockLayer.variant_id)
+            .group_by(StockLayer.item_id, StockLayer.variant_id, StockLayer.warehouse_id)
         )
         if item_id is not None:
             val_stmt = val_stmt.where(StockLayer.item_id == item_id)
-        for i_id, v_id, value in self.db.execute(val_stmt):
-            value_by_key[(i_id, v_id)] = Decimal(str(value))
+        for i_id, v_id, w_id, value in self.db.execute(val_stmt):
+            value = Decimal(str(value))
+            key = (i_id, v_id)
+            value_by_key[key] = value_by_key.get(key, ZERO) + value
+            value_by_wh[(i_id, v_id, w_id)] = value
 
         item_cache: dict[int, Item] = {}
         warehouse_cache: dict[int, Warehouse] = {}
@@ -467,16 +482,29 @@ class StockLayerRepository:
             unit_cost = (total_value / qty) if qty else ZERO
 
             if warehouse_id is not None:
+                # qty is already scoped to this warehouse, so the value must be
+                # too; the company total would overstate a single warehouse.
+                wh_value = value_by_wh.get((i_id, v_id, warehouse_id), ZERO)
+                wh_unit_cost = (wh_value / qty) if qty else ZERO
+                if wh_value == 0 and total_value > 0:
+                    wh_value, wh_unit_cost = total_value, unit_cost
                 rows.append(
-                    self._row(item, variant, warehouse_id, qty, total_value, unit_cost, warehouse_cache)
+                    self._row(item, variant, warehouse_id, qty, wh_value, wh_unit_cost, warehouse_cache)
                 )
                 continue
             for (r_i, r_v, w_id), wh_qty in qty_by_wh.items():
                 if r_i != i_id or r_v != v_id:
                     continue
-                share = (total_value * wh_qty / qty) if qty else ZERO
+                share = value_by_wh.get((i_id, v_id, w_id), ZERO)
+                # A ledger/layer mismatch can only come from data written
+                # before consumption was warehouse-scoped; prorating keeps the
+                # per-warehouse rows summing to the company total.
+                wh_unit_cost = (share / wh_qty) if wh_qty else ZERO
+                if share == 0 and total_value > 0 and wh_qty:
+                    share = (total_value * wh_qty / qty) if qty else ZERO
+                    wh_unit_cost = unit_cost
                 rows.append(
-                    self._row(item, variant, w_id, wh_qty, share, unit_cost, warehouse_cache)
+                    self._row(item, variant, w_id, wh_qty, share, wh_unit_cost, warehouse_cache)
                 )
 
         rows.sort(key=lambda r: (r["item_code"], r["variant_code"] or ""))

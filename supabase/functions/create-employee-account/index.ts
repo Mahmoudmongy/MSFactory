@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
+import { isValidUsername, normalizeUsername, syntheticLoginEmail } from "./_shared/username.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,21 +12,6 @@ function reply(status: number, body: Record<string, unknown>) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
-}
-
-function validatedInviteRedirect(value: unknown, originHeader: string | null): string {
-  if (typeof value !== "string" || value.length > 512 || !originHeader) {
-    throw new Error("A same-origin invitation redirect to auth.html is required");
-  }
-  const origin = new URL(originHeader);
-  const target = new URL(value);
-  const local = origin.hostname === "localhost" || origin.hostname === "127.0.0.1";
-  if (target.origin !== origin.origin || (!local && target.protocol !== "https:")
-      || !target.pathname.endsWith("/change-password.html") || target.username || target.password
-      || target.search || target.hash) {
-    throw new Error("Invitation redirect must be the same-origin change-password.html page");
-  }
-  return target.toString();
 }
 
 Deno.serve(async (request: Request) => {
@@ -52,15 +38,12 @@ Deno.serve(async (request: Request) => {
   if (authError || !authData.user) return reply(401, { success: false, error: "A valid manager session is required" });
 
   let body: Record<string, unknown>;
-  try {
-    body = await request.json();
-  } catch {
-    return reply(400, { success: false, error: "Invalid JSON request" });
-  }
+  try { body = await request.json(); }
+  catch { return reply(400, { success: false, error: "Invalid JSON request" }); }
 
   const companyId = Number(body.company_id);
-  const username = String(body.username || "").trim().toLowerCase();
-  const email = String(body.email || "").trim().toLowerCase();
+  const username = normalizeUsername(body.username);
+  const password = typeof body.password === "string" ? body.password : "";
   const fullName = String(body.full_name || "").trim();
   const permissions = body.permissions && typeof body.permissions === "object"
     ? body.permissions as Record<string, unknown>
@@ -68,16 +51,10 @@ Deno.serve(async (request: Request) => {
   const profile = body.profile && typeof body.profile === "object"
     ? body.profile as Record<string, unknown>
     : {};
-  let redirectTo: string;
-  try {
-    redirectTo = validatedInviteRedirect(body.redirect_to, request.headers.get("Origin"));
-  } catch (error) {
-    return reply(400, { success: false, error: error instanceof Error ? error.message : "Invalid invitation redirect" });
-  }
 
   if (!Number.isInteger(companyId) || companyId <= 0) return reply(400, { success: false, error: "Company is required" });
-  if (!/^[a-z0-9._-]{3,40}$/.test(username)) return reply(400, { success: false, error: "Username must be 3–40 lowercase letters, numbers, dots, underscores or hyphens" });
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return reply(400, { success: false, error: "A valid employee email is required for login and password recovery" });
+  if (!isValidUsername(username)) return reply(400, { success: false, error: "اسم المستخدم يجب أن يكون من 3 إلى 40 حرفًا إنجليزيًا أو رقمًا أو . _ -" });
+  if (password.length < 10 || password.length > 128) return reply(400, { success: false, error: "كلمة المرور يجب أن تكون من 10 إلى 128 حرفًا" });
   if (!fullName || fullName.length > 160) return reply(400, { success: false, error: "Employee name is required" });
 
   const { data: callerProfile, error: callerProfileError } = await admin
@@ -88,18 +65,20 @@ Deno.serve(async (request: Request) => {
     .from("memberships").select("id,role").eq("company_id", companyId)
     .eq("user_id", callerProfile.id).eq("is_active", true).maybeSingle();
   if (managerMembershipError || !managerMembership || !["owner", "admin"].includes(managerMembership.role)) {
-    return reply(403, { success: false, error: "Only a company owner or administrator can invite employee accounts" });
+    return reply(403, { success: false, error: "Only a company owner or administrator can create employee accounts" });
   }
 
   let createdUserId: string | null = null;
   let createdEmployeeId: number | null = null;
   try {
-    const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-      data: { full_name: fullName, username },
-      redirectTo,
+    const { data: created, error: createError } = await admin.auth.admin.createUser({
+      email: syntheticLoginEmail(username),
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: fullName, username, login_method: "username" },
     });
-    if (inviteError || !invited.user) throw inviteError || new Error("Employee invitation could not be created");
-    createdUserId = invited.user.id;
+    if (createError || !created.user) throw createError || new Error("Employee account could not be created");
+    createdUserId = created.user.id;
 
     const { data: employeeResult, error: employeeError } = await caller.rpc("create_employee_membership", {
       p_company_id: companyId,
@@ -120,19 +99,18 @@ Deno.serve(async (request: Request) => {
 
     return reply(201, {
       success: true,
-      invitation_sent: true,
+      account_created: true,
       user_id: createdUserId,
       profile_id: employeeResult.profile_id,
       employee_profile_id: createdEmployeeId,
       username,
-      email,
     });
   } catch (error) {
     if (createdEmployeeId) {
       await admin.from("employee_profiles").delete().eq("id", createdEmployeeId).eq("company_id", companyId);
     }
     if (createdUserId) await admin.auth.admin.deleteUser(createdUserId);
-    const message = error instanceof Error ? error.message : "Employee invitation failed";
+    const message = error instanceof Error ? error.message : "Employee account creation failed";
     return reply(400, { success: false, error: message });
   }
 });

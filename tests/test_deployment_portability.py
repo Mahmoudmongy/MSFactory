@@ -7,6 +7,7 @@ cross-origin response, and whether a threadless runtime can still serve startup.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -26,9 +27,15 @@ def test_api_config_is_served_at_the_root(client):
     assert "service_role" not in response.text
 
 
-def test_api_config_points_to_new_supabase_project(client):
+def test_api_config_points_to_a_valid_supabase_project(client):
     body = client.get("/api-config.js").text
-    assert "wgdldjvmjrvpzqivauii.supabase.co" in body
+    # The same static bundle is deployed to isolated preview and production
+    # environments, each with its own Supabase project URL and public key.
+    match = re.search(
+        r"MSFACTORY_SUPABASE_URL\s*=\s*['\"]https://([a-z0-9-]+)\.supabase\.co['\"]",
+        body,
+    )
+    assert match, "Supabase URL must be a project-specific HTTPS endpoint"
     assert "sb_publishable_" in body
     assert "MSFACTORY_API_BASE" not in body
     assert "service_role" not in body
@@ -46,20 +53,20 @@ def test_every_legacy_page_loads_the_config_before_its_app(client, page):
     assert html.index("api-config.js") < html.index("js/config.js")
 
 
-def test_modern_page_loads_the_config(client):
-    html = client.get("/").text
+def test_root_sends_visitors_to_the_app(client):
+    """One application ships now, so the root must not serve a second one."""
+    response = client.get("/", follow_redirects=False)
 
-    assert "/api-config.js" in html
-    assert "/static/config.js" in html
+    assert response.status_code == 307
+    assert response.headers["location"] == "/app/"
 
 
-def test_showcase_page_loads_the_config(client):
-    """The demo tour logs in too, so it must not hard-code the API origin."""
-    html = client.get("/showcase").text
+def test_showcase_tour_sends_visitors_to_the_app(client):
+    """The old demo tour drove the retired SPA, so it now forwards to the app."""
+    response = client.get("/showcase", follow_redirects=False)
 
-    assert "/api-config.js" in html
-    assert "/static/config.js" in html
-    assert '"/api/v1/auth/login"' not in html
+    assert response.status_code == 307
+    assert response.headers["location"] == "/app/"
 
 
 def test_wildcard_origins_drop_credentials(client):
@@ -208,6 +215,8 @@ def test_static_bundle_uses_paths_a_file_host_can_serve(tmp_path):
     # One config file for both interfaces: the legacy pages climb to the root.
     assert 'src="../api-config.js"' in (dist / "app" / "index.html").read_text()
     assert not (dist / "app" / "api-config.js").exists()
+    # The retired SPA must not be published: users would enter a second app.
+    assert not (dist / "static").exists()
 
 
 def test_supabase_transaction_pooler_disables_prepared_statements():
@@ -252,6 +261,28 @@ def test_wrangler_is_static_assets_only():
     assert "hyperdrive" not in config
 
 
+def test_wrangler_keeps_directory_index_serving():
+    """`html_handling: "none"` makes / and /app/ return 404.
+
+    The build publishes dist/index.html (a redirect to ./app/index.html) and
+    dist/app/index.html. With html_handling set to "none", Workers Static Assets
+    stops resolving a directory to its index.html, so both entry points returned
+    a blank 404 and the app could not be opened at all. The default
+    auto-trailing-slash handling serves them; leave it in place.
+    """
+    config = _wrangler_config()
+    assert config["assets"].get("html_handling", "auto-trailing-slash") != "none"
+
+
+def test_public_entry_point_resolves_to_a_real_document():
+    """The redirect page and the app shell must both exist in the build output."""
+    root = Path(__file__).resolve().parents[1]
+    build = (root / "scripts" / "build_static.sh").read_text()
+
+    assert "dist/index.html" in build
+    assert "./app/index.html" in build
+
+
 def test_supabase_stock_view_uses_its_natural_key_not_a_missing_id():
     """stock_on_hand is a view; ordering it by id breaks the whole bootstrap."""
     root = Path(__file__).resolve().parents[1]
@@ -293,8 +324,12 @@ def test_auth_page_resumes_existing_session_and_disables_public_signup():
     assert "create_company" not in source
     assert "جاهز لتسجيل الدخول" not in source
     assert 'input[type="email"]' in page
-    assert 'rel="preconnect" href="https://cdn.jsdelivr.net"' in page
-    assert 'rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm"' in page
+    # The Supabase SDK is bundled and served from the app origin. Loading it
+    # from jsDelivr cost a phone nine extra round trips on every cold start,
+    # so the login page must not reference a third-party CDN at all.
+    assert "cdn.jsdelivr.net" not in page
+    assert "cdn.jsdelivr.net" not in Path(root, "legacy/js/supabase.js").read_text(encoding="utf-8")
+    assert Path(root, "legacy/vendor/supabase-js.mjs").is_file()
     assert "#auth-login" in page
     assert "#auth-forgot" in page
     assert '""    ' not in source
@@ -303,7 +338,7 @@ def test_auth_page_resumes_existing_session_and_disables_public_signup():
 def test_stock_damage_bootstrap_returns_only_required_scalar_fields():
     """The consolidated RPC keeps damage rows lean and avoids ambiguous warehouse joins."""
     root = Path(__file__).resolve().parents[1]
-    migration = (root / "supabase" / "migrations" / "202611220027_factory_load_bootstrap.sql").read_text()
+    migration = (root / "supabase" / "migrations" / "20261125002004_factory_load_bootstrap.sql").read_text()
 
     assert "'damage_events'" in migration
     assert "'movement_date', d.movement_date" in migration
@@ -357,7 +392,7 @@ def test_sign_out_uses_accessible_branded_confirmation_instead_of_native_confirm
 def test_factory_bootstrap_uses_single_rls_invoker_rpc():
     root = Path(__file__).resolve().parents[1]
     client = (root / "legacy" / "js" / "supabase.js").read_text()
-    migration = (root / "supabase" / "migrations" / "202611220027_factory_load_bootstrap.sql").read_text()
+    migration = (root / "supabase" / "migrations" / "20261125002004_factory_load_bootstrap.sql").read_text()
     start = client.index("export function loadBootstrap")
     end = client.index("function parseBody", start)
     loader = client[start:end]
@@ -370,3 +405,80 @@ def test_factory_bootstrap_uses_single_rls_invoker_rpc():
     assert "auth.uid()" in migration
     assert "GRANT EXECUTE ON FUNCTION public.factory_load_bootstrap(integer) TO authenticated" in migration
     assert "REVOKE ALL ON FUNCTION public.factory_load_bootstrap(integer) FROM PUBLIC" in migration
+
+
+def test_manual_stock_movement_draws_layers_from_the_source_warehouse_only() -> None:
+    """A transfer must cost from the source warehouse, not the whole company.
+
+    The Python inventory repository scopes FIFO draws by warehouse, but the
+    deployed app posts through this SQL RPC. It drew company-wide, so moving
+    stock out of a cheap warehouse consumed a dearer warehouse's layers and
+    both the cost of the movement and the remaining value were wrong.
+    """
+    root = Path(__file__).resolve().parent.parent
+    sql = (root / "supabase" / "migrations" / "20261125002003_202611220023_manual_stock_movements.sql").read_text()
+
+    draw = sql[sql.index("FOR v_layer IN") : sql.index("ORDER BY received_at,id FOR UPDATE")]
+    assert "warehouse_id=v_source_wh" in draw, "the FIFO draw is not scoped to the source warehouse"
+    assert "warehouse_id IS NULL" in draw, "layers written before warehouse scoping must stay usable"
+
+    average = sql[sql.index("INTO v_total_qty,v_total_value") : sql.index("IF v_total_qty<v_qty")]
+    assert "warehouse_id=v_source_wh" in average, "the weighted average must come from the source warehouse"
+    weighted_average_update = sql[sql.index("IF v_method='weighted_average' THEN", sql.index("v_left:=v_qty")):]
+    weighted_average_update = weighted_average_update[:weighted_average_update.index("END IF;")]
+    assert "warehouse_id=v_source_wh" in weighted_average_update, "weighted-average revaluation must stay in the source warehouse"
+
+
+def test_damage_write_off_draws_layers_from_the_source_warehouse_only() -> None:
+    """A write-off costs the warehouse the goods actually left."""
+    root = Path(__file__).resolve().parent.parent
+    sql = (root / "supabase" / "migrations" / "20261125002019_stock_damage_source_warehouse_costing.sql").read_text()
+
+    draw = sql[sql.index("FOR v_layer IN") : sql.index("ORDER BY received_at,id FOR UPDATE")]
+    assert "warehouse_id=v_source_wh" in draw, "the FIFO draw is not scoped to the source warehouse"
+    assert "warehouse_id IS NULL" in draw, "layers written before warehouse scoping must stay usable"
+
+
+def test_live_screen_definitions_keep_their_entry_points():
+    """The live definition of a redefined screen must keep its entry points.
+
+    app.js defines several screen builders twice (vStock at ~583 and ~3344,
+    vBank at ~1238 and ~3248, and others) and only the last one runs. Adding a
+    button to the first definition therefore does nothing, which is how the
+    stock-movement form and the cash-transfer entry point both went missing.
+    These assertions pin the entry points to the definition that actually runs.
+    """
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "legacy" / "js" / "app.js").read_text()
+
+    def live_definition(name: str) -> str:
+        """Text of the last definition of `name`, up to the next top-level definition."""
+        starts = [
+            match.end()
+            for match in re.finditer(
+                rf"^(?:function\s+{name}\s*\(|{name}\s*=\s*function)", source, re.M
+            )
+        ]
+        assert starts, f"{name} is not defined"
+        following = re.search(r"^(?:function\s+v[A-Z]|v[A-Z]\w*\s*=\s*function)", source[starts[-1]:], re.M)
+        end = starts[-1] + following.start() if following else len(source)
+        return source[starts[-1]:end]
+
+    stock = live_definition("vStock")
+    assert "manualStockMoveForm()" in stock
+    assert "itemForm(" in stock
+
+    bank = live_definition("vBank")
+    assert "cashTransferForm()" in bank
+    assert "bForm()" in bank
+
+    # vSet is also defined twice; the live one dropped the reorder tile, so the
+    # dialog existed but no settings tile opened it.
+    settings = live_definition("vSet")
+    assert "sidebarOrderForm()" in settings
+    assert "go('screens')" in settings
+
+    # the transfer forms themselves must exist and post through the shared ledger
+    assert "function cashTransferForm()" in source
+    assert "function saveCashTransfer()" in source
+    assert 'post(date,reference||no,desc,lines,"je",id,ts)' in source

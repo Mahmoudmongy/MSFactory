@@ -284,6 +284,35 @@ class TestIdempotency:
         assert first.json()["number"] == second.json()["number"]
         assert len(client.get("/api/v1/invoices", headers=auth(token)).json()) == 1
 
+    def test_a_key_reused_on_another_endpoint_is_refused(self, client, token):
+        """One key must not replay an invoice when a payment is expected."""
+        contact = client.post(
+            "/api/v1/contacts", headers=auth(token), json={"name": "عميل مفتاح", "kind": "customer"}
+        ).json()
+        invoice_body = {
+            "kind": "sales",
+            "contact_id": contact["id"],
+            "issue_date": "2026-05-02",
+            "lines": [{"description": "بند", "quantity": 1, "unit_price": 100}],
+        }
+        headers = {**auth(token), "Idempotency-Key": "shared-key"}
+        assert client.post("/api/v1/invoices", headers=headers, json=invoice_body).status_code == 201
+
+        cash = next(a for a in client.get("/api/v1/accounts", headers=auth(token)).json() if a["code"] == "1010")
+        response = client.post(
+            "/api/v1/payments",
+            headers=headers,
+            json={
+                "kind": "receive",
+                "contact_id": contact["id"],
+                "date": "2026-05-10",
+                "amount": 50,
+                "bank_account_id": cash["id"],
+            },
+        )
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "idempotency_key_reused"
+
 
 class TestJournalIntegrity:
     def test_unbalanced_entry_is_rejected(self, client, token):

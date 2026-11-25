@@ -17,14 +17,17 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ...core.permissions import Permission
+from ...db.models import Account
 from ...db.session import get_session
 from ...services.imports import ImportOptions, ManagerImportService
 from ...services.manager_client import DEFAULT_BASE_URL, ManagerClient, ManagerCredentials
+from ...services.manager_local_file import ManagerFileError, inspect_manager_backup, match_seeded_accounts
 from ..v1.deps import Principal, require
 
 router = APIRouter(prefix="/imports/manager", tags=["imports"])
@@ -149,3 +152,39 @@ def _report(result) -> dict:
         "issues": result.issues,
         "error": result.error,
     }
+
+
+
+@router.post("/local/inspect")
+async def inspect_local_backup(
+    manager_file: UploadFile = File(...),
+    workbook_file: UploadFile | None = File(default=None),
+    principal: Principal = Depends(require(Permission.SETTINGS_MANAGE)),
+    db: Session = Depends(get_session),
+):
+    """Inspect a local .manager backup and its transaction workbook without importing data."""
+    filename = (manager_file.filename or "").lower()
+    if not filename.endswith(".manager"):
+        raise HTTPException(status_code=400, detail="اختر ملف قاعدة بيانات Manager بامتداد .manager.")
+    manager_data = await manager_file.read(100 * 1024 * 1024 + 1)
+    workbook_data = b""
+    if workbook_file is not None:
+        if not (workbook_file.filename or "").lower().endswith(".xlsx"):
+            raise HTTPException(status_code=400, detail="ملف المعاملات يجب أن يكون بصيغة .xlsx.")
+        workbook_data = await workbook_file.read(25 * 1024 * 1024 + 1)
+    try:
+        report = inspect_manager_backup(manager_data, workbook_data)
+        seeded = list(db.scalars(
+            select(Account).where(Account.company_id == principal.company_id, Account.is_active.is_(True))
+        ))
+        report["account_mapping"] = match_seeded_accounts(
+            report["workbook"].get("account_names", []), seeded
+        )
+        report["account_mapping"]["seeded_account_count"] = len(seeded)
+        return report
+    except ManagerFileError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    finally:
+        await manager_file.close()
+        if workbook_file is not None:
+            await workbook_file.close()

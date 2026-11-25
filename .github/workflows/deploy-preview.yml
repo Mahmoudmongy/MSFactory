@@ -4,7 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - refactor/supabase-auth-cloudflare-free
+      - preview/msfactory-mainline-2026-11-23
+      - fix/msfactory-final-ux-accounting-security-20261124
 
 permissions:
   contents: read
@@ -23,6 +24,11 @@ jobs:
 
       - name: Install Wrangler
         run: npm ci --prefix cloudflare
+
+      - name: Validate frontend and Python syntax
+        run: |
+          node --check legacy/js/app.js
+          python -m compileall -q app tests
 
       - name: Build Supabase-backed static application
         run: npm run build

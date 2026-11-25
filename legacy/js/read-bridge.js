@@ -66,7 +66,7 @@ function mapAccounts(rows) {
     name_en: a.name,
     t: { asset: 'A', liability: 'L', equity: 'Q', income: 'I', expense: 'X' }[a.type] || 'A',
     k: KIND_BY_CODE[Number(a.code)] || '',
-    cash: Number(a.code) === 1010 || Number(a.code) === 1020 ? 1 : 0,
+    cash: Number(a.code) === 1010 || Number(a.code) === 1020 || String(a.code || '').startsWith('MGR5-CASH-') ? 1 : 0,
     cur: a.currency || 'EGP',
     parentId: a.parent_id ?? null,
     isGroup: !!a.is_group,
@@ -188,14 +188,14 @@ function mapPartners(rows) {
 }
 
 /** Build ``S.docs`` from ``/invoices``, flattening lines into the legacy shape. */
-function mapInvoices(rows, items, codes) {
+function mapInvoices(rows, items, codes, defaultCurrency = 'EGP') {
   const itemById = new Map(items.map((i) => [String(i.id), i]));
   const variantLabelByKey = new Map((codes || []).map((code) => [
     `${code.iid}:${code.vid}`,
     code.v,
   ]));
   return rows.map((inv) => {
-    const isReturn = !!inv.return_of_id;
+    const isReturn = !!inv.return_of_id || ['sales_return', 'purchase_return'].includes(inv.kind);
     const legacyType = isReturn
       ? RETURN_TYPE_BY_KIND[inv.kind] || 'sret'
       : DOC_TYPE_BY_KIND[inv.kind] || 'sale';
@@ -203,6 +203,7 @@ function mapInvoices(rows, items, codes) {
       id: inv.id,
       no: inv.number,
       t: legacyType,
+      cur: inv.currency || defaultCurrency,
       pid: inv.contact_id,
       date: day(inv.issue_date),
       ts: inv.issue_date ? new Date(inv.issue_date).getTime() : Date.now(),
@@ -214,9 +215,10 @@ function mapInvoices(rows, items, codes) {
       paid: num(inv.amount_paid),
       note: inv.notes || '',
       st: inv.status,
+      manager_read_only: inv.source_type === 'manager_import' || String(inv.notes || '').startsWith('مستورد من Manager.io'),
       originalId: inv.return_of_id ?? 0,
       lines: (inv.lines || []).map((l) => {
-        const item = l.item_id ? itemById.get(l.item_id) : null;
+        const item = l.item_id ? itemById.get(String(l.item_id)) : null;
         const variantLabel = variantLabelByKey.get(`${l.item_id}:${l.variant_id}`);
         return {
           cloudLineId: l.id,
@@ -236,6 +238,16 @@ function mapInvoices(rows, items, codes) {
   });
 }
 
+/** Keep every currency used by the company available to invoice/account filters. */
+function collectCurrencies(base, accounts, invoices) {
+  const values = [
+    ...(Array.isArray(base) ? base : []),
+    ...(accounts || []).map((row) => row.cur),
+    ...(invoices || []).map((row) => row.cur),
+  ];
+  return [...new Set(values.map((value) => String(value || '').trim().toUpperCase()).filter(Boolean))];
+}
+
 /** Build ``S.vch`` from ``/payments``. */
 function mapPayments(rows) {
   const groups = new Map();
@@ -247,6 +259,7 @@ function mapPayments(rows) {
         id: p.id,
         cloudId: String(p.id),
         batchKey: p.batch_key || '',
+        manager_read_only: String(p.batch_key || '').startsWith('manager-import:'),
         no: p.reference || p.number,
         dir: p.kind === 'receive' ? 'in' : 'out',
         title: p.kind === 'receive' ? 'سند قبض' : 'سند دفع',
@@ -256,6 +269,11 @@ function mapPayments(rows) {
         total: 0,
         who: '',
         desc: p.reference || '',
+        // The voucher's real line details live in the journal entry it posted.
+        // Without this link the detail screen and the printed voucher have no
+        // rows to show, because ledger rows are tagged with the entry, not the
+        // payment.
+        jeId: p.journal_entry_id ?? null,
         ac: [],
         ln: [],
         alloc: {},
@@ -287,6 +305,7 @@ function mapJournal(rows) {
       src: entry.source_type || 'je',
       // Lets the UI match an auto-generated entry to the document that made it.
       sourceId: entry.source_id ?? 0,
+      manager_read_only: entry.source_type === 'manager_import',
     });
     for (const line of entry.lines || []) {
       L.push({
@@ -298,6 +317,7 @@ function mapJournal(rows) {
         dr: num(line.debit),
         cr: num(line.credit),
         pid: line.contact_id ?? 0,
+        lineId: line.id,
         src: entry.source_type || 'je',
         rid: entry.id,
       });
@@ -331,6 +351,7 @@ function mapMovements(rows) {
     ref: m.reference || '',
     pid: 0,
     kind: m.kind,
+    manager_read_only: m.source_type === 'manager_import',
   }));
 }
 
@@ -341,6 +362,7 @@ function mapWorkOrders(rows) {
     id: o.id,
     cloudId: String(o.id),
     no: o.number,
+    manager_read_only: String(o.number || '').startsWith('MGR-WO-') || String(o.notes || '').startsWith('مستورد من Manager.io'),
     date: day(o.start_date),
     ts: o.start_date ? new Date(o.start_date).getTime() : Date.now(),
     due: day(o.due_date),
@@ -402,12 +424,26 @@ function mapSettings(settings) {
     name: txt(settings.company_name || 'MS-Factory'),
     logo: /^data:image\/(?:png|jpeg|webp);base64,/i.test(logo) ? logo : '',
     curs: [settings.currency || 'EGP'],
-    pct: { w: 20, r: 40 },
+    pct: {
+      w: settings.profit_margin_wholesale == null ? 20 : num(settings.profit_margin_wholesale),
+      r: settings.profit_margin_retail == null ? 40 : num(settings.profit_margin_retail),
+    },
     hide: [],
     biz: {
       tax_no: txt(settings.tax_number || ''),
       phone: txt(settings.phone || ''),
       address: txt(settings.address || ''),
+    },
+    // The financial-statements screen owns the company's default reporting
+    // period. Other screens may use temporary filters without mutating it.
+    // First-run default is 2025-01-01 through the user's local current date.
+    per: {
+      from: settings.report_period_from
+        ? String(settings.report_period_from).slice(0, 10)
+        : '2025-01-01',
+      to: settings.report_period_to
+        ? String(settings.report_period_to).slice(0, 10)
+        : (() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); })(),
     },
   };
 }
@@ -464,13 +500,14 @@ export async function hydrateLegacyState({ fresh = false } = {}) {
   const items = mapItems(data.items || [], data.stock || [], data.units || []);
   const codes = mapCodes(data.stock || []);
   const partners = mapPartners(data.contacts || []);
-  const docs = mapInvoices(data.invoices || [], items, codes);
+  const docs = mapInvoices(data.invoices || [], items, codes, data.settings?.settings?.currency || 'EGP');
   const vch = mapPayments(data.payments || []);
   const { je, L } = mapJournal(data.journal || []);
   const mv = mapMovements(data.movements || []);
   const po = mapWorkOrders(data.workOrders || []);
   const emp = mapTeam(data.team || []);
   const meta = mapSettings(data.settings?.settings || {});
+  meta.curs = collectCurrencies(meta.curs, accts, docs);
 
   window.__factoryReplaceArrays?.({
     accts, wh, items, partners, docs, vch, je, L, mv, po, emp, codes,

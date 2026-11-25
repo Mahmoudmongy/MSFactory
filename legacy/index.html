@@ -13,10 +13,11 @@
 <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
 <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
-<link rel="stylesheet" href="./css/style.css">
-<link rel="stylesheet" href="./css/preview-ui.css">
-<link rel="stylesheet" href="./css/dashboard.css">
-<link rel="stylesheet" href="./css/tables.css">
+<link rel="stylesheet" href="./css/fonts.css?v=1">
+<link rel="stylesheet" href="./css/style.css?v=156">
+<link rel="stylesheet" href="./css/preview-ui.css?v=8">
+<link rel="stylesheet" href="./css/dashboard.css?v=2">
+<link rel="stylesheet" href="./css/tables.css?v=4">
 <style id="pgst"></style>
 <style>html{visibility:visible}#app{visibility:hidden}</style>
   <meta property="og:image" content="https://bolt.new/static/og_default.png">
@@ -87,7 +88,7 @@
   <aside id="sb"></aside>
   <div id="cn">
     <div id="top">
-      <button id="bg" onclick="$g('#sb').classList.toggle('open'); document.getElementById('sb-overlay').style.display=$g('#sb').classList.contains('open')?'block':'none'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <button id="bg" type="button" aria-expanded="false" aria-controls="sb" onclick="document.getElementById('sb').classList.contains('open')?closeSB():openSB()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <button class="top-nav" onclick="bkw(-1)" title="رجوع" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
       <button class="top-nav" onclick="bkw(1)" title="تقدم" aria-label="تقدم"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
       <h1 id="ttl"></h1>
@@ -104,40 +105,23 @@
 <div id="pr" style="display:none"></div>
 <script src="./api-config.js"></script>
 <script src="./js/config.js"></script>
-<script src="./js/app.js"></script>
-<script src="./js/preview-ui.js"></script>
-<script src="./js/dashboard.js"></script>
-<script type="module" src="./js/database-first.js"></script>
-<script type="module" src="./js/manager-history.js"></script>
-<script type="module" src="./js/audit-trail.js"></script>
+<script src="./js/app.js?v=180"></script>
+<script src="./js/preview-ui.js?v=4"></script>
+<script src="./js/dashboard.js?v=6"></script>
+<script type="module" src="./js/database-first.js?v=10"></script>
+<script type="module" src="./js/manager-history.js?v=6"></script>
+<script type="module" src="./js/manager-local-import.js?v=9"></script>
+<script type="module" src="./js/audit-trail.js?v=2"></script>
+<script type="module" src="./js/error-tracker.js?v=2"></script>
+<script type="module" src="./js/error-log-panel.js?v=1"></script>
 <script type="module" src="./js/lifecycle.js"></script>
 <script type="module">
-  import { installWriteBridge } from './js/write-bridge.js';
+  import { installWriteBridge } from './js/write-bridge.js?v=5';
   installWriteBridge();
 </script>
 <script>
 
-// إصلاح إغلاق القائمة - لا يغير الشكل
-(function(){
-  const origClose = window.closeSB;
-  window.closeSB = function(){
-    try{
-      const sb=document.getElementById('sb');
-      const ov=document.getElementById('sb-overlay');
-      if(sb) sb.classList.remove('open');
-      if(ov) ov.style.display='none';
-      document.body.style.overflow='';
-    }catch(e){}
-  };
-  const origOpen = window.openSB || function(){ document.getElementById('sb').classList.add('open'); };
-  window.openSB = function(){
-    try{
-      document.getElementById('sb').classList.add('open');
-      document.getElementById('sb-overlay').style.display='block';
-      document.body.style.overflow='hidden';
-    }catch(e){}
-  };
-})();
+// Sidebar open/close behavior is owned by app.js so inert and accessibility state stay synchronized.
 window.addEventListener('factory-database-ready',()=>{if(window.__factoryAuthReady!==true||!window.__factoryAuthProfile||window.__factoryOfflineMode===true){document.getElementById('factory-boot-screen')?.remove();window.__showFactoryBootError?.('تعذر التحقق من جلسة الحساب','يلزم التحقق المباشر من الحساب وقاعدة بيانات الإنتاج قبل فتح البرنامج.');return}window.__factoryBootElapsedMs=Math.round(performance.now()-(window.__factoryBootStartedAt||performance.now()));window.__factorySetBootPhase?.('اكتمل تحميل البيانات');document.getElementById('app').style.visibility='visible';document.getElementById('factory-boot-screen')?.classList.add('done');setTimeout(()=>document.getElementById('factory-boot-screen')?.remove(),180)});
 window.addEventListener('factory-db-startup-error',e=>{document.getElementById('factory-boot-screen')?.remove();window.__showFactoryBootError?.('تعذر الاتصال بقاعدة بيانات الإنتاج',e.detail?.message||'تحقق من الاتصال ثم أعد المحاولة')});
 setTimeout(()=>{const s=document.getElementById('factory-boot-screen');if(s&&!window.__factoryDatabaseFirstReady){s.remove();window.__showFactoryBootError?.('تأخر تحميل بيانات الشركة','لم تكتمل قراءة قاعدة البيانات بعد 45 ثانية. تحقق من الاتصال ثم أعد المحاولة.')}},45000);

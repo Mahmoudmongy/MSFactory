@@ -1,7 +1,7 @@
 name: CI
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: msfactory-supabase-refactor-${{ github.event.pull_request.number || github.ref }}
@@ -9,7 +9,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, master, 'refactor/**']
+    branches: [main, master, 'refactor/**', 'preview/**', 'fix/**']
   pull_request:
 
 jobs:
@@ -41,7 +41,7 @@ jobs:
     env:
       MSFACTORY_DATABASE_URL: postgresql+psycopg://msfactory:msfactory_test_pw@localhost:5432/msfactory_test
       MSFACTORY_REDIS_URL: redis://localhost:6379/0
-      MSFACTORY_SECRET_KEY: ci-only-secret
+      MSFACTORY_SECRET_KEY: ci-only-secret-2026-msfactory-testing-key-32bytes-minimum
       MSFACTORY_LOGIN_RATE_LIMIT_PER_MINUTE: "1000"
       MSFACTORY_RATE_LIMIT_PER_MINUTE: "5000"
 
@@ -77,21 +77,45 @@ jobs:
       - name: Check frontend ES modules
         run: |
           node --check legacy/js/app.js
-          for file in legacy/js/supabase.js legacy/js/auth.js legacy/js/change-password.js legacy/js/auth-bootstrap.js legacy/js/read-bridge.js legacy/js/write-bridge.js legacy/js/write-bridge-queue.mjs; do
+          node --check legacy/js/dashboard.js
+          for file in legacy/js/supabase.js legacy/js/auth.js legacy/js/change-password.js legacy/js/auth-bootstrap.js legacy/js/database-first.js legacy/js/read-bridge.js legacy/js/manager-history.js legacy/js/manager-local-import.js legacy/js/write-bridge.js legacy/js/write-bridge-queue.mjs legacy/js/error-tracker.js legacy/js/error-redaction.mjs; do
             node --input-type=module --check < "$file"
           done
 
       - name: Test Supabase write-bridge reconciliation
         run: node --test scripts/test_write_bridge_queue.mjs
+      - name: Test legacy Arabic contains search
+        run: node --test scripts/test_legacy_search.mjs
+      - name: Test Manager import UI workflow
+        run: node --test scripts/test_manager_import_ui.mjs
+      - name: Test dashboard posted-document accounting
+        run: node --test scripts/test_dashboard_accounting.mjs
+      - name: Test invoice currency mapping
+        run: node --test scripts/test_read_bridge_currency.mjs
+      - name: Test journal write bridge and cash transfers
+        run: node --test scripts/test_journal_write_bridge.mjs
+      - name: Test cash transfer currency and fee accounting
+        run: node --test scripts/test_cash_transfer_accounting.mjs
+      - name: Test runtime telemetry credential redaction
+        run: node --test scripts/test_error_redaction.mjs
+      - name: Test username login CORS origin policy
+        run: node --test scripts/test_auth_origin_policy.mjs
+      - name: Test Manager zero-value history preservation
+        run: node --test scripts/test_manager_zero_value_history.mjs
+      - name: Test stock reporting view least-privilege grants
+        run: node --test scripts/test_stock_on_hand_security.mjs
       - name: Set up Deno for Supabase Edge Functions
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
       - name: Type-check Supabase Edge Functions
-        run: deno check supabase/functions/create-employee-account/index.ts supabase/functions/manager-import/index.ts
+        run: deno check supabase/functions/create-employee-account/index.ts supabase/functions/username-login/index.ts supabase/functions/username-login-preview/index.ts supabase/functions/manager-import/index.ts && deno test supabase/functions/_shared/username_test.ts
 
       - name: Lint
         run: ruff check app tests
+
+      - name: Prevent contact PII in public SQL migrations
+        run: python scripts/test_migration_privacy.py
 
       - name: Apply migrations
         run: python -m alembic upgrade head
@@ -105,10 +129,25 @@ jobs:
       - name: Test Supabase migration and tenant RLS on disposable PostgreSQL
         run: python scripts/test_supabase_migration.py
 
+      - name: Replay recovered production history plus forward deltas on disposable PostgreSQL
+        env:
+          MSFACTORY_MIGRATION_DIRS: supabase/migration-recovery:supabase/migration-reconciliation-candidate
+        run: python scripts/test_supabase_migration.py
+
+      - name: Export replayed schema manifest for live reconciliation
+        run: python scripts/export_postgres_schema_manifest.py --output replayed-schema-manifest.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: replayed-schema-manifest
+          path: replayed-schema-manifest.json
+          if-no-files-found: error
+          retention-days: 7
+
       - uses: actions/upload-artifact@v4
         with:
           name: supabase-migration-preview
-          path: supabase/migrations/202611220001_supabase_auth_schema_rls.sql
+          path: supabase/migration-preview/202611220001_supabase_auth_schema_rls.sql
           if-no-files-found: error
           retention-days: 7
 
@@ -122,9 +161,30 @@ jobs:
       - name: Run tests with coverage
         run: pytest --cov=app --cov-report=term-missing --cov-fail-under=80
 
-      - name: Commit generated Supabase migration to the PR branch
-        if: success() && github.event_name == 'pull_request' && github.head_ref == 'refactor/supabase-auth-cloudflare-free'
+
+  # Keep the test job read-only. Only this isolated job can update the
+  # dedicated Supabase-refactor PR, and it does not execute repository code.
+  commit-generated-migration:
+    if: github.event_name == 'pull_request' && github.repository == github.event.pull_request.head.repo.full_name && github.head_ref == 'refactor/supabase-auth-cloudflare-free'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: supabase-migration-preview
+          path: generated-migration
+
+      - name: Commit generated Supabase migration
+        env:
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
         run: |
+          cp generated-migration/202611220001_supabase_auth_schema_rls.sql supabase/migrations/202611220001_supabase_auth_schema_rls.sql
           if ! git diff --quiet -- supabase/migrations/202611220001_supabase_auth_schema_rls.sql; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

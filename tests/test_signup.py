@@ -9,34 +9,6 @@ from pathlib import Path
 from tests.test_reports import auth
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_JS = ROOT / "static" / "app.js"
-
-
-def _js() -> str:
-    return APP_JS.read_text(encoding="utf-8")
-
-
-def test_the_login_screen_offers_a_way_to_create_a_company():
-    js = _js()
-    assert "data-go-signup" in js
-    assert "function renderSignup" in js
-
-
-def test_signup_posts_the_company_the_backend_requires():
-    """``company_name`` is mandatory on the endpoint, so the form must send it."""
-    start = _js().index("function renderSignup")
-    body = _js()[start:start + 4000]
-    assert 'api("/auth/register"' in body
-    assert "company_name" in body
-    assert "password" in body
-
-
-def test_signup_rejects_a_short_password_before_the_request():
-    """The API minimum is 8; failing locally saves a round trip and a red toast."""
-    start = _js().index("function renderSignup")
-    body = _js()[start:start + 4000]
-    assert 'minlength="8"' in body
-    assert "length < 8" in body
 
 
 def test_signup_signs_the_new_owner_in_immediately(client):

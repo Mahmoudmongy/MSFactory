@@ -41,7 +41,8 @@ function ensureUi() {
   const managerButton = document.getElementById('manager-history-open');
   if (managerButton?.parentNode) {
     launcher = managerButton.parentNode;
-    managerButton.insertAdjacentElement('afterend', button);
+    // Keep the audit control first; Manager.io history mounts immediately after it.
+    managerButton.insertAdjacentElement('beforebegin', button);
   } else {
     launcher.appendChild(button);
     tabs.parentNode.insertBefore(launcher, tabs);

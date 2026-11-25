@@ -36,8 +36,15 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
   const dayFmt = (v) => (typeof dfm === 'function' ? dfm(v) : v);
-  const periodEnd = () => (typeof S !== 'undefined' && S.per && S.per.to) || today();
-  const periodStart = () => (typeof S !== 'undefined' && S.per && S.per.from) || '';
+  let DASH_PERIOD_OVERRIDE = null;
+  // Always start collapsed; a saved "open" used to reopen the panel on load.
+  let DASH_PERIOD_OPEN = false;
+  const dashboardIsActive = () => typeof CUR !== 'undefined' && CUR && CUR.kind === 'screen' && CUR.sid === 'dash';
+  const activePeriod = () => dashboardIsActive() && DASH_PERIOD_OVERRIDE
+    ? DASH_PERIOD_OVERRIDE
+    : ((typeof S !== 'undefined' && S.per) || {});
+  const periodEnd = () => activePeriod().to || today();
+  const periodStart = () => activePeriod().from || '';
 
   /** Monthly buckets ending with the month of the selected period. */
   function monthBuckets(count) {
@@ -67,9 +74,15 @@
   const items = () => (typeof S !== 'undefined' && S.items) || [];
   const partners = () => (typeof S !== 'undefined' && S.partners) || [];
 
+  /** Only issued, non-void invoices represent posted business activity. */
+  function isPostedDocument(d) {
+    return ['issued', 'partially_paid', 'paid'].includes(String(d?.st || '').toLowerCase());
+  }
+  const postedDocs = () => docs().filter(isPostedDocument);
+
   /** Sum of a document type's totals inside a date window. */
   function docTotal(type, from, to) {
-    return docs()
+    return postedDocs()
       .filter((d) => d.t === type && (!from || d.date >= from) && (!to || d.date <= to))
       .reduce((sum, d) => sum + (Number(d.total) || 0), 0);
   }
@@ -162,7 +175,9 @@
     );
   }
 
-  /** Grouped columns, chronological left to right. */
+  /** Grouped columns, chronological left to right.
+      Every bar is a real button so a tap on a phone opens the movements behind
+      it; a bare <rect> is invisible to touch users, who have no hover. */
   function columnsChart(buckets, series, ariaLabel) {
     const W = 340, H = 168, padL = 6, padR = 6, padT = 12, padB = 26;
     const innerW = W - padL - padR, innerH = H - padT - padB;
@@ -186,17 +201,29 @@
         const h = (v / max) * innerH;
         const x = groupX - (barW * series.length) / 2 + si * barW;
         const y = padT + innerH - h;
+        const tip = `${b.label} ${b.year} · ${s.label}: ${mf(s.values[bi])}`;
+        // A zero bar still needs a hit area, otherwise the month is unreachable
+        // on the exact column the user is asking about.
+        const hitH = Math.max(h, 6);
         bars +=
-          `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(barW - 1.5).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="2" fill="${s.color}"><title>${esc(b.label)} ${b.year} · ${esc(s.label)}: ${esc(mf(s.values[bi]))}</title></rect>`;
+          `<g class="dash-bar" role="button" tabindex="0" data-dash-bucket="${esc(b.from)}" data-dash-to="${esc(b.to)}"` +
+          ` data-dash-series="${esc(s.key || s.label)}" data-dash-label="${esc(`${b.label} ${b.year}`)}">` +
+          `<title>${esc(tip)}</title>` +
+          `<rect x="${(x - 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" width="${(barW + 3).toFixed(1)}" height="${(hitH + 6).toFixed(1)}" fill="transparent"/>` +
+          `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(barW - 1.5).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="2" fill="${s.color}"/>` +
+          `</g>`;
         if (showValues && v > 0 && si === 0) {
-          bars += `<text x="${(groupX).toFixed(1)}" y="${(y - 3).toFixed(1)}" class="dash-val" text-anchor="middle">${esc(short(v))}</text>`;
+          // Anchor the number on the column it belongs to: middle of the first
+          // bar of the group, not the middle of the whole group, so a grouped
+          // chart does not leave the value floating over the gap.
+          bars += `<text x="${(x + (barW - 1.5) / 2).toFixed(1)}" y="${(y - 3).toFixed(1)}" class="dash-val" text-anchor="middle">${esc(short(v))}</text>`;
         }
       });
       bars += `<text x="${groupX.toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(b.label)}</text>`;
     });
 
     return (
-      `<svg class="dash-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">` +
+      `<svg class="dash-svg dash-svg-bars" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(ariaLabel)}">` +
       grid +
       `<line x1="${padL}" y1="${padT + innerH}" x2="${W - padR}" y2="${padT + innerH}" class="dash-axis"/>` +
       bars +
@@ -419,6 +446,100 @@
     );
   }
 
+  /* ---------- chart drill-down ---------- */
+
+  /** Documents behind one column, so a bar is a question the user can answer. */
+  function bucketDocuments(kind, from, to) {
+    const wanted =
+      kind === 'purchases' ? ['pur', 'pret'] : kind === 'sales' ? ['sale', 'sret'] : [];
+    if (!wanted.length) return [];
+    // The column is drawn net of returns, so each row carries its sign and the
+    // rows add up to the bar the user tapped.
+    const negative = kind === 'purchases' ? 'pret' : 'sret';
+    return postedDocs()
+      .filter((d) => wanted.includes(d.t) && (!from || d.date >= from) && (!to || d.date <= to))
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .map((d) => ({ ...d, signed: d.t === negative ? -(Number(d.total) || 0) : Number(d.total) || 0 }));
+  }
+
+  function bucketMovements(from, to) {
+    return movements()
+      .filter((m) => m.kind === 'production_receipt' && (!from || m.d >= from) && (!to || m.d <= to))
+      .sort((a, b) => String(a.d).localeCompare(String(b.d)));
+  }
+
+  function seriesKeyOf(series) {
+    if (series === 'sales' || series === 'purchases' || series === 'manufacturing') return series;
+    if (series === L('المبيعات', 'Sales')) return 'sales';
+    if (series === L('المشتريات', 'Purchases')) return 'purchases';
+    return 'manufacturing';
+  }
+
+  function seriesLabelOf(series) {
+    if (series === 'sales') return L('المبيعات', 'Sales');
+    if (series === 'purchases') return L('المشتريات', 'Purchases');
+    if (series === 'manufacturing') return L('التصنيع', 'Manufacturing');
+    return series;
+  }
+
+  /**
+   * The screen a chart column opens: every movement the column was built from,
+   * with the figures that produced the height, so the number is auditable
+   * instead of decorative.
+   */
+  function bucketDrillHtml({ from, to, label, series }) {
+    const kind = seriesKeyOf(series);
+    const docRows = bucketDocuments(kind, from, to);
+    const mvRows = kind === 'manufacturing' ? bucketMovements(from, to) : [];
+    const docTotalValue = docRows.reduce((sum, d) => sum + d.signed, 0);
+    const mvTotalValue = mvRows.reduce((sum, m) => sum + Math.abs(Number(m.val) || 0), 0);
+    const total = kind === 'manufacturing' ? mvTotalValue : docTotalValue;
+    const count = kind === 'manufacturing' ? mvRows.length : docRows.length;
+
+    const body = kind === 'manufacturing'
+      ? mvRows.length
+        ? '<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>الصنف</th><th>الكمية</th><th>القيمة</th></tr>' +
+          mvRows.map((m) => {
+            const item = typeof it_ === 'function' ? safeCall(() => it_(m.iid), null) : null;
+            return `<tr><td>${esc(m.d || '')}</td><td>${esc(m.ref || '')}</td>` +
+              `<td>${esc((item && item.name) || '')}</td>` +
+              `<td>${esc(nf(m.q))}</td><td>${esc(mf(Math.abs(Number(m.val) || 0)))}</td></tr>`;
+          }).join('') +
+          '</table>'
+        : `<p class="dash-empty">${esc(L('لا توجد حركات تصنيع في هذا الشهر.', 'No manufacturing movements in this month.'))}</p>`
+      : docRows.length
+        ? '<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>النوع</th><th>الطرف</th><th>الإجمالي</th><th></th></tr>' +
+          docRows.map((d) => {
+            const type = (typeof TN !== 'undefined' && TN[d.t]) || d.t;
+            const party = typeof pn === 'function' ? safeCall(() => pn(d.pid), '') : '';
+            return `<tr><td>${esc(d.date || '')}</td><td>${esc(d.no || '')}</td>` +
+              `<td>${esc(type)}</td><td>${esc(party || '')}</td>` +
+              `<td${d.signed < 0 ? ' class="dash-negative"' : ''}>${esc(mf(d.signed))}</td>` +
+              `<td><button class="g" type="button" data-dash-open="doc" data-dash-open-id="${esc(d.id)}">` +
+              `${esc(L('عرض', 'Open'))}</button></td></tr>`;
+          }).join('') +
+          '</table>'
+        : `<p class="dash-empty">${esc(L('لا توجد مستندات في هذا الشهر.', 'No documents in this month.'))}</p>`;
+
+    return (
+      '<div class="ph"><h3>' + esc(L('تفاصيل العمود', 'Column details')) + '</h3>' +
+      `<button class="g" type="button" data-dash-back="1">${esc(L('رجوع', 'Back'))}</button></div>` +
+      '<div class="card">' +
+      `<p><b>${esc(seriesLabelOf(series))}</b> · ${esc(label)}</p>` +
+      `<p class="mu">${esc(L('من', 'From'))} ${esc(from)} — ${esc(L('إلى', 'To'))} ${esc(to)}</p>` +
+      `<p><b>${esc(L('الإجمالي', 'Total'))}:</b> ${esc(mf(total))} ${esc(L('ج.م', 'EGP'))} · ` +
+      `${esc(L('عدد الحركات', 'Movements'))}: ${esc(nf(count))}</p>` +
+      '</div>' +
+      body
+    );
+  }
+
+  function openBucketDrill(from, to, label, series) {
+    if (typeof sh !== 'function') return;
+    sh(bucketDrillHtml({ from, to, label, series }), L('تفاصيل العمود', 'Column details'));
+  }
+  window.factoryOpenBucketDrill = openBucketDrill;
+
   /* ---------- data assembly ---------- */
 
   function salesPurchasesSeries() {
@@ -432,16 +553,18 @@
       buckets,
       series: [
         {
+          key: 'sales',
           label: L('المبيعات', 'Sales'),
           color: 'var(--chart-1)',
           values: buckets.map((b) => docTotal('sale', b.from, b.to) - docTotal('sret', b.from, b.to)),
         },
         {
+          key: 'purchases',
           label: L('المشتريات', 'Purchases'),
           color: 'var(--chart-4)',
           values: buckets.map((b) => docTotal('pur', b.from, b.to) - docTotal('pret', b.from, b.to)),
         },
-        { label: L('التصنيع', 'Manufacturing'), color: 'var(--chart-2)', values: manufacturing },
+        { key: 'manufacturing', label: L('التصنيع', 'Manufacturing'), color: 'var(--chart-2)', values: manufacturing },
       ],
     };
   }
@@ -453,7 +576,7 @@
     totals.set('other', 0);
     const perWarehouse = new Map();
 
-    docs()
+    postedDocs()
       .filter((d) => d.t === 'pur' && (!from || d.date >= from) && (!to || d.date <= to))
       .forEach((d) =>
         (d.lines || []).forEach((l) => {
@@ -512,7 +635,7 @@
   function topItemRows() {
     const from = periodStart(), to = periodEnd();
     const byItem = new Map();
-    docs()
+    postedDocs()
       .filter((d) => d.t === 'sale' && (!from || d.date >= from) && (!to || d.date <= to))
       .forEach((d) =>
         (d.lines || []).forEach((l) => {
@@ -547,7 +670,7 @@
 
   function overdueDocs(kind) {
     const now = today();
-    return docs().filter((d) => d.t === kind && remainingOf(d) > 0.005 && d.due && d.due < now);
+    return postedDocs().filter((d) => d.t === kind && remainingOf(d) > 0.005 && d.due && d.due < now);
   }
 
   function lowStockItems() {
@@ -574,6 +697,8 @@
 
   /** Preset ranges offered above the dashboard, keyed to a day count. */
   const PRESETS = [
+    { id: 'today', ar: 'اليوم', en: 'Today' },
+    { id: 'week', ar: 'هذا الأسبوع', en: 'This week' },
     { id: 'month', ar: 'هذا الشهر', en: 'This month' },
     { id: 'q', ar: 'هذا الربع', en: 'This quarter' },
     { id: 'year', ar: 'هذه السنة', en: 'This year' },
@@ -585,6 +710,12 @@
 
   function presetRange(id) {
     const now = new Date(today() + 'T12:00:00');
+    if (id === 'today') return { from: isoDay(now), to: isoDay(now) };
+    if (id === 'week') {
+      const start = new Date(now);
+      start.setDate(start.getDate() - ((start.getDay() + 1) % 7));
+      return { from: isoDay(start), to: isoDay(now) };
+    }
     if (id === 'month') return { from: isoDay(new Date(now.getFullYear(), now.getMonth(), 1)), to: isoDay(now) };
     if (id === 'q') {
       const q = Math.floor(now.getMonth() / 3) * 3;
@@ -594,10 +725,11 @@
     return { from: '', to: isoDay(now) };
   }
 
-  /** Period controls. Any change writes S.per and re-renders the screen. */
+  /** Dashboard-only period controls; the financial statements period remains canonical. */
   function periodBar() {
     const from = periodStart(),
-      to = periodEnd();
+      to = periodEnd(),
+      open = DASH_PERIOD_OPEN;
     const activePreset = PRESETS.find((p) => {
       const r = presetRange(p.id);
       return r.from === from && r.to === to;
@@ -607,9 +739,13 @@
       `data-period-preset="${p.id}">${esc(L(p.ar, p.en))}</button>`;
     return (
       '<div class="dash-period-bar">' +
-      '<div class="dash-period-presets">' +
-      PRESETS.map(chip).join('') +
-      '</div>' +
+      '<div class="dash-period-heading"><span>' +
+      esc(L('الفترة المعتمدة', 'Active period')) + ': ' +
+      esc(dayFmt(from || L('البداية', 'Start'))) + ' — ' + esc(dayFmt(to)) +
+      '</span><button type="button" class="g" data-period-toggle aria-expanded="' + String(open) + '">' +
+      esc(L(open ? '⌃ إخفاء الفترة' : '⌄ تحديد الفترة', open ? '⌃ Hide period' : '⌄ Set period')) + '</button></div>' +
+      '<div class="dash-period-presets">' + PRESETS.map(chip).join('') + '</div>' +
+      '<div class="dash-period-fields" data-period-fields' + (open ? '' : ' hidden') + '>' +
       '<label class="dash-period-field"><span>' +
       esc(L('من', 'From')) +
       '</span><input type="date" data-period-from value="' +
@@ -620,10 +756,13 @@
       '</span><input type="date" data-period-to value="' +
       esc(to) +
       '"></label>' +
+      '<button type="button" class="dash-period-apply" data-period-apply>' +
+      esc(L('تطبيق الفترة', 'Apply period')) +
+      '</button>' +
       '<button type="button" class="dash-period-reset" data-period-reset>' +
       esc(L('إعادة ضبط', 'Reset')) +
       '</button>' +
-      '</div>'
+      '</div></div>'
     );
   }
 
@@ -632,23 +771,28 @@
     const root = document.getElementById('dash-period-root') || document;
     if (root.__dashPeriodWired) return;
     root.__dashPeriodWired = true;
-    root.addEventListener('change', (e) => {
-      const fromEl = e.target.closest('[data-period-from]');
-      const toEl = e.target.closest('[data-period-to]');
-      if (!fromEl && !toEl) return;
-      const bar = (fromEl || toEl).closest('.dash-period-bar');
-      const next = {
-        from: bar.querySelector('[data-period-from]').value,
-        to: bar.querySelector('[data-period-to]').value,
-      };
-      if (next.from && next.to && next.from > next.to) {
-        const swap = next.from;
-        next.from = next.to;
-        next.to = swap;
-      }
-      setPeriod(next);
-    });
     root.addEventListener('click', (e) => {
+      const toggle = e.target.closest('[data-period-toggle]');
+      if (toggle) {
+        const bar = toggle.closest('.dash-period-bar');
+        const fields = bar?.querySelector('[data-period-fields]');
+        if (fields) {
+          fields.hidden = !fields.hidden;
+          DASH_PERIOD_OPEN = !fields.hidden;
+          toggle.setAttribute('aria-expanded', String(!fields.hidden));
+          toggle.textContent = fields.hidden ? L('⌄ تحديد الفترة', '⌄ Set period') : L('⌃ إخفاء الفترة', '⌃ Hide period');
+        }
+        return;
+      }
+      if (e.target.closest('[data-period-apply]')) {
+        const bar = e.target.closest('.dash-period-bar');
+        if (!bar) return;
+        setPeriod({
+          from: bar.querySelector('[data-period-from]').value,
+          to: bar.querySelector('[data-period-to]').value,
+        });
+        return;
+      }
       const preset = e.target.closest('[data-period-preset]');
       if (preset) {
         setPeriod(presetRange(preset.dataset.periodPreset));
@@ -660,9 +804,10 @@
 
   function setPeriod(next) {
     if (typeof S === 'undefined' || !S) return;
-    S.per = { from: next.from || '', to: next.to || today() };
+    DASH_PERIOD_OVERRIDE = { from: next.from || '', to: next.to || today() };
     if (typeof render === 'function') render();
   }
+  window.factoryResetDashboardPeriod = function () { DASH_PERIOD_OVERRIDE = null; };
 
   function kpiGrid() {
     const from = periodStart(), to = periodEnd();
@@ -674,7 +819,7 @@
     const cash = cashAt(to);
     const rec = receivables();
     const pay = payables();
-    const salesInv = docs().filter((d) => d.t === 'sale' && (!from || d.date >= from) && (!to || d.date <= to));
+    const salesInv = postedDocs().filter((d) => d.t === 'sale' && (!from || d.date >= from) && (!to || d.date <= to));
     const avgSale = salesInv.length ? sales / salesInv.length : 0;
 
     return (
@@ -983,6 +1128,19 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAlertSheet();
+    // Bars are focusable so the drill-down is reachable without a pointer.
+    if (e.key === 'Enter' || e.key === ' ') {
+      const bar = e.target.closest?.('[data-dash-bucket]');
+      if (bar) {
+        e.preventDefault();
+        openBucketDrill(
+          bar.dataset.dashBucket,
+          bar.dataset.dashTo,
+          bar.dataset.dashLabel || '',
+          bar.dataset.dashSeries || '',
+        );
+      }
+    }
   });
 
   function agingPanel() {
@@ -996,7 +1154,7 @@
     ];
     const now = new Date(today() + 'T12:00:00');
     const totals = new Map(bands.map((b) => [b.key, 0]));
-    docs()
+    postedDocs()
       .filter((d) => d.t === 'sale')
       .forEach((d) => {
         const remaining = remainingOf(d);
@@ -1268,6 +1426,16 @@
     if (typeof SCR === 'undefined' || typeof T === 'undefined') return false;
     if (typeof SCR.dash === 'function') return true;
 
+    // data-* attributes always read back as strings, but the records they point
+    // at are keyed by number, so normalise at the boundary: a string id silently
+    // matched nothing (or the wrong row) inside the numeric lookups.
+    function coerceRowId(value) {
+      const text = String(value ?? '').trim();
+      if (!text) return value;
+      const num = Number(text);
+      return Number.isFinite(num) && String(num) === text ? num : value;
+    }
+
     SCR.dash = dashboardHtml;
     wirePeriodBar();
 
@@ -1278,6 +1446,28 @@
     if (typeof CLOUD_SCREEN_PERMISSIONS !== 'undefined') CLOUD_SCREEN_PERMISSIONS.dash = null;
 
     document.addEventListener('click', (e) => {
+      const bar = e.target.closest?.('[data-dash-bucket]');
+      if (bar) {
+        e.preventDefault();
+        openBucketDrill(
+          bar.dataset.dashBucket,
+          bar.dataset.dashTo,
+          bar.dataset.dashLabel || '',
+          bar.dataset.dashSeries || '',
+        );
+        return;
+      }
+      const opener = e.target.closest?.('[data-dash-open]');
+      if (opener) {
+        e.preventDefault();
+        if (typeof openRef === 'function') openRef(opener.dataset.dashOpen, coerceRowId(opener.dataset.dashOpenId));
+        return;
+      }
+      if (e.target.closest?.('[data-dash-back]')) {
+        e.preventDefault();
+        if (typeof cl === 'function') cl();
+        return;
+      }
       const alertBtn = e.target.closest('[data-alert]');
       if (alertBtn) {
         e.preventDefault();
@@ -1291,14 +1481,14 @@
         return;
       }
       const row = e.target.closest?.('.dash-table tr[data-open-source]');
-      if (row && typeof openRef === 'function') openRef(row.dataset.openSource, row.dataset.openId);
+      if (row && typeof openRef === 'function') openRef(row.dataset.openSource, coerceRowId(row.dataset.openId));
     });
 
     document.addEventListener('keydown', (e) => {
       const row = e.target.closest?.('.dash-table tr[data-open-source]');
       if (row && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
-        if (typeof openRef === 'function') openRef(row.dataset.openSource, row.dataset.openId);
+        if (typeof openRef === 'function') openRef(row.dataset.openSource, coerceRowId(row.dataset.openId));
       }
     });
 
