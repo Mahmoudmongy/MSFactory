@@ -513,7 +513,7 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./css/style.css?v=163" in index_html
     assert "./css/preview-ui.css?v=11" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=187" in index_html
+    assert "./js/app.js?v=188" in index_html
     assert "./js/database-first.js?v=12" in index_html
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=8" in database_first
@@ -598,7 +598,7 @@ def test_back_button_uses_return_label_without_cancel_wording() -> None:
 
 def test_invoice_reference_is_rendered_saved_and_reloaded() -> None:
     app = LEGACY_JS.replace("\\", "")
-    assert 'class="doc-row doc-row-head doc-row-invoice-head"' in app
+    assert 'class="row doc-row doc-row-head doc-row-invoice-head"' in app
     assert 'id="dr"' in app
     assert 'D.ref=$("#dr")?.value.trim()||""' in app
     write = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
@@ -616,7 +616,7 @@ def test_invoice_reference_is_supported_by_database_migration() -> None:
 
 
 def test_partner_forms_use_compact_responsive_floating_layout() -> None:
-    assert 'dlg.className = "ms-dialog"' in LEGACY_JS
+    assert 'dlg.className="ms-dialog"' in LEGACY_JS
     assert '(opts.partner?" ms-dialog-partner":"")' in LEGACY_JS
     assert 'sh(fields,title,{modal:true,partner:true})' in LEGACY_JS
     partner_source = LEGACY_JS.replace("\\", "")
