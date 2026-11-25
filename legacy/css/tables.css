@@ -2243,3 +2243,176 @@ dialog.ms-dialog > header { cursor: move; user-select: none; touch-action: none;
   }
   .ms-floating-head { top: -10px; margin: -10px -10px 10px; padding: 9px 10px; }
 }
+
+
+/* PR16 — final cross-screen control normalization (overrides legacy screen rules). */
+:root {
+  --ms-control-h: 42px;
+  --ms-button-h: 36px;
+  --ms-button-active: #062f70;
+}
+#app button,
+#app a.g,
+#app a.new,
+#app .filter-actions button,
+#app .factory-table-tools button,
+dialog.ms-dialog button {
+  box-sizing: border-box !important;
+  height: var(--ms-button-h) !important;
+  min-height: var(--ms-button-h) !important;
+  max-height: var(--ms-button-h) !important;
+  padding-block: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1.15 !important;
+}
+#app input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+#app select,
+#app .fc > .fc-input,
+#app .factory-date-box > input[type="date"],
+dialog.ms-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+dialog.ms-dialog select,
+dialog.ms-dialog .fc > .fc-input {
+  box-sizing: border-box !important;
+  height: var(--ms-control-h) !important;
+  min-height: var(--ms-control-h) !important;
+  max-height: var(--ms-control-h) !important;
+  margin-block: 0 !important;
+  align-self: center !important;
+}
+#app .row,
+#app .filter-controls,
+#app .filter-actions,
+#app .filter-date-panel,
+#app .field-grid .field-pair,
+#app .filter-card,
+dialog.ms-dialog .row {
+  align-items: center !important;
+}
+#app .filter-card {
+  padding: 6px 8px !important;
+  min-width: 0;
+}
+#app .filter-card > .filter-controls {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px 8px !important;
+}
+#app .filter-card > .filter-controls > .filter-value-field,
+#app .filter-card > .filter-controls > .filter-date-field {
+  flex: 1 1 170px;
+  min-width: min(100%, 150px);
+  max-width: 100%;
+}
+#app .filter-card > .filter-controls > .filter-actions {
+  grid-column: auto !important;
+  flex: 1 1 100%;
+  width: auto !important;
+  min-width: 0;
+  align-self: center !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+}
+#app .filter-card > .filter-controls > .filter-actions button {
+  flex: 0 1 auto;
+  white-space: nowrap;
+  margin: 0 !important;
+}
+#app .filter-card .filter-date-panel[hidden],
+#app .dash-period-fields[hidden] { display: none !important; }
+#app .filter-card .filter-date-panel:not([hidden]) {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px 8px !important;
+  padding-top: 6px !important;
+}
+#app .filter-card .filter-date-field,
+#app .filter-card .filter-value-field {
+  justify-content: center !important;
+  gap: 3px !important;
+}
+#app input[type="date"],
+dialog.ms-dialog input[type="date"] {
+  direction: ltr !important;
+  text-align: left !important;
+  text-align-last: left !important;
+  padding-inline: 9px 30px !important;
+  font-variant-numeric: tabular-nums;
+}
+#app .factory-date-box { direction: ltr !important; text-align: left !important; }
+#app .factory-date-display {
+  direction: ltr !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  padding-inline: 9px 34px !important;
+}
+#app input[type="date"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset-inline-end: 8px;
+  inset-inline-start: auto;
+  cursor: pointer;
+}
+#app .filter-quick-period.on,
+#app .filter-quick-period[aria-pressed="true"],
+#app .filter-date-toggle[aria-expanded="true"],
+#app .dash-period-chip.is-on,
+#app .dash-period-chip[aria-pressed="true"],
+#app .filter-card button.on,
+#app .filter-card button[aria-pressed="true"],
+#app .filter-card button[aria-selected="true"] {
+  background: var(--ms-button-active) !important;
+  background-color: var(--ms-button-active) !important;
+  border-color: var(--ms-button-active) !important;
+  color: #fff !important;
+}
+#app table.l thead th,
+#app .factory-table-scroll table.l thead th,
+#app .factory-universal-table-scroll table.l thead th {
+  box-sizing: border-box !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  padding-block: 0 !important;
+  vertical-align: middle !important;
+}
+#app .factory-table-tools { align-items: center !important; }
+#app .factory-table-tools input { height: var(--ms-control-h) !important; }
+.ms-floating-head { cursor: move; user-select: none; touch-action: none; }
+.ms-floating-backdrop { cursor: default; }
+.ms-floating-window { touch-action: pan-y; }
+@media (max-width: 860px) {
+  :root { --ms-control-h: 46px; }
+  #app button,
+  #app a.g,
+  #app a.new,
+  #app .filter-actions button,
+  #app .factory-table-tools button,
+  dialog.ms-dialog button {
+    height: var(--ms-button-h) !important;
+    min-height: var(--ms-button-h) !important;
+    max-height: var(--ms-button-h) !important;
+    font-size: 13px !important;
+  }
+  #app .filter-card > .filter-controls > .filter-actions {
+    flex-basis: 100%;
+  }
+  #app .filter-card > .filter-controls > .filter-actions button {
+    flex: 0 1 auto;
+  }
+}
+body.factory-preview-viewport { --ms-control-h: 46px; }
+body.factory-preview-viewport #app button,
+body.factory-preview-viewport #app a.g,
+body.factory-preview-viewport #app a.new,
+body.factory-preview-viewport #app .filter-actions button,
+body.factory-preview-viewport #app .factory-table-tools button {
+  height: var(--ms-button-h) !important;
+  min-height: var(--ms-button-h) !important;
+  max-height: var(--ms-button-h) !important;
+}
