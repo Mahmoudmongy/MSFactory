@@ -2278,9 +2278,9 @@ function importGo(){if(WZ.t==="all"){prepareFullImport();return;}const ok=WZ.out
 /* ---- settings ---- */
 function vSet(){
  const groups=[
-  {title:"إعدادات الشركة",items:[["company","بيانات الشركة","bizForm()"],["language","اللغة: عربي / English","togLang()"]]},
-  {title:"إدارة الحسابات والموارد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"],["customize","شاشات القائمة الجانبية","go('screens')"],["sidebar","ترتيب القائمة الجانبية","sidebarOrderForm()"],["layout","ترتيب العرض","layoutForm()"]]},
-  {title:"الأدوات والتشغيل",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"],["margin","هامش الربح المقترح","pctForm()"]]}
+  {title:"إعدادات الشركة",items:[["company","بيانات الشركة","bizForm()"],["customize","الألوان والمظهر","window.factoryAppearance()"],["language","اللغة: عربي / English","togLang()"]]},
+  {title:"إدارة الحسابات والمواد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"],["margin","هامش الربح المقترح","pctForm()"]]},
+  {title:"الأدوات والمظهر",items:[["layout","الأدوات والمظهر","toolsAppearanceForm()"],["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"]]}
  ];
  if(can("settings"))groups[1].items.push(["period","الفترات المحاسبية","periodForm()"]);
  if(can("settings"))groups[2].items.push(["manager","استيراد Manager.io","managerImportForm()"]);
@@ -2446,7 +2446,7 @@ function bizForm(){const b=S.biz||{},safe=v=>String(v||"").replace(/&/g,"&amp;")
 function saveBiz(){const companyName=$("#biz_name")?.value.trim();if(companyName)S.name=companyName;S.biz={commercial_no:$("#biz_cr").value.trim(),tax_no:$("#biz_tax").value.trim(),vat_no:$("#biz_vat").value.trim(),legal_form:$("#biz_legal").value.trim(),activity:$("#biz_activity").value.trim(),phone:$("#biz_phone").value.trim(),email:$("#biz_email").value.trim(),website:$("#biz_web").value.trim(),governorate:$("#biz_gov").value.trim(),city:$("#biz_city").value.trim(),address:$("#biz_address").value.trim(),notes:$("#biz_notes").value.trim()};sv();nav();toast("تم حفظ بيانات الشركة");cl()}
 function pctForm(){sh(`<h3>هامش الربح المقترح</h3><p class="mu">على أساس متوسط التكلفة، ويُستخدم لاقتراح سعر البيع.</p><label>نسبة الجملة %</label><input id="pw" type="number" value="${S.pct.w}" placeholder="20"><label>نسبة القطاعي %</label><input id="pr_" type="number" value="${S.pct.r}" placeholder="40"><div class="row fpage-actions"><button onclick="savePct()">حفظ</button>${bk}</div>`)}
 function savePct(){S.pct={w:+$("#pw").value||0,r:+$("#pr_").value||0};sv();toast("تم حفظ نسب الربح");cl()}
-function layoutForm(){
+function layoutFormHtml(){
  const summary=window.factorySummaryLayout,dash=window.factoryDashLayout;
  const row=(scope,key,title,index,total,place,toggleOnly)=>`<div class="factory-layout-row" data-layout-scope="${scope}" data-layout-key="${key}">
   <span class="factory-layout-name">${title}</span>
@@ -2463,16 +2463,25 @@ function layoutForm(){
  const sectionRows=summary&&summary.sections?summary.sections().map((key,index,order)=>row("section",key,(summary.sectionTitles()||{})[key]||key,index,order.length,summary.sectionVisible(key)?"shown":"hidden",true)).join(""):"";
  const summaryRows=summary?summary.order().map((key,index,order)=>row("summary",key,summary.titles()[key]||key,index,order.length,summary.place(key))).join(""):"";
  const dashRows=dash?dash.order().map((key,index,order)=>{const t=dash.titles[key]||[key,key];return row("dashboard",key,t[0],index,order.length,dash.layout()[key]||"shown");}).join(""):"";
- sh(`<h3>ترتيب العرض</h3><p class="mu">رتّب أقسام شاشة الملخص ولوحة المعلومات، وحدد ما يظهر في الأعلى أو الأسفل. تُحفظ التفضيلات لهذا المستخدم على هذا الجهاز.</p>
- <section class="factory-layout-group"><h4>أقسام شاشة الملخص</h4>${sectionRows||"<p class=\"mu\">غير متاح.</p>"}</section>
- <section class="factory-layout-group"><h4>مؤشرات الملخص</h4>${summaryRows||"<p class=\"mu\">غير متاح.</p>"}</section>
- <section class="factory-layout-group"><h4>لوحة المعلومات</h4>${dashRows||"<p class=\"mu\">غير متاح.</p>"}</section>
- <div class="row"><button type="button" onclick="cl()">تم</button></div>`);
+ return '<section class="factory-layout-group"><h4>أقسام شاشة الملخص</h4>'+(sectionRows||'<p class="mu">غير متاح.</p>')+'</section>'+
+  '<section class="factory-layout-group"><h4>مؤشرات الملخص</h4>'+(summaryRows||'<p class="mu">غير متاح.</p>')+'</section>'+
+  '<section class="factory-layout-group"><h4>لوحة المعلومات</h4>'+(dashRows||'<p class="mu">غير متاح.</p>')+'</section>';
+}
+function layoutForm(){
+ sh('<h3>ترتيب العرض</h3><p class="mu">رتّب أقسام شاشة الملخص ولوحة المعلومات، وحدد ما يظهر في الأعلى أو الأسفل. تُحفظ التفضيلات لهذا المستخدم على هذا الجهاز.</p>'+layoutFormHtml()+'<div class="row"><button type="button" onclick="cl()">تم</button></div>');
 }
 let SIDEBAR_ORDER_DRAFT=[];
 const SIDEBAR_GROUP_TITLES={dash:"لوحة المعلومات",home:"الملخص",invoices:"الفواتير والمرتجعات",vouchers:"المقبوضات والمدفوعات",partners:"العملاء والموردون",bank:"الحسابات النقدية والبنوك",inventory:"الأصناف والمخازن",production:"أوامر الإنتاج",reports:"التقارير",statements:"القوائم المالية",journal:"قيود اليومية",employees:"الموظفون والصلاحيات",timeline:"السجل الزمني",assistant:"مساعد العمل",settings:"الإعدادات"};
 function sidebarOrderRows(){
  return SIDEBAR_ORDER_DRAFT.map((key,index)=>'<div class="factory-layout-row"><span class="factory-layout-name">'+factoryEsc(SIDEBAR_GROUP_TITLES[key]||key)+'</span><span class="factory-layout-actions"><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',-1)" '+(index===0?'disabled':'')+'>▲</button><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',1)" '+(index===SIDEBAR_ORDER_DRAFT.length-1?'disabled':'')+'>▼</button></span></div>').join('');
+}
+function toolsAppearanceForm(){
+ SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);
+ sh('<div class="factory-tools-appearance"><h3>الأدوات والمظهر</h3><p class="mu">إدارة ظهور الشاشات وترتيب القائمة ومحتوى الملخص ولوحة المعلومات من شاشة واحدة.</p>'+
+  '<section class="factory-tools-section"><h4>إظهار الشاشات</h4>'+vScreens()+'</section>'+
+  '<section class="factory-tools-section"><h4>ترتيب القائمة الجانبية</h4><p class="mu">حرّك الأقسام لأعلى أو لأسفل. هذا ترتيب عرض فقط ولا يغيّر الصلاحيات.</p><div class="factory-layout-group" id="sidebar-order-rows">'+sidebarOrderRows()+'</div><div class="row"><button type="button" onclick="saveSidebarOrder(false)">حفظ ترتيب القائمة</button></div></section>'+
+  '<section class="factory-tools-section"><h4>ترتيب العرض</h4><p class="mu">رتّب أقسام الملخص ومؤشراته ولوحة المعلومات. التغييرات تُحفظ كتفضيلات عرض.</p>'+layoutFormHtml()+'</section>'+
+  '<div class="row fpage-actions"><button type="button" onclick="cl()">رجوع</button></div></div>');
 }
 function sidebarOrderForm(){
  SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);
@@ -2486,9 +2495,11 @@ function moveSidebarOrder(key,direction){
  const rows=document.getElementById("sidebar-order-rows");
  if(rows)rows.innerHTML=sidebarOrderRows();
 }
-function saveSidebarOrder(){
- if(!window.factorySetSidebarOrder?.(SIDEBAR_ORDER_DRAFT)){toast("تعذر حفظ ترتيب القائمة");return;}
- toast("تم حفظ ترتيب القائمة الجانبية");cl();
+function saveSidebarOrder(closeAfter=true){
+ if(!window.factorySetSidebarOrder?.(SIDEBAR_ORDER_DRAFT)){toast("تعذر حفظ ترتيب القائمة");return false;}
+ toast("تم حفظ ترتيب القائمة الجانبية");
+ if(closeAfter)cl();
+ return true;
 }
 function cust(){sh(`<h3>تخصيص التبويبات</h3><p class="mu">اختر الشاشات التي تظهر في قائمة البرنامج، ويمكنك أيضًا ترتيب مؤشرات الملخص.</p><button type="button" id="factory-summary-customize-open" class="g">تخصيص مؤشرات الملخص</button><div class="factory-tab-customize-list">${U(T.filter(t=>t[0]!="home"&&t[0]!="set"),t=>`<label><input type="checkbox" class="cz" value="${t[0]}" ${S.hide.includes(t[0])?"":"checked"}> <span>${t[1]}</span> <small>${t[2]}</small></label>`)}</div><div class="row fpage-actions"><button onclick="saveCust()">حفظ</button>${bk}</div>`)}
 function saveCust(){S.hide=[...ACT.querySelectorAll(".cz:not(:checked)")].map(x=>x.value);sv();nav();cl()}
@@ -2522,7 +2533,7 @@ vScreens=function(){
   '<button type="button" class="g" onclick="screensShowAll()">إظهار كل الشاشات</button>')+
   '<section class="card factory-screens-summary"><div class="factory-panel-head"><b>الشاشات الظاهرة في القائمة الجانبية</b><span><b id="factory-screens-shown">'+shown+'</b> ظاهرة من '+editable.length+'</span></div>'+
   '<p class="mu">اختر الشاشات التي تريد رؤيتها في القائمة الجانبية. لوحة المعلومات والملخص والإعدادات تظل ظاهرة دائمًا حتى تستطيع الرجوع لهذه الشاشة.</p>'+
-  '<div class="row"><button type="button" class="g" onclick="sidebarOrderForm()">ترتيب أقسام القائمة</button></div></section>'+
+  '</section>'+
   groups.map(title=>{
    const items=editable.filter(t=>screensGroupOf(t[0])===title);
    return '<section class="card factory-screens-group"><div class="factory-panel-head"><b>'+title+'</b><span>'+items.filter(t=>!screenHidden(t[0])).length+' / '+items.length+'</span></div><div class="factory-screen-list">'+items.map(row).join('')+'</div></section>';
