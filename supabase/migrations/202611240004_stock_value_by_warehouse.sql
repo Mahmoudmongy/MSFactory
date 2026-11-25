@@ -49,14 +49,14 @@ SELECT
       COALESCE(vw.assigned_value, 0) +
       COALESCE(uv.unassigned_value, 0) * q.quantity / t.total_quantity
     )
-  END::numeric(18,4) AS value,
+  END AS value,
   CASE
     WHEN t.total_quantity = 0 OR q.quantity = 0 THEN 0
     ELSE (
       COALESCE(vw.assigned_value, 0) +
       COALESCE(uv.unassigned_value, 0) * q.quantity / t.total_quantity
     ) / q.quantity
-  END::numeric(18,6) AS unit_cost,
+  END AS unit_cost,
   i.reorder_level
 FROM qty_by_warehouse q
 JOIN qty_by_item t
