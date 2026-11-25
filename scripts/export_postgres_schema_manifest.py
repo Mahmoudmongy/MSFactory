@@ -80,18 +80,43 @@ QUERIES = {
         ORDER BY n.nspname, c.relname, t.tgname
     """,
     "table_privileges": """
-        SELECT table_schema, table_name, grantee, privilege_type,
-               is_grantable
-        FROM information_schema.table_privileges
-        WHERE table_schema IN ('public', 'private')
-        ORDER BY table_schema, table_name, grantee, privilege_type
+        SELECT tp.table_schema, tp.table_name,
+               CASE WHEN tp.grantee = pg_get_userbyid(c.relowner)
+                    THEN '<owner>' ELSE tp.grantee END AS grantee,
+               tp.privilege_type, tp.is_grantable
+        FROM information_schema.table_privileges tp
+        JOIN pg_namespace n ON n.nspname = tp.table_schema
+        JOIN pg_class c ON c.relnamespace = n.oid AND c.relname = tp.table_name
+        WHERE tp.table_schema IN ('public', 'private')
+        ORDER BY tp.table_schema, tp.table_name, grantee, tp.privilege_type
+    """,
+    "column_privileges": """
+        SELECT cp.table_schema, cp.table_name, cp.column_name,
+               CASE WHEN cp.grantee = pg_get_userbyid(c.relowner)
+                    THEN '<owner>' ELSE cp.grantee END AS grantee,
+               cp.privilege_type, cp.is_grantable
+        FROM information_schema.column_privileges cp
+        JOIN pg_namespace n ON n.nspname = cp.table_schema
+        JOIN pg_class c ON c.relnamespace = n.oid AND c.relname = cp.table_name
+        WHERE cp.table_schema IN ('public', 'private')
+        ORDER BY cp.table_schema, cp.table_name, cp.column_name, grantee, cp.privilege_type
     """,
     "routine_privileges": """
-        SELECT routine_schema, routine_name, grantee, privilege_type,
-               is_grantable
-        FROM information_schema.routine_privileges
-        WHERE routine_schema IN ('public', 'private')
-        ORDER BY routine_schema, routine_name, grantee, privilege_type
+        SELECT rp.routine_schema, rp.routine_name,
+               CASE WHEN rp.grantee = owners.owner_role
+                    THEN '<owner>' ELSE rp.grantee END AS grantee,
+               rp.privilege_type, rp.is_grantable
+        FROM information_schema.routine_privileges rp
+        LEFT JOIN LATERAL (
+            SELECT min(pg_get_userbyid(p.proowner)) AS owner_role
+            FROM pg_proc p
+            JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = rp.routine_schema
+              AND p.proname = rp.routine_name
+              AND p.prokind IN ('f', 'p')
+        ) owners ON TRUE
+        WHERE rp.routine_schema IN ('public', 'private')
+        ORDER BY rp.routine_schema, rp.routine_name, grantee, rp.privilege_type
     """,
     "sequences": """
         SELECT schemaname AS schema_name, sequencename AS sequence_name,
