@@ -66,11 +66,6 @@ ${esc(row.url || '')}</pre>
 
 async function load() {
   const status = panel?.querySelector('#factory-errors-status');
-  if (!canViewRuntimeErrors()) {
-    rows = [];
-    closePanel();
-    return;
-  }
   if (status) status.textContent = text('جارٍ التحميل...','Loading...');
   try {
     const supabase = await getClient();
@@ -89,7 +84,6 @@ async function load() {
 }
 
 async function resolveOne(id) {
-  if (!canViewRuntimeErrors()) return;
   try {
     const supabase = await getClient();
     const { error } = await supabase.from('runtime_errors')
@@ -103,18 +97,7 @@ async function resolveOne(id) {
   }
 }
 
-function canViewRuntimeErrors() {
-  const profile = window.__factoryAuthProfile;
-  const role = String(profile?.role || '').toLowerCase();
-  return !!profile && (profile.is_admin === true || role === 'owner' || role === 'admin');
-}
-
 function ensureUi() {
-  if (!canViewRuntimeErrors()) {
-    document.getElementById('factory-errors-open')?.remove();
-    closePanel();
-    return;
-  }
   if (document.getElementById('factory-errors-open')) return;
   const anchor = document.getElementById('factory-audit-open') || document.getElementById('manager-history-open');
   const host = anchor?.parentNode || document.getElementById('tabs')?.parentNode;
@@ -133,10 +116,6 @@ function ensureUi() {
 }
 
 async function openPanel() {
-  if (!canViewRuntimeErrors()) {
-    closePanel();
-    return;
-  }
   if (!panel) {
     panel = document.createElement('div');
     panel.id = 'factory-errors-panel';
@@ -177,8 +156,6 @@ async function openPanel() {
 
 function boot() {
   ensureUi();
-  window.addEventListener('factory-database-ready', ensureUi);
-  window.addEventListener('factory-auth-profile-ready', ensureUi);
   // The audit launcher mounts later than this module, so retry briefly.
   let tries = 0;
   const timer = setInterval(() => {
