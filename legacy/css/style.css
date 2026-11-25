@@ -1,5 +1,3 @@
-@layer ms-base, ms-dashboard, ms-preview, ms-components;
-@layer ms-base {
 
 /* Semantic palette: one token per meaning so a colour change happens once. */
 :root{--font:"Noto Naskh Arabic","Times New Roman",Times,"Traditional Arabic","Amiri",Tahoma,serif;--fs-xs:12px;--fs-sm:13px;--fs-base:14px;--fs-md:15px;--fs-lg:17px;--fs-xl:20px;--fs-2xl:24px;--bg:#f8f6f1;--card:#fff;--tx:#14202b;--mu:#667685;--accent:#1877f2;--pr:var(--accent);--pr2:color-mix(in srgb,var(--pr) 14%,var(--card));--bd:#e6e0d5;--rd:#c0392b;--ok:#15803d;--ok-bg:#e8f6ee;--ok-bd:#bfe3cd;--warn:#a15c00;--warn-bg:#fff6e5;--warn-bd:#f0d9a8;--err:#b42318;--err-bg:#fdecea;--err-bd:#f5c2c0;--info:#1877f2;--info-bg:#e7f0fe;--info-bd:#c3dbfb;--side-base:#0d1b2a;--side:color-mix(in srgb,var(--accent) 30%,var(--side-base));--side-tx:#cfd8e0;--side-active:#ffffff;--shadow-sm:0 1px 3px rgba(16,32,42,.08);--shadow-md:0 4px 14px rgba(16,32,42,.10);--shadow-lg:0 10px 34px rgba(16,32,42,.14);--overlay:rgba(9,20,30,.44);--icon-lift:40%;--chart-1:#1877f2;--chart-2:#ea580c;--chart-3:#7c3aed;--chart-4:#0e7490;--chart-5:#b45309;--chart-6:#15803d;--sev-1:#15803d;--sev-2:#4d7c0f;--sev-3:#b45309;--sev-4:#c2410c;--sev-5:#b91c1c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -1623,4 +1621,3 @@ dialog.ms-dialog-partner .partner-form-actions{margin-inline-start:auto;display:
  .factory-column-reset{width:100%;min-height:40px}
 }
 
-}
