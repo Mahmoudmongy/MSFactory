@@ -575,9 +575,12 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
-    assert "./css/style.css?v=165" in index_html
-    assert "./css/preview-ui.css?v=12" in index_html
-    assert "./css/tables.css?v=14" in index_html
+    assert "./css/app.css?v=1" in index_html
+    app_styles = (ROOT / "legacy" / "css" / "app.css").read_text(encoding="utf-8")
+    assert '@import url("./style.css?v=165")' in app_styles
+    assert '@import url("./preview-ui.css?v=12")' in app_styles
+    assert '@import url("./dashboard.css?v=3")' in app_styles
+    assert '@import url("./tables.css?v=14")' in app_styles
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
     assert "./js/app.js?v=191" in index_html
     assert "./js/database-first.js?v=12" in index_html
