@@ -4,7 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 const source = await readFile(new URL("../legacy/js/app.js", import.meta.url), "utf8");
-const tableCss = await readFile(new URL("../legacy/css/tables.css", import.meta.url), "utf8");
+const tableCss = await readFile(new URL("../legacy/css/app.css", import.meta.url), "utf8");
 const readBridge = await readFile(new URL("../legacy/js/read-bridge.js", import.meta.url), "utf8");
 const start = source.indexOf("function factorySearchNormalize(value){");
 const end = source.indexOf("function clearFactoryFilters(k){", start);
