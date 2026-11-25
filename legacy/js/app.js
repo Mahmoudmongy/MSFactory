@@ -589,11 +589,13 @@ function saveJ(){if(!$("#j2").value&&!$("#j3").value||true){if(+$("#j2").value||
 function cashTransferForm(){
  if(!can("edit"))return;
  // The movements table on this screen only lists cash and bank accounts, so
- // offering a revenue or expense account here posted a transfer nobody could
- // then see. Keep the picker to what the screen can show.
+ // Transfers use cash/bank accounts; fees are posted to a real expense account
+ // so the source cash credit and expense debit balance correctly.
  const accounts=(S.accts||[]).filter(a=>a.active!==false&&!a.isGroup&&a.cash);
+ const feeAccounts=(S.accts||[]).filter(a=>a.active!==false&&!a.isGroup&&a.t==="X");
  if(accounts.length<2){toast(LANGEN?"Add at least two accounts first":"أضف حسابين على الأقل أولًا");return}
  const opts=sel=>U(accounts,a=>`<option value="${a.id}"${String(sel||"")===String(a.id)?" selected":""}>${factoryEsc(a.code+" — "+a.name)}</option>`);
+ const feeOptions=U(feeAccounts,a=>`<option value="${a.id}">${factoryEsc(a.code+" — "+a.name)}</option>`);
  const dlg=document.createElement("dialog");
  dlg.className="ms-dialog";
  dlg.setAttribute("aria-label",LANGEN?"Cash transfer between accounts":"تحويل نقدي بين الحسابات");
@@ -603,7 +605,7 @@ function cashTransferForm(){
  <label>${LANGEN?"To account":"إلى حساب"}</label><select id="ct-to">${opts(accounts[1]&&accounts[1].id)}</select>
  <label>${LANGEN?"Amount":"المبلغ"}</label><input id="ct-amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="${LANGEN?"e.g. 5000":"مثال: 5000"}">
  <label>${LANGEN?"Transfer fee (optional)":"عمولة التحويل (اختياري)"}</label><input id="ct-fee" type="number" inputmode="decimal" min="0" step="0.01" placeholder="${LANGEN?"e.g. 10":"مثال: 10"}">
- <label>${LANGEN?"Fee account":"حساب العمولة"}</label><select id="ct-fee-acct"><option value="">${LANGEN?"No fee":"بدون عمولة"}</option>${opts()}</select>
+ <label>${LANGEN?"Fee expense account":"حساب مصروف العمولة"}</label><select id="ct-fee-acct"><option value="">${LANGEN?"No fee":"بدون عمولة"}</option>${feeOptions}</select>
  <label>${LANGEN?"Date":"التاريخ"}</label><input id="ct-date" type="date" value="${td()}">
  <label>${LANGEN?"Reference":"رقم مرجعي"}</label><input id="ct-ref" maxlength="60" placeholder="${LANGEN?"Bank transfer number":"رقم التحويل البنكي"}">
  <label>${LANGEN?"Notes":"ملاحظات"}</label><textarea id="ct-notes" rows="2"></textarea>
@@ -619,6 +621,14 @@ function closeCashTransfer(){
  const dlg=document.querySelector("dialog.ms-dialog");
  if(dlg&&dlg.open)dlg.close();
 }
+function cashTransferAccountError(fromAccount,toAccount,fee,feeAccount){
+ const currency=account=>String(account?.cur||"EGP").trim().toUpperCase();
+ if(!fromAccount||!toAccount||!fromAccount.id||!toAccount.id)return "اختر الحسابين.";
+ if(currency(fromAccount)!==currency(toAccount))return "لا يمكن التحويل بين عملتين مختلفتين دون تحديد سعر صرف.";
+ if(fee>0&&(!feeAccount||feeAccount.t!=="X"||feeAccount.isGroup))return "اختر حساب مصروفات للعمولة.";
+ if(fee>0&&currency(feeAccount)!==currency(fromAccount))return "عملة حساب العمولة يجب أن تطابق عملة حساب التحويل.";
+ return "";
+}
 function saveCashTransfer(){
  if(!can("edit"))return;
  const err=node=>{const n=$g("#ct-error");if(n)n.textContent=node};
@@ -631,6 +641,8 @@ function saveCashTransfer(){
  if(fee<0){err("العمولة لا تكون سالبة.");return}
  if(fee>0&&!feeAcct){err("اختر حساب العمولة.");return}
  if(fee>0&&feeAcct===to){err("حساب العمولة يجب أن يختلف عن الحساب المستلم.");return}
+ const accountError=cashTransferAccountError(ac_(from),ac_(to),fee,fee>0?ac_(feeAcct):null);
+ if(accountError){err(accountError);return}
  const date=$g("#ct-date")?.value||td();
  const reference=$g("#ct-ref")?.value.trim()||"";
  const notes=$g("#ct-notes")?.value.trim()||"";
@@ -642,7 +654,7 @@ function saveCashTransfer(){
                      {a:from,dr:0,cr:fee,desc:"عمولة تحويل"});
  const id=uid(),no="JE-"+pad((S.je||[]).length+1),ts=Date.now();
  if(!post(date,reference||no,desc,lines,"je",id,ts)){err("تعذر ترحيل التحويل؛ القيد غير متوازن.");return}
- S.je.push({id,no,date,ts,desc});
+ S.je.push({id,no,date,ts,desc,reference});
  sv();toast(`تم تحويل ${f(amount)} من ${fromName} إلى ${toName}`);closeCashTransfer();render();
 }
 
