@@ -889,3 +889,12 @@ def test_new_operational_forms_do_not_prepopulate_values_or_choices() -> None:
     assert '<option value="">— اختر الحساب —</option>' in LEGACY_JS
     assert 'if(!mode||!$("#pwh").value)' in LEGACY_JS
     assert 'if(!id&&!Number($("#a0")?.value))' in LEGACY_JS
+
+
+def test_existing_document_and_production_choices_are_restored_only_for_edits() -> None:
+    doc = LEGACY_JS[LEGACY_JS.index("function docForm("):LEGACY_JS.index("function fillIt()", LEGACY_JS.index("function docForm("))]
+    assert '${p.cat=="mfg"?"selected":""}' in doc
+    assert '${p.cat=="sup"?"selected":""}' in doc
+    assert '${D.dest=="wh"?"selected":""}' in doc
+    po = LEGACY_JS[LEGACY_JS.index("function poForm("):LEGACY_JS.index("function applyG()", LEGACY_JS.index("function poForm("))]
+    assert 'pre.id&&String(pre.no||"").startsWith("PO-")' in po
