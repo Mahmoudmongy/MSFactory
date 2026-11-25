@@ -90,12 +90,13 @@ def test_precache_versions_match_what_the_page_asks_for():
     page = _page_versions()
     stale = []
     for entry in _core_entries():
-        if "?v=" not in entry:
-            continue
-        path, version = entry.split("?v=", 1)
+        path, _, version = entry.partition("?v=")
         requested = page.get(path)
-        if requested is not None and requested != version:
-            stale.append(f"{path}: precached v={version}, page asks v={requested}")
+        if requested is not None and requested != (version or None):
+            stale.append(
+                f"{path}: precached v={version or '<unversioned>'}, "
+                f"page asks v={requested}"
+            )
     assert not stale, (
         "a cache key includes the query string, so a mismatch downloads the "
         "file twice on the first visit: " + "; ".join(stale)
