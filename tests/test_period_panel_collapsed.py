@@ -36,9 +36,14 @@ def test_every_period_panel_is_hidden_when_collapsed():
     assert panels, "no period panel markup found"
     for start in panels:
         snippet = source[start : start + 120]
-        assert re.search(r"dateOpen\s*\?\s*['\"]['\"]\s*:\s*['\"]hidden['\"]", snippet), (
-            f"panel does not toggle a hidden attribute: {snippet[:90]}"
-        )
+        if 'id="report-date-panel"' in snippet:
+            assert "hidden" in snippet
+            assert "function toggleReportDates(btn)" in source
+            assert "panel.hidden=!open" in source
+        else:
+            assert re.search(r"dateOpen\s*\?\s*['\"]['\"]\s*:\s*['\"]hidden['\"]", snippet), (
+                f"panel does not toggle a hidden attribute: {snippet[:90]}"
+            )
         assert "\'\" aria-hidden" not in snippet, (
             f"stray quote after hidden: {snippet[:90]}"
         )
