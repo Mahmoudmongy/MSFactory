@@ -588,6 +588,30 @@ function editRef(src,id){if(!can("edit"))return;if(src=="doc")editDoc(id);else i
 // namespaces, so filtering on rid alone mixed a document with an unrelated
 // voucher that happened to share the id. Match both when the caller knows the
 // source, and fall back to the id only for legacy callers that do not.
+/* All native app dialogs share outside-click dismissal and a draggable title area. */
+let activeMsDialogDrag=null;
+document.addEventListener("pointerdown",event=>{
+ const dialog=event.target.closest?.("dialog.ms-dialog");
+ if(!dialog||!dialog.open)return;
+ const handle=event.target.closest?.(".ms-dialog-head,.dialog-head,.modal-head,header")||event.target.closest?.("h2,h3")?.parentElement;
+ if(!handle||handle.closest("button,input,select,textarea,a"))return;
+ const rect=dialog.getBoundingClientRect();
+ dialog.style.position="fixed";dialog.style.margin="0";dialog.style.left=rect.left+"px";dialog.style.top=rect.top+"px";dialog.style.transform="none";
+ activeMsDialogDrag={dialog,handle,dx:event.clientX-rect.left,dy:event.clientY-rect.top};
+ try{handle.setPointerCapture(event.pointerId)}catch(_){}
+});
+document.addEventListener("pointermove",event=>{
+ if(!activeMsDialogDrag)return;
+ const {dialog,dx,dy}=activeMsDialogDrag;
+ const x=Math.max(8,Math.min(innerWidth-dialog.offsetWidth-8,event.clientX-dx));
+ const y=Math.max(8,Math.min(innerHeight-dialog.offsetHeight-8,event.clientY-dy));
+ dialog.style.left=x+"px";dialog.style.top=y+"px";
+});
+["pointerup","pointercancel"].forEach(type=>document.addEventListener(type,()=>{activeMsDialogDrag=null;}));
+document.addEventListener("click",event=>{
+ const dialog=event.target;
+ if(dialog instanceof HTMLDialogElement&&dialog.classList.contains("ms-dialog")&&dialog.open)dialog.close();
+},true);
 function refView(id,src){
  const rows=src==="vch"?voucherLedgerRows(id):(S.L||[]).filter(l=>l.rid==id&&(!src||l.src==src));
  const old=document.getElementById("ms-floating-backdrop");if(old)old.remove();
