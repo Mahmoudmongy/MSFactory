@@ -1165,7 +1165,7 @@ function syncEmployeeAccess(){
  if(note)note.hidden=writable;
 }
 function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;for(const el of [$g("#e-username"),$g("#e-password"),$g("#e-password-confirm")])if(el){el.required=enabled;el.setAttribute("aria-required",String(enabled));if(!enabled)el.value="";}}
-function toggleAllEmployeePermissions(btn){const boxes=[...document.querySelectorAll(".pm")].filter(x=>!x.disabled),all=boxes.length>0&&boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all);syncEmployeeAccess();if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";}
+function toggleAllEmployeePermissions(btn){const boxes=[...document.querySelectorAll(".employee-screen-permissions .pm")].filter(x=>!x.disabled),all=boxes.length>0&&boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all);syncEmployeeAccess();if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";}
 async function saveE(id){
  if(id&&!can("edit"))return;
  const n=$("#e1").value.trim(),a=$("#e2").value.trim(),b=$("#e3").value.trim();

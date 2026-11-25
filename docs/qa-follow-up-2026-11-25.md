@@ -42,3 +42,11 @@
 - Added a visibility-only predicate that checks the raw ledger balance and the actual debit/credit rows in the requested date range. The balance sheet checks activity through its as-of date; the income statement checks activity within its period.
 - Cash and retained-earnings summary lines now remain visible when underlying cash or income/expense accounts have movements, even if their displayed total rounds to zero.
 - No journal lines, account balances, or posting logic were changed; only the financial-statement row visibility changed. Regression assertions cover the raw-activity path and the absence of the old `0.005` cutoff.
+
+
+## Employee permission select-all safety — 2026-11-25
+
+- The employee form's `تحديد الكل` handler previously selected every `.pm` checkbox, including the separate global `edit` and `del` controls. This could grant write/delete rights while the owner intended only to select visible screens.
+- The handler now targets only `.employee-screen-permissions .pm`; global edit/delete flags remain unchanged and independently controlled.
+- Added regression tests proving select-all cannot toggle either global permission.
+- The existing global read/write model remains unchanged pending an explicit decision on whether write should include delete and whether permissions should be independent per screen.
