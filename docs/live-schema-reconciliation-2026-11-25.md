@@ -9,9 +9,9 @@
 
 ## Migration history
 
-- Remote Supabase migration ledger: **45 applied records**.
-- Canonical repository chain: **63 SQL migrations = 36 recovered migrations + 27 forward/reconciliation migrations**.
-- The seven forward migrations already recorded remotely are:
+- Remote Supabase migration ledger: **63 applied records** (36 recovered history + 27 applied forward migrations).
+- Canonical repository chain: **64 SQL migrations = 36 recovered migrations + 28 forward/reconciliation migrations**.
+- The remote ledger now contains 63 applied records, including the 27 forward migrations already applied before this final column-grant correction. Selected reconciled versions include:
   - `20261124235333` — `20261124120017_manager_contact_master_decode`
   - `20261124235338` — `20261124120018_items_item_type_integrity`
   - `20261124235415` — `20261124120019_runtime_error_log`
@@ -19,7 +19,7 @@
   - `20261124235539` — `20261125100001_revoke_unused_service_role_table_privileges`
   - `20261125001156` — `20261125100001_manager_import_approval_preserve_unclassified_items`
   - `20261125001502` — `20261125100002_manager_import_account_maps_read_rpc`
-- The clean replay initially failed because the historical mapping-editor migration referenced `manager_import_account_maps` before that table was created. The prerequisite is now placed at `20261123150000_manager_import_posting_prerequisites.sql`, before `20261123163516_manager_import_account_mapping_editor.sql`. CI run `986` passed both migration replay paths and the full coverage suite before the latest item-master seed cleanup and migration-version filename alignment. Those latest changes require a fresh CI run.
+- The clean replay initially failed because the historical mapping-editor migration referenced `manager_import_account_maps` before that table was created. The prerequisite is now placed at `20261123150000_manager_import_posting_prerequisites.sql`, before `20261123163516_manager_import_account_mapping_editor.sql`. CI run `987` passed both migration replay paths and the full coverage suite on the latest pre-column-grant-fix PR head. The new column-level privilege migration and its regression assertion require a fresh CI run.
 - `20261125002020_revoke_manager_import_account_maps_direct_select.sql` has been applied to the live database and recorded as remote version `20261125002656`; the table grant was verified absent for `anon` and `authenticated`. The active and reconciliation-candidate migration filenames are aligned to remote version `20261125002656`.
 
 ## Live schema parity
@@ -39,7 +39,7 @@ Current live catalog counts:
 | Routine privileges | 147 |
 | Table privileges | 386 |
 
-The structural counts now align with the current replay target. The table-grant parity issue is now closed: direct `SELECT` was revoked from `anon` and `authenticated` on `public.manager_import_account_maps`; `service_role SELECT` is retained intentionally. The live table-privilege count now matches the replay target at 386.
+The structural counts now align with the current replay target. The table-level direct SELECT grant was revoked at remote migration version `20261125002656`, but a fresh privilege audit found seven legacy column-level SELECT grants for `authenticated` that survived that table-level REVOKE. A follow-up migration `20261125004359_revoke_manager_import_account_maps_column_select` explicitly revokes the column-level grants as well. Post-apply verification confirms `has_table_privilege(anon, ... SELECT)=false`, `has_table_privilege(authenticated, ... SELECT)=false`, and `has_table_privilege(service_role, ... SELECT)=true`; no direct anon/authenticated table or column SELECT grants remain. The live table-privilege count remains aligned with the replay target at 386.
 
 Security snapshot:
 
@@ -95,7 +95,7 @@ Required cleanup: create a full mirror backup; identify and remove/replace the d
 - Isolated Preview Worker: version `511`.
 - Production Worker: version `5`; unchanged.
 - No Production deployment has been performed.
-- CI run `984` failed at the clean migration replay because the prerequisite table migration sorted after the historical mapping-editor migration. Commit `9c219607fa7c1c1f85792674be58d0f92d896e9c` moves the prerequisite earlier. CI run `985` then passed both migration replay paths and reached 87.72% coverage, with 513 tests passing; six tests failed only because they still referenced the old migration filenames. This commit updates those test paths; a fresh full CI run is required.
+- CI run `984` exposed the prerequisite ordering issue; CI run `985` exposed stale test references to renamed migrations; CI run `987` passed the full suite, both migration replay paths, and coverage. A new CI run is required for the column-level privilege correction.
 - Desktop/mobile browser QA is not complete. The Desktop Commander device is connected, but the Browser connector still reports that its originating browser context is unavailable; no authenticated end-to-end browser tests are claimed.
 
 ## Release gates

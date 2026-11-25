@@ -171,6 +171,15 @@ def main() -> None:
             """SELECT has_table_privilege('authenticated','public.manager_import_account_maps','SELECT'),
                       has_table_privilege('service_role','public.manager_import_account_maps','SELECT')"""
         ).fetchone()
+        manager_map_column_grants = conn.execute(
+            """SELECT count(*) FROM information_schema.column_privileges
+               WHERE table_schema='public' AND table_name='manager_import_account_maps'
+                 AND grantee IN ('anon','authenticated') AND privilege_type='SELECT'"""
+        ).fetchone()[0]
+        if manager_map_column_grants:
+            raise RuntimeError(
+                f"Manager account mappings retain {manager_map_column_grants} direct column SELECT grants"
+            )
         if manager_map_grants[0] or not manager_map_grants[1]:
             raise RuntimeError(
                 "Manager account mappings must deny direct authenticated reads and retain service-role reads"
