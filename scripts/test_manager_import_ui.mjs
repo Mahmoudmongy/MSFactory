@@ -100,5 +100,6 @@ test("Manager account mappings are read through an owner/admin-guarded RPC", () 
   assert.match(accountMapsReadRpc, /private\.current_profile_id\(\)/);
   assert.match(accountMapsReadRpc, /v_role.*IN \('owner', 'admin'\)/s);
   assert.match(accountMapsReadRpc, /REVOKE ALL ON FUNCTION public\.get_manager_import_account_maps\(integer\) FROM PUBLIC/);
+  assert.match(accountMapsReadRpc, /REVOKE ALL ON public\.manager_import_account_maps FROM anon, authenticated/);
   assert.match(accountMapsReadRpc, /GRANT EXECUTE ON FUNCTION public\.get_manager_import_account_maps\(integer\) TO authenticated, service_role/);
 });
