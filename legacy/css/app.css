@@ -1,0 +1,6 @@
+/* Single entry point for legacy UI styles. Layer order is explicit so overlapping shell/table rules have predictable ownership. Runtime theme overrides injected by the app remain unlayered and can still override these defaults. */
+@layer factory-base, factory-preview, factory-dashboard, factory-tables;
+@import url("./style.css?v=156") layer(factory-base);
+@import url("./preview-ui.css?v=8") layer(factory-preview);
+@import url("./dashboard.css?v=2") layer(factory-dashboard);
+@import url("./tables.css?v=4") layer(factory-tables);
