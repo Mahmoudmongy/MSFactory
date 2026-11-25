@@ -703,7 +703,7 @@ function docForm(t,p){p=p||{};D={t,lines:p.lines||[],img:p.img||"",edit:p.edit||
  ${rt?"":`<label>بند حر (خدمة / مصروف) — بدون باركود</label><div class="row"><input id="nm" placeholder="اسم البند: شحن"><select id="fa"><option value="">— اختر حساب البند —</option>${U(S.accts.filter(a=>a.t==(s?"I":"X")),a=>`<option value="${a.id}">${a.name}</option>`)}</select><input id="fq" type="number" placeholder="الكمية: 1"><input id="fp" type="number" placeholder="السعر: 100"><input id="fn" placeholder="بيان"><button onclick="addF()">+</button></div>`}
  <datalist id="cols">${U(colors(),c=>`<option>${c}</option>`)}</datalist><datalist id="units">${U((S.units||[]).filter(u=>u.is_active!==false),u=>`<option value="${factoryEsc(u.name_ar||u.name)}"></option>`)}<option>متر</option><option>كيلو</option><option>توب</option><option>قطعة</option></datalist>
  <div class="row doc-row doc-row-media"><div class="doc-media-field"><label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>D.img=v)">${D.img?`<img src="${D.img}" width="60">`:""}</div>${rt?"":`<div><label>${s?"خصم مبيعات":"خصم مشتريات"} (في نهاية الفاتورة)</label><input id="dsc" type="number" placeholder="المبلغ: 100" value="${D.disc||""}" oninput="D.disc=+this.value||0;drawL()"></div>`}</div><div id="ls"></div>
- <div class="row doc-row"><div class="doc-note-field"><label>بيان الفاتورة</label><input id="dn" placeholder="ملاحظات على الفاتورة" value="${p.note||""}"></div></div><div class="row fpage-actions doc-actions"><button class="doc-save" onclick="saveDoc()">${ico("save")}<span>حفظ</span></button>${bk}</div>`);
+ <div class="row doc-row"><div class="doc-note-field"><label>بيان الفاتورة</label><input id="dn" placeholder="ملاحظات على الفاتورة" value="${p.note||""}"></div></div><div class="row fpage-actions doc-actions"><button class="doc-save" onclick="saveDoc()">${ico("save")}<span>حفظ</span></button>${bk}</div>`,undefined,{modal:true,wide:true});
  if(p.pid)$("#pt").value=p.pid;if(p.cat)$("#ct").value=p.cat;if(p.dest&&$("#ds"))$("#ds").value=p.dest;fillIt();drawL()}
 function fillIt(){const l=S.items;if($("#it"))$("#it").innerHTML=`<option value="">${LANGEN?"— Select item —":"— اختر صنفًا —"}</option>`+U(l,i=>`<option value="${i.id}">${i.name}</option>`);if($("#itl"))$("#itl").innerHTML=U(l,i=>`<option value="${i.name}">`);unitSet()}
 function curIt(){if($("#it")){const v=$("#it").value;return{i:v?it_(+v):null,n:""}};const n=$("#in").value.trim(),ty=+$("#ty").value;return{i:S.items.find(x=>x.name==n&&(!ty||x.wh==ty)),n}}
@@ -956,8 +956,9 @@ async function editItemVariant(itemId,variantId){
  catch(e){toast(arError(e, "تعذر تحديث المتغير"));}
 }
 function recalc(){S.items.forEach(i=>{i.st={};i.val=0});S.mv.forEach(m=>{const i=it_(m.iid);if(i){i.st[m.v]=(i.st[m.v]||0)+m.q;i.val+=m.val}});sv();toast("تمت إعادة احتساب الأصناف (لا تتأثر الفواتير المنتهية)");render()}
-function itemForm(id){if(id&&!can("edit"))return;const i=id?it_(id):null;IM=i?i.img:"";sh(`<h3>${i?"تحرير صنف":"صنف مخزون جديد"}</h3><input id="a1" placeholder="اسم الصنف: قماش جيرسي" value="${i?i.name:""}"><input id="a8" placeholder="الموديل: Tommy 2026" value="${i?i.model||"":""}"><div class="row"><input id="a2" dir="ltr" placeholder="الرمز: FB001" value="${i?i.sku:""}"><input id="a9" list="units" placeholder="الوحدة: متر" value="${i?i.unit:''}"></div><label>مجموعة الصنف</label><select id="a10"><option value="">بدون مجموعة</option>${U(S.itemGroups||[],g=>`<option value="${g.id}" ${i&&String(i.groupId||"")===String(g.id)?"selected":""}>${factoryEsc(g.name)}</option>`)}</select><label>النوع (المخزن الفرعي)</label><select id="a0">${U(S.wh,w=>`<option value="${w.id}" ${i&&i.wh==w.id?"selected":""}>${whPath(w.id)}</option>`)}</select><div class="row"><input id="a3" type="number" placeholder="سعر الشراء: 90" value="${i?i.buy:""}"><input id="a4" type="number" placeholder="سعر القطاعي: 250" value="${i?i.retail:""}"><input id="a5" type="number" placeholder="سعر الجملة: 190" value="${i?i.wholesale:""}"></div><div class="row"><button class="g" onclick="$('#a4').value=Math.round(+$('#a3').value*(1+S.pct.r/100)*100)/100;$('#a5').value=Math.round(+$('#a3').value*(1+S.pct.w/100)*100)/100">اقتراح السعر (قطاعي ${S.pct.r}% / جملة ${S.pct.w}%)</button></div>${i?"":`<input id="a6" type="number" placeholder="رصيد افتتاحي بالوحدة: 100">`}${i?`<div class="card"><b>متغيرات اللون والمقاس</b>${U(i.variants||[],v=>`<div class="row sp"><span>${factoryEsc([v.colour,v.size].filter(Boolean).join(" / ")||v.code||"متغير")} — ${factoryEsc(v.barcode||"بدون باركود")}</span><button type="button" class="g" onclick="editItemVariant(${i.id},${v.id})">تعديل / إيقاف</button></div>`)}</div>`:""}<label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>IM=v)">${IM?`<img src="${IM}" width="60">`:""}<datalist id="units">${U((S.units||[]).filter(u=>u.is_active!==false),u=>`<option value="${factoryEsc(u.name_ar||u.name)}"></option>`)}<option>متر</option><option>كيلو</option><option>توب</option><option>قطعة</option></datalist><div class="row fpage-actions"><button onclick="saveItem(${id||0})">حفظ</button>${bk}</div>`)}
-function saveItem(id){if(id&&!can("edit"))return;const n=$("#a1").value.trim();if(!n)return;const o={name:n,sku:$("#a2").value.trim().replace(/[^\x20-\x7e]/g,""),unit:$("#a9").value||"قطعة",model:$("#a8")?$("#a8").value.trim():"",wh:+$("#a0").value,groupId:+$("#a10")?.value||0,buy:+$("#a3").value||0,retail:+$("#a4").value||0,wholesale:+$("#a5").value||0,img:IM};
+function itemForm(id){if(id&&!can("edit"))return;const i=id?it_(id):null;IM=i?i.img:"";sh(`<h3>${i?"تحرير صنف":"صنف مخزون جديد"}</h3><input id="a1" placeholder="اسم الصنف: قماش جيرسي" value="${i?i.name:""}"><input id="a8" placeholder="الموديل: Tommy 2026" value="${i?i.model||"":""}"><div class="row"><input id="a2" dir="ltr" placeholder="الرمز: FB001" value="${i?i.sku:""}"><input id="a9" list="units" placeholder="الوحدة: متر" value="${i?i.unit:''}"></div><label>مجموعة الصنف</label><select id="a10"><option value="">بدون مجموعة</option>${U(S.itemGroups||[],g=>`<option value="${g.id}" ${i&&String(i.groupId||"")===String(g.id)?"selected":""}>${factoryEsc(g.name)}</option>`)}</select><label>النوع (المخزن الفرعي)</label><select id="a0">${U(S.wh,w=>`<option value="${w.id}" ${i&&i.wh==w.id?"selected":""}>${whPath(w.id)}</option>`)}</select><div class="row"><input id="a3" type="number" placeholder="سعر الشراء: 90" value="${i?i.buy:""}"><input id="a4" type="number" placeholder="سعر القطاعي: 250" value="${i?i.retail:""}"><input id="a5" type="number" placeholder="سعر الجملة: 190" value="${i?i.wholesale:""}"></div><div class="row"><button class="g" onclick="$('#a4').value=Math.round(+$('#a3').value*(1+S.pct.r/100)*100)/100;$('#a5').value=Math.round(+$('#a3').value*(1+S.pct.w/100)*100)/100">اقتراح السعر</button></div>${i?"":`<input id="a6" type="number" placeholder="رصيد افتتاحي بالوحدة: 100">`}${i?`<div class="card"><b>متغيرات اللون والمقاس</b>${U(i.variants||[],v=>`<div class="row sp"><span>${factoryEsc([v.colour,v.size].filter(Boolean).join(" / ")||v.code||"متغير")} — ${factoryEsc(v.barcode||"بدون باركود")}</span><button type="button" class="g" onclick="editItemVariant(${i.id},${v.id})">تعديل / إيقاف</button></div>`)}</div>`:""}<label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>IM=v)">${IM?`<img src="${IM}" width="60">`:""}<datalist id="units">${U((S.units||[]).filter(u=>u.is_active!==false),u=>`<option value="${factoryEsc(u.name_ar||u.name)}"></option>`)}<option>متر</option><option>كيلو</option><option>توب</option><option>قطعة</option></datalist><div class="row fpage-actions"><button onclick="saveItem(${id||0})">حفظ</button>${bk}</div>`)}
+function saveItem(id){if(id&&!can("edit"))return;const n=$("#a1").value.trim();if(!n)return;const o={name:n,sku:$("#a2").value.trim().replace(/[^\\x20-\\x7e]/g,""),unit:$("#a9").value||"قطعة",model:$("#a8")?$("#a8").value.trim():"",wh:+$("#a0").value,groupId:+$("#a10")?.value||0,buy:+$("#a3").value||0,retail:+$("#a4").value||0,wholesale:+$("#a5").value||0,img:IM};
+ const duplicateSku=o.sku&&S.items.find(item=>String(item.id)!==String(id||"")&&String(item.sku||"").trim().toLowerCase()===o.sku.trim().toLowerCase());if(duplicateSku){toast("كود الصنف مستخدم بالفعل في صنف آخر");$("#a2")?.focus();return}
  if(id){const current=it_(id);if(!o.sku)o.sku=current.sku||"IT"+Number(id).toString(36).toUpperCase();Object.assign(current,o)}else{const itemId=uid();if(!o.sku)o.sku="IT"+itemId.toString(36).toUpperCase();const i={id:itemId,cloudId:String(itemId),...o,st:{},val:0};S.items.push(i);const q=+$("#a6").value||0;if(q){const c=q*o.buy;stk(td(),i,"-",q,c,"رصيد افتتاحي",0,i.id,"je",o.wh);post(td(),"OP-"+i.id,"رصيد افتتاحي صنف",[{a:ak("inv"),dr:c},{a:ak("cap"),cr:c}],"je",i.id)}}sv();cl()}
 function wForm(){sh(`<h3>المخازن ومواقع التخزين</h3><p class="muted">كل مخزن له رصيد مستقل. تغيير الاسم لا يغيّر أرصدة المخزون أو الحركات التاريخية.</p>${U(S.wh,w=>`<div class="row sp">📁 ${whPath(w.id)} <button class="g" onclick="editWh(${w.id})">تعديل الاسم</button></div>`)}<input id="wn" placeholder="مخزن فرعي جديد: إكسسوارات"><div class="row fpage-actions"><button onclick="addWh()">إضافة</button>${bk}</div>`)}
 function editWh(id){if(!can("edit"))return;const w=S.wh.find(x=>x.id==id);if(!w)return;sh(`<h3>تعديل اسم المخزن الفرعي</h3><input id="wn2" value="${whPath(w.id)}" placeholder="اسم المخزن"><div class="row fpage-actions"><button onclick="saveWh(${id})">حفظ</button>${bk}</div>`)}
@@ -1339,7 +1340,7 @@ function syncPage(){
 /* ---- tabbed workspace ---- */
 function newTab(kind,sid,title){const el=document.createElement("div");el.style.display="none";$g("#m").appendChild(el);const t={id:uid(),kind,sid,title,el,dirty:0,form:0,st:null};const mark=()=>{if(t.form&&!t.dirty){t.dirty=1;drawTabs()}};el.addEventListener("input",mark);el.addEventListener("change",mark);TB.push(t);return t}
 const gst=()=>({D,PS,V,J,IM,idImg,LB,WZ}),sst=o=>{({D,PS,V,J,IM,idImg,LB,WZ}=o)};
-function actTab(t,np){if(CUR&&CUR!==t)CUR.st=gst();if(t.kind==="screen")resetPeriodFiltersForScreen(t.sid);CUR=t;ACT=t.el;TB.forEach(x=>x.el.style.display=x===t?"":"none");if(t.st)sst(t.st);if(t.kind=="screen")tab=t.sid;if(!np){hs=hs.slice(0,hi+1);if(hs[hs.length-1]!==t.id)hs.push(t.id);hi=hs.length-1}$g("#ttl").textContent=t.kind=="screen"?N[t.sid]:t.title;nav();drawTabs();if(t.kind=="screen")render()}
+function actTab(t,np){if(CUR&&CUR!==t)CUR.st=gst();if(t.kind==="screen")resetPeriodFiltersForScreen(t.sid);CUR=t;ACT=t.el;TB.forEach(x=>{x.el.style.display=x===t?"":"none";if(x.dialog&&x!==t&&x.dialog.open)x.dialog.close()});if(t.st)sst(t.st);if(t.kind=="screen")tab=t.sid;if(!np){hs=hs.slice(0,hi+1);if(hs[hs.length-1]!==t.id)hs.push(t.id);hi=hs.length-1}$g("#ttl").textContent=t.kind=="screen"?N[t.sid]:t.title;nav();drawTabs();if(t.dialog&&!t.dialog.open)t.dialog.showModal();if(t.kind=="screen")render()}
 function go(t,np,forceNew){
   // forceNew = true when middle-click
   if(!forceNew){
@@ -1370,8 +1371,8 @@ function go(t,np,forceNew){
 }
 function goNew(t){ go(t,0,true); }
 function render(){if(!CUR||CUR.kind!="screen")return;RENDER_GEN++;ACT.innerHTML=SCR[CUR.sid]();enh()}
-function sh(h,ti){const m=h.match(/<h3[^>]*>([\s\S]*?)<\/h3>/),t=newTab("page",0,ti||(m?m[1].replace(/<[^>]+>/g,"").trim():"صفحة"));t.form=/onclick="(save|conf|apply|addWh|importGo|tplSave|curAdd)/.test(h);t.el.innerHTML=`<div class="fpage">${h}</div>`;actTab(t);enh();scrollTo(0,0)}
-function closeTab(t,force){if(!t)return;if(!force&&t.dirty){askClose(t);return}const wasCur=CUR===t;t.el.remove();TB.splice(TB.indexOf(t),1);hs=hs.filter(x=>x!==t.id);hi=Math.min(hi,hs.length-1);if(wasCur){CUR=null;ACT=null;const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x)),n=TB.find(y=>y.id===id)||TB.find(y=>y.kind=="screen");if(n)actTab(n,1);else go("home")}else drawTabs()}
+function sh(h,ti,opts){const m=h.match(/<h3[^>]*>([\\s\\S]*?)<\\/h3>/),t=newTab("page",0,ti||(m?m[1].replace(/<[^>]+>/g,"").trim():"صفحة"));t.form=/onclick="(save|conf|apply|addWh|importGo|tplSave|curAdd)/.test(h);t.el.innerHTML=`<div class="fpage">${h}</div>`;if(opts?.modal){const dlg=document.createElement("dialog");dlg.className="ms-dialog"+(opts.wide?" ms-dialog-wide":"");dlg.setAttribute("aria-label",t.title);dlg.appendChild(t.el);document.body.appendChild(dlg);t.dialog=dlg;dlg.addEventListener("cancel",event=>{event.preventDefault();closeTab(t)});dlg.addEventListener("click",event=>{if(event.target===dlg)closeTab(t)})}actTab(t);enh();scrollTo(0,0)}
+function closeTab(t,force){if(!t)return;if(!force&&t.dirty){askClose(t);return}const wasCur=CUR===t;if(t.dialog){if(t.dialog.open)t.dialog.close();t.dialog.remove()}t.el.remove();TB.splice(TB.indexOf(t),1);hs=hs.filter(x=>x!==t.id);hi=Math.min(hi,hs.length-1);if(wasCur){CUR=null;ACT=null;const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x)),n=TB.find(y=>y.id===id)||TB.find(y=>y.kind==="screen");if(n)actTab(n,1);else go("home")}else drawTabs()}
 function tryClose(){closeTab(CUR)}
 const cl=()=>{if(CUR&&CUR.kind=="page")closeTab(CUR,1);else render()};
 function askClose(t){
@@ -1755,7 +1756,7 @@ function pForm(c,id){
   if(first)first.focus();
   return;
  }
- sh(fields+`<div class="row fpage-actions"><button onclick="saveP(${id||0})">حفظ</button>${bk}</div>`);
+ sh(fields+`<div class="row fpage-actions"><button onclick="saveP(${id||0})">حفظ</button>${bk}</div>`,title,{modal:true});
  if(p)gvChg(p.city||"");
 }
 function closePartnerDialog(){
@@ -1785,8 +1786,8 @@ function vForm(dir,p){
  const opts=sel=>U(cashAccts,a=>`<option value="${a.id}"${String(sel||"")===String(a.id)?" selected":""}>${a.name} (${cur_(a)})</option>`);
  sh(`<h3>${dir=="in"?ui("سند قبض","Receipt voucher"):ui("سند دفع","Payment voucher")} ${p.id?ui("— تعديل","— edit"):""}</h3>
  <div class="row doc-row doc-row-head"><div><label>${ui("التاريخ","Date")}</label><input id="vd" type="date" value="${p.date||''}"></div>
- <div><label>${ui("المرجع","Reference")}</label><input id="vr" disabled placeholder="${ui("تلقائي","Automatic")}" value="${p.id?p.no:""}">
- <label class="doc-inline-check"><input type="checkbox" id="v0" checked onchange="$('#vr').disabled=this.checked"> ${ui("تلقائي","Automatic")}</label></div></div>
+ <div><label>${ui("المرجع","Reference")}</label><input id="vr" placeholder="${ui("المرجع اليدوي","Manual reference")}" value="${p.id?p.no:""}">
+ <label class="doc-inline-check"><input type="checkbox" id="v0" onchange="$('#vr').disabled=this.checked"> ${ui("تلقائي","Automatic")}</label></div></div>
 
  <div class="row doc-row doc-row-amount">
  <div><label>${ui("المبلغ الإجمالي","Total amount")}</label><input id="vtotal" type="number" inputmode="decimal" placeholder="${ui("مثال: 1000","e.g. 1000")}" value="${p.total||""}" oninput="vTot()"></div>
@@ -1811,7 +1812,7 @@ function vForm(dir,p){
  <div><label>${ui("تابع لـ","Linked to")}</label><select id="vl"><option value="sales">${ui("المبيعات / عام","Sales / general")}</option>${U(S.po,o=>`<option value="${o.id}">${ui("أمر إنتاج","Production order")} ${o.no}</option>`)}</select></div>
  </div>
  <div class="row doc-row"><div><label>${ui("صورة","Image")}</label><input type="file" accept="image/*" onchange="pick(this,v=>V.img=v)"></div></div>
- <p id="ve" class="mu"></p><div class="row fpage-actions doc-actions"><button class="doc-save" onclick="saveV()">${ico("save")}<span>${ui("حفظ","Save")}</span></button>${bk}</div>`);
+ <p id="ve" class="mu"></p><div class="row fpage-actions doc-actions"><button class="doc-save" onclick="saveV()">${ico("save")}<span>${ui("حفظ","Save")}</span></button>${bk}</div>`,undefined,{modal:true,wide:true});
  if(p.id){const pp=S.partners.find(x=>x.id==p.pid)||{};$("#vt").value=p.pid?(pp.s&&!pp.c?"s":"c"):"o";vpt();if(p.pid)$("#vp").value=p.pid;else $("#vo").value=p.who||"";if(p.link)$("#vl").value=p.link;vlab()}
  else vpt();
  vcur();lkDraw();drawV();
@@ -1897,6 +1898,9 @@ async function saveV(){
   restoreFactoryFormInputs(formState);
  };
  try{
+  const manualReference=$("#vr")?.value?.trim()||"";
+  if(!V.edit&&!$("#v0")?.checked&&!manualReference){toast("اكتب رقم المرجع أو فعّل خيار تلقائي");$("#vr")?.focus();return}
+  if(!V.edit&&!$("#v0")?.checked&&S.vch.some(v=>v.dir===V.dir&&String(v.no||"").trim()===manualReference)){toast("رقم المرجع مستخدم في سند آخر");$("#vr")?.focus();return}
   // A pending split row typed in the input still counts when saving.
   if(Number($("#vm")?.value)>0){vAc();if(!V.ac.length)return}
   const total=Number($("#vtotal")?.value)||vAcTotal();
@@ -1924,7 +1928,7 @@ async function saveV(){
   if(!guard()){rollbackDraft();return}
   const dir=V.dir,d=$("#vd").value||td(),old=V.edit?S.vch.find(x=>x.id==V.edit):null,oldLedger=old?S.L.filter(x=>String(x.rid)===String(old.id)&&x.src==="vch").map(x=>({...x})):[],ledgerBefore=new Set(S.L);
   if(old){rev(old.id,"vch");S.vch=S.vch.filter(x=>x!==old)}
-  const id=old?old.id:uid(),no=old?old.no:$("#v0").checked?(dir==="in"?"RC-":"PY-")+pad(S.vch.filter(x=>x.dir==dir).length+1):$("#vr").value.trim()||"—",ts=old?old.ts:Date.now(),Ls=[];
+  const id=old?old.id:uid(),no=old?old.no:$("#v0").checked?(dir==="in"?"RC-":"PY-")+pad(S.vch.filter(x=>x.dir==dir).length+1):manualReference,ts=old?old.ts:Date.now(),Ls=[];
   V.ac.forEach(x=>Ls.push(dir==="in"?{a:x.a,dr:x.m,fc:x.fc||0}:{a:x.a,cr:x.m,fc:x.fc?-x.fc:0}));
   V.ln.forEach(l=>{const n=l.m-l.x,p=l.a==="p",a2=p?(t==="s"?ak("ap"):ak("ar")):+l.a;Ls.push(dir==="in"?{a:a2,cr:n,pid:p?pid:0,desc:l.d}:{a:a2,dr:n,pid:p?pid:0,desc:l.d})});
   if(!post(d,no,$("#vx").value||$("#vtl").value,Ls,"vch",id,ts)){
