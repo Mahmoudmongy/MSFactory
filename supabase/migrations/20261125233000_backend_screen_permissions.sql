@@ -786,6 +786,15 @@ USING (
   )
 );
 
+DROP POLICY IF EXISTS profiles_read_employee_screen ON public.profiles;
+CREATE POLICY profiles_read_employee_screen ON public.profiles FOR SELECT TO authenticated USING (
+  EXISTS (
+    SELECT 1 FROM public.memberships target
+    WHERE target.user_id=profiles.id AND target.is_active
+      AND private.has_screen_access(target.company_id,'emp','read')
+  )
+);
+
 -- Deletion remains a separate capability from screen write access.
 DROP POLICY IF EXISTS contacts_delete_requires_document_delete ON public.contacts;
 CREATE POLICY contacts_delete_requires_document_delete ON public.contacts
