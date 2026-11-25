@@ -3155,6 +3155,74 @@ def main() -> None:
                     conn.execute("RELEASE SAVEPOINT runtime_logger_membership_check")
                     raise AssertionError("A member of another company logged an error against this company")
 
+            # The authenticated role may read through RLS, but direct inserts
+            # are revoked and updates are limited to resolution metadata.
+            grants = conn.execute(
+                """SELECT
+                     has_table_privilege('authenticated','public.runtime_errors','SELECT'),
+                     has_table_privilege('authenticated','public.runtime_errors','INSERT'),
+                     has_column_privilege('authenticated','public.runtime_errors','resolved_at','UPDATE'),
+                     has_column_privilege('authenticated','public.runtime_errors','resolved_note','UPDATE'),
+                     has_column_privilege('authenticated','public.runtime_errors','message','UPDATE'),
+                     has_column_privilege('authenticated','public.runtime_errors','company_id','UPDATE')"""
+            ).fetchone()
+            assert grants == (True, False, True, True, False, False), (
+                f"Unexpected runtime_errors grants: {grants}"
+            )
+
+            # A regular company viewer can submit an error through the guarded
+            # SECURITY DEFINER RPC, but cannot read or resolve the resulting row.
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+                viewer_logged_id = conn.execute(
+                    "SELECT public.log_runtime_error(%s,'error','CI viewer runtime logger test')",
+                    (company_a,),
+                ).fetchone()[0]
+                assert viewer_logged_id is not None
+                assert conn.execute(
+                    "SELECT count(*) FROM public.runtime_errors WHERE id=%s",
+                    (viewer_logged_id,),
+                ).fetchone()[0] == 0, "A non-admin viewer read a runtime error"
+                assert conn.execute(
+                    "UPDATE public.runtime_errors SET resolved_at=now() WHERE id=%s RETURNING id",
+                    (viewer_logged_id,),
+                ).fetchone() is None, "A non-admin viewer resolved a runtime error"
+                try:
+                    conn.execute(
+                        "INSERT INTO public.runtime_errors(company_id,message) VALUES(%s,'CI direct insert denial')",
+                        (company_a,),
+                    )
+                except psycopg.Error as exc:
+                    assert exc.sqlstate == "42501", f"Expected direct insert denial, got {exc.sqlstate}"
+                else:
+                    raise AssertionError("Authenticated users inserted runtime errors without the guarded RPC")
+
+            # The owner can read and resolve the viewer's report, but cannot
+            # rewrite the captured message because only resolution columns are granted.
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                assert conn.execute(
+                    "SELECT count(*) FROM public.runtime_errors WHERE id=%s",
+                    (viewer_logged_id,),
+                ).fetchone()[0] == 1, "The company owner could not read its runtime error"
+                resolved = conn.execute(
+                    "UPDATE public.runtime_errors SET resolved_at=now(), resolved_note='CI verified' "
+                    "WHERE id=%s RETURNING id",
+                    (viewer_logged_id,),
+                ).fetchone()
+                assert resolved and resolved[0] == viewer_logged_id, "The owner could not resolve its runtime error"
+                try:
+                    conn.execute(
+                        "UPDATE public.runtime_errors SET message='tampered' WHERE id=%s",
+                        (viewer_logged_id,),
+                    )
+                except psycopg.Error as exc:
+                    assert exc.sqlstate == "42501", f"Expected message-column update denial, got {exc.sqlstate}"
+                else:
+                    raise AssertionError("The owner rewrote captured runtime error content")
+
         print(f"Supabase migration/RLS/journal checks passed: {len(rls_rows)} RLS-protected tables")
 
 
