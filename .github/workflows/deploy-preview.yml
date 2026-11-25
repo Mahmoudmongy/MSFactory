@@ -6,7 +6,6 @@ on:
     branches:
       - preview/msfactory-mainline-2026-11-23
       - fix/msfactory-final-ux-accounting-security-20261124
-      - feature/garment-inspired-ui-20261125
 
 permissions:
   contents: read
