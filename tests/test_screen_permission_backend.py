@@ -21,7 +21,7 @@ def test_screen_access_helper_uses_saved_read_and_write_modes() -> None:
 
 
 def test_legacy_employee_permissions_are_upgraded_without_broadening_access() -> None:
-    assert "Upgrade legacy grouped permissions into an explicit per-screen map" in MIGRATION
+    assert "Upgrade already-linked employees while preserving their previous effective grants." in MIGRATION
     assert "UPDATE public.employee_profiles" in MIGRATION
     assert "DELETE FROM public.membership_permissions" in MIGRATION
     trigger_start = MIGRATION.index("CREATE OR REPLACE FUNCTION private.sync_employee_screen_permissions")
@@ -69,6 +69,7 @@ def test_delete_permission_is_required_for_destructive_operations() -> None:
     assert "items_delete_requires_document_delete" in MIGRATION
     assert "item_groups_delete_requires_document_delete" in MIGRATION
     assert "employee_profiles_delete_requires_document_delete" in MIGRATION
+    assert "profiles_read_employee_screen" in MIGRATION
 
 
 def test_audit_log_is_owner_admin_only_at_the_database_layer() -> None:
