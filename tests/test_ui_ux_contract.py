@@ -195,6 +195,25 @@ def test_shared_form_geometry_matches_pages_dialogs_and_phone_controls() -> None
     assert "dialog.ms-dialog > div" in LEGACY_TABLES_CSS
 
 
+
+def test_tablet_header_does_not_reserve_columns_for_hidden_controls() -> None:
+    assert "@media (min-width: 701px) and (max-width: 860px)" in LEGACY_TABLES_CSS
+    assert 'grid-template-areas: "menu title net who accent theme"' in LEGACY_TABLES_CSS
+    assert "#top #factory-theme-open { grid-area: accent; }" in LEGACY_TABLES_CSS
+
+
+def test_mobile_preview_uses_real_phone_control_dimensions() -> None:
+    assert "body.factory-preview-viewport #cn main .fpage .row > input" in LEGACY_TABLES_CSS
+    assert "body.factory-preview-viewport #cn main .fpage .fc > .fc-input" in LEGACY_TABLES_CSS
+    assert "body.factory-preview-viewport #cn main .fpage .row > button" in LEGACY_TABLES_CSS
+
+
+def test_shared_unstyled_components_have_consistent_presentation() -> None:
+    for selector in (".table-wrap {", ".notice,", ".statement-note {", ".check {"):
+        assert selector in LEGACY_TABLES_CSS
+    assert 'class="muted"' not in LEGACY_JS
+
+
 def test_dashboard_filter_selected_state_uses_program_color() -> None:
     assert ".dash-period-bar .dash-period-chip.is-on" in LEGACY_DASHBOARD_CSS
 
@@ -534,15 +553,15 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./js/dashboard.js?v=6" in index_html
     assert "./css/style.css?v=164" in index_html
     assert "./css/preview-ui.css?v=11" in index_html
-    assert "./css/tables.css?v=5" in index_html
+    assert "./css/tables.css?v=6" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=190" in index_html
+    assert "./js/app.js?v=191" in index_html
     assert "./js/database-first.js?v=12" in index_html
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=8" in database_first
     assert "./js/error-tracker.js?v=3" in index_html
-    assert "const VERSION = 'factory-v216';" in service_worker
-    assert "./css/tables.css?v=5" in service_worker
+    assert "const VERSION = 'factory-v217';" in service_worker
+    assert "./css/tables.css?v=6" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
