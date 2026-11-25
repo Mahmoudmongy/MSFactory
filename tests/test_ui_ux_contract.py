@@ -510,15 +510,15 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
-    assert "./css/style.css?v=159" in index_html
+    assert "./css/style.css?v=160" in index_html
     assert "./css/preview-ui.css?v=9" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=183" in index_html
-    assert "./js/database-first.js?v=10" in index_html
-    assert "./read-bridge.js?v=7" in database_first
-    assert "./write-bridge.js?v=6" in database_first
+    assert "./js/app.js?v=184" in index_html
+    assert "./js/database-first.js?v=11" in index_html
+    assert "./read-bridge.js?v=8" in database_first
+    assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v208';" in service_worker
+    assert "const VERSION = 'factory-v209';" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
@@ -594,3 +594,22 @@ def test_back_button_uses_return_label_without_cancel_wording() -> None:
     back_button = LEGACY_JS[start:end]
     assert "رجوع</span></button>" in back_button
     assert "رجوع / إلغاء" not in back_button
+
+
+def test_invoice_reference_is_rendered_saved_and_reloaded() -> None:
+    app = LEGACY_JS
+    assert 'class="doc-row doc-row-head doc-row-invoice-head"' in app
+    assert 'id="dr"' in app
+    assert 'D.ref=$("#dr")?.value.trim()||""' in app
+    write = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
+    read = (ROOT / "legacy" / "js" / "read-bridge.js").read_text(encoding="utf-8")
+    assert "reference: doc.ref || ''" in write
+    assert "ref: inv.reference || ''" in read
+
+
+def test_invoice_reference_is_supported_by_database_migration() -> None:
+    migration = (ROOT / "supabase" / "migrations" / "20261125130000_invoice_reference.sql").read_text(encoding="utf-8")
+    assert "ADD COLUMN IF NOT EXISTS reference text NOT NULL DEFAULT ''" in migration
+    assert "private.save_invoice_draft" in migration
+    assert "public.create_invoice_return" in migration
+    assert "NOTIFY pgrst, 'reload schema'" in migration
