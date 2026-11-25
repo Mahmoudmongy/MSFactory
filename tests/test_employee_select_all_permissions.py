@@ -37,7 +37,8 @@ def test_delete_is_separate_and_not_implicitly_granted_by_write():
 
 
 def test_screen_access_is_persisted_and_restored_for_local_and_cloud_users():
-    assert "screenAccess:data.screenAccess" in APP
+    assert "screenAccess};" in APP
+    assert "employeeCloudPermissions(data.perm,data.screenAccess)" in APP
     assert "screen_access:{...(screenAccess||{})}" in APP
     assert "screenAccess: employee.permissions?.screen_access" in READ_BRIDGE
     assert "screen_access: employeeProfile?.permissions?.screen_access" in SUPABASE
