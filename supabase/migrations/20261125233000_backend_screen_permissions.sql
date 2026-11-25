@@ -332,7 +332,7 @@ BEGIN
 
   RETURN NEW;
 END
-$;
+$$;
 
 REVOKE ALL ON FUNCTION private.sync_employee_screen_permissions() FROM PUBLIC,anon,authenticated;
 DROP TRIGGER IF EXISTS employee_profiles_sync_screen_permissions ON public.employee_profiles;
@@ -483,7 +483,7 @@ AS $$
     WHERE a.company_id=p_company_id AND a.id=p_account_id
       AND (a.code IN ('1010','1020') OR a.code LIKE 'MGR5-CASH-%')
   )
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION private.journal_entry_has_cash_account(p_company_id integer,p_entry_id integer)
 RETURNS boolean
@@ -497,7 +497,7 @@ AS $$
     WHERE jl.company_id=p_company_id AND jl.entry_id=p_entry_id
       AND private.is_cash_account(p_company_id,jl.account_id)
   )
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION private.journal_entry_is_cash_only(p_company_id integer,p_entry_id integer)
 RETURNS boolean
@@ -510,7 +510,7 @@ AS $$
      AND COALESCE(bool_and(private.is_cash_account(p_company_id,jl.account_id)),FALSE)
   FROM public.journal_lines jl
   WHERE jl.company_id=p_company_id AND jl.entry_id=p_entry_id
-$;
+$$;
 
 REVOKE ALL ON FUNCTION private.is_cash_account(integer,integer) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION private.journal_entry_has_cash_account(integer,integer) FROM PUBLIC,anon;
@@ -974,7 +974,7 @@ BEGIN
     p_company_id,p_entry_date,p_memo,p_lines,p_idempotency_key,p_reference
   );
 END
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.reverse_journal_entry(
   p_company_id integer,p_entry_id integer,p_entry_date date,p_idempotency_key text
@@ -997,7 +997,7 @@ BEGIN
     p_company_id,p_entry_id,p_entry_date,p_idempotency_key
   );
 END
-$;
+$$;
 
 -- Read-only report RPCs stay SECURITY INVOKER so their underlying RLS policies
 -- remain active. Their original implementations move to the private schema.
@@ -1093,7 +1093,7 @@ BEGIN
   END IF;
   RETURN private.get_account_activity_screen_internal(p_company_id,p_account_id,p_start_date,p_end_date);
 END
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.create_invoice_draft(integer,jsonb) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.update_invoice_draft(integer,integer,jsonb) FROM PUBLIC,anon;
