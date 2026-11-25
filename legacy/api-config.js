@@ -1,7 +1,6 @@
 /**
- * إعداد الاتصال العام بمشروع Supabase الجديد.
- * المفتاح هنا مفتاح عام مخصص للمتصفح فقط.
- * لا تضع أي مفتاح إداري أو كلمة مرور في هذا الملف.
+ * إعداد اتصال بيئة الاختبار المستقلة.
+ * المفتاح عام مخصص للمتصفح فقط، ولا يحتوي على أي صلاحية إدارية.
  */
-window.MSFACTORY_SUPABASE_URL = 'https://wgdldjvmjrvpzqivauii.supabase.co';
-window.MSFACTORY_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_oZVoq2ST0dE46uMseGPY6g_wsXDb-zG';
+window.MSFACTORY_SUPABASE_URL = 'https://lwdoxnetioqtgmkloygp.supabase.co';
+window.MSFACTORY_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_wwet5qSlGw7dVKoRlH0-zQ_y6bwq0J4';
