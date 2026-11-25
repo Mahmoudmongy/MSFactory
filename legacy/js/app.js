@@ -590,7 +590,21 @@ function editRef(src,id){if(!can("edit"))return;if(src=="doc")editDoc(id);else i
 // source, and fall back to the id only for legacy callers that do not.
 function refView(id,src){
  const rows=src==="vch"?voucherLedgerRows(id):(S.L||[]).filter(l=>l.rid==id&&(!src||l.src==src));
- sh(`<div class="ph"><h3>تفاصيل الحركة</h3>${bk}</div>${lgTbl(srt(rows),1)}`);
+ const old=document.getElementById("ms-floating-backdrop");if(old)old.remove();
+ const backdrop=document.createElement("div");backdrop.id="ms-floating-backdrop";backdrop.className="ms-floating-backdrop";backdrop.setAttribute("role","presentation");
+ const win=document.createElement("section");win.className="ms-floating-window";win.setAttribute("role","dialog");win.setAttribute("aria-modal","true");win.setAttribute("aria-label","تفاصيل الحركة");
+ win.innerHTML='<header class="ms-floating-head"><strong>تفاصيل الحركة</strong><button type="button" class="g" data-ms-floating-close aria-label="إغلاق">×</button></header><div class="ms-floating-content">'+lgTbl(srt(rows),1)+'</div>';
+ backdrop.appendChild(win);document.body.appendChild(backdrop);
+ const close=()=>{backdrop.remove();document.removeEventListener("keydown",onKey);};
+ const onKey=e=>{if(e.key==="Escape")close();};
+ backdrop.addEventListener("pointerdown",e=>{if(e.target===backdrop)close();});
+ win.querySelector("[data-ms-floating-close]").addEventListener("click",close);
+ document.addEventListener("keydown",onKey);
+ const head=win.querySelector(".ms-floating-head");let drag=null;
+ head.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const r=win.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};win.style.position="fixed";win.style.margin="0";win.style.left=r.left+"px";win.style.top=r.top+"px";win.style.transform="none";head.setPointerCapture?.(e.pointerId);});
+ head.addEventListener("pointermove",e=>{if(!drag)return;const x=Math.max(8,Math.min(innerWidth-win.offsetWidth-8,e.clientX-drag.x)),y=Math.max(8,Math.min(innerHeight-win.offsetHeight-8,e.clientY-drag.y));win.style.left=x+"px";win.style.top=y+"px";});
+ ["pointerup","pointercancel","lostpointercapture"].forEach(type=>head.addEventListener(type,()=>{drag=null;}));
+ win.querySelector("[data-ms-floating-close]").focus({preventScroll:true});
 }
 // A voucher posts a journal entry, and the ledger rows carry that entry's id and
 // src="payment". Matching on the voucher id alone finds nothing, which left the
