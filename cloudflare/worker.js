@@ -54,6 +54,7 @@ export class MSFactoryContainer extends DurableObject {
           // must read the client address from the proxy header; otherwise
           // every user shares one rate-limit bucket.
           MSFACTORY_TRUST_PROXY_HEADERS: "true",
+          MSFACTORY_MANAGER_ALLOWED_HOSTS: this.env.MSFACTORY_MANAGER_ALLOWED_HOSTS || "cloud.manager.io",
           PORT: String(APP_PORT),
         },
       });
