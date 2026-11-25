@@ -491,3 +491,30 @@ def test_date_cells_sort_by_day_not_only_by_year() -> None:
 def test_tables_default_to_newest_first_without_a_saved_choice() -> None:
     """Opening a list must already show the newest row on top."""
     assert "else if(dateCol>=0)sort(dateCol,-1,false)" in LEGACY_JS, "the date column must sort descending by default"
+
+
+def test_noto_naskh_arabic_is_bundled_locally_with_its_ofl_license() -> None:
+    root = Path(__file__).resolve().parents[1]
+    fonts_css = (root / "legacy" / "css" / "fonts.css").read_text(encoding="utf-8")
+    index_html = (root / "legacy" / "index.html").read_text(encoding="utf-8")
+    license_text = (root / "legacy" / "assets" / "fonts" / "OFL.txt").read_text(encoding="utf-8")
+    assert 'font-family: "Noto Naskh Arabic"' in fonts_css
+    assert "noto-naskh-arabic-arabic.woff2" in fonts_css
+    assert "noto-naskh-arabic-latin.woff2" in fonts_css
+    assert "fonts.css" in index_html
+    assert "SIL OPEN FONT LICENSE Version 1.1" in license_text
+    assert '--font:"Noto Naskh Arabic"' in LEGACY_CSS
+
+
+def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> None:
+    index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert "./js/dashboard.js?v=6" in index_html
+    database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
+    assert "./js/app.js?v=180" in index_html
+    assert "./js/database-first.js?v=10" in index_html
+    assert "./read-bridge.js?v=7" in database_first
+    assert "./write-bridge.js?v=6" in database_first
+    assert "./js/error-tracker.js?v=2" in index_html
+    assert "const VERSION = 'factory-v204';" in service_worker
+    assert "'./js/error-redaction.mjs'" in service_worker
