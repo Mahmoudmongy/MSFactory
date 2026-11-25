@@ -2,9 +2,15 @@ name: Deploy MSFactory Production
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
+    inputs:
+      confirm_production_deploy:
+        description: "Type YES to authorize deployment to the Production Worker"
+        required: true
+        default: "NO"
+        type: choice
+        options:
+          - "NO"
+          - "YES"
 
 permissions:
   contents: read
@@ -15,6 +21,7 @@ concurrency:
 
 jobs:
   deploy-production:
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_deploy == 'YES'
     runs-on: ubuntu-latest
     steps:
       - name: Require the reviewed preview branch for manual production promotion

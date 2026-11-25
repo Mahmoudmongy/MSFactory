@@ -1,0 +1,18 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_runtime_error_logger_rejects_cross_company_writes() -> None:
+    migration = ROOT / "supabase" / "migrations" / "202611240003_guard_runtime_error_tenant.sql"
+    sql = migration.read_text(encoding="utf-8")
+    assert "SECURITY DEFINER" in sql
+    assert "SET search_path = ''" in sql
+    assert "private.current_profile_id()" in sql
+    assert "private.is_company_member(p_company_id)" in sql
+    assert "Active company membership required" in sql
+    assert "p_company_id IS NOT NULL" in sql
+    assert "GRANT EXECUTE ON FUNCTION public.log_runtime_error" in sql
+
+    expected_signature = "integer, varchar, text, text, text, varchar, text, text, varchar, jsonb"
+    assert sql.count(expected_signature) == 2

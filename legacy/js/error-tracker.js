@@ -1,3 +1,5 @@
+import { redactText, redactUrl, sanitizeContext } from './error-redaction.mjs';
+
 /**
  * Runtime error tracker.
  *
@@ -51,7 +53,7 @@ async function getClient() {
 /** Record one failure. Duplicates within a session are sent once. */
 export function trackError(error, options = {}) {
   try {
-    const message = String(error?.message || error || '').slice(0, 4000).trim();
+    const message = redactText(String(error?.message || error || '').slice(0, 4000).trim());
     if (!message) return;
     const screen = options.screen || currentScreen();
     const key = seenKey(message, screen);
@@ -62,13 +64,13 @@ export function trackError(error, options = {}) {
       p_company_id: companyId(),
       p_severity: options.severity || 'error',
       p_message: message,
-      p_message_ar: translate(error, options.fallback),
-      p_stack: String(error?.stack || options.stack || '').slice(0, 8000),
+      p_message_ar: redactText(translate(error, options.fallback)).slice(0, 4000),
+      p_stack: redactText(String(error?.stack || options.stack || '')).slice(0, 8000),
       p_screen: screen,
-      p_url: location.href.slice(0, 1000),
+      p_url: redactUrl(location.href).slice(0, 1000),
       p_user_agent: navigator.userAgent.slice(0, 500),
       p_app_version: String(window.MSFACTORY_VERSION || document.querySelector('meta[name="app-version"]')?.content || ''),
-      p_context: { ...(options.context || {}) },
+      p_context: sanitizeContext(options.context || {}),
     };
 
     // Serialise writes so a burst of failures cannot open many connections.

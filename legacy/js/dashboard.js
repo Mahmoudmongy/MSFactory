@@ -74,9 +74,15 @@
   const items = () => (typeof S !== 'undefined' && S.items) || [];
   const partners = () => (typeof S !== 'undefined' && S.partners) || [];
 
+  /** Only issued, non-void invoices represent posted business activity. */
+  function isPostedDocument(d) {
+    return ['issued', 'partially_paid', 'paid'].includes(String(d?.st || '').toLowerCase());
+  }
+  const postedDocs = () => docs().filter(isPostedDocument);
+
   /** Sum of a document type's totals inside a date window. */
   function docTotal(type, from, to) {
-    return docs()
+    return postedDocs()
       .filter((d) => d.t === type && (!from || d.date >= from) && (!to || d.date <= to))
       .reduce((sum, d) => sum + (Number(d.total) || 0), 0);
   }
@@ -450,7 +456,7 @@
     // The column is drawn net of returns, so each row carries its sign and the
     // rows add up to the bar the user tapped.
     const negative = kind === 'purchases' ? 'pret' : 'sret';
-    return docs()
+    return postedDocs()
       .filter((d) => wanted.includes(d.t) && (!from || d.date >= from) && (!to || d.date <= to))
       .sort((a, b) => String(a.date).localeCompare(String(b.date)))
       .map((d) => ({ ...d, signed: d.t === negative ? -(Number(d.total) || 0) : Number(d.total) || 0 }));
@@ -570,7 +576,7 @@
     totals.set('other', 0);
     const perWarehouse = new Map();
 
-    docs()
+    postedDocs()
       .filter((d) => d.t === 'pur' && (!from || d.date >= from) && (!to || d.date <= to))
       .forEach((d) =>
         (d.lines || []).forEach((l) => {
@@ -629,7 +635,7 @@
   function topItemRows() {
     const from = periodStart(), to = periodEnd();
     const byItem = new Map();
-    docs()
+    postedDocs()
       .filter((d) => d.t === 'sale' && (!from || d.date >= from) && (!to || d.date <= to))
       .forEach((d) =>
         (d.lines || []).forEach((l) => {
@@ -664,7 +670,7 @@
 
   function overdueDocs(kind) {
     const now = today();
-    return docs().filter((d) => d.t === kind && remainingOf(d) > 0.005 && d.due && d.due < now);
+    return postedDocs().filter((d) => d.t === kind && remainingOf(d) > 0.005 && d.due && d.due < now);
   }
 
   function lowStockItems() {
@@ -813,7 +819,7 @@
     const cash = cashAt(to);
     const rec = receivables();
     const pay = payables();
-    const salesInv = docs().filter((d) => d.t === 'sale' && (!from || d.date >= from) && (!to || d.date <= to));
+    const salesInv = postedDocs().filter((d) => d.t === 'sale' && (!from || d.date >= from) && (!to || d.date <= to));
     const avgSale = salesInv.length ? sales / salesInv.length : 0;
 
     return (
@@ -1148,7 +1154,7 @@
     ];
     const now = new Date(today() + 'T12:00:00');
     const totals = new Map(bands.map((b) => [b.key, 0]));
-    docs()
+    postedDocs()
       .filter((d) => d.t === 'sale')
       .forEach((d) => {
         const remaining = remainingOf(d);
