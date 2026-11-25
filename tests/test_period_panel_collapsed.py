@@ -35,7 +35,7 @@ def test_every_period_panel_is_hidden_when_collapsed():
     panels = [m.start() for m in re.finditer(r'class="filter-date-panel"', source)]
     assert panels, "no period panel markup found"
     for start in panels:
-        snippet = source[start : start + 120]
+        snippet = source[max(0, start - 80) : start + 120]
         if 'id="report-date-panel"' in snippet:
             assert "hidden" in snippet
             assert "function toggleReportDates(btn)" in source
