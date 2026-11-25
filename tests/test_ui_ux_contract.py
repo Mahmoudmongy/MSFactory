@@ -14,6 +14,7 @@ LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 PREVIEW_UI_CSS = (ROOT / "legacy" / "css" / "preview-ui.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
+APP_CSS = (ROOT / "legacy" / "css" / "app.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_JS = (ROOT / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
 
 
@@ -575,20 +576,23 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
-    assert "./css/app.css?v=1" in index_html
+    assert "./css/app.css?v=3" in index_html
     app_styles = (ROOT / "legacy" / "css" / "app.css").read_text(encoding="utf-8")
-    assert '@import url("./style.css?v=165")' in app_styles
-    assert '@import url("./preview-ui.css?v=12")' in app_styles
-    assert '@import url("./dashboard.css?v=3")' in app_styles
-    assert '@import url("./tables.css?v=14")' in app_styles
+    assert "@import" not in app_styles
+    assert "Base shell and shared components" in app_styles
+    assert "Preview, dialogs, tables and screen-specific UI" in app_styles
+    assert "Dashboard components" in app_styles
+    assert "Table, document and responsive components" in app_styles
+    assert "--ms-control-h:38px;--ms-button-h:32px" in app_styles
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=191" in index_html
+    assert "./js/app.js?v=196" in index_html
     assert "./js/database-first.js?v=12" in index_html
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=8" in database_first
     assert "./js/error-tracker.js?v=3" in index_html
-    assert "const VERSION = 'factory-v226';" in service_worker
-    assert "./css/tables.css?v=14" in service_worker
+    assert "const VERSION = 'factory-v228';" in service_worker
+    assert "./css/app.css?v=3" in service_worker
+    assert "./css/tables.css?v=15" not in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
@@ -856,3 +860,32 @@ def test_native_dialogs_are_draggable_and_close_on_backdrop_click() -> None:
     assert 'dialog.close()' in LEGACY_JS
     assert 'dialog.ms-dialog .ms-dialog-head' in LEGACY_TABLES_CSS
     assert '#app .filter-card { padding: 8px !important;' in LEGACY_TABLES_CSS
+
+
+def test_consolidated_application_css_has_one_authoritative_mobile_control_layer() -> None:
+    index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert "./css/app.css?v=3" in index_html
+    assert "@import" not in APP_CSS
+    assert "Base shell and shared components" in APP_CSS
+    assert "Dashboard components" in APP_CSS
+    assert "--ms-control-h:38px;--ms-button-h:32px" in APP_CSS
+    assert "body.factory-preview-viewport{--ms-control-h:38px;--ms-button-h:32px}" in APP_CSS
+    assert "const VERSION = 'factory-v228';" in service_worker
+
+
+def test_new_operational_forms_do_not_prepopulate_values_or_choices() -> None:
+    assert '<input id="cp" type="number" min="1" placeholder="عدد النسخ"' in LEGACY_JS
+    assert '<input id="ct-date" type="date" aria-label="تاريخ التحويل">' in LEGACY_JS
+    assert '<input id="wdt" type="date" aria-label="تاريخ الهالك">' in LEGACY_JS
+    assert '<input id="sm-date" type="date" aria-label="تاريخ حركة المخزون">' in LEGACY_JS
+    assert 'value="${p.date||""}"' in LEGACY_JS
+    assert 'value="${td()}"' not in LEGACY_JS
+    assert '<option value="">— اختر المخزن الفرعي —</option>' in LEGACY_JS
+    assert '<option value="">— اختر طريقة الكود —</option>' in LEGACY_JS
+    assert '<option value="">— اختر مخزن استلام الإنتاج —</option>' in LEGACY_JS
+    assert '<option value="">— اختر مخزن الخامات —</option>' in LEGACY_JS
+    assert '<option value="">— اختر نوع الحركة —</option>' in LEGACY_JS
+    assert '<option value="">— اختر الحساب —</option>' in LEGACY_JS
+    assert 'if(!mode||!$("#pwh").value)' in LEGACY_JS
+    assert 'if(!id&&!Number($("#a0")?.value))' in LEGACY_JS
