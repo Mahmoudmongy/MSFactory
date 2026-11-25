@@ -2421,9 +2421,11 @@ def main() -> None:
                 "SELECT public.get_trial_balance(%s,%s,%s)",
                 (company_a,date.today(),date.today())
             ).fetchone()[0])
+            # Balance-sheet current earnings accumulate all unclosed P&L activity
+            # through the as-of date, so compare against the same all-time window.
             profit=unpack_json(conn.execute(
-                "SELECT public.get_profit_loss(%s,%s,%s)",
-                (company_a,date.today(),date.today())
+                "SELECT public.get_profit_loss(%s,NULL,%s)",
+                (company_a,date.today())
             ).fetchone()[0])
             balance=unpack_json(conn.execute(
                 "SELECT public.get_balance_sheet(%s,%s)",
