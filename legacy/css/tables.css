@@ -1813,3 +1813,116 @@ dialog.ms-dialog > div {
     font-size: 16px;
   }
 }
+
+
+/* PR 16 — tablet header uses only the controls that remain visible.
+   The old 9-track header reserved columns for hidden history, viewport and
+   logout controls between 701px and 860px, leaving the title squeezed. */
+@media (min-width: 701px) and (max-width: 860px) {
+  #top {
+    grid-template-columns: 44px minmax(0, 1fr) 36px minmax(96px, 140px) 36px 36px !important;
+    grid-template-areas: "menu title net who accent theme" !important;
+    grid-auto-rows: minmax(40px, auto) !important;
+    min-height: 52px !important;
+    height: auto !important;
+    gap: 5px !important;
+    padding: 6px 8px !important;
+    align-items: center !important;
+    overflow: visible !important;
+  }
+  #top #bg { grid-area: menu; }
+  #top #ttl {
+    grid-area: title;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #top #net { grid-area: net; }
+  #top #who {
+    grid-area: who;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 36px;
+    min-height: 36px;
+  }
+  #top #factory-theme-open { grid-area: accent; }
+  #top #thb { grid-area: theme; }
+}
+
+/* The desktop-hosted phone simulator must use the same touch geometry as a
+   real phone; viewport media queries alone do not run on the desktop screen. */
+body.factory-preview-viewport #cn main .fpage .row > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+body.factory-preview-viewport #cn main .fpage .row > select,
+body.factory-preview-viewport #cn main .fpage .row > div > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+body.factory-preview-viewport #cn main .fpage .row > div > select,
+body.factory-preview-viewport #cn main .fpage .field-grid .field-pair > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+body.factory-preview-viewport #cn main .fpage .field-grid .field-pair > select,
+body.factory-preview-viewport #cn main .fpage .fc > .fc-input {
+  height: 46px;
+  min-height: 46px;
+  font-size: 16px;
+}
+body.factory-preview-viewport #cn main .fpage .row > button,
+body.factory-preview-viewport #cn main .fpage .row.fpage-actions > button {
+  min-height: 44px;
+}
+body.factory-preview-viewport #cn main .fpage .row > textarea,
+body.factory-preview-viewport #cn main .fpage .row > div > textarea,
+body.factory-preview-viewport #cn main .fpage .field-grid .field-pair > textarea {
+  min-height: 88px;
+  font-size: 16px;
+}
+
+/* Shared components used by the stock, statements, import and custom-report
+   screens. These were emitted by the app but had no component-level styling. */
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 8px;
+}
+.table-wrap > table.l {
+  min-width: 680px;
+  table-layout: auto;
+}
+.notice,
+.statement-note {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--info-bd, var(--bd));
+  border-inline-start: 3px solid var(--info, var(--pr));
+  border-radius: 9px;
+  background: var(--info-bg, var(--pr2));
+  color: var(--tx);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--tx);
+  line-height: 1.4;
+}
+.check input[type="checkbox"] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--pr);
+}
