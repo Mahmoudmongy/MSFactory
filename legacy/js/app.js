@@ -1728,7 +1728,7 @@ function pForm(c,id){
  const title=p?"تعديل بيانات":c?"عميل جديد":"مورد جديد";
  const fields=`<h3>${title}</h3>
  <input id="b1" placeholder="الاسم: محلات الأمل" value="${p?p.name:""}">
- <input id="b2" type="tel" dir="ltr" placeholder="الموبايل: 01012345678" value="${p?p.phone||"":" "}">
+ <input id="b2" type="tel" dir="ltr" placeholder="الموبايل: 01012345678" value="${p?p.phone||"":""}">
  ${addrF(p||{})}
  <div class="row">
   <label><input type="checkbox" id="b3" ${p?(p.c?"checked":""):c?"checked":""}> عميل</label>
