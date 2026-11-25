@@ -26,14 +26,17 @@ class Settings(BaseSettings):
     argon2_time_cost: int = 3
     argon2_memory_cost: int = 65536
     argon2_parallelism: int = 4
+    # Private Manager hosts are allowed only for isolated tests. Production
+    # imports must target HTTPS endpoints with globally routable DNS addresses.
+    manager_allow_private_urls: bool = False
+    # Exact hostnames allowed for Manager imports. Add a self-hosted hostname
+    # explicitly; private/loopback destinations remain forbidden in production.
+    manager_allowed_hosts: str = "cloud.manager.io"
 
     # Database
     database_url: str = "postgresql+psycopg://msfactory:msfactory_dev_pw@127.0.0.1:5432/msfactory"
-    # Kept well under the Supabase session-pooler limit (15 clients) so the
-    # bootstrap fan-out plus concurrent users cannot exhaust the pooler.
     db_pool_size: int = 6
     db_max_overflow: int = 4
-    # Supabase closes idle pooler sessions; recycle before it does.
     db_pool_recycle: int = 240
     db_echo: bool = False
 
@@ -41,17 +44,11 @@ class Settings(BaseSettings):
     redis_url: str = "redis://127.0.0.1:6379/0"
 
     # CORS
-    # Comma-separated origins. ``*`` allows any, which browsers refuse to
-    # combine with credentials; when the frontend is hosted separately (a
-    # static host pointing here) list its origin explicitly.
     cors_origins: str = "*"
 
     # Rate limiting
     rate_limit_per_minute: int = 120
     login_rate_limit_per_minute: int = 10
-    # Take the client address from CF-Connecting-IP / X-Forwarded-For instead of
-    # the socket peer. Only correct when a trusted proxy sits in front: a client
-    # that reaches the app directly can forge those headers and dodge the limit.
     trust_proxy_headers: bool = False
 
     @property
@@ -59,14 +56,11 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
-    def uses_transaction_pooler(self) -> bool:
-        """True when the URL points at a PgBouncer-style transaction pooler.
+    def manager_allowed_host_list(self) -> set[str]:
+        return {host.strip().lower().rstrip(".") for host in self.manager_allowed_hosts.split(",") if host.strip()}
 
-        Supabase's pooler (port 6543) hands each transaction a different
-        backend, so a server-side prepared statement created in one transaction
-        is missing in the next and the query fails with "prepared statement
-        does not exist". psycopg must be told not to prepare.
-        """
+    @property
+    def uses_transaction_pooler(self) -> bool:
         url = self.database_url
         return ":6543/" in url or "pooler.supabase.com" in url
 
@@ -77,17 +71,14 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:
         if self.is_production:
+            if self.manager_allow_private_urls:
+                raise ValueError("MSFACTORY_MANAGER_ALLOW_PRIVATE_URLS must be false in production")
             if self.secret_key == "dev-only-secret-change-in-production":
                 raise ValueError(
                     "MSFACTORY_SECRET_KEY must be set to a strong unique value in production"
                 )
             if len(self.secret_key) < 32:
                 raise ValueError("MSFACTORY_SECRET_KEY must be at least 32 characters in production")
-            # A production deploy that quietly fell back to the development
-            # default would boot fine and then read an empty local database,
-            # which looks exactly like "my data disappeared". Fail instead.
-            # Disposable ``*_test`` databases are exempt so the suite can run
-            # against a local cluster.
             if "127.0.0.1" in self.database_url or "localhost" in self.database_url:
                 database = self.database_url.rsplit("/", 1)[-1].split("?")[0]
                 if not database.endswith("_test"):
