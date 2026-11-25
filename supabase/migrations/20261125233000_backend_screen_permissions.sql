@@ -86,7 +86,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $ 
 DECLARE
   v_access jsonb;
   v_membership_id integer;
@@ -100,6 +100,8 @@ DECLARE
   v_production boolean;
   v_reports boolean;
   v_settings boolean;
+  v_has_legacy_groups boolean;
+  v_legacy_delete boolean;
   v_invoice_read boolean;
   v_invoice_write boolean;
   v_payment_read boolean;
@@ -124,41 +126,106 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  SELECT m.id,m.role INTO v_membership_id,v_role
+  FROM public.memberships m
+  WHERE m.company_id=NEW.company_id AND m.user_id=NEW.profile_id AND m.is_active
+  FOR UPDATE;
+
   v_access:=NEW.permissions->'screen_access';
   IF jsonb_typeof(v_access) IS DISTINCT FROM 'object' THEN
-    -- Upgrade legacy grouped permissions into an explicit per-screen map.
-    -- This preserves the old access level without retaining group-wide write
-    -- grants after the user next edits their employee record.
-    v_edit:=COALESCE((NEW.permissions->>'edit')::boolean,FALSE);
-    v_invoices:=COALESCE((NEW.permissions->>'invoices')::boolean,FALSE);
-    v_inventory:=COALESCE((NEW.permissions->>'inventory')::boolean,FALSE);
-    v_customers:=COALESCE((NEW.permissions->>'customers')::boolean,FALSE);
-    v_suppliers:=COALESCE((NEW.permissions->>'suppliers')::boolean,FALSE);
-    v_production:=COALESCE((NEW.permissions->>'production')::boolean,FALSE);
-    v_reports:=COALESCE((NEW.permissions->>'reports')::boolean,FALSE);
-    v_settings:=COALESCE((NEW.permissions->>'settings')::boolean,FALSE);
-    v_access:=jsonb_build_object(
-      'home',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
-      'bank',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'rc',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'py',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'cust',CASE WHEN v_customers THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'supp',CASE WHEN v_suppliers THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'sale',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'sret',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'pur',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'pret',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'stock',CASE WHEN v_inventory THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'prod',CASE WHEN v_production THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'coa',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'je',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-      'tl',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
-      'emp','none',
-      'rep',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
-      'statements',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
-      'ai',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
-      'set',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END
-    );
+    v_has_legacy_groups :=
+      NEW.permissions ? 'invoices' OR NEW.permissions ? 'inventory'
+      OR NEW.permissions ? 'customers' OR NEW.permissions ? 'suppliers'
+      OR NEW.permissions ? 'production' OR NEW.permissions ? 'reports'
+      OR NEW.permissions ? 'settings';
+
+    IF v_has_legacy_groups THEN
+      v_edit:=COALESCE((NEW.permissions->>'edit')::boolean,FALSE);
+      v_invoices:=COALESCE((NEW.permissions->>'invoices')::boolean,FALSE);
+      v_inventory:=COALESCE((NEW.permissions->>'inventory')::boolean,FALSE);
+      v_customers:=COALESCE((NEW.permissions->>'customers')::boolean,FALSE);
+      v_suppliers:=COALESCE((NEW.permissions->>'suppliers')::boolean,FALSE);
+      v_production:=COALESCE((NEW.permissions->>'production')::boolean,FALSE);
+      v_reports:=COALESCE((NEW.permissions->>'reports')::boolean,FALSE);
+      v_settings:=COALESCE((NEW.permissions->>'settings')::boolean,FALSE);
+      v_legacy_delete:=COALESCE((NEW.permissions->>'delete')::boolean,FALSE);
+      v_access:=jsonb_build_object(
+        'home',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
+        'bank',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'rc',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'py',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'cust',CASE WHEN v_customers THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'supp',CASE WHEN v_suppliers THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'sale',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'sret',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'pur',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'pret',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'stock',CASE WHEN v_inventory THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'prod',CASE WHEN v_production THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'coa',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'je',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'tl',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
+        'emp','none',
+        'rep',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
+        'statements',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
+        'ai',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
+        'set',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END
+      );
+    ELSE
+      -- If a profile predates the JSON permission document, reconstruct its
+      -- screen map from the already-authorized membership permission rows.
+      SELECT
+        COALESCE(bool_or(mp.permission='invoice:view' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='invoice:manage' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='payment:view' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='payment:manage' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='customer:view' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='customer:manage' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='supplier:view' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='supplier:manage' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission IN ('item:view','stock:view') AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission IN ('item:manage','stock:manage') AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='production:view' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='production:manage' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='report:view' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='account:manage' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='journal:manage' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='settings:manage' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='user:manage' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission='document:delete' AND mp.is_allowed),FALSE)
+      INTO
+        v_invoice_read,v_invoice_write,v_payment_read,v_payment_write,
+        v_customer_read,v_customer_write,v_supplier_read,v_supplier_write,
+        v_stock_read,v_stock_write,v_production_read,v_production_write,
+        v_report_read,v_account_write,v_journal_write,v_settings_write,
+        v_user_write,v_legacy_delete
+      FROM public.membership_permissions mp
+      WHERE mp.membership_id=v_membership_id AND mp.company_id=NEW.company_id;
+
+      v_access:=jsonb_build_object(
+        'home',CASE WHEN v_report_read THEN 'read' ELSE 'none' END,
+        'bank',CASE WHEN v_account_write THEN 'write' ELSE 'none' END,
+        'rc',CASE WHEN v_payment_write THEN 'write' WHEN v_payment_read THEN 'read' ELSE 'none' END,
+        'py',CASE WHEN v_payment_write THEN 'write' WHEN v_payment_read THEN 'read' ELSE 'none' END,
+        'cust',CASE WHEN v_customer_write THEN 'write' WHEN v_customer_read THEN 'read' ELSE 'none' END,
+        'supp',CASE WHEN v_supplier_write THEN 'write' WHEN v_supplier_read THEN 'read' ELSE 'none' END,
+        'sale',CASE WHEN v_invoice_write THEN 'write' WHEN v_invoice_read THEN 'read' ELSE 'none' END,
+        'sret',CASE WHEN v_invoice_write THEN 'write' WHEN v_invoice_read THEN 'read' ELSE 'none' END,
+        'pur',CASE WHEN v_invoice_write THEN 'write' WHEN v_invoice_read THEN 'read' ELSE 'none' END,
+        'pret',CASE WHEN v_invoice_write THEN 'write' WHEN v_invoice_read THEN 'read' ELSE 'none' END,
+        'stock',CASE WHEN v_stock_write THEN 'write' WHEN v_stock_read THEN 'read' ELSE 'none' END,
+        'prod',CASE WHEN v_production_write THEN 'write' WHEN v_production_read THEN 'read' ELSE 'none' END,
+        'coa',CASE WHEN v_account_write THEN 'write' ELSE 'none' END,
+        'je',CASE WHEN v_journal_write THEN 'write' ELSE 'none' END,
+        'tl',CASE WHEN v_report_read THEN 'read' ELSE 'none' END,
+        'emp',CASE WHEN v_user_write THEN 'write' ELSE 'none' END,
+        'rep',CASE WHEN v_report_read THEN 'read' ELSE 'none' END,
+        'statements',CASE WHEN v_report_read THEN 'read' ELSE 'none' END,
+        'ai',CASE WHEN v_report_read THEN 'read' ELSE 'none' END,
+        'set',CASE WHEN v_settings_write THEN 'write' ELSE 'none' END
+      );
+      NEW.permissions:=COALESCE(NEW.permissions,'{}'::jsonb)||jsonb_build_object('delete',v_legacy_delete);
+    END IF;
     NEW.permissions:=COALESCE(NEW.permissions,'{}'::jsonb)||jsonb_build_object('screen_access',v_access);
   END IF;
 
@@ -172,10 +239,6 @@ BEGIN
     RAISE EXCEPTION 'Invalid per-screen permission map' USING ERRCODE='22023';
   END IF;
 
-  SELECT m.id,m.role INTO v_membership_id,v_role
-  FROM public.memberships m
-  WHERE m.company_id=NEW.company_id AND m.user_id=NEW.profile_id AND m.is_active
-  FOR UPDATE;
   IF v_membership_id IS NULL OR v_role IN ('owner','admin') THEN
     RETURN NEW;
   END IF;
@@ -269,9 +332,20 @@ BEGIN
 
   RETURN NEW;
 END
-$$;
+$;
 
 REVOKE ALL ON FUNCTION private.sync_employee_screen_permissions() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS employee_profiles_sync_screen_permissions ON public.employee_profiles;
+CREATE TRIGGER employee_profiles_sync_screen_permissions
+BEFORE INSERT OR UPDATE OF permissions ON public.employee_profiles
+FOR EACH ROW EXECUTE FUNCTION private.sync_employee_screen_permissions();
+
+-- Upgrade already-linked employees while preserving their previous effective grants.
+UPDATE public.employee_profiles
+SET permissions=COALESCE(permissions,'{}'::jsonb),updated_at=now()
+WHERE profile_id IS NOT NULL
+  AND jsonb_typeof(permissions->'screen_access') IS DISTINCT FROM 'object';
+
 DROP TRIGGER IF EXISTS employee_profiles_sync_screen_permissions ON public.employee_profiles;
 CREATE TRIGGER employee_profiles_sync_screen_permissions
 BEFORE INSERT OR UPDATE OF permissions ON public.employee_profiles
