@@ -202,6 +202,7 @@ function mapInvoices(rows, items, codes, defaultCurrency = 'EGP') {
     return {
       id: inv.id,
       no: inv.number,
+      ref: inv.reference || '',
       t: legacyType,
       cur: inv.currency || defaultCurrency,
       pid: inv.contact_id,
