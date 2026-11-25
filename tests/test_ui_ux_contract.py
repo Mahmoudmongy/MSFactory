@@ -513,12 +513,12 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./css/style.css?v=163" in index_html
     assert "./css/preview-ui.css?v=11" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=188" in index_html
+    assert "./js/app.js?v=189" in index_html
     assert "./js/database-first.js?v=12" in index_html
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=8" in database_first
     assert "./js/error-tracker.js?v=3" in index_html
-    assert "const VERSION = 'factory-v213';" in service_worker
+    assert "const VERSION = 'factory-v214';" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
@@ -649,6 +649,7 @@ def test_settings_consolidate_screen_sidebar_and_layout_controls() -> None:
     end = LEGACY_JS.index("let managerImportState", start)
     settings = LEGACY_JS[start:end]
     assert "الألوان والمظهر" in settings
+    assert settings.index("بيانات الشركة") < settings.index("الألوان والمظهر") < settings.index("إدارة الحسابات والمواد")
     assert "إدارة الحسابات والمواد" in settings
     assert "هامش الربح المقترح" in settings
     assert "الأدوات والمظهر" in settings
