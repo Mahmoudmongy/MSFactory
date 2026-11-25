@@ -9,6 +9,7 @@ const isReportView=()=>typeof CUR!=='undefined'&&!!CUR&&(CUR.sid==='rep'||CUR.si
 const lday=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,td=()=>lday(new Date());
 const fts=t=>{const d=new Date(t);let h=d.getHours();const ap=h>=12?"PM":"AM";h=h%12||12;return `${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()} ${p2(h)}:${p2(d.getMinutes())} ${ap}`},dfm=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")?s.split("-").reverse().join("/"):(s||""),sd=x=>dfm(x.date||x.d||(x.ts?lday(new Date(x.ts)):""));
 const rng=k=>{const t=td(),d=new Date();d.setDate(d.getDate()-((d.getDay()+1)%7));return k=="d"?[t,t]:k=="w"?[lday(d),t]:[t.slice(0,8)+"01",t]},prs=fn=>U([["d","اليوم"],["w","هذا الأسبوع"],["m","هذا الشهر"]],x=>`<button class="g" onclick="${fn}('${x[0]}')">${x[1]}</button>`);
+const partnerFormRoot=()=>document.getElementById("partner-form-dialog")||ACT||document;
 const GEO0={"القاهرة":["القاهرة الجديدة","مدينة نصر","المعادي","شبرا","مصر الجديدة"],"الجيزة":["الدقي","6 أكتوبر","الشيخ زايد","الهرم","إمبابة"],"الإسكندرية":["المنتزه","سموحة","العجمي","برج العرب"],"الدقهلية":["المنصورة","ميت غمر","السنبلاوين","طلخا"],"الشرقية":["الزقازيق","العاشر من رمضان","بلبيس","فاقوس"],"القليوبية":["بنها","شبرا الخيمة","قليوب","العبور"],"الغربية":["طنطا","المحلة الكبرى","كفر الزيات"],"المنوفية":["شبين الكوم","السادات","منوف"],"البحيرة":["دمنهور","كفر الدوار","رشيد"],"كفر الشيخ":["كفر الشيخ","دسوق"],"دمياط":["دمياط","دمياط الجديدة","رأس البر"],"بورسعيد":["بورسعيد","بورفؤاد"],"الإسماعيلية":["الإسماعيلية","التل الكبير"],"السويس":["السويس"],"الفيوم":["الفيوم","سنورس"],"بني سويف":["بني سويف","الواسطي"],"المنيا":["المنيا","ملوي","مغاغة"],"أسيوط":["أسيوط","ديروط"],"سوهاج":["سوهاج","جرجا"],"قنا":["قنا","نجع حمادي"],"الأقصر":["الأقصر","إسنا"],"أسوان":["أسوان","كوم أمبو"],"البحر الأحمر":["الغردقة","سفاجا"],"الوادي الجديد":["الخارجة","الداخلة"],"مطروح":["مرسى مطروح","العلمين"],"شمال سيناء":["العريش"],"جنوب سيناء":["شرم الشيخ","الطور"]};
 const mk=(id,code,name,t,k,cash)=>({id,code,name,t,k:k||"",cash:cash||0,cur:"EGP"});
 function seed(){const d0=td(),n0=Date.now(),op=(a,dr,cr)=>({d:d0,ts:n0,ref:"JE-0001",desc:"رصيد افتتاحي",a,dr,cr,pid:0,src:"je"});
@@ -675,9 +676,21 @@ async function saveManagerJournalContact(entryId,lineId,contactId){
  catch(error){toast(arError(error, "تعذر حفظ التعديل"));}
 }
 /* ===== address (governorate -> city) ===== */
-const addrF=(p)=>{p=p||{};return `<div class="row partner-address-row"><div class="partner-gov-field"><select id="gv" aria-label="المحافظة" onchange="gvChg()"><option value="">المحافظة</option>${U(Object.keys(S.geo),g=>`<option ${p.gov==g?"selected":""}>${factoryEsc(g)}</option>`)}</select></div><div class="partner-city-field"><select id="ct2" aria-label="المدينة"><option value="">المدينة</option></select></div><div class="partner-address-field"><input id="adr" placeholder="العنوان بالتفصيل: شارع / عمارة / دور" value="${factoryEsc(p.adr||"")}"></div></div><div class="row partner-geo-add-row"><input id="ngv" placeholder="إضافة محافظة جديدة"><input id="nct" placeholder="إضافة مدينة للمحافظة المختارة"><button class="g" type="button" onclick="geoAdd()">+ إضافة</button></div>`},gvChg=(c)=>{$("#ct2").innerHTML=`<option value="">المدينة</option>`+U(S.geo[$("#gv").value]||[],x=>`<option ${c==x?"selected":""}>${factoryEsc(x)}</option>`)};
-function geoAdd(){const g=$("#ngv").value.trim(),c=$("#nct").value.trim();if(g&&!S.geo[g])S.geo[g]=[];const t=g||$("#gv").value;if(c&&t&&!S.geo[t].includes(c))S.geo[t].push(c);sv();const cur=$("#gv").value;$("#gv").innerHTML=`<option value="">المحافظة</option>`+U(Object.keys(S.geo),x=>`<option ${(g||cur)==x?"selected":""}>${x}</option>`);gvChg(c);$("#ngv").value=$("#nct").value=""}
-const rdA=()=>({gov:$("#gv").value,city:$("#ct2").value,adr:$("#adr").value.trim()});
+const addrF=(p)=>{p=p||{};return `<div class="row partner-address-row"><div class="partner-gov-field"><select id="gv" aria-label="المحافظة" onchange="gvChg()"><option value="">المحافظة</option>${U(Object.keys(S.geo),g=>`<option ${p.gov==g?"selected":""}>${factoryEsc(g)}</option>`)}</select></div><div class="partner-city-field"><select id="ct2" aria-label="المدينة"><option value="">المدينة</option></select></div><div class="partner-address-field"><input id="adr" placeholder="العنوان بالتفصيل: شارع / عمارة / دور" value="${factoryEsc(p.adr||"")}"></div></div><div class="row partner-geo-add-row"><input id="ngv" placeholder="إضافة محافظة جديدة"><input id="nct" placeholder="إضافة مدينة للمحافظة المختارة"><button class="g" type="button" onclick="geoAdd()">+ إضافة</button></div>`},gvChg=(c,root)=>{root=root||partnerFormRoot();const city=root.querySelector("#ct2"),gov=root.querySelector("#gv");if(!city||!gov)return;city.innerHTML='<option value="">المدينة</option>'+U(S.geo[gov.value]||[],x=>'<option '+(c==x?'selected':'')+'>'+factoryEsc(x)+'</option>')}
+function geoAdd(){
+ const root=partnerFormRoot(),q=selector=>root.querySelector(selector),gov=q("#gv"),city=q("#ct2"),newGov=q("#ngv"),newCity=q("#nct");
+ if(!gov||!city||!newGov||!newCity)return;
+ const g=newGov.value.trim(),c=newCity.value.trim();
+ if(g&&!S.geo[g])S.geo[g]=[];
+ const target=g||gov.value;
+ if(c&&target&&!S.geo[target].includes(c))S.geo[target].push(c);
+ sv();
+ const current=gov.value;
+ gov.innerHTML='<option value="">المحافظة</option>'+U(Object.keys(S.geo),x=>'<option '+((g||current)==x?'selected':'')+'>'+factoryEsc(x)+'</option>');
+ gvChg(c,root);
+ newGov.value=newCity.value="";
+}
+const rdA=(root)=>{root=root||partnerFormRoot();return {gov:root.querySelector("#gv")?.value||"",city:root.querySelector("#ct2")?.value||"",adr:root.querySelector("#adr")?.value.trim()||""}};
 /* ===== customers / suppliers (merged balances) ===== */
 /* ===== invoices / returns ===== */
 const sel=(v,a)=>U(a,x=>`<option value="${x[0]}" ${v==x[0]?"selected":""}>${x[1]}</option>`);
@@ -1796,7 +1809,10 @@ function pForm(c,id){
   dlg.setAttribute("aria-label",title);
   dlg.innerHTML=fields;
   dlg.addEventListener("close",()=>dlg.remove(),{once:true});
-  dlg.addEventListener("click",event=>{if(event.target===dlg)dlg.close()});
+  dlg.addEventListener("input",()=>{dlg.dataset.dirty="1"});
+  dlg.addEventListener("change",()=>{dlg.dataset.dirty="1"});
+  dlg.addEventListener("cancel",event=>{event.preventDefault();closePartnerDialog()});
+  dlg.addEventListener("click",event=>{if(event.target===dlg)closePartnerDialog()});
   document.body.appendChild(dlg);
   dlg.showModal();
   enh();
@@ -1808,16 +1824,32 @@ function pForm(c,id){
  sh(fields,title,{modal:true,partner:true});
  gvChg(p.city||"");
 }
-function closePartnerDialog(){
+function closePartnerDialog(force=false){
  const dlg=document.getElementById("partner-form-dialog");
- if(dlg&&dlg.open)dlg.close();
+ if(!dlg||!dlg.open)return true;
+ if(!force&&dlg.dataset.dirty==="1"&&!confirm("لديك بيانات غير محفوظة. هل تريد إغلاق النموذج دون حفظ؟"))return false;
+ dlg.close();
+ return true;
 }
 /* Suspending a partner is a deliberate, rare action, so it lives in the edit
    form instead of one stray click away on every row of the list. */
 function partyIsActive(p){return !(p.active===false||p.is_active===false||p.status==="inactive");}
-function saveP(id){if(id&&!can("edit"))return;const n=$("#b1").value.trim(),ph_=$("#b2").value.trim(),old=id?S.partners.find(p=>p.id==id):null;if(!n){toast("اكتب الاسم");return}if(S.partners.some(p=>p.id!=id&&(p.name==n||(ph_&&p.phone==ph_)))){toast("يوجد عميل / مورد بنفس الاسم أو الموبايل");return}if(!$("#b3").checked&&!$("#b4").checked){toast("حدد صفة العميل أو المورد");return}if(!guard())return;const data={name:n,phone:ph_,c:$("#b3").checked?1:0,s:$("#b4").checked?1:0,type:$("#b5").value,...rdA()};if(old)Object.assign(old,data);else{const partnerId=uid();S.partners.push({id:partnerId,cloudId:String(partnerId),...data})}sv();
- if(old&&$("#b6")){const wantActive=$("#b6").value!=="inactive";if(wantActive!==partyIsActive(old))partyToggleActive(old.id,wantActive);}
- toast(old?"تم تعديل البيانات":"تم حفظ البيانات");closePartnerDialog();cl()}
+function saveP(id){
+ if(id&&!can("edit"))return;
+ const dialog=document.getElementById("partner-form-dialog"),root=dialog||ACT||document,q=selector=>root.querySelector(selector);
+ const n=q("#b1")?.value.trim()||"",ph_=q("#b2")?.value.trim()||"",old=id?S.partners.find(p=>p.id==id):null;
+ if(!n){toast("اكتب الاسم");q("#b1")?.focus();return}
+ if(S.partners.some(p=>p.id!=id&&(p.name==n||(ph_&&p.phone==ph_)))){toast("يوجد عميل / مورد بنفس الاسم أو الموبايل");return}
+ if(!q("#b3")?.checked&&!q("#b4")?.checked){toast("حدد صفة العميل أو المورد");return}
+ if(!guard())return;
+ const data={name:n,phone:ph_,c:q("#b3").checked?1:0,s:q("#b4").checked?1:0,type:q("#b5")?.value||"r",...rdA(root)};
+ if(old)Object.assign(old,data);else{const partnerId=uid();S.partners.push({id:partnerId,cloudId:String(partnerId),...data})}
+ sv();
+ if(old&&q("#b6")){const wantActive=q("#b6").value!=="inactive";if(wantActive!==partyIsActive(old))partyToggleActive(old.id,wantActive);}
+ toast(old?"تم تعديل البيانات":"تم حفظ البيانات");
+ if(dialog)closePartnerDialog(true);
+ cl();
+}
 /* ---- vouchers: image-4 layout + link to specific invoices + foreign-currency cash accounts ---- */
 function vVch(dir){
  const k="v"+dir,query=fv(k,"q"),label=(ar,en)=>LANGEN?en:ar,accountText=v=>voucherAccounts(v).map(x=>an(x.a)+" "+cur_(x.a)).join(" ");

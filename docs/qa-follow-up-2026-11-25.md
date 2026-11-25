@@ -26,3 +26,11 @@
 - Regression coverage checks exact and versioned PR 16 origins, rejects lookalike/untrusted origins, and proves the legacy login endpoint does not gain the PR-specific origin.
 - The test database already contains `public.runtime_errors` with RLS enabled and owner/admin-only SELECT/UPDATE policies. Its active membership is `owner`; this environment has no non-admin test membership, so the non-admin denial path still needs a separate test account.
 - No business rows, accounting balances, migrations, or production resources were changed during this investigation. The Edge Function update to the isolated test project is pending post-CI verification.
+
+
+## Customer/supplier dialog save-scope defect — 2026-11-25
+
+- Code inspection found that the new partner dialog is mounted under `document.body`, while `$` intentionally queries the active tab. The save/address handlers therefore looked in the wrong DOM root.
+- The fix scopes partner save, governorate/city selection, and address extraction to the open dialog when present, while keeping the existing active-tab scope for edit forms and employee address fields.
+- Closing a dirty new-partner dialog now asks before discarding input; successful save closes it without a second prompt and refreshes the existing screen.
+- Added regression tests for dialog-root field access, city/address helpers, unsaved-close confirmation, and preservation of the edit-tab flow.
