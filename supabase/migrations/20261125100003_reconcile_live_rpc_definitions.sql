@@ -115,7 +115,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   v_profile integer;
   v_item public.items%ROWTYPE;
@@ -403,7 +403,7 @@ BEGIN
   WHERE company_id=p_company_id AND key=v_key;
   RETURN v_response;
 END
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.factory_load_bootstrap(p_company_id integer)
 RETURNS jsonb
