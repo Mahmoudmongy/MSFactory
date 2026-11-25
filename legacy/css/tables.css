@@ -2417,3 +2417,41 @@ body.factory-preview-viewport #app .factory-table-tools button {
   max-height: var(--ms-button-h) !important;
 }
 
+
+/* PR16 corrective pass — authoritative responsive controls and filter alignment. */
+:root{--ms-control-h:42px;--ms-button-h:34px;--ms-button-active:#062f70}
+#app button,#app a.g,#app a.new,#app .filter-actions button,#app .factory-table-tools button,dialog.ms-dialog button{box-sizing:border-box!important;height:var(--ms-button-h)!important;min-height:var(--ms-button-h)!important;max-height:var(--ms-button-h)!important;padding-block:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1.15!important}
+#app input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),#app select,#app .fc>.fc-input,#app .factory-date-box>input[type=date],dialog.ms-dialog input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),dialog.ms-dialog select,dialog.ms-dialog .fc>.fc-input{box-sizing:border-box!important;height:var(--ms-control-h)!important;min-height:var(--ms-control-h)!important;max-height:var(--ms-control-h)!important;margin-block:0!important;align-self:center!important}
+#app .row,#app .filter-controls,#app .filter-actions,#app .filter-date-panel,#app .field-grid .field-pair,dialog.ms-dialog .row{align-items:center!important}
+#app .filter-card{box-sizing:border-box;min-width:0;padding:5px 7px!important}
+#app .filter-card>.filter-controls{display:flex!important;flex-flow:row wrap!important;align-items:center!important;gap:6px 8px!important;min-width:0}
+#app .filter-card>.filter-controls>.filter-value-field,#app .filter-card>.filter-controls>.filter-date-field{box-sizing:border-box;flex:1 1 170px!important;width:auto!important;min-width:min(100%,145px)!important;max-width:100%;align-self:center!important;justify-content:center!important;gap:3px!important;margin:0!important}
+#app .filter-card>.filter-controls>.factory-global-search{flex:1 1 210px!important;min-width:min(100%,170px)!important}
+#app .filter-card>.filter-controls>.filter-actions{box-sizing:border-box;display:flex!important;flex:0 1 auto!important;flex-flow:row wrap!important;align-items:center!important;justify-content:flex-start!important;align-self:center!important;gap:5px!important;width:auto!important;min-width:0;margin:0!important}
+#app .filter-card>.filter-controls>.filter-actions button{flex:0 0 auto!important;width:auto!important;margin:0!important;white-space:nowrap}
+#app .filter-card .filter-date-panel[hidden],#app .dash-period-fields[hidden]{display:none!important}
+#app .filter-card .filter-date-panel:not([hidden]){display:flex!important;flex-flow:row wrap!important;align-items:center!important;gap:6px 8px!important;padding-top:6px!important}
+#app input[type=date],dialog.ms-dialog input[type=date]{direction:ltr!important;text-align:left!important;text-align-last:left!important;padding-inline:9px 30px!important;font-variant-numeric:tabular-nums}
+#app .factory-date-box{position:relative;direction:ltr!important;text-align:left!important;min-width:0}
+#app .factory-date-display{direction:ltr!important;justify-content:flex-start!important;text-align:left!important;padding-inline:9px 34px!important}
+#app input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset-inline-end:8px;inset-inline-start:auto;cursor:pointer}
+#app .filter-quick-period.on,#app .filter-quick-period.active,#app .filter-quick-period[aria-pressed=true],#app .filter-date-toggle[aria-expanded=true],#app .dash-period-chip.is-on,#app .dash-period-chip[aria-pressed=true],#app .filter-card button.on,#app .filter-card button.active,#app .filter-card button[aria-pressed=true],#app .filter-card button[aria-selected=true]{background:#062f70!important;background-color:#062f70!important;border-color:#062f70!important;color:#fff!important}
+#app table.l thead th,#app .factory-table-scroll table.l thead th,#app .factory-universal-table-scroll table.l thead th{box-sizing:border-box!important;height:42px!important;min-height:42px!important;max-height:42px!important;padding-block:0!important;vertical-align:middle!important}
+#app .factory-table-tools{align-items:center!important}
+#app .factory-table-tools input{height:var(--ms-control-h)!important}
+.ms-floating-head{cursor:move;user-select:none;touch-action:none}
+.ms-floating-backdrop{cursor:default}
+.ms-floating-window{touch-action:pan-y}
+@media(max-width:860px){
+ :root{--ms-control-h:42px;--ms-button-h:30px}
+ #app button,#app a.g,#app a.new,#app .filter-actions button,#app .factory-table-tools button,dialog.ms-dialog button{height:var(--ms-button-h)!important;min-height:var(--ms-button-h)!important;max-height:var(--ms-button-h)!important;font-size:12px!important;padding-inline:8px!important}
+ #app .filter-card>.filter-controls>.filter-value-field,#app .filter-card>.filter-controls>.filter-date-field{flex:1 1 145px!important;min-width:min(100%,130px)!important}
+ #app .filter-card>.filter-controls>.factory-global-search{flex:1 1 170px!important}
+ #app .filter-card>.filter-controls>.filter-actions{flex:0 1 auto!important;width:auto!important}
+ #app .filter-card>.filter-controls>.filter-actions button{flex:0 0 auto!important}
+ #app .filter-card{padding:4px 6px!important}
+}
+@media(max-width:380px){
+ #app .filter-card>.filter-controls>.filter-value-field,#app .filter-card>.filter-controls>.filter-date-field,#app .filter-card>.filter-controls>.factory-global-search{flex-basis:100%!important}
+ #app .filter-card>.filter-controls>.filter-actions{flex:1 1 100%!important}
+}
