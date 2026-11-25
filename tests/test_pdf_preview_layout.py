@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CSS = ROOT / "legacy" / "css" / "preview-ui.css"
+CSS = ROOT / "legacy" / "css" / "app.css"
 APP = ROOT / "legacy" / "js" / "app.js"
 
 

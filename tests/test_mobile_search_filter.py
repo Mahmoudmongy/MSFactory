@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "legacy" / "js" / "app.js"
 PREVIEW = ROOT / "legacy" / "js" / "preview-ui.js"
-TABLES_CSS = ROOT / "legacy" / "css" / "tables.css"
+TABLES_CSS = ROOT / "legacy" / "css" / "app.css"
 
 
 def test_card_rows_are_still_grid_on_mobile():

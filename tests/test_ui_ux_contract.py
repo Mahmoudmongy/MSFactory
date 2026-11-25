@@ -576,7 +576,7 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
-    assert "./css/app.css?v=3" in index_html
+    assert "./css/app.css?v=4" in index_html
     app_styles = (ROOT / "legacy" / "css" / "app.css").read_text(encoding="utf-8")
     assert "@import" not in app_styles
     assert "Base shell and shared components" in app_styles
@@ -591,7 +591,7 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./write-bridge.js?v=8" in database_first
     assert "./js/error-tracker.js?v=3" in index_html
     assert "const VERSION = 'factory-v228';" in service_worker
-    assert "./css/app.css?v=3" in service_worker
+    assert "./css/app.css?v=4" in service_worker
     assert "./css/tables.css?v=15" not in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
@@ -865,7 +865,7 @@ def test_native_dialogs_are_draggable_and_close_on_backdrop_click() -> None:
 def test_consolidated_application_css_has_one_authoritative_mobile_control_layer() -> None:
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert "./css/app.css?v=3" in index_html
+    assert "./css/app.css?v=4" in index_html
     assert "@import" not in APP_CSS
     assert "Base shell and shared components" in APP_CSS
     assert "Dashboard components" in APP_CSS

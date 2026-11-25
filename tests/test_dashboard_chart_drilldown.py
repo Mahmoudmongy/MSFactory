@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 DASHBOARD_JS = Path(__file__).resolve().parents[1] / "legacy" / "js" / "dashboard.js"
-DASHBOARD_CSS = Path(__file__).resolve().parents[1] / "legacy" / "css" / "dashboard.css"
+DASHBOARD_CSS = Path(__file__).resolve().parents[1] / "legacy" / "css" / "app.css"
 
 
 def _source() -> str:

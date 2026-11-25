@@ -12,7 +12,7 @@ import pytest
 
 LEGACY = Path(__file__).resolve().parent.parent / "legacy"
 DASHBOARD_JS = LEGACY / "js" / "dashboard.js"
-DASHBOARD_CSS = LEGACY / "css" / "dashboard.css"
+DASHBOARD_CSS = LEGACY / "css" / "app.css"
 APP_JS = LEGACY / "js" / "app.js"
 STYLE_CSS = LEGACY / "css" / "style.css"
 
