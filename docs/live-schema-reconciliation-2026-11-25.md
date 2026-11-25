@@ -3,7 +3,7 @@
 ## Snapshot and safety boundary
 
 - Supabase project: `wgdldjvmjrvpzqivauii` (`MSFactory`, secondary/non-Primary account), status `ACTIVE_HEALTHY`, PostgreSQL `17.12`, region `eu-west-1`.
-- Cloudflare deployment target: account `b104119c82a95a362525a2c1467cf7e0`; Desktop Commander is connected under `m.mongy.hr@gmail.com`.
+- Cloudflare deployment target: account `b104119c82a95a362525a2c1467cf7e0`, accessed through the connected Cloudflare account integration.
 - The owner confirmed that current database contents are test data, not official business records.
 - No business rows, Auth users, Storage objects, or Production Worker deployment have been deleted or changed by the cleanup audit. The test-data reset remains a separately gated operation.
 
@@ -73,7 +73,7 @@ A complete purge requires rewriting the affected branches/refs, force-pushing co
 
 ## Deployment and QA
 
-- Isolated Preview Worker: **version 592**.
+- Isolated Preview Worker: **version 593** (latest verified active deployment at this review).
 - Production Worker: **version 5**, unchanged.
 - Headless preview smoke test on `/app/auth`: HTTP 200, Arabic RTL, no horizontal overflow at desktop `1365×900` or mobile `390×844`, no console errors or failed network requests. The missing auth-page favicon was fixed using the existing app icon.
 - Authenticated business-flow QA (company isolation, Manager import, sales, purchases, returns, payments, inventory, production, and reports) is still outstanding because no temporary test login/session is available. The Browser connector cannot attach to the originating browser context; no authenticated E2E completion is claimed.
