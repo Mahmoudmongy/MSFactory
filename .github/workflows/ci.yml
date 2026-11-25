@@ -9,7 +9,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, master, 'refactor/**', 'preview/**']
+    branches: [main, master, 'refactor/**', 'preview/**', 'fix/**']
   pull_request:
 
 jobs:
