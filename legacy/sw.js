@@ -1,8 +1,8 @@
 /* Service Worker v14 - refreshed application shell.
  * Business data stays in Supabase. Authenticated API responses are never cached.
  */
-const VERSION = 'factory-v226';
-const CORE = ['./','./index.html','./auth.html','./change-password.html','./css/fonts.css?v=1','./css/app.css?v=1','./css/style.css?v=165','./css/preview-ui.css?v=12','./manifest.json','./assets/icon-192.png','./assets/icon-512.png','./assets/icon.svg','./js/app.js?v=194','./vendor/supabase-js.mjs','./js/supabase.js?v=2','./js/preview-ui.js?v=6','./js/dashboard.js?v=6','./css/dashboard.css?v=3','./css/tables.css?v=14','./js/manager-history.js?v=7','./js/database-first.js?v=12','./js/read-bridge.js?v=9','./js/write-bridge.js?v=8','./js/write-bridge-queue.mjs','./js/manager-local-import.js?v=10','./js/audit-trail.js?v=4','./js/error-tracker.js?v=3','./js/error-redaction.mjs','./js/change-password.js'];
+const VERSION = 'factory-v227';
+const CORE = ['./','./index.html','./auth.html','./change-password.html','./css/fonts.css?v=1','./css/app.css?v=2','./css/style.css?v=165','./css/preview-ui.css?v=12','./manifest.json','./assets/icon-192.png','./assets/icon-512.png','./assets/icon.svg','./js/app.js?v=195','./vendor/supabase-js.mjs','./js/supabase.js?v=2','./js/preview-ui.js?v=7','./js/dashboard.js?v=6','./css/dashboard.css?v=3','./css/tables.css?v=15','./js/manager-history.js?v=7','./js/database-first.js?v=12','./js/read-bridge.js?v=9','./js/write-bridge.js?v=8','./js/write-bridge-queue.mjs','./js/manager-local-import.js?v=10','./js/audit-trail.js?v=4','./js/error-tracker.js?v=3','./js/error-redaction.mjs','./js/change-password.js'];
 const PAGES = ['./index.html','./auth.html','./change-password.html'];
 // The HTML href scan also captures Vite modulepreload assets for offline use.
 async function fetchQuick(url){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),1800);try{return await fetch(url,{cache:'reload',signal:controller.signal})}finally{clearTimeout(timer)}}
