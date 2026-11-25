@@ -514,15 +514,15 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
-    assert "./css/style.css?v=163" in index_html
+    assert "./css/style.css?v=164" in index_html
     assert "./css/preview-ui.css?v=11" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=189" in index_html
+    assert "./js/app.js?v=190" in index_html
     assert "./js/database-first.js?v=12" in index_html
-    assert "./read-bridge.js?v=9" in database_first
+    assert "./read-bridge.js?v=10" in database_first
     assert "./write-bridge.js?v=8" in database_first
     assert "./js/error-tracker.js?v=3" in index_html
-    assert "const VERSION = 'factory-v214';" in service_worker
+    assert "const VERSION = 'factory-v215';" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
@@ -640,12 +640,14 @@ def test_item_form_has_compact_identity_pricing_and_image_rows() -> None:
     assert "duplicateSku" in LEGACY_JS
 
 
-def test_employee_form_preserves_existing_global_permission_semantics() -> None:
+def test_employee_form_has_per_screen_read_write_and_separate_delete_controls() -> None:
     assert 'class="row employee-contact-row"' in LEGACY_JS
     assert 'class="row employee-account-image-row' in LEGACY_JS
     assert 'class="employee-screen-permissions"' in LEGACY_JS
-    assert "لا يوجد حاليًا إعداد مستقل للقراءة/الكتابة لكل شاشة" in LEGACY_JS
-    assert "مستوى الصلاحية على الشاشات المختارة" in LEGACY_JS
+    assert 'data-mode="read"' in LEGACY_JS
+    assert 'data-mode="write"' in LEGACY_JS
+    assert 'id="e-delete"' in LEGACY_JS
+    assert "صلاحية حذف الحركات منفصلة" in LEGACY_JS
 
 
 def test_settings_consolidate_screen_sidebar_and_layout_controls() -> None:

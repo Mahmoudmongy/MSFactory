@@ -79,3 +79,12 @@
 - The PR 16 login tab still displays the error from its earlier pre-deployment request. The read-only browser connection cannot reload or submit the login form, and no MSFactory password was supplied; the live post-deployment preflight/login therefore remains unverified. The user can refresh the preview link to perform that final interactive check.
 - The Garment Factory reference app was inspected in its existing authenticated browser session. No form was saved and no operational data was changed.
 - PR 16 remains open as a draft and has not been merged. No production database, Worker, or Edge Function was modified.
+
+
+## Employee permission decision — 2026-11-25
+
+- The user confirmed that delete remains a separate permission, not bundled into Read/Write.
+- The employee form now offers mutually exclusive Read-only / Read-Write checkboxes for each screen. Selecting all grants Read-only by default; templates map their existing screen sets to Read or Read-Write according to their former edit flag.
+- The separate delete checkbox is persisted independently. In the current authorization contract, delete remains effective only when the employee also has Write access on the active screen, preserving the existing least-privilege requirement.
+- The screen access map is stored as `screen_access` alongside the legacy selected list and is restored for both local and cloud employee records.
+- **Security limitation to resolve before treating per-screen authorization as a server-enforced boundary:** current Supabase `membership_permissions` and RLS/RPC permissions aggregate multiple UI screens into shared resource permissions (for example sale/purchase/returns/payments share invoice/payment capabilities). The UI now enforces the exact screen map, but a malicious direct API caller may still reach another screen in the same aggregated resource group if that group has Write. A follow-up backend/RLS split by document subtype is required for strict server-side per-screen isolation. No extra backend grants were added beyond the existing aggregate model.

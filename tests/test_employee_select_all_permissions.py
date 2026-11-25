@@ -2,23 +2,50 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+READ_BRIDGE = (ROOT / "legacy" / "js" / "read-bridge.js").read_text(encoding="utf-8")
+SUPABASE = (ROOT / "legacy" / "js" / "supabase.js").read_text(encoding="utf-8")
 
 
-def test_select_all_only_changes_screen_visibility_permissions():
+def test_select_all_only_changes_screen_access_and_defaults_to_read_only():
     start = APP.index("function toggleAllEmployeePermissions(")
     end = APP.index("async function saveE(", start)
     body = APP[start:end]
-    assert 'document.querySelectorAll(".employee-screen-permissions .pm")' in body
-    assert 'document.querySelectorAll(".pm")' not in body
-    assert "syncEmployeeAccess();" in body
-    assert 'value!=="edit"' not in body
-    assert 'value!=="del"' not in body
+    assert "T.map(([screen])=>screen)" in body
+    assert 'setEmployeeScreenAccess(screen,"read",!all)' in body
+    assert 'id="e-delete"' in APP
 
 
-def test_write_and_delete_permissions_remain_separate_explicit_controls():
+def test_each_screen_has_mutually_exclusive_read_or_write_choice():
+    assert 'data-mode="read"' in APP
+    assert 'data-mode="write"' in APP
+    assert "function setEmployeeScreenAccess(screen,mode,checked)" in APP
+    start = APP.index("function setEmployeeScreenAccess(")
+    end = APP.index("function readEmployeeScreenAccessForm(", start)
+    setter = APP[start:end]
+    assert "box.checked=!!checked&&box.dataset.mode===mode" in setter
+
+
+def test_delete_is_separate_and_not_implicitly_granted_by_write():
     start = APP.index("function eForm(")
-    end = APP.index("/* Read-write versus read-only", start)
+    end = APP.index("function toggleEmployeeAccount()", start)
     form = APP[start:end]
-    assert 'class="pm" value="edit"' in form
-    assert 'class="pm" value="del"' in form
-    assert "employee-screen-permissions" in form
+    assert 'id="e-delete"' in form
+    assert "حذف الحركات — صلاحية منفصلة" in form
+    save = APP[APP.index("async function saveE("):APP.index("/* ===== settings ===== */")]
+    assert '...($("#e-delete")?.checked?["del"]:[])' in save
+    assert 'delete:selected.includes("del")&&writable' in APP
+
+
+def test_screen_access_is_persisted_and_restored_for_local_and_cloud_users():
+    assert "screenAccess:data.screenAccess" in APP
+    assert "screen_access:{...(screenAccess||{})}" in APP
+    assert "screenAccess: employee.permissions?.screen_access" in READ_BRIDGE
+    assert "screen_access: employeeProfile?.permissions?.screen_access" in SUPABASE
+
+
+def test_old_employee_permission_records_keep_compatible_defaults():
+    start = APP.index("function employeeScreenAccess(e)")
+    end = APP.index("function setEmployeeScreenAccess(", start)
+    helper = APP[start:end]
+    assert 'screen==="statements"?"rep":screen' in helper
+    assert 'permissions.includes("edit")?"write":"read"' in helper
