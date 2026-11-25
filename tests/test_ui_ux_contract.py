@@ -520,3 +520,34 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./js/error-tracker.js?v=2" in index_html
     assert "const VERSION = 'factory-v205';" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
+
+def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
+    assert "function sh(h,ti,opts)" in LEGACY_JS
+    assert "if(opts?.modal)" in LEGACY_JS
+    assert "dlg.showModal()" in LEGACY_JS
+    assert 'dlg.addEventListener("cancel"' in LEGACY_JS
+    assert "undefined,{modal:true,wide:true}" in LEGACY_JS
+    assert "dialog.ms-dialog-wide" in LEGACY_CSS
+
+
+def test_voucher_reference_is_manual_by_default_and_auto_is_opt_in() -> None:
+    start = LEGACY_JS.index("function vForm(")
+    end = LEGACY_JS.index("/* ---------- voucher draft", start)
+    form = LEGACY_JS[start:end]
+    assert 'id="vr" placeholder=' in form
+    assert "المرجع اليدوي" in form
+    assert 'id="v0" onchange=' in form
+    assert 'id="v0" checked' not in form
+    save_start = LEGACY_JS.index("async function saveV(")
+    save_end = LEGACY_JS.index("/* ---- production orders", save_start)
+    save = LEGACY_JS[save_start:save_end]
+    assert "manualReference" in save
+    assert "رقم المرجع مستخدم في سند آخر" in save
+
+
+def test_item_sku_is_rejected_when_already_used_by_another_item() -> None:
+    save_start = LEGACY_JS.index("function saveItem(")
+    save_end = LEGACY_JS.index("function wForm(", save_start)
+    save = LEGACY_JS[save_start:save_end]
+    assert "duplicateSku" in save
+    assert "كود الصنف مستخدم بالفعل" in save
