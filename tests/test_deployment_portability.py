@@ -32,7 +32,7 @@ def test_api_config_points_to_a_valid_supabase_project(client):
     # The same static bundle is deployed to isolated preview and production
     # environments, each with its own Supabase project URL and public key.
     match = re.search(
-        r"MSFACTORY_SUPABASE_URL\\s*=\\s*['\"]https://([a-z0-9-]+)\\.supabase\\.co['\"]",
+        r"MSFACTORY_SUPABASE_URL\s*=\s*['\"]https://([a-z0-9-]+)\.supabase\.co['\"]",
         body,
     )
     assert match, "Supabase URL must be a project-specific HTTPS endpoint"
