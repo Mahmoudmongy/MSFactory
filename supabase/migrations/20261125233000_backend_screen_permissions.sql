@@ -312,6 +312,7 @@ BEGIN
   IF v_customer_write THEN v_grants:=array_append(v_grants,'customer:manage'); END IF;
   IF v_supplier_read THEN v_grants:=array_append(v_grants,'supplier:view'); END IF;
   IF v_supplier_write THEN v_grants:=array_append(v_grants,'supplier:manage'); END IF;
+  IF v_customer_write OR v_supplier_write THEN v_grants:=array_append(v_grants,'contact:manage'); END IF;
   IF v_stock_read THEN v_grants:=array_cat(v_grants,ARRAY['item:view','stock:view']); END IF;
   IF v_stock_write THEN v_grants:=array_cat(v_grants,ARRAY['item:manage','stock:manage','warehouse:manage']); END IF;
   IF v_production_read THEN v_grants:=array_append(v_grants,'production:view'); END IF;
@@ -572,8 +573,10 @@ CREATE POLICY contacts_read ON public.contacts FOR SELECT TO authenticated USING
   (kind='customer' AND private.has_any_screen_access(company_id,ARRAY['cust','sale','sret','rc','rep','ai','tl'],'read'))
   OR (kind='supplier' AND private.has_any_screen_access(company_id,ARRAY['supp','pur','pret','py','rep','ai','tl'],'read'))
   OR (kind='both'
-      AND private.has_any_screen_access(company_id,ARRAY['cust','sale','sret','rc','rep','ai','tl'],'read')
-      AND private.has_any_screen_access(company_id,ARRAY['supp','pur','pret','py','rep','ai','tl'],'read'))
+      AND (
+        private.has_any_screen_access(company_id,ARRAY['cust','sale','sret','rc','rep','ai','tl'],'read')
+        OR private.has_any_screen_access(company_id,ARRAY['supp','pur','pret','py','rep','ai','tl'],'read')
+      ))
 );
 
 DROP POLICY IF EXISTS items_read ON public.items;
@@ -608,6 +611,37 @@ CREATE POLICY work_order_outputs_read ON public.work_order_outputs FOR SELECT TO
 DROP POLICY IF EXISTS work_order_costs_read ON public.work_order_costs;
 CREATE POLICY work_order_costs_read ON public.work_order_costs FOR SELECT TO authenticated USING (
   private.has_any_screen_access(company_id,ARRAY['prod','rep','ai','tl'],'read')
+);
+
+
+-- Item groups and units follow the stock screen. Delete remains separately gated.
+DROP POLICY IF EXISTS item_groups_read ON public.item_groups;
+CREATE POLICY item_groups_read ON public.item_groups FOR SELECT TO authenticated USING (
+  private.has_any_screen_access(company_id,ARRAY['stock','prod','rep','ai','tl'],'read')
+);
+DROP POLICY IF EXISTS units_of_measure_read ON public.units_of_measure;
+CREATE POLICY units_of_measure_read ON public.units_of_measure FOR SELECT TO authenticated USING (
+  private.has_any_screen_access(company_id,ARRAY['stock','prod','rep','ai','tl'],'read')
+);
+DROP POLICY IF EXISTS item_groups_delete_requires_document_delete ON public.item_groups;
+CREATE POLICY item_groups_delete_requires_document_delete ON public.item_groups
+AS RESTRICTIVE FOR DELETE TO authenticated
+USING (private.has_permission(company_id,'document:delete'));
+DROP POLICY IF EXISTS units_of_measure_delete_requires_document_delete ON public.units_of_measure;
+CREATE POLICY units_of_measure_delete_requires_document_delete ON public.units_of_measure
+AS RESTRICTIVE FOR DELETE TO authenticated
+USING (private.has_permission(company_id,'document:delete'));
+
+-- Allocation rows can only be read when their parent payment is visible under
+-- the payment-kind/cash-account screen policy.
+DROP POLICY IF EXISTS payment_allocations_screen_scope_read ON public.payment_allocations;
+CREATE POLICY payment_allocations_screen_scope_read ON public.payment_allocations
+AS RESTRICTIVE FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1 FROM public.payments p
+    WHERE p.id=payment_id AND p.company_id=public.payment_allocations.company_id
+  )
 );
 
 -- Accounts are split between the cash/bank screen and the chart of accounts.
@@ -787,6 +821,211 @@ REVOKE ALL ON FUNCTION private.reverse_payment_screen_internal(integer,integer,j
 REVOKE ALL ON FUNCTION private.void_invoice_screen_internal(integer,integer,jsonb) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION private.post_journal_entry_screen_internal(integer,date,text,jsonb,text,text) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION private.reverse_journal_entry_screen_internal(integer,integer,date,text) FROM PUBLIC,anon,authenticated;
+
+-- Guard the remaining account and inventory maintenance RPCs at the same
+-- per-screen boundary. The private implementations are no longer exposed.
+ALTER FUNCTION public.create_account(integer,jsonb) SET SCHEMA private;
+ALTER FUNCTION private.create_account(integer,jsonb) RENAME TO create_account_screen_internal;
+ALTER FUNCTION public.update_account(integer,integer,jsonb) SET SCHEMA private;
+ALTER FUNCTION private.update_account(integer,integer,jsonb) RENAME TO update_account_screen_internal;
+ALTER FUNCTION public.delete_account(integer,integer) SET SCHEMA private;
+ALTER FUNCTION private.delete_account(integer,integer) RENAME TO delete_account_screen_internal;
+ALTER FUNCTION public.delete_item_group(integer,integer) SET SCHEMA private;
+ALTER FUNCTION private.delete_item_group(integer,integer) RENAME TO delete_item_group_screen_internal;
+ALTER FUNCTION public.reverse_inventory_damage(integer,integer) SET SCHEMA private;
+ALTER FUNCTION private.reverse_inventory_damage(integer,integer) RENAME TO reverse_inventory_damage_screen_internal;
+
+REVOKE ALL ON FUNCTION private.create_account_screen_internal(integer,jsonb) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.update_account_screen_internal(integer,integer,jsonb) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.delete_account_screen_internal(integer,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.delete_item_group_screen_internal(integer,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.reverse_inventory_damage_screen_internal(integer,integer) FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION private.create_payment_batch_screen_internal(
+  p_company_id integer,
+  p_payload jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_profile_id integer;
+  v_key text;
+  v_status integer;
+  v_body text;
+  v_entry jsonb;
+  v_child jsonb;
+  v_child_result jsonb;
+  v_results jsonb := '[]'::jsonb;
+  v_index integer := 0;
+  v_response jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
+  END IF;
+  v_profile_id := private.current_profile_id();
+  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'payment:manage') THEN
+    RAISE EXCEPTION 'Payment management permission required' USING ERRCODE='42501';
+  END IF;
+
+  v_key := COALESCE(p_payload->>'idempotency_key','');
+  IF length(v_key)<8 OR length(v_key)>80 THEN
+    RAISE EXCEPTION 'A stable batch idempotency key of 8 to 80 characters is required' USING ERRCODE='22023';
+  END IF;
+  IF jsonb_typeof(p_payload->'accounts') IS DISTINCT FROM 'array'
+     OR jsonb_array_length(p_payload->'accounts')=0
+     OR jsonb_array_length(p_payload->'accounts')>20 THEN
+    RAISE EXCEPTION 'A voucher must contain between 1 and 20 cash-account allocations' USING ERRCODE='22023';
+  END IF;
+
+  INSERT INTO public.idempotency_keys(key,endpoint,response_status,response_body,created_at,company_id)
+  VALUES(v_key,'payment.batch',0,'',now(),p_company_id)
+  ON CONFLICT(company_id,key) DO NOTHING;
+  SELECT response_status,response_body INTO v_status,v_body
+  FROM public.idempotency_keys
+  WHERE company_id=p_company_id AND key=v_key
+  FOR UPDATE;
+  IF EXISTS (
+    SELECT 1 FROM public.idempotency_keys
+    WHERE company_id=p_company_id AND key=v_key AND endpoint<>'payment.batch'
+  ) THEN
+    RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
+  END IF;
+  IF v_status>0 THEN
+    RETURN v_body::jsonb;
+  END IF;
+
+  FOR v_entry IN
+    SELECT value FROM jsonb_array_elements(p_payload->'accounts')
+  LOOP
+    IF jsonb_typeof(v_entry) IS DISTINCT FROM 'object' THEN
+      RAISE EXCEPTION 'Each cash-account allocation must be an object' USING ERRCODE='22023';
+    END IF;
+    v_child := (p_payload-'accounts'-'idempotency_key') || jsonb_build_object(
+      'bank_account_id',v_entry->'bank_account_id',
+      'amount',v_entry->'amount',
+      'idempotency_key','payment-batch:'||md5(v_key||':'||v_index::text)
+    );
+    v_child_result := public.create_payment(p_company_id,v_child);
+    UPDATE public.payments SET batch_key=v_key
+    WHERE id=(v_child_result->>'id')::integer AND company_id=p_company_id;
+    v_results := v_results || jsonb_build_array(v_child_result);
+    v_index := v_index+1;
+  END LOOP;
+
+  v_response := jsonb_build_object('count',v_index,'payments',v_results);
+  UPDATE public.idempotency_keys
+  SET response_status=201,response_body=v_response::text
+  WHERE company_id=p_company_id AND key=v_key;
+  RETURN v_response;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.create_account(p_company_id integer,p_payload jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+DECLARE v_code text;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  v_code:=btrim(COALESCE(p_payload->>'code',''));
+  IF NOT (
+    private.has_screen_access(p_company_id,'coa','write')
+    OR (
+      (v_code IN ('1010','1020') OR v_code LIKE 'MGR5-CASH-%')
+      AND private.has_screen_access(p_company_id,'bank','write')
+    )
+  ) THEN
+    RAISE EXCEPTION 'Chart-of-accounts or cash/bank screen write permission is required' USING ERRCODE='42501';
+  END IF;
+  RETURN private.create_account_screen_internal(p_company_id,p_payload);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.update_account(p_company_id integer,p_account_id integer,p_payload jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+DECLARE v_old_code text; v_new_code text; v_old_allowed boolean; v_new_allowed boolean;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  SELECT code INTO v_old_code FROM public.accounts WHERE id=p_account_id AND company_id=p_company_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Account not found' USING ERRCODE='P0002'; END IF;
+  v_new_code:=CASE WHEN p_payload ? 'code' THEN btrim(COALESCE(p_payload->>'code','')) ELSE v_old_code END;
+  v_old_allowed:=private.has_screen_access(p_company_id,'coa','write')
+    OR ((v_old_code IN ('1010','1020') OR v_old_code LIKE 'MGR5-CASH-%')
+        AND private.has_screen_access(p_company_id,'bank','write'));
+  v_new_allowed:=private.has_screen_access(p_company_id,'coa','write')
+    OR ((v_new_code IN ('1010','1020') OR v_new_code LIKE 'MGR5-CASH-%')
+        AND private.has_screen_access(p_company_id,'bank','write'));
+  IF NOT v_old_allowed OR NOT v_new_allowed THEN
+    RAISE EXCEPTION 'Write permission for both the current and destination account screens is required' USING ERRCODE='42501';
+  END IF;
+  RETURN private.update_account_screen_internal(p_company_id,p_account_id,p_payload);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.delete_account(p_company_id integer,p_account_id integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+DECLARE v_code text;
+BEGIN
+  IF auth.uid() IS NULL OR NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Authentication and separate delete permissions are required' USING ERRCODE='42501';
+  END IF;
+  SELECT code INTO v_code FROM public.accounts WHERE id=p_account_id AND company_id=p_company_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Account not found' USING ERRCODE='P0002'; END IF;
+  IF NOT (
+    private.has_screen_access(p_company_id,'coa','write')
+    OR (
+      (v_code IN ('1010','1020') OR v_code LIKE 'MGR5-CASH-%')
+      AND private.has_screen_access(p_company_id,'bank','write')
+    )
+  ) THEN
+    RAISE EXCEPTION 'Account screen write permission is required' USING ERRCODE='42501';
+  END IF;
+  RETURN private.delete_account_screen_internal(p_company_id,p_account_id);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.delete_item_group(p_company_id integer,p_group_id integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+BEGIN
+  IF auth.uid() IS NULL
+     OR NOT private.has_screen_access(p_company_id,'stock','write')
+     OR NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Stock screen write and separate delete permissions are required' USING ERRCODE='42501';
+  END IF;
+  RETURN private.delete_item_group_screen_internal(p_company_id,p_group_id);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.reverse_inventory_damage(p_company_id integer,p_event_id integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $$
+BEGIN
+  IF auth.uid() IS NULL
+     OR NOT private.has_screen_access(p_company_id,'stock','write')
+     OR NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Stock screen write and separate delete permissions are required' USING ERRCODE='42501';
+  END IF;
+  RETURN private.reverse_inventory_damage_screen_internal(p_company_id,p_event_id);
+END
+$$;
+
+REVOKE ALL ON FUNCTION public.create_account(integer,jsonb) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.update_account(integer,integer,jsonb) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.delete_account(integer,integer) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.delete_item_group(integer,integer) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.reverse_inventory_damage(integer,integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.create_account(integer,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.update_account(integer,integer,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_account(integer,integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_item_group(integer,integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.reverse_inventory_damage(integer,integer) TO authenticated;
+
+
 
 CREATE OR REPLACE FUNCTION public.create_invoice_draft(p_company_id integer,p_payload jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
