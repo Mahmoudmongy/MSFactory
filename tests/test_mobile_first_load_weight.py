@@ -5,7 +5,6 @@ They are regression ceilings, not claims about compressed network transfer or
 real-device rendering time.
 """
 
-import json
 import posixpath
 import re
 from pathlib import Path
