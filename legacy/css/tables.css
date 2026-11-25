@@ -1,4 +1,3 @@
-@layer ms-components {
 
 /* MS Factory — one authoritative table system for every screen.
  *
@@ -2418,4 +2417,3 @@ body.factory-preview-viewport #app .factory-table-tools button {
   max-height: var(--ms-button-h) !important;
 }
 
-}
