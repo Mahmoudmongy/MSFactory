@@ -597,7 +597,7 @@ def test_back_button_uses_return_label_without_cancel_wording() -> None:
 
 
 def test_invoice_reference_is_rendered_saved_and_reloaded() -> None:
-    app = LEGACY_JS
+    app = LEGACY_JS.replace("\\", "")
     assert 'class="doc-row doc-row-head doc-row-invoice-head"' in app
     assert 'id="dr"' in app
     assert 'D.ref=$("#dr")?.value.trim()||""' in app
@@ -619,7 +619,7 @@ def test_partner_forms_use_compact_responsive_floating_layout() -> None:
     assert 'dlg.className = "ms-dialog"' in LEGACY_JS
     assert '(opts.partner?" ms-dialog-partner":"")' in LEGACY_JS
     assert 'sh(fields,title,{modal:true,partner:true})' in LEGACY_JS
-    partner_source = LEGACY_JS.replace(r'\\"', '"')
+    partner_source = LEGACY_JS.replace("\\", "")
     assert 'class="row partner-contact-row"' in partner_source
     assert 'class="row partner-address-row"' in partner_source
     assert 'class="row partner-geo-add-row"' in partner_source
