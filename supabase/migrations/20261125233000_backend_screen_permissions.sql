@@ -402,7 +402,6 @@ DECLARE
   v_target_role text;
   v_permissions text[] := ARRAY[]::text[];
   v_invoices boolean;
-  v_payments boolean;
   v_inventory boolean;
   v_customers boolean;
   v_suppliers boolean;
