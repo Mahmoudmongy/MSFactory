@@ -188,7 +188,7 @@ function mapPartners(rows) {
 }
 
 /** Build ``S.docs`` from ``/invoices``, flattening lines into the legacy shape. */
-function mapInvoices(rows, items, codes) {
+function mapInvoices(rows, items, codes, defaultCurrency = 'EGP') {
   const itemById = new Map(items.map((i) => [String(i.id), i]));
   const variantLabelByKey = new Map((codes || []).map((code) => [
     `${code.iid}:${code.vid}`,
@@ -203,6 +203,7 @@ function mapInvoices(rows, items, codes) {
       id: inv.id,
       no: inv.number,
       t: legacyType,
+      cur: inv.currency || defaultCurrency,
       pid: inv.contact_id,
       date: day(inv.issue_date),
       ts: inv.issue_date ? new Date(inv.issue_date).getTime() : Date.now(),
@@ -217,7 +218,7 @@ function mapInvoices(rows, items, codes) {
       manager_read_only: inv.source_type === 'manager_import' || String(inv.notes || '').startsWith('مستورد من Manager.io'),
       originalId: inv.return_of_id ?? 0,
       lines: (inv.lines || []).map((l) => {
-        const item = l.item_id ? itemById.get(l.item_id) : null;
+        const item = l.item_id ? itemById.get(String(l.item_id)) : null;
         const variantLabel = variantLabelByKey.get(`${l.item_id}:${l.variant_id}`);
         return {
           cloudLineId: l.id,
@@ -235,6 +236,16 @@ function mapInvoices(rows, items, codes) {
       }),
     };
   });
+}
+
+/** Keep every currency used by the company available to invoice/account filters. */
+function collectCurrencies(base, accounts, invoices) {
+  const values = [
+    ...(Array.isArray(base) ? base : []),
+    ...(accounts || []).map((row) => row.cur),
+    ...(invoices || []).map((row) => row.cur),
+  ];
+  return [...new Set(values.map((value) => String(value || '').trim().toUpperCase()).filter(Boolean))];
 }
 
 /** Build ``S.vch`` from ``/payments``. */
@@ -413,7 +424,10 @@ function mapSettings(settings) {
     name: txt(settings.company_name || 'MS-Factory'),
     logo: /^data:image\/(?:png|jpeg|webp);base64,/i.test(logo) ? logo : '',
     curs: [settings.currency || 'EGP'],
-    pct: { w: 20, r: 40 },
+    pct: {
+      w: settings.profit_margin_wholesale == null ? 20 : num(settings.profit_margin_wholesale),
+      r: settings.profit_margin_retail == null ? 40 : num(settings.profit_margin_retail),
+    },
     hide: [],
     biz: {
       tax_no: txt(settings.tax_number || ''),
@@ -486,13 +500,14 @@ export async function hydrateLegacyState({ fresh = false } = {}) {
   const items = mapItems(data.items || [], data.stock || [], data.units || []);
   const codes = mapCodes(data.stock || []);
   const partners = mapPartners(data.contacts || []);
-  const docs = mapInvoices(data.invoices || [], items, codes);
+  const docs = mapInvoices(data.invoices || [], items, codes, data.settings?.settings?.currency || 'EGP');
   const vch = mapPayments(data.payments || []);
   const { je, L } = mapJournal(data.journal || []);
   const mv = mapMovements(data.movements || []);
   const po = mapWorkOrders(data.workOrders || []);
   const emp = mapTeam(data.team || []);
   const meta = mapSettings(data.settings?.settings || {});
+  meta.curs = collectCurrencies(meta.curs, accts, docs);
 
   window.__factoryReplaceArrays?.({
     accts, wh, items, partners, docs, vch, je, L, mv, po, emp, codes,
