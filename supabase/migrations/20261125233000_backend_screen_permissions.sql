@@ -95,6 +95,7 @@ DECLARE
   v_grants text[] := ARRAY[]::text[];
   v_edit boolean;
   v_invoices boolean;
+  v_payments boolean;
   v_inventory boolean;
   v_customers boolean;
   v_suppliers boolean;
@@ -162,6 +163,7 @@ BEGIN
     ELSIF v_has_legacy_groups THEN
       v_edit:=COALESCE((NEW.permissions->>'edit')::boolean,FALSE);
       v_invoices:=COALESCE((NEW.permissions->>'invoices')::boolean,FALSE);
+      v_payments:=COALESCE((NEW.permissions->>'payments')::boolean,FALSE);
       v_inventory:=COALESCE((NEW.permissions->>'inventory')::boolean,FALSE);
       v_customers:=COALESCE((NEW.permissions->>'customers')::boolean,FALSE);
       v_suppliers:=COALESCE((NEW.permissions->>'suppliers')::boolean,FALSE);
@@ -172,8 +174,8 @@ BEGIN
       v_access:=jsonb_build_object(
         'home',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
         'bank',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-        'rc',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-        'py',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'rc',CASE WHEN v_payments THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'py',CASE WHEN v_payments THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
         'cust',CASE WHEN v_customers THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
         'supp',CASE WHEN v_suppliers THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
         'sale',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
@@ -282,12 +284,12 @@ BEGIN
   );
   v_customer_read:=EXISTS(
     SELECT 1 FROM jsonb_each_text(v_access) a(screen,mode)
-    WHERE a.screen=ANY(ARRAY['cust','sale','sret','rc','rep','ai','tl']) AND a.mode IN ('read','write')
+    WHERE a.screen=ANY(ARRAY['cust','rep','ai','tl']) AND a.mode IN ('read','write')
   );
   v_customer_write:=COALESCE(v_access->>'cust','none')='write';
   v_supplier_read:=EXISTS(
     SELECT 1 FROM jsonb_each_text(v_access) a(screen,mode)
-    WHERE a.screen=ANY(ARRAY['supp','pur','pret','py','rep','ai','tl']) AND a.mode IN ('read','write')
+    WHERE a.screen=ANY(ARRAY['supp','rep','ai','tl']) AND a.mode IN ('read','write')
   );
   v_supplier_write:=COALESCE(v_access->>'supp','none')='write';
   v_stock_read:=EXISTS(
@@ -332,6 +334,7 @@ BEGIN
   IF v_customer_write THEN v_grants:=array_append(v_grants,'customer:manage'); END IF;
   IF v_supplier_read THEN v_grants:=array_append(v_grants,'supplier:view'); END IF;
   IF v_supplier_write THEN v_grants:=array_append(v_grants,'supplier:manage'); END IF;
+  IF v_customer_read OR v_supplier_read THEN v_grants:=array_append(v_grants,'contact:view'); END IF;
   IF v_customer_write OR v_supplier_write THEN v_grants:=array_append(v_grants,'contact:manage'); END IF;
   IF v_stock_read THEN v_grants:=array_cat(v_grants,ARRAY['item:view','stock:view']); END IF;
   IF v_stock_write THEN v_grants:=array_cat(v_grants,ARRAY['item:manage','stock:manage','warehouse:manage']); END IF;
@@ -609,8 +612,8 @@ USING (
 -- read-only source data; no report screen gains contact write access.
 DROP POLICY IF EXISTS contacts_read ON public.contacts;
 CREATE POLICY contacts_read ON public.contacts FOR SELECT TO authenticated USING (
-  (kind='customer' AND private.has_any_screen_access(company_id,ARRAY['cust','sale','sret','rc','rep','ai','tl'],'read'))
-  OR (kind='supplier' AND private.has_any_screen_access(company_id,ARRAY['supp','pur','pret','py','rep','ai','tl'],'read'))
+  (kind='customer' AND private.has_any_screen_access(company_id,ARRAY['cust','rep','ai','tl'],'read'))
+  OR (kind='supplier' AND private.has_any_screen_access(company_id,ARRAY['supp','rep','ai','tl'],'read'))
   OR (kind='both' AND (
     private.has_any_screen_access(company_id,ARRAY['cust','sale','sret','rc','rep','ai','tl'],'read')
     OR private.has_any_screen_access(company_id,ARRAY['supp','pur','pret','py','rep','ai','tl'],'read')
