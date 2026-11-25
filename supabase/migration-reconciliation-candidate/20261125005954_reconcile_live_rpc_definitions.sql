@@ -1893,9 +1893,9 @@ BEGIN
   IF v_variant IS NULL THEN
     SELECT min(id),count(*) INTO v_variant,v_variant_count FROM public.item_variants
     WHERE item_id=v_item.id AND company_id=p_company_id AND is_active;
-    IF v_variant_count>1 THEN RAISE EXCEPTION 'Select a colour/size variant before recording damage' USING ERRCODE='22023'; END IF;
+    IF v_variant_count<>1 THEN RAISE EXCEPTION 'Select a colour/size variant before recording damage' USING ERRCODE='22023'; END IF;
   END IF;
-  IF v_variant IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.item_variants
+  IF NOT EXISTS(SELECT 1 FROM public.item_variants
     WHERE id=v_variant AND item_id=v_item.id AND company_id=p_company_id AND is_active) THEN
     RAISE EXCEPTION 'Damage variant does not belong to the item' USING ERRCODE='23503';
   END IF;
@@ -1920,14 +1920,14 @@ BEGIN
   END IF;
 
   SELECT COALESCE(sum(quantity),0) INTO v_available FROM public.stock_movements
-  WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id IS NOT DISTINCT FROM v_variant AND warehouse_id=v_source_wh;
+  WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND warehouse_id=v_source_wh;
   IF v_available<v_qty THEN
     RAISE EXCEPTION 'Insufficient stock for damage write-off: available %, requested %',v_available,v_qty USING ERRCODE='23514';
   END IF;
   SELECT COALESCE(sum(quantity_remaining),0),
          COALESCE(sum(quantity_remaining*unit_cost),0)
   INTO v_total_qty,v_total_value FROM public.stock_layers
-  WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id IS NOT DISTINCT FROM v_variant AND (warehouse_id=v_source_wh OR warehouse_id IS NULL) AND quantity_remaining>0;
+  WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND (warehouse_id=v_source_wh OR warehouse_id IS NULL) AND quantity_remaining>0;
   IF v_total_qty<v_qty THEN RAISE EXCEPTION 'Insufficient FIFO layers for damage write-off' USING ERRCODE='23514'; END IF;
   SELECT value INTO v_method FROM public.company_settings
   WHERE company_id=p_company_id AND key='costing_method';
@@ -1950,7 +1950,7 @@ BEGIN
 
   v_left:=v_qty;
   FOR v_layer IN SELECT id,quantity_remaining,unit_cost FROM public.stock_layers
-    WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id IS NOT DISTINCT FROM v_variant AND (warehouse_id=v_source_wh OR warehouse_id IS NULL) AND quantity_remaining>0
+    WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND (warehouse_id=v_source_wh OR warehouse_id IS NULL) AND quantity_remaining>0
     ORDER BY received_at,id FOR UPDATE
   LOOP
     EXIT WHEN v_left<=0;
@@ -1967,7 +1967,7 @@ BEGIN
   IF v_left>0 THEN RAISE EXCEPTION 'Stock changed during damage write-off' USING ERRCODE='40001'; END IF;
   IF v_method='weighted_average' THEN
     UPDATE public.stock_layers SET unit_cost=v_average
-    WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id IS NOT DISTINCT FROM v_variant AND (warehouse_id=v_source_wh OR warehouse_id IS NULL) AND quantity_remaining>0;
+    WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant AND (warehouse_id=v_source_wh OR warehouse_id IS NULL) AND quantity_remaining>0;
   END IF;
   v_cost:=round(v_cost,4);
   v_unit:=v_cost/v_qty;

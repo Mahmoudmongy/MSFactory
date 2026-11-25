@@ -9,8 +9,8 @@
 
 ## Migration history
 
-- Remote Supabase migration ledger: **64 applied records** (36 recovered history + 28 applied forward migrations).
-- Canonical repository chain: **65 SQL migrations = 36 recovered migrations + 29 forward/reconciliation migrations**.
+- Remote Supabase migration ledger: **65 applied records** (36 recovered history + 29 applied forward migrations).
+- Canonical repository chain: **66 SQL migrations = 36 recovered migrations + 30 forward/reconciliation migrations**.
 - The remote ledger now contains 64 applied records, including 28 forward migrations. Selected reconciled versions include:
   - `20261124235333` — `20261124120017_manager_contact_master_decode`
   - `20261124235338` — `20261124120018_items_item_type_integrity`
@@ -19,7 +19,7 @@
   - `20261124235539` — `20261125100001_revoke_unused_service_role_table_privileges`
   - `20261125001156` — `20261125100001_manager_import_approval_preserve_unclassified_items`
   - `20261125001502` — `20261125100002_manager_import_account_maps_read_rpc`
-- The clean replay initially failed because the historical mapping-editor migration referenced `manager_import_account_maps` before that table was created. The prerequisite is now placed at `20261123150000_manager_import_posting_prerequisites.sql`, before `20261123163516_manager_import_account_mapping_editor.sql`. CI run `987` passed both migration replay paths and the full coverage suite on the latest pre-column-grant-fix PR head. CI run `988` validates the column-level grant fix. The new nine-function reconciliation migration and its replay assertions require a fresh CI run before applying to live.
+- The clean replay initially failed because the historical mapping-editor migration referenced `manager_import_account_maps` before that table was created. The prerequisite is now placed at `20261123150000_manager_import_posting_prerequisites.sql`, before `20261123163516_manager_import_account_mapping_editor.sql`. CI run `987` passed both migration replay paths and the full coverage suite on the latest pre-column-grant-fix PR head. CI run `998` is validating the nine-function reconciliation and optional-variant damage fix.
 - The table-level SELECT revoke was recorded at `20261125002656`; the residual seven column-level SELECT grants were removed by `20261125004359`. Post-apply checks confirm no direct table or column SELECT for `anon` or `authenticated`, while `service_role` retains SELECT.
 
 ## Live schema parity
@@ -100,8 +100,8 @@ Required cleanup: create a full mirror backup; identify and remove/replace the d
 
 ## Release gates
 
-1. Pass a fresh CI run on the latest PR head, including both migration replay paths and coverage.
-2. Apply the verified nine-function reconciliation migration, then compare all nine live function hashes and grants against the replay.
+1. Pass CI run `998` on the latest PR head, including both migration replay paths and coverage.
+2. Apply `20261125010000_optional_variant_inventory_damage.sql` after CI passes, then verify the live damage RPC and the nine reconciled RPC hashes/grants against replay.
 3. Confirm the remote migration ledger and active repository chain remain byte-for-byte aligned.
 4. Verify Auth leaked-password protection.
 5. Complete desktop/mobile authenticated QA for login, company isolation, Manager import, sales, purchases, returns, payments, stock, production, and reports.
