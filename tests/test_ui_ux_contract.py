@@ -631,7 +631,7 @@ def test_item_form_has_compact_identity_pricing_and_image_rows() -> None:
     assert 'class="row item-price-row"' in LEGACY_JS
     assert 'class="row item-opening-image-row' in LEGACY_JS
     assert "اقتراح السعر" in LEGACY_JS
-    assert "unique" in (ROOT / "supabase" / "migrations" / "20261122000000_inventory_core.sql").read_text(encoding="utf-8").lower() or "code" in LEGACY_JS
+    assert "duplicateSku" in LEGACY_JS
 
 
 def test_employee_form_preserves_existing_global_permission_semantics() -> None:
