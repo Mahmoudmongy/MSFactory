@@ -24,7 +24,10 @@ def test_legacy_employee_permissions_are_upgraded_without_broadening_access() ->
     assert "Upgrade legacy grouped permissions into an explicit per-screen map" in MIGRATION
     assert "UPDATE public.employee_profiles" in MIGRATION
     assert "DELETE FROM public.membership_permissions" in MIGRATION
-    assert "'audit:view'" not in MIGRATION[MIGRATION.index("CREATE OR REPLACE FUNCTION private.sync_employee_screen_permissions"):MIGRATION.index("-- Restrict invoice and payment reads")]
+    trigger_start = MIGRATION.index("CREATE OR REPLACE FUNCTION private.sync_employee_screen_permissions")
+    trigger_end = MIGRATION.index("REVOKE ALL ON FUNCTION private.sync_employee_screen_permissions", trigger_start)
+    assert "'audit:view'" not in MIGRATION[trigger_start:trigger_end]
+    assert "jsonb_array_elements_text(NEW.permissions->'selected')" in MIGRATION
     assert "v_user_write" in MIGRATION
     assert "v_grants:=array_append(v_grants,'user:manage')" in MIGRATION
 
@@ -46,6 +49,9 @@ def test_contact_account_and_stock_writes_are_screen_scoped() -> None:
     assert "private.has_screen_access(p_company_id,'bank','write')" in MIGRATION
     assert "private.delete_item_group_screen_internal" in MIGRATION
     assert "private.reverse_inventory_damage_screen_internal" in MIGRATION
+    assert "private.create_account_screen_internal" in MIGRATION
+    assert "private.update_account_screen_internal" in MIGRATION
+    assert "private.delete_account_screen_internal" in MIGRATION
 
 
 def test_cash_screen_cannot_post_or_reverse_general_journals() -> None:
