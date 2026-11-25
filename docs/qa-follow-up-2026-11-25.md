@@ -16,3 +16,13 @@
 - النشر الحالي على Worker المعاينة فقط، والاتصال موجّه إلى MSFactory-Testing.
 - لم تُطبّق migrations على قاعدة الإنتاج، ولم تُكتب أو تُحذف أي بيانات إنتاجية.
 - لا يُدمج هذا الفرع ولا يُنشر إلى الإنتاج دون موافقة مستقلة.
+
+
+## PR 16 preview login CORS incident — 2026-11-25
+
+- The PR-specific preview page at `https://msfactory-pr16-preview.mahmoud-mongi86.workers.dev` showed “Failed to send a request to the Edge Function”.
+- Read-only logs from the isolated `MSFactory-Testing` Supabase project confirmed repeated `OPTIONS | 403` responses to `username-login-preview` at 11:26–11:35 UTC. The deployed function allowed only the shared Preview and Production Worker hosts, so the PR 16 preflight was rejected before password verification.
+- The fix adds the exact PR 16 Worker host and its Cloudflare version-URL form to **username-login-preview only**. The legacy `username-login` function remains restricted to the shared Preview and Production hosts; no wildcard CORS is introduced.
+- Regression coverage checks exact and versioned PR 16 origins, rejects lookalike/untrusted origins, and proves the legacy login endpoint does not gain the PR-specific origin.
+- The test database already contains `public.runtime_errors` with RLS enabled and owner/admin-only SELECT/UPDATE policies. Its active membership is `owner`; this environment has no non-admin test membership, so the non-admin denial path still needs a separate test account.
+- No business rows, accounting balances, migrations, or production resources were changed during this investigation. The Edge Function update to the isolated test project is pending post-CI verification.

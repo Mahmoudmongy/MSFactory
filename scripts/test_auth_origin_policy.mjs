@@ -42,6 +42,9 @@ function buildOriginValidator(text, followingFunction) {
     PREVIEW_HOST: constantFrom(text, "PREVIEW_HOST"),
     PRODUCTION_HOST: constantFrom(text, "PRODUCTION_HOST"),
   };
+  if (text.includes('const PR_PREVIEW_HOST = "')) {
+    context.PR_PREVIEW_HOST = constantFrom(text, "PR_PREVIEW_HOST");
+  }
   vm.runInNewContext(
     functionSource + newline + "globalThis.isAllowedOrigin = isAllowedOrigin;",
     context,
@@ -49,39 +52,54 @@ function buildOriginValidator(text, followingFunction) {
   return context.isAllowedOrigin;
 }
 
-test("both username-login functions allow only the configured Preview and Production Workers", () => {
+test("Preview login allows the shared Preview, PR 16 Preview, and Production Worker hosts", () => {
   const previewHost = constantFrom(source, "PREVIEW_HOST");
+  const prPreviewHost = constantFrom(source, "PR_PREVIEW_HOST");
   const productionHost = constantFrom(source, "PRODUCTION_HOST");
   const accountSuffix = previewHost.slice(previewConfig.name.length + 1);
+
   assert.equal(previewHost, `${previewConfig.name}.${accountSuffix}`);
+  assert.equal(prPreviewHost, `msfactory-pr16-preview.${accountSuffix}`);
   assert.equal(productionHost, `${productionConfig.name}.${accountSuffix}`);
-  for (const text of [source, legacySource]) {
-    assert.ok(text.includes("return [PREVIEW_HOST, PRODUCTION_HOST].includes(url.hostname)"));
-    assert.ok(text.includes("msfactory-static-preview|msfactory"));
-    assert.ok(text.includes("if (origin && !isAllowedOrigin(origin))"));
-    assert.ok(!text.includes('"Access-Control-Allow-Origin": "*"'));
-  }
+  assert.ok(source.includes("[PREVIEW_HOST, PR_PREVIEW_HOST, PRODUCTION_HOST]"));
+  assert.ok(source.includes("msfactory-pr16-preview|msfactory-static-preview|msfactory"));
+  assert.ok(!source.includes('"Access-Control-Allow-Origin": "*"'));
 });
 
-test("both username-login origin validators accept only trusted Worker origins", () => {
-  const validators = [
-    buildOriginValidator(source, "headersFor"),
-    buildOriginValidator(legacySource, "corsHeadersFor"),
-  ];
+test("Preview login accepts only exact and versioned trusted Worker origins", () => {
+  const allow = buildOriginValidator(source, "headersFor");
   const previewHost = constantFrom(source, "PREVIEW_HOST");
+  const prPreviewHost = constantFrom(source, "PR_PREVIEW_HOST");
   const productionHost = constantFrom(source, "PRODUCTION_HOST");
-  for (const allow of validators) {
-    assert.equal(allow("https://" + previewHost), true);
-    assert.equal(allow("https://" + productionHost), true);
-    assert.equal(allow("https://abcdef12-msfactory-static-preview.mahmoud-mongi86.workers.dev"), true);
-    assert.equal(allow("https://abcdef12-msfactory.mahmoud-mongi86.workers.dev"), true);
-    assert.equal(allow("http://localhost:8788"), true);
-    assert.equal(allow(""), true);
-    assert.equal(allow("https://evil.workers.dev"), false);
-    assert.equal(allow("https://msfactory.mahmoud-mongi86.workers.dev.evil.test"), false);
-    assert.equal(allow("http://msfactory.mahmoud-mongi86.workers.dev"), false);
-    assert.equal(allow("http://localhost:3000"), false);
+
+  for (const host of [previewHost, prPreviewHost, productionHost]) {
+    assert.equal(allow(`https://${host}`), true);
+    assert.equal(allow(`https://abcdef12-${host}`), true);
   }
+  assert.equal(allow("http://localhost:8788"), true);
+  assert.equal(allow("http://127.0.0.1:8788"), true);
+  assert.equal(allow(""), true);
+  assert.equal(allow("https://evil.workers.dev"), false);
+  assert.equal(allow("https://msfactory-pr16-preview.mahmoud-mongi86.workers.dev.evil.test"), false);
+  assert.equal(allow("http://msfactory-pr16-preview.mahmoud-mongi86.workers.dev"), false);
+  assert.equal(allow("http://localhost:3000"), false);
+});
+
+test("Legacy login remains restricted to the shared Preview and Production Workers", () => {
+  const allow = buildOriginValidator(legacySource, "corsHeadersFor");
+  const previewHost = constantFrom(legacySource, "PREVIEW_HOST");
+  const productionHost = constantFrom(legacySource, "PRODUCTION_HOST");
+  const prPreviewHost = "msfactory-pr16-preview.mahmoud-mongi86.workers.dev";
+
+  assert.equal(allow(`https://${previewHost}`), true);
+  assert.equal(allow(`https://${productionHost}`), true);
+  assert.equal(allow(`https://abcdef12-${previewHost}`), true);
+  assert.equal(allow(`https://abcdef12-${productionHost}`), true);
+  assert.equal(allow(`https://${prPreviewHost}`), false);
+  assert.equal(allow(`https://abcdef12-${prPreviewHost}`), false);
+  assert.equal(allow("https://evil.workers.dev"), false);
+  assert.equal(allow("http://localhost:8788"), true);
+  assert.equal(allow(""), true);
 });
 
 test("Preview and Production Worker names share the configured Cloudflare account namespace", () => {

@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 
 const PREVIEW_HOST = "msfactory-static-preview.mahmoud-mongi86.workers.dev";
+const PR_PREVIEW_HOST = "msfactory-pr16-preview.mahmoud-mongi86.workers.dev";
 const PRODUCTION_HOST = "msfactory.mahmoud-mongi86.workers.dev";
 const PREVIEW_ORIGIN = "https://" + PREVIEW_HOST;
 
@@ -16,8 +17,8 @@ function isAllowedOrigin(origin: string) {
       return ["localhost:8788", "127.0.0.1:8788"].includes(url.host);
     }
     if (url.protocol !== "https:") return false;
-    return [PREVIEW_HOST, PRODUCTION_HOST].includes(url.hostname) ||
-      /^[a-f0-9]{8}-(?:msfactory-static-preview|msfactory)\.mahmoud-mongi86\.workers\.dev$/i.test(url.hostname);
+    return [PREVIEW_HOST, PR_PREVIEW_HOST, PRODUCTION_HOST].includes(url.hostname) ||
+      /^[a-f0-9]{8}-(?:msfactory-pr16-preview|msfactory-static-preview|msfactory)\.mahmoud-mongi86\.workers\.dev$/i.test(url.hostname);
   } catch {
     return false;
   }
