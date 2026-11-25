@@ -1315,7 +1315,12 @@ function ask(){const q=$("#aq").value.trim(),out=$("#aa");if(!q)return;out.textC
 /* ===== reports ===== */
 const RL=[["is","قائمة الدخل"],["bs","المركز المالي"],["tb","ميزان المراجعة"],["gl","دفتر الأستاذ (حساب)"],["jl","كل الحركات المحاسبية"],["sale","فواتير البيع"],["sret","مرتجعات البيع"],["pur","فواتير الشراء"],["pret","مرتجعات الشراء"],["rc","المقبوضات"],["py","المدفوعات"],["mv","سجل حركات المخزون (تفصيلي)"],["im","حركة الأصناف"],["wo","الهالك"],["po","تكلفة أوامر الإنتاج"],["st","كشف حساب عميل / مورد (مدمج)"],["bl","أرصدة العملاء والموردين"],["cash","أرصدة الخزائن والبنوك"],["ar","أعمار مديونية العملاء"],["ap","أعمار مديونية الموردين"],["sv","تقييم المخزون"],["sc","مبيعات حسب العميل"],["si","مبيعات حسب الصنف"],["ps","مشتريات حسب المورد"],["ex","المصروفات حسب الحساب"],["pf","الأرباح: تصنيع / مشتريات"],["pv","تقرير مخصص (Pivot)"]];
 const inR=d=>(!R.from||d>=R.from)&&(!R.to||d<=R.to),fdoc=t=>S.docs.filter(d=>d.t==t&&inR(d.date)&&(R.cat=="all"||d.cat==R.cat)),tb2=(h,rows,foot)=>`<table class="l"><tr>${U(h,x=>`<th>${x}</th>`)}</tr>${U(rows,r=>`<tr>${U(r,c=>`<td>${c}</td>`)}</tr>`)||`<tr><td colspan="${h.length}" class="mu">لا توجد حركات</td></tr>`}${foot?`<tr>${U(foot,c=>`<th>${c}</th>`)}</tr>`:""}</table>`;
-function rpr(k){[R.from,R.to]=rng(k);render()}
+function rpr(k){R.quickPeriod=k;[R.from,R.to]=rng(k);render()}
+function toggleReportDates(btn){
+ const panel=(ACT||document).querySelector("#report-date-panel");if(!panel)return;
+ const open=panel.hidden;panel.hidden=!open;btn.setAttribute("aria-expanded",String(open));
+ btn.textContent=open?"إخفاء الفترة":"تحديد الفترة";
+}
 function vRep(){
  if(!R.rep){
   const groups=[
@@ -1330,7 +1335,8 @@ function vRep(){
    '<div class="preview-report-grid">'+groups.map(group=>'<article class="preview-report-group"><h3>'+group.title+'<span>'+group.ids.length+(LANGEN?' reports':' تقارير')+'</span></h3><ul>'+group.ids.map(id=>{const item=RL.find(row=>row[0]===id);return item?'<li><button type="button" data-report-open="'+id+'" onclick="R.rep=\''+id+'\';render()">'+item[1]+'</button></li>':''}).join('')+'</ul></article>').join('')+'</div>';
  }
  const sqlButton=["tb","is","bs","sv"].includes(R.rep)?'<button type="button" class="g" data-sql-report="'+R.rep+'" onclick="loadSqlReport(this.dataset.sqlReport)">عرض التقرير من قاعدة البيانات</button>':"";
- return ph((RL.find(r=>r[0]==R.rep)||[])[1],sqlButton+`<button class="g" onclick="repPrint()">🖨️ طباعة</button><button class="g" onclick="R.rep='';render()">كل التقارير</button>`)+`<div class="card"><div class="row">${prs("rpr")}</div><div class="row"><div><label>من تاريخ</label><input type="date" value="${R.from}" onchange="R.from=this.value;render()"></div><div><label>إلى تاريخ</label><input type="date" value="${R.to}" onchange="R.to=this.value;render()"></div><div><label>نوع المنتجات</label><select onchange="R.cat=this.value;render()">${sel(R.cat,[["all","الكل"],["mfg","تصنيع"],["sup","مشتريات (بضاعة من بره)"]])}</select></div></div></div>`+REP[R.rep]();
+ const periodButtons=[["d","اليوم"],["w","هذا الأسبوع"],["m","هذا الشهر"]].map(([key,label])=>'<button type="button" class="g filter-quick-period '+(R.quickPeriod===key?'on':'')+'" aria-pressed="'+String(R.quickPeriod===key)+'" onclick="rpr(\''+key+'\')">'+label+'</button>').join("");
+ return ph((RL.find(r=>r[0]==R.rep)||[])[1],sqlButton+`<button class="g" onclick="repPrint()">🖨️ طباعة</button><button class="g" onclick="R.rep='';render()">كل التقارير</button>`)+`<div class="card filter-card report-filter-card"><div class="filter-controls"><div class="filter-actions">${periodButtons}<button type="button" class="g filter-date-toggle" aria-expanded="false" onclick="toggleReportDates(this)">تحديد الفترة</button></div><div class="filter-value-field"><label>نوع المنتجات</label><select onchange="R.cat=this.value;render()">${sel(R.cat,[["all","الكل"],["mfg","تصنيع"],["sup","مشتريات (بضاعة من بره)"]])}</select></div></div><div id="report-date-panel" class="filter-date-panel" hidden><div class="filter-date-field"><label>من تاريخ</label><input type="date" value="${R.from}" onchange="R.from=this.value;R.quickPeriod='';render()"></div><div class="filter-date-field"><label>إلى تاريخ</label><input type="date" value="${R.to}" onchange="R.to=this.value;R.quickPeriod='';render()"></div></div></div>`+REP[R.rep]();
 }
 async function loadSqlReport(key){
  const routes={tb:"trial-balance",is:"profit-loss",bs:"balance-sheet",sv:"stock-valuation"};
@@ -1757,9 +1763,16 @@ function fbar(k,cfg){
  const dateFields=mainCfg.filter(c=>c[1]==="date").map(renderField).join("");
  const advOpen=!!FL[k]._advOpen;
  const periods=hasD?[["d","اليوم"],["w","هذا الأسبوع"],["m","هذا الشهر"]].map(x=>'<button type="button" class="g filter-quick-period '+(FL[k]._quickPeriod===x[0]?"on":"")+'" '+(FL[k]._quickPeriod===x[0]?'aria-pressed="true"':'aria-pressed="false"')+' onclick="fpr(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>').join(""):"";
- const actions=(hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"إخفاء الفترة":"تحديد الفترة")+'</button>':"")+periods+'<button type="button" class="g filter-clear" onclick="clearFactoryFilters(\''+k+'\')">مسح الفلاتر</button>';
+ const actions=periods+(hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"إخفاء الفترة":"تحديد الفترة")+'</button>':"")+'<button type="button" class="g filter-clear" onclick="clearFactoryFilters(\''+k+'\')">مسح الفلاتر</button>'+(hasD?'<button type="button" class="g filter-export" onclick="factoryExportCurrentTable()">تصدير Excel</button>':"");
  const advPanel=advCfg.length?'<details class="filter-advanced" '+(advOpen?'open':'')+' ontoggle="filterAdvancedToggle(this)"><summary>'+(LANGEN?"Additional filters":"فلاتر إضافية")+'</summary><div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]!=="date").map(renderField).join("")+'</div>'+(advCfg.some(c=>c[1]==="date")?'<div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]==="date").map(renderField).join("")+'</div>':"")+'</details>':"";
  return '<div class="card filter-card '+(dateOpen?"date-range-open":"")+'" data-filter-group="'+k+'"><div class="row filter-controls">'+fields+'<div class="filter-actions">'+actions+'</div></div><div class="filter-date-panel" '+(dateOpen?'':'hidden')+' aria-hidden="'+(!dateOpen)+'">'+dateFields+(hasD?'<div class="filter-date-actions"><button type="button" class="g filter-date-apply" onclick="commitFilterDateGroup(\''+k+'\')">تطبيق الفترة</button></div>':'')+'</div>'+advPanel+'</div>';
+}
+async function factoryExportCurrentTable(){
+ const root=ACT||document,table=root.querySelector("table.l");
+ if(!table){toast("لا يوجد جدول لتصديره");return;}
+ const rows=[...table.querySelectorAll("tbody tr")];
+ if(!rows.length){toast("لا توجد بيانات لتصديرها");return;}
+ await xl(table,rows);
 }
 function toggleFilterDates(btn){const card=btn?.closest(".filter-card");if(!card)return;const open=card.classList.toggle("date-range-open"),key=card.dataset.filterGroup,panel=card.querySelector(".filter-date-panel");if(key){FL[key]=FL[key]||{};FL[key]._dateOpen=open;persistFilterDateUi(key,open);}if(panel){panel.hidden=!open;panel.setAttribute("aria-hidden",String(!open));}btn.setAttribute("aria-expanded",String(open));btn.textContent=open?"إخفاء الفترة":"تحديد الفترة";}
 function fbarType(k,id,el){
