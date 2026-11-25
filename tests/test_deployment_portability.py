@@ -488,11 +488,10 @@ def test_live_screen_definitions_keep_their_entry_points():
     assert 'post(date,reference||no,desc,lines,"je",id,ts)' in source
 
 
-WORKFLOWS = ROOT / ".github" / "workflows"
-
 
 def test_preview_deploy_rejects_refs_that_do_not_contain_main():
-    source = (WORKFLOWS / "deploy-preview.yml").read_text(encoding="utf-8")
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
 
     assert "git fetch origin main --no-tags" in source
     assert "git merge-base --is-ancestor origin/main HEAD" in source
@@ -504,7 +503,8 @@ def test_preview_deploy_rejects_refs_that_do_not_contain_main():
 
 
 def test_production_deploy_requires_current_main_and_live_supabase_target():
-    source = (WORKFLOWS / "deploy-production.yml").read_text(encoding="utf-8")
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
 
     assert "confirm_production_deploy == 'YES'" in source
     assert "git merge-base --is-ancestor origin/main HEAD" in source
@@ -518,8 +518,9 @@ def test_production_deploy_requires_current_main_and_live_supabase_target():
 
 
 def test_vendored_supabase_client_matches_locked_dependency_version():
-    lock = json.loads((ROOT / "cloudflare" / "package-lock.json").read_text(encoding="utf-8"))
+    root = Path(__file__).resolve().parents[1]
+    lock = json.loads((root / "cloudflare" / "package-lock.json").read_text(encoding="utf-8"))
     version = lock["packages"]["node_modules/@supabase/supabase-js"]["version"]
-    vendor = (ROOT / "legacy" / "vendor" / "supabase-js.mjs").read_text(encoding="utf-8")
+    vendor = (root / "legacy" / "vendor" / "supabase-js.mjs").read_text(encoding="utf-8")
 
     assert f'var Li="{version}"' in vendor

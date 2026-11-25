@@ -177,5 +177,3 @@ def test_index_stylesheet_order_remains_explicit_and_stable():
     ]
 
 
-WORKFLOWS = ROOT / ".github" / "workflows"
-
