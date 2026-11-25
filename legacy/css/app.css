@@ -1,9 +1,5 @@
-/* MSFactory application style entry point.
- * Keep the original stylesheet order: each file owns its domain, while this
- * file is the single place where the application loads its visual layers.
- * Order is intentional: base -> preview shell/components -> dashboard -> tables.
- */
+/* Unified MSFactory application stylesheet entry point. */
 @import url("./style.css?v=165");
 @import url("./preview-ui.css?v=12");
 @import url("./dashboard.css?v=3");
-@import url("./tables.css?v=14");
+@import url("./tables.css?v=15");
