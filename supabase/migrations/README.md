@@ -1,9 +1,9 @@
 # Active Supabase migration chain
 
-This directory contains the canonical 64-file migration chain for MSFactory:
+This directory contains the canonical 65-file migration chain for MSFactory:
 
 - 36 exact SQL files recovered from the connected Supabase migration history.
-- 28 forward migrations with unique 14-digit versions, including the documented
+- 29 forward migrations with unique 14-digit versions, including the documented
   prerequisite that reconstructs objects present in production but absent from
   the remote migration ledger.
 

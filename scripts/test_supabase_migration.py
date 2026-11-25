@@ -184,6 +184,38 @@ def main() -> None:
             raise RuntimeError(
                 "Manager account mappings must deny direct authenticated reads and retain service-role reads"
             )
+        reconciled_rpc_specs = {
+            "update_item": False,
+            "factory_load_bootstrap": False,
+            "archive_manager_import_copy": False,
+            "allocate_manager_import_payments": True,
+            "import_manager_transactions": True,
+            "reconcile_manager_import_stock": True,
+            "value_manager_import_stock": True,
+            "record_manual_stock_movement": False,
+            "record_inventory_damage": False,
+        }
+        reconciled_rpcs = conn.execute(
+            """SELECT p.proname, p.prosecdef,
+                      COALESCE(array_to_string(p.proconfig, ','), '') AS config,
+                      has_function_privilege('authenticated', p.oid, 'EXECUTE') AS auth_exec,
+                      has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_exec,
+                      has_function_privilege('service_role', p.oid, 'EXECUTE') AS service_exec
+               FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+               WHERE n.nspname='public' AND p.proname = ANY(%s)""",
+            (list(reconciled_rpc_specs),),
+        ).fetchall()
+        reconciled_by_name = {row[0]: row[1:] for row in reconciled_rpcs}
+        if set(reconciled_by_name) != set(reconciled_rpc_specs):
+            raise RuntimeError("Live RPC reconciliation migration did not install all nine canonical functions")
+        for rpc_name, service_exec_expected in reconciled_rpc_specs.items():
+            security_definer, config, auth_exec, anon_exec, service_exec = reconciled_by_name[rpc_name]
+            if "search_path=" not in config or not auth_exec or anon_exec:
+                raise RuntimeError(f"Reconciled RPC {rpc_name} has unsafe search_path or execute grants")
+            if service_exec != service_exec_expected:
+                raise RuntimeError(f"Reconciled RPC {rpc_name} has unexpected service_role execute grant")
+            if security_definer != (rpc_name != "factory_load_bootstrap"):
+                raise RuntimeError(f"Reconciled RPC {rpc_name} has unexpected SECURITY DEFINER mode")
         # The stock_on_hand reporting view must preserve caller RLS and expose
         # only SELECT to authenticated users; TRUNCATE/TRIGGER/REFERENCES on a
         # view are unnecessary and must not be granted to API roles.

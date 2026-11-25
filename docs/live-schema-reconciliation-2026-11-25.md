@@ -9,9 +9,9 @@
 
 ## Migration history
 
-- Remote Supabase migration ledger: **63 applied records** (36 recovered history + 27 applied forward migrations).
-- Canonical repository chain: **64 SQL migrations = 36 recovered migrations + 28 forward/reconciliation migrations**.
-- The remote ledger now contains 63 applied records, including the 27 forward migrations already applied before this final column-grant correction. Selected reconciled versions include:
+- Remote Supabase migration ledger: **64 applied records** (36 recovered history + 28 applied forward migrations).
+- Canonical repository chain: **65 SQL migrations = 36 recovered migrations + 29 forward/reconciliation migrations**.
+- The remote ledger now contains 64 applied records, including 28 forward migrations. Selected reconciled versions include:
   - `20261124235333` — `20261124120017_manager_contact_master_decode`
   - `20261124235338` — `20261124120018_items_item_type_integrity`
   - `20261124235415` — `20261124120019_runtime_error_log`
@@ -19,8 +19,8 @@
   - `20261124235539` — `20261125100001_revoke_unused_service_role_table_privileges`
   - `20261125001156` — `20261125100001_manager_import_approval_preserve_unclassified_items`
   - `20261125001502` — `20261125100002_manager_import_account_maps_read_rpc`
-- The clean replay initially failed because the historical mapping-editor migration referenced `manager_import_account_maps` before that table was created. The prerequisite is now placed at `20261123150000_manager_import_posting_prerequisites.sql`, before `20261123163516_manager_import_account_mapping_editor.sql`. CI run `987` passed both migration replay paths and the full coverage suite on the latest pre-column-grant-fix PR head. The new column-level privilege migration and its regression assertion require a fresh CI run.
-- `20261125002020_revoke_manager_import_account_maps_direct_select.sql` has been applied to the live database and recorded as remote version `20261125002656`; the table grant was verified absent for `anon` and `authenticated`. The active and reconciliation-candidate migration filenames are aligned to remote version `20261125002656`.
+- The clean replay initially failed because the historical mapping-editor migration referenced `manager_import_account_maps` before that table was created. The prerequisite is now placed at `20261123150000_manager_import_posting_prerequisites.sql`, before `20261123163516_manager_import_account_mapping_editor.sql`. CI run `987` passed both migration replay paths and the full coverage suite on the latest pre-column-grant-fix PR head. CI run `988` validates the column-level grant fix. The new nine-function reconciliation migration and its replay assertions require a fresh CI run before applying to live.
+- The table-level SELECT revoke was recorded at `20261125002656`; the residual seven column-level SELECT grants were removed by `20261125004359`. Post-apply checks confirm no direct table or column SELECT for `anon` or `authenticated`, while `service_role` retains SELECT.
 
 ## Live schema parity
 
@@ -47,7 +47,7 @@ Security snapshot:
 - 53 executable by `authenticated`; zero executable by `anon`.
 - All 54 have a fixed `search_path` setting.
 - The account-map read RPC exists, uses an empty `search_path`, and the current frontend calls it rather than selecting the mapping table directly.
-- Nine remaining function bodies requiring forward reconciliation are `update_item`, `factory_load_bootstrap`, `archive_manager_import_copy`, `allocate_manager_import_payments`, `import_manager_transactions`, `reconcile_manager_import_stock`, `value_manager_import_stock`, `record_manual_stock_movement`, and `record_inventory_damage`. Their tested forward definitions are present in the migration chain but have not all been applied to the live database.
+- The live definitions of nine RPCs still differed from the clean replay: `update_item`, `factory_load_bootstrap`, `archive_manager_import_copy`, `allocate_manager_import_payments`, `import_manager_transactions`, `reconcile_manager_import_stock`, `value_manager_import_stock`, `record_manual_stock_movement`, and `record_inventory_damage`. A new function/ACL-only migration `20261125005000_reconcile_live_rpc_definitions.sql` now carries their canonical definitions and least-privilege execute grants; it is pending CI and live application at this snapshot.
 - Supabase leaked-password protection was previously found disabled and still requires verification/enabling in Auth settings.
 
 ## Test-data inventory
@@ -101,8 +101,9 @@ Required cleanup: create a full mirror backup; identify and remove/replace the d
 ## Release gates
 
 1. Pass a fresh CI run on the latest PR head, including both migration replay paths and coverage.
-2. Apply the pending direct table-grant revocation and the remaining verified function migrations in dependency order; reconcile the remote migration ledger to the 63-file chain.
-3. Verify Auth leaked-password protection.
-4. Complete desktop/mobile authenticated QA for login, company isolation, Manager import, sales, purchases, returns, payments, stock, production, and reports.
-5. Complete GitHub Support historical-data purge and verify the rewritten branches/PR refs.
-6. Only then mark PR #12 ready, merge it, and deploy Production.
+2. Apply the verified nine-function reconciliation migration, then compare all nine live function hashes and grants against the replay.
+3. Confirm the remote migration ledger and active repository chain remain byte-for-byte aligned.
+4. Verify Auth leaked-password protection.
+5. Complete desktop/mobile authenticated QA for login, company isolation, Manager import, sales, purchases, returns, payments, stock, production, and reports.
+6. Complete GitHub Support historical-data purge and verify the rewritten branches/PR refs.
+7. Only then mark PR #12 ready, merge it, and deploy Production.
