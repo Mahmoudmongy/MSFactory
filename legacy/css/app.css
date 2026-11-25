@@ -1288,15 +1288,12 @@ dialog.ms-dialog::backdrop{
  .fpage .row.fpage-actions.doc-actions .nav-ico{width:16px;height:16px}
 }
 
-/* ---- Log toolbar icons ---------------------------------------------------
-   The audit / history / import log icons belong on the left. The app is RTL,
-   so the toolbar is pinned to LTR and the icons are ordered oldest-first;
-   their labels stay RTL so the Arabic tooltips read normally. */
+/* Log toolbar actions inherit the application's RTL/LTR direction. */
 .factory-history-toolbar,
 #factory-history-toolbar,
-#factory-audit-launcher{
+#factory-audit-launcher {
  justify-content:flex-start!important;
- direction:ltr!important;
+ direction:inherit!important;
 }
 .factory-history-toolbar>.factory-history-icon{direction:rtl}
 

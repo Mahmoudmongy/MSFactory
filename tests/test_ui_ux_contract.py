@@ -590,7 +590,7 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=8" in database_first
     assert "./js/error-tracker.js?v=3" in index_html
-    assert "const VERSION = 'factory-v228';" in service_worker
+    assert "const VERSION = 'factory-v229';" in service_worker
     assert "./css/app.css?v=4" in service_worker
     assert "./css/tables.css?v=15" not in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
@@ -871,7 +871,7 @@ def test_consolidated_application_css_has_one_authoritative_mobile_control_layer
     assert "Dashboard components" in APP_CSS
     assert "--ms-control-h:38px;--ms-button-h:32px" in APP_CSS
     assert "body.factory-preview-viewport{--ms-control-h:38px;--ms-button-h:32px}" in APP_CSS
-    assert "const VERSION = 'factory-v228';" in service_worker
+    assert "const VERSION = 'factory-v229';" in service_worker
 
 
 def test_new_operational_forms_do_not_prepopulate_values_or_choices() -> None:
