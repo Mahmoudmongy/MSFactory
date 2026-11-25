@@ -1,3 +1,4 @@
+@layer ms-dashboard {
 /* Summary charts. Palette is inherited from the accent colour so the charts
  * follow whichever theme the user picked. */
 .dash-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:12px}
@@ -228,3 +229,5 @@ main .dash-period-field input[type="date"]:focus-visible {
  .dash-period-fields{grid-template-columns:minmax(0,1fr)}
 }
 .dash-negative{color:var(--rd,#c0392b)}
+
+}
