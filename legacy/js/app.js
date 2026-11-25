@@ -513,7 +513,7 @@ const PT="212222,222122,222221,121223,121322,131222,122213,122312,132212,221213,
 function bc(t){t=String(t??"");if(!t||Array.from(t).some(ch=>ch.length!==1||ch.charCodeAt(0)<32||ch.charCodeAt(0)>126))return '<span class="mu">كود غير صالح للباركود</span>';const c=[104];for(let i=0;i<t.length;i++)c.push(t.charCodeAt(i)-32);let s=104;for(let i=1;i<c.length;i++)s+=c[i]*i;c.push(s%103,106);let x=10,r="";c.forEach(v=>{const p=PT[v];for(let i=0;i<p.length;i++){const w=+p[i];if(i%2==0)r+=`<rect x="${x}" y="0" width="${w}" height="50"/>`;x+=w}});x+=10;return `<svg viewBox="0 0 ${x} 50" preserveAspectRatio="none">${r}</svg>`}
 let LB=[];function labels(l){LB=l;sh(`<h3>طباعة باركود</h3><div class="row"><div><label>عدد النسخ لكل ملصق</label><input id="cp" type="number" min="1" placeholder="عدد النسخ" oninput="drawLb()"></div><div><label>مقاس الملصق (إعداد الطابعة)</label><select id="lsz" required onchange="lsz()"><option value="">— اختر مقاس الملصق —</option><option value="50x30">50×30 مم</option><option value="40x25">40×25 مم</option><option value="60x40">60×40 مم</option><option value="80x50">80×50 مم</option></select></div></div><div id="pr"></div><div class="row fpage-actions"><button onclick="print()">🖨️ طباعة</button>${bk}</div>`);lsz();drawLb()}
 function lsz(){const[w,h]=$("#lsz").value.split("x");$g("#pgst").textContent=`@media print{@page{size:${w}mm ${h}mm;margin:1mm}.lbls{display:block}.lb{width:${w-2}mm;height:${h-2}mm;page-break-after:always;border:0}}`}
-function drawLb(){const n=Math.max(1,+$("#cp").value||1);let h="";LB.forEach(l=>{for(let i=0;i<n;i++)h+=`<div class="lb"><b>${l.t}</b><div>${l.s||""}</div>${bc(l.c)}<code>${l.c}</code></div>`});$("#pr").innerHTML=`<div class="lbls">${h}</div>`}
+function drawLb(){const n=Number($("#cp")?.value);if(!Number.isInteger(n)||n<1){$("#pr").innerHTML='<p class="mu">اكتب عدد النسخ قبل المعاينة.</p>';return}let h="";LB.forEach(l=>{for(let i=0;i<n;i++)h+=`<div class="lb"><b>${l.t}</b><div>${l.s||""}</div>${bc(l.c)}<code>${l.c}</code></div>`});$("#pr").innerHTML=`<div class="lbls">${h}</div>`}
 
 /* ===== Summary ===== */
 const card=(t,tot,rows)=>`<div class="sc"><div class="row sp sh"><b>${t}</b><b>${f(tot)} ج.م</b></div>${rows?`<details class="summary-details"><summary>عرض التفاصيل</summary><div style="padding:6px 0">${rows}</div></details>`:""}</div>`,lr=(n,v,fn)=>`<div class="row sp lr"><span>${n}</span>${fn?lk(f(v),fn):`<span>${f(v)}</span>`}</div>`;
@@ -660,9 +660,9 @@ function vTl(){const l=[],journalTotals=new Map();for(const line of S.L||[]){if(
  return ph(N.tl,prs("tpr"))+`<div class="card filter-card ${dateOpen?"date-range-open":""}" data-filter-group="timeline"><div class="filter-controls"><div class="filter-value-field factory-global-search"><label>بحث في السجل</label><input type="search" aria-label="Search (contains)" placeholder="بحث (يحتوي على المرجع أو الطرف أو البيان)" value="${String(TL.q||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")}" onchange="TL.q=this.value;render()"></div><div class="filter-value-field"><label>النوع</label><select onchange="TL.k=this.value;render()">${sel(TL.k,[["","الكل"],["doc","الفواتير والمرتجعات"],["vch","السندات"],["po","أوامر الإنتاج"],["je","القيود"],["wo","الهالك"]])}</select></div><div class="filter-actions"><button type="button" class="g filter-date-toggle" aria-expanded="${dateOpen}" onclick="toggleFilterDates(this)">${dateOpen?"إخفاء الفترة":"تحديد الفترة"}</button><button type="button" class="g filter-quick-period" onclick="setTimelinePeriod('d')">اليوم</button><button type="button" class="g filter-quick-period" onclick="setTimelinePeriod('w')">هذا الأسبوع</button><button type="button" class="g filter-quick-period" onclick="setTimelinePeriod('m')">هذا الشهر</button></div></div><div class="filter-date-panel" ${dateOpen?'':'hidden'} aria-hidden="${!dateOpen}"><div class="filter-date-field"><label>من تاريخ</label><input type="date" value="${TL.from}" onchange="TL.from=this.value;render()"></div><div class="filter-date-field"><label>إلى تاريخ</label><input type="date" value="${TL.to}" onchange="TL.to=this.value;render()"></div></div></div><table class="l"><tr><th>التاريخ</th><th>النوع</th><th>المرجع</th><th>الطرف</th><th>البيان</th><th>المبلغ</th><th></th></tr>${U(rows,x=>`<tr><td>${fts(x.ts)}</td><td>${x.t}</td><td>${x.ref}</td><td>${x.w||""}</td><td>${x.desc||""}</td><td>${f(x.amt)}</td><td><button class="g" onclick="openRef('${x.s}',${x.id})">عرض</button> ${can("edit")&&x.s!="wo"?`<button class="g" onclick="editRef('${x.s}',${x.id})">تعديل</button> `:""}${can("del")?`<button class="d" onclick="delRef('${x.s}',${x.id})">🗑 حذف</button>`:""}</td></tr>`)}</table>`}
 /* ===== cash accounts / chart of accounts / journal ===== */
 function vJe(){return ph(N.je,`<button class="new" onclick="jForm()">+ قيد جديد</button>`)+`<table class="l"><tr><th>وقت التسجيل</th><th>الرقم</th><th>البيان</th><th>المبلغ</th><th></th></tr>${U([...S.je].reverse(),j=>`<tr><td>${sd(j)}</td><td>${j.no}</td><td>${j.desc}</td><td>${f(S.L.filter(l=>l.ref==j.no&&l.src=="je").reduce((a,l)=>a+l.dr,0))}</td><td>${j.id?`<button class="g" onclick="refView(${j.id})">عرض</button> ${can("edit")?`<button class="g" onclick="editJ(${j.id})">تعديل</button> `:""}${can("del")?`<button class="d" onclick="delRef('je',${j.id})">حذف</button>`:""}`:""}</td></tr>`)}</table>`}
-function jForm(pre){pre=pre||{};J={lines:pre.lines||[],edit:pre.id||0};sh(`<h3>قيد يومية ${pre.id?"— تعديل":""}</h3><div class="row"><input id="jd" type="date" value="${pre.date||''}"><input id="j0" placeholder="بيان القيد: تسوية مخزون" value="${pre.desc||""}"></div><div class="row"><select id="j1">${U(S.accts,a=>`<option value="${a.id}">${a.name}</option>`)}</select><input id="j4" placeholder="بيان السطر"><input id="j2" type="number" placeholder="مدين: 1000"><input id="j3" type="number" placeholder="دائن: 1000"><button onclick="jAdd()">+</button></div><div id="jl"></div><div class="row fpage-actions"><button onclick="saveJ()">حفظ</button>${bk}</div>`);jDraw()}
+function jForm(pre){pre=pre||{};J={lines:pre.lines||[],edit:pre.id||0};sh(`<h3>قيد يومية ${pre.id?"— تعديل":""}</h3><div class="row"><input id="jd" type="date" value="${pre.date||''}"><input id="j0" placeholder="بيان القيد: تسوية مخزون" value="${pre.desc||""}"></div><div class="row"><select id="j1" required><option value="">— اختر الحساب —</option>${U(S.accts,a=>`<option value="${a.id}">${a.name}</option>`)}</select><input id="j4" placeholder="بيان السطر"><input id="j2" type="number" placeholder="مدين: 1000"><input id="j3" type="number" placeholder="دائن: 1000"><button onclick="jAdd()">+</button></div><div id="jl"></div><div class="row fpage-actions"><button onclick="saveJ()">حفظ</button>${bk}</div>`);jDraw()}
 const jt=k=>J.lines.reduce((a,l)=>a+l[k],0);
-function jAdd(){const dr=+$("#j2").value||0,cr=+$("#j3").value||0;if(!dr&&!cr)return;J.lines.push({a:+$("#j1").value,dr,cr,desc:$("#j4").value.trim()});$("#j2").value=$("#j3").value=$("#j4").value="";jDraw()}
+function jAdd(){const dr=+$("#j2").value||0,cr=+$("#j3").value||0;if(!dr&&!cr)return;const accountId=Number($("#j1").value);if(!accountId){toast("اختر الحساب أولًا");$("#j1")?.focus();return}J.lines.push({a:accountId,dr,cr,desc:$("#j4").value.trim()});$("#j2").value=$("#j3").value=$("#j4").value="";jDraw()}
 function jDraw(){$("#jl").innerHTML=`<table>${U(J.lines,(l,i)=>`<tr><td>${an(l.a)}</td><td>${l.desc||""}</td><td>${f(l.dr)}</td><td>${f(l.cr)}</td><td><button class="d" onclick="J.lines.splice(${i},1);jDraw()">✕</button></td></tr>`)}</table><b>مدين ${f(jt("dr"))} | دائن ${f(jt("cr"))} ${jt("dr")==jt("cr")&&jt("dr")?"✅":"⚠️"}</b>`}
 function saveJ(){if(!$("#j2").value&&!$("#j3").value||true){if(+$("#j2").value||+$("#j3").value)jAdd()}if(!J.lines.length||jt("dr")!=jt("cr"))return;const old=J.edit?S.je.find(x=>x.id==J.edit):null,d=$("#jd").value||td();if(old){rev(old.id,"je");S.je=S.je.filter(x=>x!==old)}const id=old?old.id:uid(),no=old?old.no:"JE-"+pad(S.je.length+1),ts=old?old.ts:Date.now();post(d,no,$("#j0").value,J.lines,"je",id,ts);S.je.push({id,no,date:d,ts,desc:$("#j0").value});sv();cl()}
 // Moving money between two of the company's own accounts (cash box -> bank, or
@@ -678,15 +678,15 @@ function cashTransferForm(){
  const accounts=(S.accts||[]).filter(a=>a.active!==false&&!a.isGroup&&a.cash);
  const feeAccounts=(S.accts||[]).filter(a=>a.active!==false&&!a.isGroup&&a.t==="X");
  if(accounts.length<2){toast(LANGEN?"Add at least two accounts first":"أضف حسابين على الأقل أولًا");return}
- const opts=sel=>U(accounts,a=>`<option value="${a.id}"${String(sel||"")===String(a.id)?" selected":""}>${factoryEsc(a.code+" — "+a.name)}</option>`);
+ const opts=sel=>`<option value="">— اختر الحساب —</option>`+U(accounts,a=>`<option value="${a.id}"${sel&&String(sel)===String(a.id)?" selected":""}>${factoryEsc(a.code+" — "+a.name)}</option>`);
  const feeOptions=U(feeAccounts,a=>`<option value="${a.id}">${factoryEsc(a.code+" — "+a.name)}</option>`);
  const dlg=document.createElement("dialog");
  dlg.className="ms-dialog";
  dlg.setAttribute("aria-label",LANGEN?"Cash transfer between accounts":"تحويل نقدي بين الحسابات");
  dlg.innerHTML=`<h3>${LANGEN?"Cash transfer between accounts":"تحويل نقدي بين الحسابات"}</h3>
  <p class="mu">${LANGEN?"Moves a balance from one account to another without a customer or supplier. It is recorded as a balanced journal entry.":"ينقل رصيدًا من حساب إلى آخر بدون عميل أو مورد، ويُسجّل كقيد يومية متوازن."}</p>
- <label>${LANGEN?"From account":"من حساب"}</label><select id="ct-from">${opts()}</select>
- <label>${LANGEN?"To account":"إلى حساب"}</label><select id="ct-to">${opts(accounts[1]&&accounts[1].id)}</select>
+ <label>${LANGEN?"From account":"من حساب"}</label><select id="ct-from" required>${opts()}</select>
+ <label>${LANGEN?"To account":"إلى حساب"}</label><select id="ct-to" required>${opts()}</select>
  <label>${LANGEN?"Amount":"المبلغ"}</label><input id="ct-amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="${LANGEN?"e.g. 5000":"مثال: 5000"}">
  <label>${LANGEN?"Transfer fee (optional)":"عمولة التحويل (اختياري)"}</label><input id="ct-fee" type="number" inputmode="decimal" min="0" step="0.01" placeholder="${LANGEN?"e.g. 10":"مثال: 10"}">
  <label>${LANGEN?"Fee expense account":"حساب مصروف العمولة"}</label><select id="ct-fee-acct"><option value="">${LANGEN?"No fee":"بدون عمولة"}</option>${feeOptions}</select>
@@ -792,7 +792,7 @@ function editDoc(id){if(!can("edit"))return;const d=S.docs.find(x=>x.id==id);if(
 function docForm(t,p){p=p||{};D={t,lines:p.lines||[],img:p.img||"",edit:p.edit||0,disc:p.disc||0,warehouseId:+(p.warehouseId||p.wh||0),dest:p.dest||"",ref:p.ref||"",originalId:p.originalId||0};const s=t=="sale"||t=="sret",rt=t=="sret"||t=="pret",pur=t=="pur";
  sh(`<h3>${TN[t]}${p.edit?" — تعديل":""}</h3>${rt?returnSourcePanel(t,D.originalId):""}
  <div class="row doc-row doc-row-head doc-row-invoice-head"><div class="doc-partner-field"><label>${s?"العميل":"المورد"}</label><select id="pt"><option value="">${LANGEN?"— Select customer/supplier —":"— اختر عميلًا أو موردًا —"}</option>${U(S.partners.filter(x=>(s?x.c:x.s)&&x.active!==false),x=>`<option value="${x.id}">${x.name}${x.type=="w"?" — جملة":""}</option>`)}</select></div><div><label>التاريخ</label><input id="dd" type="date" value="${p.date||""}" aria-label="تاريخ الفاتورة"></div><div><label>المرجع</label><input id="dr" placeholder="مرجع الفاتورة" value="${factoryEsc(D.ref||"")}" ${rt?"readonly":""} oninput="D.ref=this.value"></div></div>
- <div class="row doc-row doc-row-triad"><div><label>التبويب</label><select id="ct"><option value="mfg">تصنيع</option><option value="sup">مشتريات</option></select></div><div><label>${t=="pur"?"مخزن الإضافة":"مخزن الصرف"}</label><select id="ty" onchange="fillIt()"><option value="0">المخزن الافتراضي للصنف</option>${U(S.wh.filter(w=>w.active!==false||D.warehouseId==w.id),w=>`<option value="${w.id}" ${D.warehouseId==w.id?"selected":""}>${whPath(w.id)}</option>`)}</select></div><div class="doc-item-field"><label>الصنف ${pur?"(اكتب اسم جديد لإضافته للمخزن تلقائيًا)":""}</label>${pur?`<input id="in" list="itl" placeholder="اسم الصنف: قماش جيرسي" onchange="unitSet()"><datalist id="itl"></datalist>`:`<select id="it" onchange="unitSet()"></select>`}</div></div>${pur?`<div class="row doc-row"><div><label>تُضاف إلى</label><select id="ds"><option value="wh">مخزن الصنف</option>${U(S.po,o=>`<option value="${o.id}">أمر إنتاج ${o.no}</option>`)}</select></div></div>`:""}
+ <div class="row doc-row doc-row-triad"><div><label>التبويب</label><select id="ct" required><option value="">— اختر التبويب —</option><option value="mfg">تصنيع</option><option value="sup">مشتريات</option></select></div><div><label>${t=="pur"?"مخزن الإضافة":"مخزن الصرف"}</label><select id="ty" required onchange="fillIt()"><option value="">— اختر المخزن —</option><option value="0">المخزن الافتراضي للصنف</option>${U(S.wh.filter(w=>w.active!==false||D.warehouseId==w.id),w=>`<option value="${w.id}" ${D.warehouseId==w.id?"selected":""}>${whPath(w.id)}</option>`)}</select></div><div class="doc-item-field"><label>الصنف ${pur?"(اكتب اسم جديد لإضافته للمخزن تلقائيًا)":""}</label>${pur?`<input id="in" list="itl" placeholder="اسم الصنف: قماش جيرسي" onchange="unitSet()"><datalist id="itl"></datalist>`:`<select id="it" onchange="unitSet()"></select>`}</div></div>${pur?`<div class="row doc-row"><div><label>تُضاف إلى</label><select id="ds" required><option value="">— اختر جهة الإضافة —</option><option value="wh">مخزن الصنف</option>${U(S.po,o=>`<option value="${o.id}">أمر إنتاج ${o.no}</option>`)}</select></div></div>`:""}
 
  <div class="row doc-row doc-row-barcode"><input id="un" list="units" placeholder="الوحدة: متر / كيلو / قطعة"><input id="bcd" placeholder="الباركود أو كود الصنف: TS001" onkeydown="if(event.key=='Enter')addBc()"><button class="g" onclick="addBc()">إضافة بالكود</button><button class="g" onclick="scanCam()">📷 مسح</button></div><div id="bcam"></div><p id="bmsg" class="mu"></p><div id="info"></div>
  <div class="row doc-row doc-row-line"><input id="cl" list="cols" placeholder="اللون: أحمر" onchange="unitSet()"><input id="sz" placeholder="المقاس: M" onchange="unitSet()"><input id="q" type="number" placeholder="الكمية: 10"><input id="pc" type="number" placeholder="السعر (تلقائي)"><input id="ln" placeholder="بيان البند"><button onclick="addL()">+</button></div>
@@ -927,15 +927,15 @@ function vStock(){
 }
 function manualStockMoveForm(){
  if(!can("edit"))return;
- const itemOptions=U(S.items.filter(i=>i.active!==false),i=>'<option value="'+i.id+'">'+factoryEsc(i.name+' — '+(i.sku||''))+'</option>');
- const warehouseOptions=U(S.wh.filter(w=>w.active!==false&&!w.isGroup),w=>'<option value="'+w.id+'">'+factoryEsc(whPath(w.id))+'</option>');
+ const itemOptions='<option value="">— اختر الصنف —</option>'+U(S.items.filter(i=>i.active!==false),i=>'<option value="'+i.id+'">'+factoryEsc(i.name+' — '+(i.sku||''))+'</option>');
+ const warehouseOptions='<option value="">— اختر المخزن —</option>'+U(S.wh.filter(w=>w.active!==false&&!w.isGroup),w=>'<option value="'+w.id+'">'+factoryEsc(whPath(w.id))+'</option>');
  const accountOptions=U(S.accts.filter(a=>a.active!==false&&!a.isGroup),a=>'<option value="'+a.id+'">'+factoryEsc(a.code+' — '+a.name)+'</option>');
  sh('<h3>حركة مخزون يدوية</h3><p class="mu">تُرحّل الحركة إلى قاعدة البيانات وتُحدّث تكلفة المخزون والقيود المحاسبية في معاملة واحدة.</p>'+
- '<label>نوع الحركة</label><select id="sm-kind" onchange="stockMoveKindChanged()"><option value="receipt">إضافة رصيد / وارد</option><option value="issue">صرف مخزون</option><option value="transfer">تحويل بين مخزنين</option><option value="count">تسوية جرد فعلي</option></select>'+
- '<label>الصنف</label><select id="sm-item" onchange="stockMoveFillVariants()">'+itemOptions+'</select>'+
+ '<label>نوع الحركة</label><select id="sm-kind" required onchange="stockMoveKindChanged()"><option value="">— اختر نوع الحركة —</option><option value="receipt">إضافة رصيد / وارد</option><option value="issue">صرف مخزون</option><option value="transfer">تحويل بين مخزنين</option><option value="count">تسوية جرد فعلي</option></select>'+
+ '<label>الصنف</label><select id="sm-item" required onchange="stockMoveFillVariants()">'+itemOptions+'</select>'+
  '<div id="sm-variant-wrap"><label>اللون / المقاس (اختياري)</label><select id="sm-variant"></select></div>'+
- '<label>المخزن المصدر</label><select id="sm-warehouse">'+warehouseOptions+'</select>'+
- '<div id="sm-destination-wrap" hidden><label>المخزن المحول إليه</label><select id="sm-destination">'+warehouseOptions+'</select></div>'+
+ '<label>المخزن المصدر</label><select id="sm-warehouse" required>'+warehouseOptions+'</select>'+
+ '<div id="sm-destination-wrap" hidden><label>المخزن المحول إليه</label><select id="sm-destination" required>'+warehouseOptions+'</select></div>'+
  '<div id="sm-quantity-wrap"><label>الكمية</label><input id="sm-quantity" type="number" min="0.0001" step="0.0001" placeholder="الكمية"></div>'+
  '<div id="sm-count-wrap" hidden><label>الكمية الفعلية بعد الجرد</label><input id="sm-counted" type="number" min="0" step="0.0001" placeholder="الكمية الموجودة فعليًا"></div>'+
  '<div id="sm-cost-wrap"><label>تكلفة الوحدة</label><input id="sm-unit-cost" type="number" min="0" step="0.000001" placeholder="تكلفة الوحدة"></div>'+
@@ -949,13 +949,13 @@ function manualStockMoveForm(){
 function stockMoveFillVariants(){
  const item=it_(Number($("#sm-item")?.value)),select=$("#sm-variant");if(!select)return;
  const variants=(item?.variants||[]).filter(v=>v.is_active!==false);
- select.innerHTML=U(variants,v=>'<option value="'+v.id+'">'+factoryEsc([v.colour,v.size].filter(Boolean).join(' / ')||v.v||v.code||'افتراضي')+'</option>');
+ select.innerHTML='<option value="">— اختر اللون والمقاس —</option>'+U(variants,v=>'<option value="'+v.id+'">'+factoryEsc([v.colour,v.size].filter(Boolean).join(' / ')||v.v||v.code||'افتراضي')+'</option>');
  // Colour and size are optional: an item that has no variants posts the
  // movement without one, so the field is hidden rather than left empty.
  const wrap=$("#sm-variant-wrap");if(wrap)wrap.hidden=!variants.length;
 }
 function stockMoveKindChanged(){
- const kind=$("#sm-kind")?.value||"receipt";
+ const kind=$("#sm-kind")?.value||"";
  const setHidden=(id,hidden)=>{const node=$("#"+id);if(node)node.hidden=hidden};
  setHidden("sm-destination-wrap",kind!=="transfer");
  setHidden("sm-count-wrap",kind!=="count");
@@ -970,7 +970,9 @@ async function saveManualStockMove(){
  const quantity=Number($("#sm-quantity")?.value),counted=Number($("#sm-counted")?.value);
  const unitCost=Number($("#sm-unit-cost")?.value);
  const date=$("#sm-date")?.value||td();
+ if(!["receipt","issue","transfer","count"].includes(kind)){if(errorNode)errorNode.textContent="اختر نوع الحركة أولًا.";return}
  if(!item||!warehouseId){if(errorNode)errorNode.textContent="اختر صنفًا ومخزنًا صحيحًا.";return}
+ if((item.variants||[]).some(v=>v.is_active!==false)&&!variantId){if(errorNode)errorNode.textContent="اختر اللون والمقاس.";return}
  if(kind==="count"&&(!Number.isFinite(counted)||counted<0)){if(errorNode)errorNode.textContent="أدخل الكمية الفعلية بعد الجرد.";return}
  if(kind!=="count"&&(!Number.isFinite(quantity)||quantity<=0)){if(errorNode)errorNode.textContent="أدخل كمية أكبر من صفر.";return}
  if(kind==="receipt"&&(!Number.isFinite(unitCost)||unitCost<0)){if(errorNode)errorNode.textContent="أدخل تكلفة وحدة صحيحة.";return}
@@ -2054,7 +2056,7 @@ function vcur(){
  if($("#vfx"))$("#vfx").style.display=fo?"":"none";
  if($("#vm"))$("#vm").placeholder=fo?"الجزء بـ "+cur_(a):"الجزء من هذا الحساب";
 }
-function vpt(){const t=$("#vt").value;$("#vp").style.display=t=="o"?"none":"";$("#vo").style.display=t=="o"?"":"none";$("#vp").innerHTML=t?U(S.partners.filter(p=>(t=="c"?p.c:p.s)&&p.active!==false),p=>`<option value="${p.id}">${p.name}</option>`):`<option value="">— اختر العميل أو المورد —</option>`;vlab();lkDraw()}
+function vpt(){const t=$("#vt").value;$("#vp").style.display=t=="o"?"none":"";$("#vo").style.display=t=="o"?"":"none";$("#vp").innerHTML=t?`<option value="">— اختر الطرف —</option>`+U(S.partners.filter(p=>(t=="c"?p.c:p.s)&&p.active!==false),p=>`<option value="${p.id}">${p.name}</option>`):`<option value="">— اختر العميل أو المورد —</option>`;vlab();lkDraw()}
 // The party label is shown next to the payer/payee select; no separate account
 // picker exists any more, so this only keeps the label in sync.
 function vlab(){const t=$("#vt").value,el=$("#vlab");if(!el)return;el.textContent=t==="o"?"":(t==="c"?"حساب العميل: ":"حساب المورد: ")+pn(+$("#vp").value)}
@@ -2083,6 +2085,7 @@ async function saveV(){
  };
  try{
   const manualReference=$("#vr")?.value?.trim()||"";
+  if(!$("#vt")?.value){toast("اختر نوع الطرف");$("#vt")?.focus();return}
   if(!V.edit&&!$("#v0")?.checked&&!manualReference){toast("اكتب رقم المرجع أو فعّل خيار تلقائي");$("#vr")?.focus();return}
   if(!V.edit&&!$("#v0")?.checked&&S.vch.some(v=>v.dir===V.dir&&String(v.no||"").trim()===manualReference)){toast("رقم المرجع مستخدم في سند آخر");$("#vr")?.focus();return}
   // A pending split row typed in the input still counts when saving.
