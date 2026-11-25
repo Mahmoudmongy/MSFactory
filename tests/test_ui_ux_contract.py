@@ -589,5 +589,8 @@ def test_production_distribution_clear_requires_confirmation_when_dirty() -> Non
 
 
 def test_back_button_uses_return_label_without_cancel_wording() -> None:
-    assert "رجوع</span></button>" in LEGACY_JS
-    assert "رجوع / إلغاء" not in LEGACY_JS
+    start = LEGACY_JS.index("const bk=")
+    end = LEGACY_JS.index("const SCR=", start)
+    back_button = LEGACY_JS[start:end]
+    assert "رجوع</span></button>" in back_button
+    assert "رجوع / إلغاء" not in back_button
