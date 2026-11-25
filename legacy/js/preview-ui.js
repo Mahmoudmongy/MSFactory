@@ -238,15 +238,58 @@
     sh('<div class="ph"><h3>حركة '+esc(title)+'</h3><div class="row"><span>'+esc(from?dfm(from)+' إلى ':'حتى ')+esc(to?dfm(to):'')+'</span>'+bk+'</div></div><div class="factory-table-scroll"><table class="l"><thead><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>الحساب</th><th>الطرف</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th></th></tr></thead><tbody>'+(body||'<tr><td colspan="9" class="mu">لا توجد حركات في الفترة المحددة</td></tr>')+'</tbody></table></div><b>إجمالي الحركة: '+money(total)+' ج.م</b>');
   }
   function openAccountTreeLedger(id,from,to){const a=(S.accts||[]).find(x=>String(x.id)===String(id));if(!a)return;openFinancialLedger(accountTreeIds(id),'الحساب '+accountLabel(a),from,to);}
+  function financialDetailsOpen(kind,id,defaultOpen){
+    try{
+      const value=localStorage.getItem('ms-factory-fin-'+kind+'-open:'+String(id));
+      return value===null?defaultOpen:value==='1';
+    }catch(_){return defaultOpen;}
+  }
+  document.addEventListener('toggle',event=>{
+    const node=event.target;
+    if(!node?.matches?.('details.factory-fin-node[data-fin-node-id],details.factory-fin-group[data-fin-group-id]'))return;
+    const kind=node.matches('details.factory-fin-group')?'group':'node';
+    const id=kind==='group'?node.dataset.finGroupId:node.dataset.finNodeId;
+    try{localStorage.setItem('ms-factory-fin-'+kind+'-open:'+String(id),node.open?'1':'0');}catch(_){}
+  },true);
+  function statementLineDate(line){return line.d||(line.ts?lday(new Date(line.ts)):'');}
+  function statementDirectActivity(id,from,to){
+    return (S.L||[]).some(line=>{
+      if(String(line.a)!==String(id))return false;
+      const date=statementLineDate(line);
+      if(from&&date&&date<from)return false;
+      if(to&&date&&date>to)return false;
+      return Math.abs(Number(line.dr)||0)>1e-8||Math.abs(Number(line.cr)||0)>1e-8;
+    });
+  }
+  function statementHasActivity(id,from,to){
+    const ids=new Set(accountTreeIds(id).map(String));
+    return (S.L||[]).some(line=>{
+      if(!ids.has(String(line.a)))return false;
+      const date=statementLineDate(line);
+      if(from&&date&&date<from)return false;
+      if(to&&date&&date>to)return false;
+      return Math.abs(Number(line.dr)||0)>1e-8||Math.abs(Number(line.cr)||0)>1e-8;
+    });
+  }
+  function statementVisible(account,from,to){
+    return Math.abs(accountTotal(account,from,to))>1e-8||statementHasActivity(account.id,from,to);
+  }
   function statementNode(a,from,to,depth=0){
-    const kids=childrenOf(a.id),total=accountTotal(a,from,to),label=esc(accountLabel(a));
-    const own=bal(a.id,from||'',to||'');
-    if(!kids.length)return '<div class="factory-fin-leaf" style="--depth:'+depth+'"><span>'+label+'</span><button type="button" class="factory-fin-amount" data-fin-account="'+esc(a.id)+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'" aria-label="فتح حركة '+label+'">'+money(total)+' ج.م</button></div>';
-    return '<details class="factory-fin-node" style="--depth:'+depth+'"><summary><span>'+label+'</span><button type="button" class="factory-fin-amount" data-fin-account="'+esc(a.id)+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'" aria-label="فتح حركة الحساب '+label+'">'+money(total)+' ج.م</button></summary><div class="factory-fin-children">'+(Math.abs(own)>.005?'<div class="factory-fin-leaf"><span>حركة الحساب الرئيسي مباشرة</span><button type="button" class="factory-fin-amount" data-fin-account="'+esc(a.id)+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'">'+money(own)+' ج.م</button></div>':'')+kids.map(k=>statementNode(k,from,to,depth+1)).join('')+'</div></details>';
+    const kids=childrenOf(a.id).filter(child=>statementVisible(child,from,to));
+    const total=accountTotal(a,from,to),label=esc(accountLabel(a));
+    const own=bal(a.id,from||'',to||''),ownActivity=statementDirectActivity(a.id,from,to);
+    const amount='<button type="button" class="factory-fin-amount" data-fin-account="'+esc(a.id)+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'" aria-label="فتح حركة '+label+'">'+money(total)+' ج.م</button>';
+    if(!kids.length)return '<div class="factory-fin-leaf" style="--depth:'+depth+'"><span>'+label+'</span>'+amount+'</div>';
+    const direct=Math.abs(own)>1e-8||ownActivity
+      ?'<div class="factory-fin-leaf"><span>حركة الحساب الرئيسي مباشرة</span><button type="button" class="factory-fin-amount" data-fin-account="'+esc(a.id)+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'">'+money(own)+' ج.م</button></div>'
+      :'';
+    return '<details class="factory-fin-node" data-fin-node-id="'+esc(a.id)+'" '+(financialDetailsOpen('node',a.id,false)?'open':'')+' style="--depth:'+depth+'"><summary><span>'+label+'</span>'+amount+'</summary><div class="factory-fin-children">'+direct+kids.map(k=>statementNode(k,from,to,depth+1)).join('')+'</div></details>';
   }
   function statementGroup(type,title,from,to){
-    const roots=rootsOf(type),sum=roots.reduce((n,a)=>n+accountTotal(a,from,to),0);
-    return '<section class="factory-fin-group"><header><b>'+title+'</b><button type="button" class="factory-fin-amount" data-fin-type="'+type+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'" aria-label="فتح حركات '+title+'">'+money(sum)+' ج.م</button></header>'+(roots.length?roots.map(a=>statementNode(a,from,to)).join(''):'<p class="mu">لا توجد حسابات مسجلة في هذا القسم.</p>')+'</section>';
+    const roots=rootsOf(type).filter(account=>statementVisible(account,from,to));
+    const sum=roots.reduce((n,a)=>n+accountTotal(a,from,to),0);
+    const amount='<button type="button" class="factory-fin-amount" data-fin-type="'+type+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'" aria-label="فتح حركات '+title+'">'+money(sum)+' ج.م</button>';
+    return '<details class="factory-fin-group" data-fin-group-id="'+type+'" '+(financialDetailsOpen('group',type,true)?'open':'')+'><summary><b>'+title+'</b>'+amount+'</summary>'+(roots.length?roots.map(a=>statementNode(a,from,to)).join(''):'<p class="mu">لا توجد حسابات ذات رصيد أو حركة في هذا القسم.</p>')+'</details>';
   }
   let savedFinPeriod={};try{savedFinPeriod=JSON.parse(localStorage.getItem('ms-factory-financial-period-v1')||'{}')||{};}catch(_){}
   let fsState={from:savedFinPeriod.from||S.per?.from||'2025-01-01',to:savedFinPeriod.to||S.per?.to||td(),kind:savedFinPeriod.kind||'income'};
