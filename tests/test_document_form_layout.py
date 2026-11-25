@@ -119,7 +119,7 @@ def test_the_enhancer_does_not_add_a_second_icon() -> None:
 
 def test_model_image_and_discount_share_one_row() -> None:
     """The image and the discount sit side by side; the note gets its own line."""
-    form = _doc_form().replace(r'\" ', '" ').replace(r'\"', '"')
+    form = _doc_form().replace("\\", "")
     media = form.split('class="row doc-row doc-row-media ')[1].split('<div id="ls">')[0]
     assert "صورة الموديل" in media
     assert 'id="dsc"' in media
