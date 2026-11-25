@@ -1410,3 +1410,22 @@ dialog.ms-dialog-wide:focus-visible{outline:2px solid var(--pr);outline-offset:2
   dialog.ms-dialog-wide .fpage-actions.doc-actions{bottom:-10px;gap:7px;padding-top:9px}
   dialog.ms-dialog-wide .fpage-actions.doc-actions>button{min-height:44px!important;height:44px!important}
 }
+
+
+/* Production-order details and distribution controls. */
+.factory-barcode-icon{display:inline-block;width:18px;height:18px;flex:0 0 18px;vertical-align:middle}
+.factory-barcode-button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.factory-production-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0}
+.factory-production-summary>div{min-width:0;display:grid;gap:4px;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
+.factory-production-summary small{color:var(--mu);font-size:12px}
+.factory-production-summary b{overflow-wrap:anywhere}
+#pg{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#pg table th{background:color-mix(in srgb,var(--pr) 9%,var(--card));color:var(--tx);white-space:nowrap}
+#pg table td{background:var(--card)}
+@media(max-width:900px){.factory-production-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){
+ .factory-production-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .factory-production-summary>div{padding:8px}
+ .factory-barcode-button{min-height:44px}
+ #pg table{min-width:max-content}
+}
