@@ -6,5 +6,5 @@ REVOKE REFERENCES, TRIGGER, TRUNCATE, MAINTAIN
 
 -- Prevent future tables created by the migration owner from inheriting these
 -- unnecessary administrative privileges.
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+ALTER DEFAULT PRIVILEGES FOR ROLE CURRENT_USER IN SCHEMA public
   REVOKE REFERENCES, TRIGGER, TRUNCATE, MAINTAIN ON TABLES FROM service_role;
