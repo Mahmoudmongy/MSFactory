@@ -803,3 +803,45 @@ def test_searchable_select_lists_escape_scroll_container_clipping() -> None:
     fc_start = LEGACY_CSS.index(".fc>.fc-list{")
     fc_end = LEGACY_CSS.index("}", fc_start)
     assert "position:fixed" in LEGACY_CSS[fc_start:fc_end]
+
+
+def test_unified_controls_use_one_height_and_align_date_boxes() -> None:
+    assert "--ms-control-h: 42px;" in LEGACY_TABLES_CSS
+    assert "--ms-button-h: 36px;" in LEGACY_TABLES_CSS
+    assert "height: var(--ms-button-h) !important;" in LEGACY_TABLES_CSS
+    assert "height: var(--ms-control-h) !important;" in LEGACY_TABLES_CSS
+    assert 'direction: ltr !important;' in LEGACY_TABLES_CSS
+    assert ".factory-date-display" in LEGACY_TABLES_CSS
+    assert "grid-template-columns: repeat(auto-fit" in LEGACY_TABLES_CSS
+
+
+def test_invoice_filters_order_periods_then_range_clear_and_export() -> None:
+    start = LEGACY_JS.index("function fbar(k,cfg)")
+    end = LEGACY_JS.index("function toggleFilterDates", start)
+    fbar = LEGACY_JS[start:end]
+    assert "periods+(hasD?" in fbar
+    assert "filter-date-toggle" in fbar
+    assert "filter-clear" in fbar
+    assert "filter-export" in fbar
+    assert "async function factoryExportCurrentTable()" in LEGACY_JS
+
+
+def test_reports_have_collapsed_date_range_and_quick_periods() -> None:
+    start = LEGACY_JS.index("function vRep(){")
+    end = LEGACY_JS.index("async function loadSqlReport", start)
+    reports = LEGACY_JS[start:end]
+    assert 'class="filter-quick-period' in reports
+    assert 'id="report-date-panel" class="filter-date-panel" hidden' in reports
+    assert "function toggleReportDates(btn)" in LEGACY_JS
+    assert "R.quickPeriod=k" in LEGACY_JS
+
+
+def test_ledger_movement_details_use_draggable_outside_closable_window() -> None:
+    start = LEGACY_JS.index("function refView(id,src)")
+    end = LEGACY_JS.index("function delRef(", start)
+    detail = LEGACY_JS[start:end]
+    assert 'className="ms-floating-backdrop"' in detail
+    assert 'className="ms-floating-window"' in detail
+    assert 'if(e.target===backdrop)close()' in detail
+    assert 'head.addEventListener("pointermove"' in detail
+    assert ".ms-floating-backdrop" in LEGACY_TABLES_CSS
