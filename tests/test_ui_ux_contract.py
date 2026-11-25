@@ -14,6 +14,7 @@ LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_JS = (ROOT / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
+LEGACY_PREVIEW_JS = (ROOT / "legacy" / "js" / "preview-ui.js").read_text(encoding="utf-8")
 
 
 def test_legacy_workspace_tabs_are_keyboard_operable() -> None:
@@ -296,12 +297,11 @@ def test_filter_date_panels_do_not_restore_a_saved_open_state() -> None:
     assert "persistFilterDateUi(key,open);" in LEGACY_JS
 
 
-def test_balance_sheet_hides_zero_cash_and_retained_earnings_lines() -> None:
-    """The cash total and retained earnings always rendered, even at zero."""
+def test_balance_sheet_keeps_cash_and_retained_earnings_when_they_have_activity() -> None:
     start = LEGACY_JS.index("function bsHtml(")
     block = LEGACY_JS[start:LEGACY_JS.index("function vStatements()", start)]
-    assert 'Math.abs(cashT)>.005?lr("النقد وما في حكمه"' in block
-    assert 'Math.abs(re)>.005?lr("الأرباح المحتجزة"' in block
+    assert 'Math.abs(cashT)>1e-9||cashActivity' in block
+    assert 'Math.abs(re)>1e-9||incomeExpenseActivity' in block
 
 
 def test_summary_detail_keys_use_the_card_heading_not_its_position() -> None:
@@ -324,11 +324,15 @@ def test_startup_render_cannot_block_listener_registration() -> None:
     assert bootstrap < listener
 
 
-def test_financial_statements_hide_zero_balance_accounts() -> None:
-    income = LEGACY_JS[LEGACY_JS.index("function isHtml("):LEGACY_JS.index("function hpr(")]
+def test_financial_statements_keep_zero_balance_accounts_with_actual_activity() -> None:
+    income = LEGACY_JS[LEGACY_JS.index("function isHtml("):LEGACY_JS.index("let HOME_PERIOD_OVERRIDE")]
     balance = LEGACY_JS[LEGACY_JS.index("function bsHtml("):LEGACY_JS.index("function vStatements(")]
-    assert 'Math.abs(B(a))>.005' in income
-    assert 'Math.abs(B(a))>.005' in balance
+    assert "factoryStatementAccountVisible(a,B(a),fr,to)" in income
+    assert 'factoryStatementAccountVisible(a,B(a),"",to)' in balance
+    activity = LEGACY_PREVIEW_JS[LEGACY_PREVIEW_JS.index("let statementActivityScope"):LEGACY_PREVIEW_JS.index("function statementNode(")]
+    assert "Math.abs(Number(line.dr)||0)>1e-8" in activity
+    assert "Math.abs(Number(line.cr)||0)>1e-8" in activity
+    assert "statementVisible(account,from,to)" in activity
 
 
 def test_filter_date_fields_have_a_single_non_overlapping_responsive_layout() -> None:
@@ -511,10 +515,15 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=180" in index_html
+    assert "./js/app.js?v=181" in index_html
     assert "./js/database-first.js?v=10" in index_html
-    assert "./read-bridge.js?v=7" in database_first
+    assert "./read-bridge.js?v=8" in database_first
     assert "./write-bridge.js?v=6" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v204';" in service_worker
+    assert "const VERSION = 'factory-v206';" in service_worker
+    assert "./js/preview-ui.js?v=5" in index_html
+    write_bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
+    lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
+    assert "./read-bridge.js?v=8" in write_bridge
+    assert "./read-bridge.js?v=8" in lifecycle
     assert "'./js/error-redaction.mjs'" in service_worker
