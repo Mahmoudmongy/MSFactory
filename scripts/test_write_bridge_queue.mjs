@@ -103,7 +103,7 @@ test('production work orders persist their multi-variant outputs and lifecycle t
   assert.match(client, /rpc\('complete_work_order'/);
   assert.match(client, /rpc\('cancel_work_order'/);
   assert.match(client, /rpc\('add_work_order_cost'/);
-  const bootstrapMigration = await readFile(new URL('../supabase/migrations/202611220027_factory_load_bootstrap.sql', import.meta.url), 'utf8');
+  const bootstrapMigration = await readFile(new URL('../supabase/migrations/20261125002004_factory_load_bootstrap.sql', import.meta.url), 'utf8');
   assert.match(bootstrapMigration, /'costs', COALESCE\([\s\S]*?FROM public\.work_order_costs AS wc/);
   assert.match(bootstrapMigration, /'outputs', COALESCE\([\s\S]*?FROM public\.work_order_outputs AS oo/);
   assert.match(reader, /subs: \(o\.outputs \|\| \[\]\)/);
@@ -127,7 +127,7 @@ test('damaged-stock bridge maps the selected colour/size variant and calls the a
 test('item creation uses one RPC for the parent and all variants', async () => {
   const { readFile } = await import('node:fs/promises');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220012_atomic_item_variants.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261122134925_202611220012_atomic_item_variants.sql', import.meta.url), 'utf8');
   assert.match(client, /rpc\('create_item_with_variants'/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.create_item_with_variants/);
   assert.match(migration, /uq_item_variants_company_barcode/);
@@ -139,7 +139,7 @@ test('split receipts remain one voucher and reverse atomically through the payme
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220013_atomic_payment_reversal.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261122134930_202611220013_atomic_payment_reversal.sql', import.meta.url), 'utf8');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   assert.match(migration, /UPDATE public\.payments SET batch_key=v_key/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.reverse_payment/);
@@ -158,7 +158,7 @@ test('issued invoice deletion is routed to atomic stock and journal reversal', a
   const { readFile } = await import('node:fs/promises');
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220014_atomic_invoice_void.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261122134935_202611220014_atomic_invoice_void.sql', import.meta.url), 'utf8');
   assert.match(client, /rpc\('void_invoice'/);
   assert.match(bridge, /invoices\/\$\{serverRef\(invoice\)\}\/void/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.void_invoice/);
@@ -184,7 +184,7 @@ test('damage events are read, hidden from normal warehouse pickers, and reversed
 test('item edits and variant additions use tenant-checked atomic RPCs', async () => {
   const { readFile } = await import('node:fs/promises');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220015_atomic_item_maintenance.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261125002002_202611220015_atomic_item_maintenance.sql', import.meta.url), 'utf8');
   assert.match(client, /rpc\('update_item'/);
   assert.match(client, /rpc\('add_item_variant'/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_item/);
@@ -199,7 +199,7 @@ test('master-record lifecycle supports warehouse rename, deactivate and safe del
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const lifecycle = await readFile(new URL('../legacy/js/lifecycle.js', import.meta.url), 'utf8');
-  const warehouseMigration = await readFile(new URL('../supabase/migrations/202611220016_atomic_warehouse_update.sql', import.meta.url), 'utf8');
+  const warehouseMigration = await readFile(new URL('../supabase/migrations/20261122134953_202611220016_atomic_warehouse_update.sql', import.meta.url), 'utf8');
   assert.match(bridge, /wrapSave\('saveWh'/);
   assert.match(bridge, /parent_id: row\.parentId \? serverIdOf\(state\.wh \|\| \[\], row\.parentId\) : null/);
   assert.match(bridge, /inventory\/warehouses\/.*PATCH/);
@@ -222,7 +222,7 @@ test('master-record lifecycle supports warehouse rename, deactivate and safe del
 test('chart-of-accounts create and update use hierarchy-safe audited RPCs', async () => {
   const { readFile } = await import('node:fs/promises');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220017_atomic_account_maintenance.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261122134956_202611220017_atomic_account_maintenance.sql', import.meta.url), 'utf8');
   assert.match(client, /rpc\('create_account'/);
   assert.match(client, /rpc\('update_account'/);
   assert.match(client, /rpc\('delete_account'/);
@@ -239,8 +239,8 @@ test('customer and supplier location and trade type survive Supabase reload', as
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220018_contact_location_trade_fields.sql', import.meta.url), 'utf8');
-  const contactRpcMigration = await readFile(new URL('../supabase/migrations/202611220019_atomic_contact_maintenance.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261122135000_202611220018_contact_location_trade_fields.sql', import.meta.url), 'utf8');
+  const contactRpcMigration = await readFile(new URL('../supabase/migrations/20261122135005_202611220019_atomic_contact_maintenance.sql', import.meta.url), 'utf8');
   assert.match(client, /rpc\('create_contact'/);
   assert.match(client, /rpc\('update_contact'/);
   assert.match(client, /rpc\('delete_contact'/);
@@ -264,7 +264,7 @@ test('employee profiles and custom permissions use Auth, RLS and private documen
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220020_employee_profiles_permissions.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261122135010_202611220020_employee_profiles_permissions.sql', import.meta.url), 'utf8');
   const edge = await readFile(new URL('../supabase/functions/create-employee-account/index.ts', import.meta.url), 'utf8');
   assert.match(client, /membership_permissions/);
   assert.match(client, /employee_profiles/);
@@ -283,7 +283,7 @@ test('employee profiles and custom permissions use Auth, RLS and private documen
   assert.match(migration, /employee-documents/);
   assert.match(migration, /customer:view/);
   assert.match(migration, /supplier:view/);
-  const contactMigration = await readFile(new URL('../supabase/migrations/202611220019_atomic_contact_maintenance.sql', import.meta.url), 'utf8');
+  const contactMigration = await readFile(new URL('../supabase/migrations/20261122135005_202611220019_atomic_contact_maintenance.sql', import.meta.url), 'utf8');
   assert.match(contactMigration, /private\.can_manage_contact/);
   assert.match(contactMigration, /customer:manage/);
   assert.match(contactMigration, /supplier:manage/);
@@ -301,7 +301,7 @@ test('fiscal period lifecycle is loaded and managed through the permission-check
   const { readFile } = await import('node:fs/promises');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220021_fiscal_period_lifecycle.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261122135019_202611220021_fiscal_period_lifecycle.sql', import.meta.url), 'utf8');
   assert.match(client, /path\.match\(\/\^\\\/fiscal-periods/);
   assert.match(client, /set_fiscal_period_status/);
   assert.match(app, /function periodForm\(\)/);
@@ -310,7 +310,7 @@ test('fiscal period lifecycle is loaded and managed through the permission-check
   assert.match(migration, /fiscal_period\.create/);
   assert.match(migration, /fiscal_period\.close/);
   assert.match(migration, /fiscal_period\.reopen/);
-  const bootstrapMigration = await readFile(new URL('../supabase/migrations/202611220027_factory_load_bootstrap.sql', import.meta.url), 'utf8');
+  const bootstrapMigration = await readFile(new URL('../supabase/migrations/20261125002004_factory_load_bootstrap.sql', import.meta.url), 'utf8');
   assert.match(bootstrapMigration, /'periods', COALESCE\([\s\S]*?FROM public\.fiscal_periods AS fp/);
 });
 
@@ -329,7 +329,7 @@ test('manual stock movement UI and API use the atomic company-scoped RPC', async
   const { readFile } = await import('node:fs/promises');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220023_manual_stock_movements.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261125002017_optional_variant_manual_movements.sql', import.meta.url), 'utf8');
   assert.match(app, /function manualStockMoveForm/);
   assert.match(app, /function saveManualStockMove/);
   assert.match(client, /rpc\('record_manual_stock_movement'/);
@@ -345,7 +345,7 @@ test('item groups, units and variants are maintained through audited tenant-scop
   const { readFile } = await import('node:fs/promises');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220024_item_groups_units_variants_maintenance.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261122135031_202611220024_item_groups_units_variants_maintenance.sql', import.meta.url), 'utf8');
   assert.match(app, /inventoryMastersForm/);
   assert.match(app, /editItemVariant/);
   assert.match(client, /rpc\('create_item_group'/);
@@ -363,7 +363,7 @@ test('database-side reports are permission checked and reachable from the report
   const { readFile } = await import('node:fs/promises');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220025_sql_reporting_rpcs.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261122135036_202611220025_sql_reporting_rpcs.sql', import.meta.url), 'utf8');
   assert.match(app, /loadSqlReport/);
   assert.match(client, /rpc\('get_trial_balance'/);
   assert.match(client, /rpc\('get_profit_loss'/);
@@ -379,7 +379,7 @@ test('Manager.io is restricted to the Manager Cloud origin and staged per tenant
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   const edge = await readFile(new URL('../supabase/functions/manager-import/index.ts', import.meta.url), 'utf8');
   const history = await readFile(new URL('../legacy/js/manager-history.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/202611220026_manager_import_staging.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261122135040_202611220026_manager_import_staging.sql', import.meta.url), 'utf8');
   assert.match(app, /managerImportForm/);
   assert.match(app, /runManagerImport/);
   assert.match(edge, /https:\/\/cloud\.manager\.io/);

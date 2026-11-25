@@ -6,8 +6,10 @@ const source = await readFile(new URL("../legacy/js/manager-local-import.js", im
 const history = await readFile(new URL("../legacy/js/manager-history.js", import.meta.url), "utf8");
 const legacyApp = await readFile(new URL("../legacy/js/app.js", import.meta.url), "utf8");
 const readBridge = await readFile(new URL("../legacy/js/read-bridge.js", import.meta.url), "utf8");
-const archiveGuard = await readFile(new URL("../supabase/migrations/202611230006_guard_manager_import_archive_reconciliation.sql", import.meta.url), "utf8");
-const stockReconcile = await readFile(new URL("../supabase/migrations/202611230007_fix_manager_import_stock_reconciliation_report.sql", import.meta.url), "utf8");
+const archiveGuard = await readFile(new URL("../supabase/migrations/20261125002010_guard_manager_import_archive_reconciliation.sql", import.meta.url), "utf8");
+const stockReconcile = await readFile(new URL("../supabase/migrations/20261125002012_fix_manager_import_stock_reconciliation_report.sql", import.meta.url), "utf8");
+const accountMapsReadRpc = await readFile(new URL("../supabase/migrations/20261125001502_20261125100002_manager_import_account_maps_read_rpc.sql", import.meta.url), "utf8");
+const accountMapsDirectSelect = await readFile(new URL("../supabase/migrations/20261125002656_20261125002020_revoke_manager_import_account_maps_direct_select.sql", import.meta.url), "utf8");
 
 test("Manager import UI runs the four safe posting stages in order", () => {
   const steps = [
@@ -92,4 +94,14 @@ test("Stock reconciliation preserves Manager item-master decode metadata", () =>
   assert.match(stockReconcile, /coalesce\(report->'financial_import'->'stock_valuation','\{\}'::jsonb\) \|\|/);
   assert.doesNotMatch(stockReconcile, /'item_setup_status','pending'/);
   assert.doesNotMatch(stockReconcile, /'manager_database_semantic_decode','not_performed'/);
+});
+test("Manager account mappings are read through an owner/admin-guarded RPC", () => {
+  assert.match(source, /supabase\.rpc\("get_manager_import_account_maps"/);
+  assert.doesNotMatch(source, /supabase\.from\("manager_import_account_maps"\)/);
+  assert.match(accountMapsReadRpc, /private\.current_profile_id\(\)/);
+  assert.match(accountMapsReadRpc, /v_role.*IN \('owner', 'admin'\)/s);
+  assert.match(accountMapsReadRpc, /REVOKE ALL ON FUNCTION public\.get_manager_import_account_maps\(integer\) FROM PUBLIC/);
+  assert.match(accountMapsReadRpc, /GRANT EXECUTE ON FUNCTION public\.get_manager_import_account_maps\(integer\) TO authenticated, service_role/);
+  assert.match(accountMapsDirectSelect, /REVOKE ALL ON public\.manager_import_account_maps FROM anon, authenticated/);
+  assert.match(accountMapsDirectSelect, /GRANT SELECT ON public\.manager_import_account_maps TO service_role/);
 });

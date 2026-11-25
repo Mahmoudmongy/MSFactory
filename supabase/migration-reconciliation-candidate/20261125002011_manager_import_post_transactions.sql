@@ -28,11 +28,14 @@ alter table public.manager_import_postings enable row level security;
 revoke all on public.manager_import_account_maps from anon, authenticated;
 revoke all on public.manager_import_postings from anon, authenticated;
 grant select on public.manager_import_account_maps, public.manager_import_postings to service_role;
+-- Keep the existing browser path working during rollout; the dedicated post-release
+-- migration revokes this direct grant after the UI has switched to the guarded RPC.
+grant select on public.manager_import_account_maps to authenticated;
 
 create or replace function public.manager_import_amount(p_value text)
 returns numeric
 language sql immutable parallel safe
-set search_path = public
+set search_path = ''
 as $$
   select coalesce(
     nullif(replace(substring(coalesce(p_value,'') from '(-?[0-9][0-9,]*(\.[0-9]+)?)'), ',', ''), '')::numeric,
@@ -44,7 +47,7 @@ create or replace function public.import_manager_transactions(p_job_id integer)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $function$
 declare
   v_uid uuid := auth.uid();
@@ -92,6 +95,7 @@ declare
   v_posted_debit_total numeric := 0;
   v_posted_credit_total numeric := 0;
   v_warehouse_code text;
+  v_warehouse_parent_id integer;
   v_journals integer := 0;
   v_journal_lines integer := 0;
   v_invoices integer := 0;
@@ -100,6 +104,8 @@ declare
   v_movements integer := 0;
   v_accounts_created integer := 0;
   v_items_unmatched integer := 0;
+  v_zero_value_invoices integer := 0;
+  v_zero_value_payments integer := 0;
   v_contact_generic_customer integer;
   v_contact_generic_supplier integer;
   v_memo text;
@@ -198,8 +204,16 @@ begin
   select id into v_warehouse_id from public.warehouses
   where company_id=v_company_id and code=v_warehouse_code limit 1;
   if v_warehouse_id is null then
+    select id into v_warehouse_parent_id
+    from public.warehouses
+    where company_id=v_company_id and code='MAIN' and is_group=true and is_active=true
+    limit 1;
+    if v_warehouse_parent_id is null then
+      raise exception 'المخزن الرئيسي النشط غير موجود للشركة المستوردة';
+    end if;
     insert into public.warehouses(code,name,name_ar,parent_id,is_group,address,notes,is_active,company_id,kind)
-    values(v_warehouse_code,'Manager Import Warehouse','مخزن حركات Manager المستوردة # '||p_job_id,1,false,'',
+    values(v_warehouse_code,'Manager Import Warehouse','مخزن حركات Manager المستوردة # '||p_job_id,
+      v_warehouse_parent_id,false,'',
       'مخزن منفصل لحركات Manager التاريخية؛ يلزم مراجعته قبل دمجه مع المخزون التشغيلي.',
       true,v_company_id,'manager_import')
     returning id into v_warehouse_id;
@@ -225,15 +239,22 @@ begin
     end if;
 
     v_existing_id := null;
-    if v_account.source_name='العملاء' then v_existing_id:=8;
-    elsif v_account.source_name='الموردون' then v_existing_id:=15;
-    elsif v_account.source_name='المخزون الحالي' then v_existing_id:=9;
-    elsif v_account.source_name='المخزون - تكلفة' then v_existing_id:=23;
-    elsif v_account.source_name='المخزون - مبيعات' then v_existing_id:=21;
-    elsif v_account.source_name='الأرباح المحتجزة' then v_existing_id:=20;
-    elsif v_account.source_name='النقد و ما في حكمه' then v_existing_id:=6;
-    elsif v_account.source_name='حسابات رأس المال' then v_existing_id:=19;
-    elsif v_account.source_name like '%رأس مال%' then v_existing_id:=19;
+    v_account_class := null;
+    v_code := case
+      when v_account.source_name='العملاء' then '1100'
+      when v_account.source_name='الموردون' then '2100'
+      when v_account.source_name='المخزون الحالي' then '1200'
+      when v_account.source_name='المخزون - تكلفة' then '5100'
+      when v_account.source_name='المخزون - مبيعات' then '4100'
+      when v_account.source_name='الأرباح المحتجزة' then '3200'
+      when v_account.source_name='النقد و ما في حكمه' then '1010'
+      when v_account.source_name='حسابات رأس المال' or v_account.source_name like '%رأس مال%' then '3100'
+      else null
+    end;
+    if v_code is not null then
+      select id into v_existing_id from public.accounts
+      where company_id=v_company_id and code=v_code and is_active=true and is_group=false
+      limit 1;
     end if;
 
     if v_existing_id is not null then
@@ -284,9 +305,13 @@ begin
         end if;
       end if;
 
-      v_parent_id := case v_account_class
-        when 'asset' then 1 when 'liability' then 2 when 'equity' then 3
-        when 'income' then 4 else 5 end;
+      select id into v_parent_id from public.accounts
+      where company_id=v_company_id and type=v_account_class
+        and is_group=true and is_active=true
+      order by code limit 1;
+      if v_parent_id is null then
+        raise exception 'مجموعة الحسابات الرئيسية غير موجودة لنوع الحساب %',v_account_class;
+      end if;
       v_code := case when v_account.source_name in ('فودافون كاش','نقدي','CIB Bank')
         then 'MGR5-CASH-'||upper(substr(md5(v_account.source_name),1,8))
         else 'MGR5-'||upper(substr(md5(v_account.source_name),1,10)) end;
@@ -377,6 +402,25 @@ begin
 
     -- Sales, purchases and their credit/debit notes appear in the native invoices screen.
     if v_operation in ('فاتورة مبيعات','فاتورة مشتريات','إشعار دائن','إشعار مدين') then
+      -- Keep zero-value source documents in the imported journal/history, but
+      -- do not fabricate an operational invoice with a zero total.
+      if v_operation in ('فاتورة مبيعات','إشعار دائن') then
+        select coalesce(sum(public.manager_import_amount(l->>'مدين')),0)
+          + coalesce(sum(public.manager_import_amount(l->>'دائن')),0)
+        into v_total
+        from jsonb_array_elements(v_tx.payload->'lines') l
+        where l->>'الحساب'='العملاء';
+      else
+        select coalesce(sum(public.manager_import_amount(l->>'مدين')),0)
+          + coalesce(sum(public.manager_import_amount(l->>'دائن')),0)
+        into v_total
+        from jsonb_array_elements(v_tx.payload->'lines') l
+        where l->>'الحساب'='الموردون';
+      end if;
+      v_total:=abs(coalesce(v_total,0));
+      if v_total<=0 then
+        v_zero_value_invoices:=v_zero_value_invoices+1;
+      else
       v_contact_name:=null;
       select coalesce(l->>'العميل',l->>'المورد') into v_contact_name
       from jsonb_array_elements(v_tx.payload->'lines') l
@@ -398,24 +442,6 @@ begin
       elsif v_operation='فاتورة مشتريات' then v_kind:='purchase';
       elsif v_operation='إشعار دائن' then v_kind:='sales_return';
       else v_kind:='purchase_return'; end if;
-
-      if v_kind in ('sales','sales_return') then
-        select coalesce(sum(public.manager_import_amount(l->>'مدين')+0),0)
-          + coalesce(sum(public.manager_import_amount(l->>'دائن')+0),0)
-        into v_total
-        from jsonb_array_elements(v_tx.payload->'lines') l
-        where l->>'الحساب'='العملاء';
-      else
-        select coalesce(sum(public.manager_import_amount(l->>'مدين')),0)
-          + coalesce(sum(public.manager_import_amount(l->>'دائن')),0)
-        into v_total
-        from jsonb_array_elements(v_tx.payload->'lines') l
-        where l->>'الحساب'='الموردون';
-      end if;
-      v_total:=abs(coalesce(v_total,0));
-      if v_total<=0 then
-        raise exception 'قيمة المستند صفر للمعاملة %؛ يلزم مراجعة المصدر',v_tx.external_key;
-      end if;
 
       insert into public.invoices(kind,number,contact_id,issue_date,due_date,status,notes,currency,
         subtotal,discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,issued_at,
@@ -464,11 +490,27 @@ begin
 
       insert into public.manager_import_postings(company_id,job_id,staging_id,record_type,record_id)
       values(v_company_id,p_job_id,v_tx.id,'invoice',v_invoice_id);
+      end if;
     end if;
 
     -- Cash receipts and payments are native vouchers. Missing source counterparties
     -- use explicitly named generic contacts rather than being assigned to a real person.
     if v_operation in ('سند قبض','سند صرف') then
+      -- Zero-value vouchers remain represented by their immutable imported
+      -- journal entry and source payload; no zero-amount payment is created.
+      if v_operation='سند قبض' then
+        select coalesce(sum(public.manager_import_amount(l->>'مدين')),0) into v_amount
+        from jsonb_array_elements(v_tx.payload->'lines') l
+        where nullif(btrim(l->>'حساب بنكي أو نقدي'),'') is not null;
+      else
+        select coalesce(sum(public.manager_import_amount(l->>'دائن')),0) into v_amount
+        from jsonb_array_elements(v_tx.payload->'lines') l
+        where nullif(btrim(l->>'حساب بنكي أو نقدي'),'') is not null;
+      end if;
+      v_amount:=abs(coalesce(v_amount,0));
+      if v_amount<=0 then
+        v_zero_value_payments:=v_zero_value_payments+1;
+      else
       v_contact_name:=null;
       select coalesce(l->>'العميل',l->>'المورد') into v_contact_name
       from jsonb_array_elements(v_tx.payload->'lines') l
@@ -519,18 +561,6 @@ begin
       end if;
       if v_account_id is null then raise exception 'تعذر ربط الحساب النقدي للسند %',v_tx.external_key; end if;
 
-      if v_kind='receive' then
-        select coalesce(sum(public.manager_import_amount(l->>'مدين')),0) into v_amount
-        from jsonb_array_elements(v_tx.payload->'lines') l
-        where nullif(btrim(l->>'حساب بنكي أو نقدي'),'') is not null;
-      else
-        select coalesce(sum(public.manager_import_amount(l->>'دائن')),0) into v_amount
-        from jsonb_array_elements(v_tx.payload->'lines') l
-        where nullif(btrim(l->>'حساب بنكي أو نقدي'),'') is not null;
-      end if;
-      v_amount:=abs(coalesce(v_amount,0));
-      if v_amount<=0 then raise exception 'قيمة السند صفر للمعاملة %',v_tx.external_key; end if;
-
       insert into public.payments(kind,number,contact_id,date,amount,bank_account_id,reference,
         journal_entry_id,created_by_id,company_id,created_at,updated_at,batch_key)
       values(v_kind,'MGR-'||case when v_kind='receive' then 'R-' else 'P-' end||v_tx.id,
@@ -541,6 +571,7 @@ begin
       v_payments:=v_payments+1;
       insert into public.manager_import_postings(company_id,job_id,staging_id,record_type,record_id)
       values(v_company_id,p_job_id,v_tx.id,'payment',v_payment_id);
+      end if;
     end if;
 
     -- Production orders are imported as completed historical orders. They link to
@@ -708,12 +739,14 @@ begin
       'status','completed','completed_at',now(),'company_id',v_company_id,
       'source_groups',v_groups_count,'journal_entries',v_journals,
       'journal_lines',v_lines_count,'invoices',v_invoices,'payments',v_payments,
+      'zero_value_invoices_kept_as_history',v_zero_value_invoices,
+      'zero_value_payments_kept_as_history',v_zero_value_payments,
       'work_orders',v_work_orders,'stock_movements',v_movements,
       'accounts_created',v_accounts_created,'unmatched_items',v_items_unmatched,
       'source_debit_total',round(v_source_debit_total,2),'source_credit_total',round(v_source_credit_total,2),
       'posted_debit_total',round(v_posted_debit_total,2),'posted_credit_total',round(v_posted_credit_total,2),
       'reconciliation','passed',
-      'note','تم ترحيل القيود والمستندات والسندات وأوامر الإنتاج وحركات المخزون. تم حفظ السطور الصفرية في دفتر اليومية، والاحتفاظ بملفات المصدر. الحركات المخزنية في مخزن Manager منفصل للمراجعة.'
+      'note','تم ترحيل القيود والمستندات والسندات وأوامر الإنتاج وحركات المخزون. تم حفظ السطور الصفرية في دفتر اليومية، كما تم الاحتفاظ بالمستندات والسندات ذات القيمة الصفرية في سجل المصدر دون إنشاء مستندات تشغيلية أو سندات مالية بقيمة صفر. الحركات المخزنية في مخزن Manager منفصل للمراجعة.'
     )),
     updated_at=now()
   where id=p_job_id and company_id=v_company_id;
@@ -721,6 +754,8 @@ begin
   return jsonb_build_object(
     'success',true,'source_groups',v_groups_count,'journal_entries',v_journals,
     'journal_lines',v_lines_count,'invoices',v_invoices,'payments',v_payments,
+    'zero_value_invoices_kept_as_history',v_zero_value_invoices,
+    'zero_value_payments_kept_as_history',v_zero_value_payments,
     'work_orders',v_work_orders,'stock_movements',v_movements,
     'accounts_created',v_accounts_created,'unmatched_items',v_items_unmatched,
     'debit_total',round(v_posted_debit_total,2),'credit_total',round(v_posted_credit_total,2),

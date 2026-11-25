@@ -27,9 +27,15 @@ def test_api_config_is_served_at_the_root(client):
     assert "service_role" not in response.text
 
 
-def test_api_config_points_to_new_supabase_project(client):
+def test_api_config_points_to_a_valid_supabase_project(client):
     body = client.get("/api-config.js").text
-    assert "wgdldjvmjrvpzqivauii.supabase.co" in body
+    # The same static bundle is deployed to isolated preview and production
+    # environments, each with its own Supabase project URL and public key.
+    match = re.search(
+        r"MSFACTORY_SUPABASE_URL\s*=\s*['\"]https://([a-z0-9-]+)\.supabase\.co['\"]",
+        body,
+    )
+    assert match, "Supabase URL must be a project-specific HTTPS endpoint"
     assert "sb_publishable_" in body
     assert "MSFACTORY_API_BASE" not in body
     assert "service_role" not in body
@@ -332,7 +338,7 @@ def test_auth_page_resumes_existing_session_and_disables_public_signup():
 def test_stock_damage_bootstrap_returns_only_required_scalar_fields():
     """The consolidated RPC keeps damage rows lean and avoids ambiguous warehouse joins."""
     root = Path(__file__).resolve().parents[1]
-    migration = (root / "supabase" / "migrations" / "202611220027_factory_load_bootstrap.sql").read_text()
+    migration = (root / "supabase" / "migrations" / "20261125002004_factory_load_bootstrap.sql").read_text()
 
     assert "'damage_events'" in migration
     assert "'movement_date', d.movement_date" in migration
@@ -386,7 +392,7 @@ def test_sign_out_uses_accessible_branded_confirmation_instead_of_native_confirm
 def test_factory_bootstrap_uses_single_rls_invoker_rpc():
     root = Path(__file__).resolve().parents[1]
     client = (root / "legacy" / "js" / "supabase.js").read_text()
-    migration = (root / "supabase" / "migrations" / "202611220027_factory_load_bootstrap.sql").read_text()
+    migration = (root / "supabase" / "migrations" / "20261125002004_factory_load_bootstrap.sql").read_text()
     start = client.index("export function loadBootstrap")
     end = client.index("function parseBody", start)
     loader = client[start:end]
@@ -410,20 +416,23 @@ def test_manual_stock_movement_draws_layers_from_the_source_warehouse_only() -> 
     both the cost of the movement and the remaining value were wrong.
     """
     root = Path(__file__).resolve().parent.parent
-    sql = (root / "supabase" / "migrations" / "202611220023_manual_stock_movements.sql").read_text()
+    sql = (root / "supabase" / "migrations" / "20261125002003_202611220023_manual_stock_movements.sql").read_text()
 
     draw = sql[sql.index("FOR v_layer IN") : sql.index("ORDER BY received_at,id FOR UPDATE")]
     assert "warehouse_id=v_source_wh" in draw, "the FIFO draw is not scoped to the source warehouse"
     assert "warehouse_id IS NULL" in draw, "layers written before warehouse scoping must stay usable"
 
-    average = sql[sql.index("INTO v_total_qty,v_total_value") : sql.index("IF v_total_qty<0")]
+    average = sql[sql.index("INTO v_total_qty,v_total_value") : sql.index("IF v_total_qty<v_qty")]
     assert "warehouse_id=v_source_wh" in average, "the weighted average must come from the source warehouse"
+    weighted_average_update = sql[sql.index("IF v_method='weighted_average' THEN", sql.index("v_left:=v_qty")):]
+    weighted_average_update = weighted_average_update[:weighted_average_update.index("END IF;")]
+    assert "warehouse_id=v_source_wh" in weighted_average_update, "weighted-average revaluation must stay in the source warehouse"
 
 
 def test_damage_write_off_draws_layers_from_the_source_warehouse_only() -> None:
     """A write-off costs the warehouse the goods actually left."""
     root = Path(__file__).resolve().parent.parent
-    sql = (root / "supabase" / "migrations" / "202611220010_atomic_stock_damage.sql").read_text()
+    sql = (root / "supabase" / "migrations" / "20261125002019_stock_damage_source_warehouse_costing.sql").read_text()
 
     draw = sql[sql.index("FOR v_layer IN") : sql.index("ORDER BY received_at,id FOR UPDATE")]
     assert "warehouse_id=v_source_wh" in draw, "the FIFO draw is not scoped to the source warehouse"

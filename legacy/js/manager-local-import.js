@@ -230,7 +230,7 @@ async function loadAccountMappings(){
  try{
   ctx=ctx||await getCurrentContext();
   const [mapsResult,accountsResult]=await Promise.all([
-   supabase.from("manager_import_account_maps").select("source_name,account_id,account_class").eq("company_id",ctx.company.id).eq("job_id",Number(lastJob)).order("source_name"),
+   supabase.rpc("get_manager_import_account_maps",{p_job_id:Number(lastJob)}),
    supabase.from("accounts").select("id,code,name_ar,name,type,is_group,is_active").eq("company_id",ctx.company.id).eq("is_active",true).eq("is_group",false).order("code")
   ]);
   if(mapsResult.error)throw mapsResult.error;
