@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LEGACY_JS = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
-LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
+LEGACY_CSS = (ROOT / "legacy" / "css" / "app.css").read_text(encoding="utf-8")
 
 
 def _doc_form() -> str:

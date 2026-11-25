@@ -898,3 +898,24 @@ def test_existing_document_and_production_choices_are_restored_only_for_edits() 
     assert '${D.dest=="wh"?"selected":""}' in doc
     po = LEGACY_JS[LEGACY_JS.index("function poForm("):LEGACY_JS.index("function applyG()", LEGACY_JS.index("function poForm("))]
     assert 'pre.id&&String(pre.no||"").startsWith("PO-")' in po
+
+
+def test_mobile_shell_uses_a_bounded_two_row_toolbar() -> None:
+    assert 'grid-template-areas:' in APP_CSS
+    assert '"menu back title net theme theme"' in APP_CSS
+    assert '"forward who who accent logout logout"' in APP_CSS
+    assert '#tabs{display:flex' in APP_CSS
+
+
+def test_dashboard_kpis_are_content_cards_not_fixed_height_buttons() -> None:
+    assert '.dash-kpi-title,.dash-kpi-value,.dash-kpi-note{position:static!important' in APP_CSS
+    assert 'button.dash-kpi{position:relative' in APP_CSS
+    assert 'height:auto!important;max-height:none!important' in APP_CSS
+
+
+def test_application_loads_one_authoritative_stylesheet() -> None:
+    html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    assert 'css/app.css?v=4' in html
+    assert 'css/dashboard.css' not in html
+    assert 'css/tables.css' not in html
+    assert 'css/preview-ui.css' not in html

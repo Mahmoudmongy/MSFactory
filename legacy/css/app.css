@@ -5632,3 +5632,63 @@ dialog.ms-dialog-wide .fpage #bmsg:empty {
   #tabs .tb-group .tb { min-width: 0 !important; max-width: 100% !important; padding-inline-end: 30px !important; }
   #tabs .tb-group .tb-label { overflow: hidden; text-overflow: ellipsis; }
 }
+
+
+/* MSFactory unified responsive UI contract — visual layer only. */
+:root{--ui-control-h:40px;--ui-action-h:36px;--ui-radius:12px;--ui-focus:0 0 0 3px color-mix(in srgb,var(--pr) 24%,transparent)}
+html,body{max-width:100%;overflow-x:clip}
+#app,#cn,#m{min-width:0;max-width:100%}
+#cn{display:flex;flex-direction:column;min-height:100dvh}
+#top{display:flex!important;flex-wrap:nowrap;align-items:center;gap:7px!important;min-height:52px!important;height:auto!important;padding:7px 10px!important;overflow:visible}
+#top>*{flex:0 0 auto;min-width:0}
+#top #ttl{flex:1 1 auto;min-width:70px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(14px,1.7vw,18px);line-height:1.35}
+#top #who{flex:0 1 116px;width:116px;min-width:76px;max-width:116px;margin:0}
+#top #bg,#top .top-nav,#top #net,#top #thb,#top #logout-btn,#top #factory-theme-open,#top #mobile-preview-btn{display:inline-grid;place-items:center;flex:0 0 36px;width:36px;min-width:36px;max-width:36px;height:36px;min-height:36px;max-height:36px;padding:0}
+#tabs{display:flex;align-items:center;gap:6px;width:100%;max-width:100%;min-width:0;padding:7px 10px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+#tabs .tb-group{display:flex;flex:0 0 auto;align-items:center;min-width:0;max-width:min(260px,60vw)}
+#tabs .tb-group .tb{display:flex;align-items:center;flex:1 1 auto;min-width:0;max-width:100%;gap:6px;white-space:nowrap}
+#tabs .tb-group .tb-label{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#tabs .tb-close{flex:0 0 auto}
+#m{width:100%;padding:clamp(10px,1.6vw,18px);overflow:visible}
+.ph{align-items:center;gap:8px 12px}.ph h2,.ph h3{line-height:1.4;overflow-wrap:anywhere}
+.dash-kpis,#factory-dash-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px;width:100%}
+.dash-kpi,button.dash-kpi{position:relative;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:5px!important;width:100%;min-width:0;min-height:96px!important;height:auto!important;max-height:none!important;margin:0;padding:11px 12px!important;overflow:hidden;border:1px solid var(--bd);border-radius:var(--ui-radius);background:var(--card);color:var(--tx);text-align:start;white-space:normal!important;line-height:1.4!important;box-shadow:var(--shadow-sm)}
+.dash-kpi-title,.dash-kpi-value,.dash-kpi-note{position:static!important;display:block!important;inset:auto!important;width:100%;min-width:0;max-width:100%;margin:0;overflow-wrap:anywhere;white-space:normal}
+.dash-kpi-title{color:var(--mu);font-size:12px;line-height:1.45}.dash-kpi-value{font-size:clamp(16px,2vw,20px);font-weight:700;line-height:1.35!important;font-variant-numeric:tabular-nums}.dash-kpi-value small{display:inline;color:var(--mu);font-size:11px;font-weight:400}.dash-kpi-note{color:var(--mu);font-size:11px;line-height:1.45}
+.fpage{min-width:0;padding:clamp(12px,2vw,20px);border-radius:var(--ui-radius)}
+.fpage label,.ms-dialog label{display:block;margin:0 0 4px;line-height:1.5}
+#app input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),#app select,#app .fc>.fc-input,dialog.ms-dialog input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),dialog.ms-dialog select,dialog.ms-dialog .fc>.fc-input{width:100%;min-width:0;max-width:100%;min-height:var(--ui-control-h);height:var(--ui-control-h);margin:0;padding:7px 10px;border-radius:8px;line-height:1.35}
+#app textarea,dialog.ms-dialog textarea{min-height:76px;height:auto;margin:0;padding:8px 10px;border-radius:8px;line-height:1.55}
+#app input:focus-visible,#app select:focus-visible,#app textarea:focus-visible,dialog.ms-dialog input:focus-visible,dialog.ms-dialog select:focus-visible,dialog.ms-dialog textarea:focus-visible,#app button:focus-visible,dialog.ms-dialog button:focus-visible{outline:none;box-shadow:var(--ui-focus)}
+#app input::placeholder,#app textarea::placeholder,dialog.ms-dialog input::placeholder,dialog.ms-dialog textarea::placeholder{color:var(--mu);opacity:.78}
+#app select:invalid,dialog.ms-dialog select:invalid{color:var(--mu)}
+#app button:not(.dash-kpi),#app a.g,#app a.new,dialog.ms-dialog button{min-height:var(--ui-action-h);height:var(--ui-action-h);max-height:none;padding:6px 11px;border-radius:8px;line-height:1.2}
+.fpage .fpage-actions,.doc-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+dialog.ms-dialog,dialog.ms-dialog-wide{box-sizing:border-box;width:min(920px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:min(92dvh,920px);height:auto;min-height:0;margin:auto;overflow:auto;overscroll-behavior:contain}
+dialog.ms-dialog-wide>div,dialog.ms-dialog-wide>div>.fpage,dialog.ms-dialog-wide .fpage .row.doc-row{height:auto!important;min-height:0!important;align-content:start!important}
+dialog.ms-dialog-wide .fpage .row.doc-row{grid-auto-rows:max-content!important}
+dialog.ms-dialog-wide .doc-actions{position:sticky;bottom:-1px;z-index:4;padding:10px 0 max(8px,env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--bd)}
+.factory-table-scroll,.factory-universal-table-scroll{max-width:100%;min-width:0;overscroll-behavior-inline:contain}
+@media(max-width:700px){
+:root{--ui-control-h:38px;--ui-action-h:34px}
+#top{display:grid!important;grid-template-columns:34px 34px minmax(0,1fr) 34px 34px 34px;grid-template-areas:"menu back title net theme theme" "forward who who accent logout logout";gap:5px!important;min-height:0!important;padding:6px 8px!important}
+#top #bg{grid-area:menu;width:34px;min-width:34px;height:34px;min-height:34px}
+#top>.top-nav:nth-of-type(2){grid-area:back}#top>.top-nav:nth-of-type(3){grid-area:forward}
+#top #ttl{grid-area:title;min-width:0;font-size:15px}#top #net{grid-area:net}
+#top #who{grid-area:who;width:100%;max-width:none;min-width:0;height:34px;min-height:34px}
+#top #factory-theme-open{grid-area:accent}#top #thb{grid-area:theme}#top #logout-btn{grid-area:logout;justify-self:end}
+#top #mobile-preview-btn{display:none!important}
+#tabs{padding:6px 8px;gap:5px}#tabs .tb-group{max-width:min(230px,72vw)}
+#m{padding:10px}.ph h2,.ph h3{font-size:18px}
+.dash-kpis,#factory-dash-kpis{gap:8px}.dash-kpi,button.dash-kpi{min-height:92px!important;padding:9px!important}.dash-kpi-title{font-size:11.5px}.dash-kpi-value{font-size:16px}
+dialog.ms-dialog-wide{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:92dvh}
+dialog.ms-dialog-wide .doc-actions{margin-inline:-12px;padding-inline:12px}
+}
+@media(max-width:380px){
+:root{--ui-control-h:36px;--ui-action-h:32px}
+#top{grid-template-columns:32px 32px minmax(0,1fr) 32px 32px 32px;gap:4px!important}
+#top #bg,#top .top-nav,#top #net,#top #thb,#top #logout-btn,#top #factory-theme-open{width:32px;min-width:32px;height:32px;min-height:32px}
+#top #who{height:32px;min-height:32px;font-size:12px}#m{padding:8px}
+.dash-kpis,#factory-dash-kpis{gap:7px}.dash-kpi,button.dash-kpi{min-height:88px!important;padding:8px!important}.dash-kpi-value{font-size:15px}
+#app button:not(.dash-kpi),#app a.g,#app a.new,dialog.ms-dialog button{font-size:12px;padding-inline:8px}
+}

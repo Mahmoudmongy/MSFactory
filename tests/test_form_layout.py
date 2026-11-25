@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "legacy" / "js" / "app.js"
-CSS = ROOT / "legacy" / "css" / "style.css"
+CSS = ROOT / "legacy" / "css" / "app.css"
 
 
 def _source() -> str:

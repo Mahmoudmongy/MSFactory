@@ -12,8 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "legacy" / "js" / "app.js"
-PREVIEW_CSS = ROOT / "legacy" / "css" / "preview-ui.css"
-TABLES_CSS = ROOT / "legacy" / "css" / "tables.css"
+PREVIEW_CSS = ROOT / "legacy" / "css" / "app.css"
+TABLES_CSS = ROOT / "legacy" / "css" / "app.css"
 
 
 def _bodies(css, selector):
