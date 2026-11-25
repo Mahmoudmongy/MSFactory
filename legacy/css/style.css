@@ -1539,3 +1539,40 @@ dialog.ms-dialog-partner .partner-form-actions{margin-inline-start:auto;display:
  .fpage .row.item-form-actions{display:grid;grid-template-columns:1fr 1fr}
  .fpage .row.item-form-actions>button{width:100%;min-height:44px}
 }
+
+
+/* Employee forms: 3/5 name, 1/5 per phone, and compact permission cards. */
+.fpage .row.employee-contact-row{grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr)}
+.fpage .row.partner-address-row{grid-template-columns:minmax(0,.85fr) minmax(0,.85fr) minmax(0,2fr)}
+.fpage .row.partner-geo-add-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.fpage .row.employee-account-image-row{grid-template-columns:minmax(0,1.6fr) minmax(150px,.7fr);align-items:start}
+.fpage .row.employee-account-image-row.employee-image-only{grid-template-columns:minmax(0,1fr)}
+.fpage .employee-account-card{min-width:0;margin:0}
+.fpage .employee-id-image{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fpage .employee-id-image input[type="file"]{height:auto;min-height:38px;padding:5px 8px;font-size:13px!important}
+.fpage .employee-id-image img{max-width:140px;max-height:100px;object-fit:contain;border:1px solid var(--bd);border-radius:8px}
+.fpage .employee-access-level{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.8fr);gap:8px;align-items:end}
+.fpage .employee-screen-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fpage .employee-screen-heading button{margin-inline-start:auto;min-height:36px}
+.fpage .employee-screen-permissions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.fpage .employee-screen-permission{display:flex;align-items:center;gap:7px;min-width:0;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
+.fpage .employee-screen-permission input{flex:0 0 auto}
+.fpage .row.employee-global-permissions{display:flex;flex-wrap:wrap;gap:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px}
+.fpage .employee-permission-model-note{padding:8px 10px;border-inline-start:3px solid var(--mu);background:color-mix(in srgb,var(--mu) 7%,var(--card));border-radius:6px}
+.fpage .row.employee-form-actions{justify-content:flex-end;gap:8px}
+.fpage .row.employee-form-actions>button{min-width:112px;min-height:42px}
+@media(max-width:900px){.fpage .employee-screen-permissions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){
+ .fpage .row.employee-contact-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .fpage .row.employee-contact-row #e1{grid-column:1/-1}
+ .fpage .row.partner-address-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .fpage .row.partner-address-row .partner-address-field{grid-column:1/-1}
+ .fpage .row.partner-geo-add-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .fpage .row.partner-geo-add-row>button{grid-column:1/-1;min-height:42px}
+ .fpage .row.employee-account-image-row{grid-template-columns:minmax(0,1fr)}
+ .fpage .employee-access-level{grid-template-columns:minmax(0,1fr)}
+ .fpage .employee-screen-permissions{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .fpage .employee-screen-permission{padding:8px 7px}
+ .fpage .row.employee-form-actions{display:grid;grid-template-columns:1fr 1fr}
+ .fpage .row.employee-form-actions>button{width:100%;min-height:44px}
+}
