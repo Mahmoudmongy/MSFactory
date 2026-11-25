@@ -1993,7 +1993,7 @@ function poView(id){
  const q=Number(o.st)===2?(o.rec||[]).reduce((a,r)=>a+(Number(r.qty)||0),0):poQty(o);
  const received=(o.rec||[]).reduce((a,r)=>a+(Number(r.qty)||0),0);
  const status=["جديد","قيد التنفيذ","مكتمل"][Number(o.st)]||"غير محدد";
- const materials=U(o.mats||[],m=>{const item=it_(m.iid)||{},warehouse=m.wh||item.wh||0,cost=Number(m.cost)||avAt(item,warehouse)*(Number(m.qty)||0);return '<tr><td>'+factoryEsc(warehouse?whPath(warehouse):"—")+'</td><td>'+factoryEsc(item.name||"صنف غير موجود")+'</td><td>'+qf(m.qty)+' '+factoryEsc(item.unit||"")+'</td><td>'+f(cost)+'</td></tr>'});
+ const materials=U(o.mats||[],m=>{const item=it_(m.iid)||{},warehouse=m.wh||item.wh||0,cost=Number(m.cost)||((item.id?avAt(item,warehouse):0)*(Number(m.qty)||0));return '<tr><td>'+factoryEsc(warehouse?whPath(warehouse):"—")+'</td><td>'+factoryEsc(item.name||"صنف غير موجود")+'</td><td>'+qf(m.qty)+' '+factoryEsc(item.unit||"")+'</td><td>'+f(cost)+'</td></tr>'});
  const extras=U(o.x||[],x=>'<tr><td>—</td><td>'+factoryEsc(an(x.a))+' — '+factoryEsc(x.note||"تكلفة إضافية")+'</td><td>—</td><td>'+f(x.amt)+'</td></tr>');
  const purchases=U(ps,d=>'<tr><td>مشتريات</td><td>فاتورة شراء '+factoryEsc(d.no)+' — '+factoryEsc(d.note||"")+'</td><td>—</td><td>'+f(d.total)+'</td></tr>');
  const waste=o.wc?'<tr><td>—</td><td>هالك محمّل على الأمر</td><td>—</td><td>'+f(o.wc)+'</td></tr>':'';
