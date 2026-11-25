@@ -1595,3 +1595,25 @@ dialog.ms-dialog-partner .partner-form-actions{margin-inline-start:auto;display:
  .factory-tools-section .factory-screen-list{grid-template-columns:minmax(0,1fr)}
  .factory-tools-section .factory-layout-row{grid-template-columns:minmax(0,1fr) auto}
 }
+
+
+/* Compact table toolbar: search/Excel and visible-row statistics share one line. */
+.factory-table-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;margin:4px 0;padding:4px 0}
+.factory-table-tools input{flex:1 1 190px;min-width:150px;max-width:280px;min-height:36px;height:36px;font-size:13px}
+.factory-table-tools button{flex:0 0 auto;min-height:36px;padding:6px 12px}
+.factory-table-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1 1 260px;min-width:0;margin-inline-start:auto;padding:5px 9px;border:1px solid var(--bd);border-radius:8px;background:var(--card);font-size:12px}
+.factory-table-count,.factory-table-total{display:flex;align-items:center;gap:6px;min-width:0;white-space:normal}
+.factory-table-total{margin-inline-start:auto;text-align:end}
+.factory-column-reset{min-height:34px;padding:5px 10px;font-size:12px}
+.factory-column-chooser .factory-column-options{max-height:260px;overflow:auto}
+.filter-controls>.factory-table-tools{flex:1 1 100%;width:100%}
+.filter-controls>.factory-table-summary{grid-column:1/-1;width:100%}
+@media(max-width:560px){
+ .factory-table-tools{gap:6px}
+ .factory-table-tools input{flex:1 1 100%;max-width:100%;min-width:0;height:40px}
+ .factory-table-tools button{min-height:40px}
+ .factory-table-summary{flex:1 1 100%;width:100%;margin-inline-start:0;padding:7px 8px;font-size:11px}
+ .factory-table-count,.factory-table-total{flex:1 1 100%}
+ .factory-table-total{margin-inline-start:0;text-align:start}
+ .factory-column-reset{width:100%;min-height:40px}
+}
