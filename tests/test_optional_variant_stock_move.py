@@ -64,6 +64,23 @@ def _movement_rpc() -> str:
     return latest[start : end + 3]
 
 
+
+def _damage_rpc() -> str:
+    """The newest definition of the inventory-damage RPC."""
+    latest = None
+    for path in sorted(MIGRATIONS.glob("*.sql")):
+        text = path.read_text(encoding="utf-8")
+        if "FUNCTION public.record_inventory_damage" in text:
+            latest = text
+    assert latest is not None, "the inventory damage RPC disappeared"
+    start = latest.rfind("CREATE OR REPLACE FUNCTION public.record_inventory_damage")
+    assert start >= 0, "the inventory damage function definition is missing"
+    body_start = latest.find("AS $", start)
+    assert body_start >= 0, "the inventory damage function body is missing"
+    end = latest.find("$;", body_start + len("AS $"))
+    assert end >= 0, "the inventory damage function body is unterminated"
+    return latest[start : end + 3]
+
 def test_item_without_variants_hides_the_field_instead_of_blocking():
     source = _app_source()
     body = _function_body(source, "function stockMoveFillVariants()")
@@ -95,3 +112,16 @@ def test_rpc_ledger_lookups_match_a_null_variant():
     # stock of a colour-free item would read as zero.
     assert "variant_id=v_variant" not in rpc
     assert rpc.count("variant_id IS NOT DISTINCT FROM v_variant") >= 5
+
+
+
+def test_damage_rpc_accepts_items_without_variants():
+    rpc = _damage_rpc()
+    assert "IF v_variant_count>1 THEN" in rpc
+    assert "v_variant_count<>1" not in rpc
+
+
+def test_damage_rpc_uses_null_safe_variant_matching():
+    rpc = _damage_rpc()
+    assert "variant_id=v_variant" not in rpc
+    assert rpc.count("variant_id IS NOT DISTINCT FROM v_variant") >= 4
