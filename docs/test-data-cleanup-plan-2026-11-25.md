@@ -4,7 +4,7 @@
 
 The owner confirmed that the current database contents are test data, not official business records. This document is a cleanup plan only. **No business rows, Auth users, Storage objects, or company records have been deleted.**
 
-Target Supabase project: `wgdldjvmjrvpzqivauii`.
+Target Supabase project: `wgdldjvmjrvpzqivauii`. The owning Supabase organization is on the **Free** plan; no automatic daily database backup or PITR restore point should be assumed.
 
 The recommended outcome is a clean company workspace while preserving the existing login identity. The single `auth.users` row and its `public.profiles` row should remain. The test company and its membership should be cleared, then the owner should create a fresh company through the application's normal onboarding flow.
 
@@ -102,4 +102,4 @@ The checked-out working tree and current migration copies are sanitized, but ear
 
 ## Explicit approval gate
 
-Do not execute the database reset or rewrite Git history as part of normal CI/deployment. The owner must explicitly authorize the destructive reset after reviewing the backup and confirming that the existing company, transactions, import files, and all historical test records can be discarded.
+Do not execute the database reset or rewrite Git history as part of normal CI/deployment. The owner must explicitly authorize the destructive reset after reviewing the verified dump and confirming that the existing company, transactions, import files, and all historical test records can be discarded. Supabase Auth leaked-password protection is also not available on the current Free plan; it requires a Pro-tier upgrade.

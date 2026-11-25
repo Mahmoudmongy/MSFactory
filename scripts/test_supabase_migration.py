@@ -208,6 +208,28 @@ def main() -> None:
         reconciled_by_name = {row[0]: row[1:] for row in reconciled_rpcs}
         if set(reconciled_by_name) != set(reconciled_rpc_specs):
             raise RuntimeError("Live RPC reconciliation migration did not install all nine canonical functions")
+        expected_rpc_hashes = {
+            "update_item": "a27bf2742e2655456bdb44473210245e",
+            "factory_load_bootstrap": "118607c3f060b8bf6954f378f44ae3a2",
+            "archive_manager_import_copy": "d803923786a78dc75c76ed582eb52038",
+            "allocate_manager_import_payments": "c135f32824262c2dcdeef78bb0228a2f",
+            "import_manager_transactions": "1fe5501c71a40c82bdd01373d02e88dd",
+            "reconcile_manager_import_stock": "b6c28db78f7a3f25646a80dbc362c081",
+            "value_manager_import_stock": "ccef9b93bd3bd4ba7655c1b8934f1831",
+            "record_manual_stock_movement": "5e995f7db8acc6cc0391f97de0f30bb1",
+            "record_inventory_damage": "98f2f48f4c72644dbd5d2357aa313825",
+        }
+        actual_rpc_hashes = conn.execute(
+            """SELECT p.proname, md5(pg_get_functiondef(p.oid))
+               FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+               WHERE n.nspname='public' AND p.proname = ANY(%s)""",
+            (list(expected_rpc_hashes),),
+        ).fetchall()
+        actual_rpc_hashes = dict(actual_rpc_hashes)
+        if actual_rpc_hashes != expected_rpc_hashes:
+            raise RuntimeError(
+                f"Canonical RPC definition hashes differ from the verified replay: {actual_rpc_hashes}"
+            )
         for rpc_name, service_exec_expected in reconciled_rpc_specs.items():
             security_definer, config, auth_exec, anon_exec, service_exec = reconciled_by_name[rpc_name]
             if "search_path=" not in config or not auth_exec or anon_exec:
