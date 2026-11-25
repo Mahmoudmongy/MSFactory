@@ -1,4 +1,5 @@
 -- Allow inventory damage write-offs for items without colour/size variants.
+ALTER TABLE public.stock_damage_events ALTER COLUMN variant_id DROP NOT NULL;
 
 -- Keep warehouse-scoped FIFO/weighted-average costing and NULL-safe layer matching.
 

@@ -216,6 +216,14 @@ def main() -> None:
                 raise RuntimeError(f"Reconciled RPC {rpc_name} has unexpected service_role execute grant")
             if security_definer != (rpc_name != "factory_load_bootstrap"):
                 raise RuntimeError(f"Reconciled RPC {rpc_name} has unexpected SECURITY DEFINER mode")
+        damage_variant_nullable = conn.execute(
+            """SELECT is_nullable FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='stock_damage_events'
+                 AND column_name='variant_id'"""
+        ).fetchone()[0]
+        if damage_variant_nullable != "YES":
+            raise RuntimeError("stock_damage_events.variant_id must be nullable for items without variants")
+
         # The stock_on_hand reporting view must preserve caller RLS and expose
         # only SELECT to authenticated users; TRUNCATE/TRIGGER/REFERENCES on a
         # view are unnecessary and must not be granted to API roles.
