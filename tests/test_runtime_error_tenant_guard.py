@@ -27,3 +27,13 @@ def test_runtime_error_log_migration_checks_schema_and_refreshes_postgrest() -> 
     assert "runtime_errors_select_admin" in sql
     assert "NOTIFY pgrst, 'reload schema';" in sql
     assert "CREATE TABLE" not in sql.upper()
+
+
+def test_runtime_error_read_and_resolution_are_owner_admin_only() -> None:
+    migration = ROOT / "supabase" / "migrations" / "20261124235415_20261124120019_runtime_error_log.sql"
+    sql = migration.read_text(encoding="utf-8")
+    assert "runtime_errors_select_admin" in sql
+    assert "runtime_errors_update_admin" in sql
+    assert "m.role IN ('owner','admin')" in sql
+    assert "private.current_profile_id()" in sql
+    assert "runtime_errors_insert_member" in sql
