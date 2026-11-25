@@ -1449,3 +1449,45 @@ dialog.ms-dialog-wide:focus-visible{outline:2px solid var(--pr);outline-offset:2
  .fpage .row.doc-row-media-return{grid-template-columns:minmax(0,1fr)}
  .fpage .row.doc-row-media-return .doc-note-field{grid-column:1/-1}
 }
+
+
+/* Customer and supplier forms: name gets the wide track, then address details. */
+dialog.ms-dialog-partner{
+  width:min(820px,calc(100vw - 24px));
+  max-width:calc(100vw - 24px);
+  max-height:92dvh;
+  padding:16px;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+dialog.ms-dialog-partner>.ms-dialog-body{
+  width:100%;
+  max-height:92dvh;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+dialog.ms-dialog-partner>.ms-dialog-body>.fpage{padding:16px}
+dialog.ms-dialog-partner .row.partner-contact-row{grid-template-columns:minmax(0,3fr) minmax(170px,2fr)}
+dialog.ms-dialog-partner .row.partner-address-row{grid-template-columns:minmax(0,.85fr) minmax(0,.85fr) minmax(0,2fr)}
+dialog.ms-dialog-partner .row.partner-geo-add-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+dialog.ms-dialog-partner .row.partner-classification-row{grid-template-columns:minmax(120px,160px) auto auto minmax(150px,180px);align-items:end}
+dialog.ms-dialog-partner .partner-type-field{min-width:0}
+dialog.ms-dialog-partner .partner-type-field>select{width:100%}
+dialog.ms-dialog-partner .partner-classification-row>label{display:flex;align-items:center;gap:6px;min-height:40px;white-space:nowrap}
+dialog.ms-dialog-partner .partner-form-actions{justify-content:flex-end;align-items:center}
+dialog.ms-dialog-partner .partner-form-actions>button{min-width:108px;min-height:40px}
+@media(max-width:560px){
+ dialog.ms-dialog-partner{width:calc(100vw - 12px);max-width:calc(100vw - 12px);max-height:96dvh;padding:10px}
+ dialog.ms-dialog-partner>.ms-dialog-body{max-height:96dvh}
+ dialog.ms-dialog-partner>.ms-dialog-body>.fpage{padding:10px}
+ dialog.ms-dialog-partner .row.partner-contact-row{grid-template-columns:minmax(0,1fr)}
+ dialog.ms-dialog-partner .row.partner-address-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ dialog.ms-dialog-partner .row.partner-address-row .partner-address-field{grid-column:1/-1}
+ dialog.ms-dialog-partner .row.partner-geo-add-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ dialog.ms-dialog-partner .row.partner-geo-add-row>button{grid-column:1/-1;min-height:42px}
+ dialog.ms-dialog-partner .row.partner-classification-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ dialog.ms-dialog-partner .row.partner-classification-row .partner-type-field{grid-column:1/-1}
+ dialog.ms-dialog-partner .row.partner-classification-row .factory-partner-status-field{grid-column:1/-1}
+ dialog.ms-dialog-partner .partner-form-actions{display:grid;grid-template-columns:1fr 1fr}
+ dialog.ms-dialog-partner .partner-form-actions>button{width:100%;min-height:44px}
+}
