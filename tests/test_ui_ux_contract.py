@@ -696,3 +696,31 @@ def test_statement_visibility_uses_raw_ledger_activity_not_display_rounding() ->
     assert "Number(l.cr)||0" in helper
     assert "1e-9" in helper
     assert "factoryStatementAccountVisible(account,balance,from,to)" in helper
+
+
+def test_quick_period_order_precedes_date_range_and_clear_actions() -> None:
+    start = LEGACY_JS.index("function factoryFbar(k,cfg)")
+    end = LEGACY_JS.index("function filterAdvancedToggle", start)
+    builder = LEGACY_JS[start:end]
+    actions = builder[builder.index("const actions="):builder.index("const advPanel=")]
+    assert actions.index("periods") < actions.index("filter-date-toggle") < actions.index("filter-clear")
+    toggle = LEGACY_JS[LEGACY_JS.index("function toggleFilterDates("):LEGACY_JS.index("function fbarType(")]
+    assert 'btn.textContent=open?"إخفاء الفترة":"تحديد الفترة"' in toggle
+    assert "⌃" not in toggle and "⌄" not in toggle
+
+
+def test_table_search_is_labeled_as_table_scoped_search() -> None:
+    assert 'placeholder="بحث داخل الجدول" aria-label="بحث داخل الجدول"' in LEGACY_JS
+
+
+def test_production_order_code_and_description_share_a_responsive_row() -> None:
+    start = LEGACY_JS.index("function poForm(")
+    end = LEGACY_JS.index("function applyG()", start)
+    form = LEGACY_JS[start:end]
+    assert 'class="row production-order-meta-row"' in form
+    assert 'class="production-code-field"' in form
+    assert 'class="production-description-field"' in form
+    assert 'onchange="toggleProductionCodeMode(this.value)"' in form
+    assert "function toggleProductionCodeMode(mode)" in LEGACY_JS
+    assert '.fpage .row.production-order-meta-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr)' in PREVIEW_UI_CSS
+    assert '@media(max-width:700px){.fpage .row.production-order-meta-row{grid-template-columns:minmax(0,1fr)}}' in PREVIEW_UI_CSS

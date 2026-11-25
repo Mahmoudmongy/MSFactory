@@ -50,3 +50,11 @@
 - The handler now targets only `.employee-screen-permissions .pm`; global edit/delete flags remain unchanged and independently controlled.
 - Added regression tests proving select-all cannot toggle either global permission.
 - The existing global read/write model remains unchanged pending an explicit decision on whether write should include delete and whether permissions should be independent per screen.
+
+
+## Production layout and filter-bar consistency — 2026-11-25
+
+- Production order code mode and description now share one RTL row with a 1:2 width split; the row stacks on narrow screens and preserves the existing cm, cd, and pdsc field IDs and save logic.
+- Period shortcuts now appear before the date-range toggle and clear action in the requested order. The date toggle no longer injects decorative chevrons, and its minimum width is reduced.
+- The table-local search is labeled بحث داخل الجدول to distinguish it from the screen-level search. Existing duplicate-export suppression remains intact: a table toolbar does not add Excel when the screen already exposes export.
+- The production distribution grid already uses a low-contrast theme-derived header color; no accounting or inventory logic was changed.
