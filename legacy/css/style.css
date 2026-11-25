@@ -1375,11 +1375,14 @@ dialog.ms-dialog-wide{
   overflow:hidden;
   overscroll-behavior:contain;
 }
-dialog.ms-dialog-wide>.fpage{
+dialog.ms-dialog-wide>div{
   width:100%;
   max-height:94dvh;
   overflow:auto;
   overscroll-behavior:contain;
+}
+dialog.ms-dialog-wide>div>.fpage{
+  width:100%;
   padding:18px;
 }
 dialog.ms-dialog-wide .fpage-actions.doc-actions{
@@ -1392,7 +1395,8 @@ dialog.ms-dialog-wide .fpage-actions.doc-actions{
 dialog.ms-dialog-wide:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
 @media(max-width:860px){
   dialog.ms-dialog-wide{width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:95dvh}
-  dialog.ms-dialog-wide>.fpage{max-height:95dvh;padding:14px}
+  dialog.ms-dialog-wide>div{max-height:95dvh}
+  dialog.ms-dialog-wide>div>.fpage{padding:14px}
 }
 @media(max-width:560px){
   dialog.ms-dialog-wide{
@@ -1401,7 +1405,8 @@ dialog.ms-dialog-wide:focus-visible{outline:2px solid var(--pr);outline-offset:2
     max-height:96dvh;
     border-radius:14px;
   }
-  dialog.ms-dialog-wide>.fpage{max-height:96dvh;padding:10px}
+  dialog.ms-dialog-wide>div{max-height:96dvh}
+  dialog.ms-dialog-wide>div>.fpage{padding:10px}
   dialog.ms-dialog-wide .fpage-actions.doc-actions{bottom:-10px;gap:7px;padding-top:9px}
   dialog.ms-dialog-wide .fpage-actions.doc-actions>button{min-height:44px!important;height:44px!important}
 }
