@@ -86,11 +86,11 @@ BEGIN
     SELECT min(id),count(*) INTO v_variant,v_variant_count
     FROM public.item_variants
     WHERE item_id=v_item.id AND company_id=p_company_id AND is_active;
-    IF v_variant_count<>1 THEN
+    IF v_variant_count>1 THEN
       RAISE EXCEPTION 'Select a valid colour/size variant' USING ERRCODE='22023';
     END IF;
   END IF;
-  IF NOT EXISTS(
+  IF v_variant IS NOT NULL AND NOT EXISTS(
     SELECT 1 FROM public.item_variants
     WHERE id=v_variant AND item_id=v_item.id AND company_id=p_company_id AND is_active
   ) THEN RAISE EXCEPTION 'Variant does not belong to the selected item' USING ERRCODE='23503'; END IF;
@@ -109,14 +109,14 @@ BEGIN
   SELECT COALESCE(sum(quantity),0) INTO v_available
   FROM public.stock_movements
   WHERE company_id=p_company_id AND item_id=v_item.id
-    AND variant_id=v_variant AND warehouse_id=v_source_wh;
+    AND variant_id IS NOT DISTINCT FROM v_variant AND warehouse_id=v_source_wh;
 
   SELECT COALESCE(sum(quantity_remaining),0),
          COALESCE(sum(quantity_remaining*unit_cost),0)
   INTO v_total_qty,v_total_value
   FROM public.stock_layers
   WHERE company_id=p_company_id AND item_id=v_item.id
-    AND variant_id=v_variant AND quantity_remaining>0
+    AND variant_id IS NOT DISTINCT FROM v_variant AND quantity_remaining>0
     AND (warehouse_id=v_source_wh OR warehouse_id IS NULL);
   IF v_total_qty<0 OR v_available<0 THEN
     RAISE EXCEPTION 'Stock ledger is inconsistent; reconcile before posting' USING ERRCODE='23514';
@@ -150,7 +150,7 @@ BEGIN
     v_unit:=COALESCE(
       NULLIF(p_payload->>'unit_cost','')::numeric,
       (SELECT sl.unit_cost FROM public.stock_layers sl
-       WHERE sl.company_id=p_company_id AND sl.item_id=v_item.id AND sl.variant_id=v_variant
+       WHERE sl.company_id=p_company_id AND sl.item_id=v_item.id AND sl.variant_id IS NOT DISTINCT FROM v_variant
        ORDER BY sl.received_at DESC,sl.id DESC LIMIT 1),
       v_item.purchase_price
     );
@@ -216,7 +216,7 @@ BEGIN
       SELECT id,quantity_remaining,unit_cost
       FROM public.stock_layers
       WHERE company_id=p_company_id AND item_id=v_item.id
-        AND variant_id=v_variant AND quantity_remaining>0
+        AND variant_id IS NOT DISTINCT FROM v_variant AND quantity_remaining>0
         AND (warehouse_id=v_source_wh OR warehouse_id IS NULL)
       ORDER BY received_at,id FOR UPDATE
     LOOP
@@ -234,7 +234,7 @@ BEGIN
     IF v_left>0 THEN RAISE EXCEPTION 'Stock changed while the movement was being posted' USING ERRCODE='40001'; END IF;
     IF v_method='weighted_average' THEN
       UPDATE public.stock_layers SET unit_cost=v_average
-      WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id=v_variant
+      WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id IS NOT DISTINCT FROM v_variant
         AND quantity_remaining>0 AND (warehouse_id=v_source_wh OR warehouse_id IS NULL);
     END IF;
     v_cost:=round(v_cost,4);
