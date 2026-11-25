@@ -858,7 +858,7 @@ USING (
 
 DROP POLICY IF EXISTS journal_entries_read ON public.journal_entries;
 CREATE POLICY journal_entries_read ON public.journal_entries FOR SELECT TO authenticated USING (
-  private.has_any_screen_access(company_id,ARRAY['je','rep','statements','tl','ai','set'],'read')
+  private.has_any_screen_access(company_id,ARRAY['je','rep','statements','tl','ai'],'read')
   OR (
     private.has_screen_access(company_id,'bank','read')
     AND private.journal_entry_has_cash_account(company_id,id)
@@ -874,7 +874,7 @@ CREATE POLICY journal_lines_read ON public.journal_lines FOR SELECT TO authentic
 );
 DROP POLICY IF EXISTS fiscal_periods_read ON public.fiscal_periods;
 CREATE POLICY fiscal_periods_read ON public.fiscal_periods FOR SELECT TO authenticated USING (
-  private.has_any_screen_access(company_id,ARRAY['je','rep','statements','tl','ai'],'read')
+  private.has_any_screen_access(company_id,ARRAY['je','rep','statements','tl','ai','set'],'read')
 );
 
 -- Per-screen employee read access; write remains the user:manage capability.
