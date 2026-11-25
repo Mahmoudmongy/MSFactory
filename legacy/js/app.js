@@ -114,7 +114,28 @@ const poCost=o=>{const purchases=S.docs.filter(d=>d.t=="pur"&&String(d.dest)===S
 const CLOUD_SCREEN_PERMISSIONS={statements:"reports",sale:"invoices",sret:"invoices",pur:"invoices",pret:"invoices",rc:"invoices",py:"invoices",bank:"settings",cust:"customers",supp:"suppliers",stock:"inventory",prod:"production",coa:"settings",je:"settings",tl:"reports",emp:null,rep:"reports",ai:"reports",set:"settings"};
 const cloudProfile=()=>window.__factoryAuthProfile||null;
 const cloudCan=(key)=>{const p=cloudProfile();if(!p)return null;if(p.is_admin===true)return true;return p.permissions?.[key]===true;};
-const can=p=>{const cp=cloudProfile();if(cp&&!cp.is_admin){const key=CLOUD_SCREEN_PERMISSIONS[tab];if(!key||cloudCan(key)!==true)return false;if(p==="edit")return cloudCan("edit")===true;if(p==="del")return cloudCan("delete")===true&&cloudCan("edit")===true;return key!=="reports";}const localPerm=(S.emp.find(e=>e.id==who)||{}).perm||[];if(p==="del")return who=="0"||(localPerm.includes("del")&&localPerm.includes("edit"));return who=="0"||localPerm.includes(p);};
+const can=p=>{
+ const cp=cloudProfile(),employee=cp?null:S.emp.find(e=>e.id==who);
+ const screenAccess=cp?.permissions?.screen_access||employee?.screenAccess||null;
+ const mode=screenAccess&&typeof screenAccess==="object"?screenAccess[tab]:null;
+ const readable=mode==="read"||mode==="write",writable=mode==="write";
+ if(cp&&!cp.is_admin){
+  const key=CLOUD_SCREEN_PERMISSIONS[tab];
+  if(!key||cloudCan(key)!==true)return false;
+  if(screenAccess&&!readable)return false;
+  if(p==="edit")return screenAccess?writable:cloudCan("edit")===true;
+  if(p==="del")return cloudCan("delete")===true&&(screenAccess?writable:cloudCan("edit")===true);
+  return key!=="reports";
+ }
+ const localPerm=employee?.perm||[];
+ if(screenAccess&&typeof screenAccess==="object"){
+  if(p==="del")return localPerm.includes("del")&&writable;
+  if(p==="edit")return writable;
+  return readable;
+ }
+ if(p==="del")return who=="0"||(localPerm.includes("del")&&localPerm.includes("edit"));
+ return who=="0"||localPerm.includes(p);
+};
 /* ===== user-facing error text =====
    Backend and browser failures arrive in English ("JWT expired",
    "Failed to fetch", "duplicate key value violates unique constraint").
@@ -205,7 +226,19 @@ const icoColor=k=>APP_ICON_COLORS[k]||"var(--chart-5)";
 const ico=k=>'<svg class="nav-ico" data-ico="'+k+'" style="--icon-color:'+icoColor(k)+'" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+(APP_ICONS[k]||APP_ICONS.settings)+'</svg>';
 const T=[["home",ico("home"),"الملخص"],["bank",ico("bank"),"الحسابات النقدية والبنوك"],["rc",ico("receipt"),"المقبوضات"],["py",ico("payment"),"المدفوعات"],["cust",ico("customer"),"العملاء"],["supp",ico("supplier"),"الموردون"],["sale",ico("sale"),"فواتير البيع"],["sret",ico("return"),"إشعارات دائنة (مرتجع بيع)"],["pur",ico("purchase"),"فواتير الشراء"],["pret",ico("returnPurchase"),"إشعارات مدينة (مرتجع شراء)"],["stock",ico("inventory"),"أصناف المخزون"],["prod",ico("production"),"أوامر الإنتاج"],["coa",ico("coa"),"شجرة الحسابات"],["je",ico("journal"),"قيود اليومية"],["tl",ico("timeline"),"السجل الزمني"],["emp",ico("employee"),"الموظفون"],["rep",ico("report"),"التقارير"],["statements",ico("report"),"القوائم المالية"],["ai",ico("ai"),"المساعد الذكي"],["set",ico("settings"),"الإعدادات"]];
 const N=Object.fromEntries(T.map(t=>[t[0],t[2]])),ph=(t,b)=>`<div class="ph"><h2>${t}</h2><div class="row">${b||""}</div></div>`;
-function allowed(){const cp=cloudProfile();if(cp&&!cp.is_admin){return T.filter(t=>{if(t[0]==="home"||t[0]==="dash")return true;const key=CLOUD_SCREEN_PERMISSIONS[t[0]];return !!key&&cloudCan(key)===true;});}const e=S.emp.find(x=>x.id==who);return T.filter(t=>(t[0]=="home"||t[0]=="dash"||t[0]=="set"||!S.hide.includes(t[0]))&&(!e||t[0]=="home"||t[0]=="dash"||(t[0]=="statements"?e.perm.includes("rep"):e.perm.includes(t[0]))));}
+function allowed(){
+ const cp=cloudProfile();
+ if(cp&&!cp.is_admin){
+  const access=cp.permissions?.screen_access;
+  return T.filter(t=>{
+   if(t[0]==="home"||t[0]==="dash")return true;
+   if(access&&typeof access==="object")return access[t[0]]==="read"||access[t[0]]==="write";
+   const key=CLOUD_SCREEN_PERMISSIONS[t[0]];return !!key&&cloudCan(key)===true;
+  });
+ }
+ const e=S.emp.find(x=>x.id==who);
+ return T.filter(t=>(t[0]=="home"||t[0]=="dash"||t[0]=="set"||!S.hide.includes(t[0]))&&(!e||t[0]=="home"||t[0]=="dash"||(e.screenAccess&&typeof e.screenAccess==="object"?(e.screenAccess[t[0]]==="read"||e.screenAccess[t[0]]==="write"):(t[0]=="statements"?e.perm.includes("rep"):e.perm.includes(t[0])))));
+}
 function swho(v){if(cloudProfile()&&!cloudProfile().is_admin)return;who=v;go(allowed()[0][0])}
 function pick(inp,cb){const fl=inp.files[0];if(!fl)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,420/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);const v=c.toDataURL("image/jpeg",.6);cb(v);const n=inp.nextElementSibling;if(n&&n.tagName=="IMG")n.remove();inp.insertAdjacentHTML("afterend",`<img src="${v}" width="60">`)};im.src=r.result};r.readAsDataURL(fl)}
 /* ===== global table tools: search (contains) + sort every header + Excel export + date format ===== */
@@ -907,7 +940,7 @@ async function saveManualStockMove(){
  if(button)button.disabled=true;
  if(errorNode)errorNode.textContent="جارٍ ترحيل الحركة والتحقق من الرصيد...";
  try{
-  const {apiJson}=await import("./supabase.js?v=2");
+  const {apiJson}=await import("./supabase.js?v=3");
   const {hydrateLegacyState}=await import("./read-bridge.js?v=9");
   const payload={kind,item_id:Number(item.cloudId||item.id),variant_id:variantId,warehouse_id:warehouseId,
    to_warehouse_id:kind==="transfer"?toWarehouseId:null,quantity:kind==="count"?null:quantity,
@@ -1099,25 +1132,53 @@ const EMP_PERMISSION_TEMPLATES={
  viewer:["rep","tl"],
  operations:["cust","supp","sale","sret","pur","pret","stock","prod","bank","rc","py","rep","tl","edit"]
 };
+function employeeScreenAccess(e){
+ const saved=e?.screenAccess;
+ if(saved&&typeof saved==="object")return Object.fromEntries(T.map(([screen])=>[screen,["read","write"].includes(saved[screen])?saved[screen]:"none"]));
+ const permissions=e?.perm||[];
+ return Object.fromEntries(T.map(([screen])=>{
+  const legacyScreen=screen==="statements"?"rep":screen;
+  return [screen,permissions.includes(legacyScreen)?(permissions.includes("edit")?"write":"read"):"none"];
+ }));
+}
+function setEmployeeScreenAccess(screen,mode,checked){
+ const boxes=[...document.querySelectorAll('.employee-screen-choice[data-screen="'+screen+'"]')];
+ boxes.forEach(box=>{box.checked=!!checked&&box.dataset.mode===mode;});
+}
+function readEmployeeScreenAccessForm(){
+ return Object.fromEntries(T.map(([screen])=>{
+  const selected=document.querySelector('.employee-screen-choice[data-screen="'+screen+'"]:checked');
+  return [screen,selected?.dataset.mode||"none"];
+ }));
+}
+function renderEmployeeScreenAccess(access){
+ document.querySelectorAll(".employee-screen-choice").forEach(box=>{box.checked=access[box.dataset.screen]===box.dataset.mode;});
+}
 function applyEmployeePermissionTemplate(key){
  const permissions=EMP_PERMISSION_TEMPLATES[key];if(!permissions)return;
- document.querySelectorAll(".pm").forEach(box=>{box.checked=permissions.includes(box.value);box.disabled=false;});
- syncEmployeeAccess();
- const message=$("#er");if(message)message.textContent="تم تطبيق القالب. راجع الصلاحيات ثم اضغط حفظ.";
+ const screens=permissions.filter(value=>value!=="edit"&&value!=="del");
+ const mode=permissions.includes("edit")?"write":"read";
+ const access=Object.fromEntries(T.map(([screen])=>[screen,screens.includes(screen)||(screen==="statements"&&screens.includes("rep"))?mode:"none"]));
+ renderEmployeeScreenAccess(access);
+ const remove=$("#e-delete");if(remove)remove.checked=permissions.includes("del");
+ const message=$("#er");if(message)message.textContent="تم تطبيق القالب. راجع صلاحية كل شاشة وصلاحية الحذف المنفصلة ثم اضغط حفظ.";
 }
-function employeeCloudPermissions(selected){
+function employeeCloudPermissions(selected,screenAccess){
+ const writable=Object.values(screenAccess||{}).includes("write");
  return {
   invoices:selected.some(x=>["sale","sret","pur","pret","rc","py"].includes(x)),
   inventory:selected.includes("stock"),customers:selected.includes("cust"),suppliers:selected.includes("supp"),
   production:selected.includes("prod"),reports:selected.some(x=>["rep","tl","ai"].includes(x)),
   settings:selected.some(x=>["set","coa","je","bank"].includes(x)),
-  edit:selected.includes("edit"),delete:selected.includes("del")&&selected.includes("edit"),selected:[...selected]
+  edit:writable,delete:selected.includes("del")&&writable,selected:[...selected],
+  screen_access:{...(screenAccess||{})}
  };
 }
 function eForm(id){
  if(id&&!can("edit"))return;
  const e=id?S.emp.find(x=>x.id==id):null;
  if(id&&!e)return;
+ const screenAccess=employeeScreenAccess(e);
  idImg=e?e.img||"":"";
  const escE=v=>String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
  const accountCard=!e?`<div class="card employee-account-card"><label><input type="checkbox" id="e-account" onchange="toggleEmployeeAccount()"> إنشاء حساب دخول للموظف</label><div id="e-account-fields" hidden><label>اسم المستخدم</label><input id="e-username" dir="ltr" autocomplete="off" placeholder="3 إلى 40 حرفًا"><label>كلمة المرور الأولية</label><input id="e-password" type="password" dir="ltr" autocomplete="new-password" minlength="10" maxlength="128" placeholder="10 أحرف على الأقل"><label>تأكيد كلمة المرور</label><input id="e-password-confirm" type="password" dir="ltr" autocomplete="new-password" minlength="10" maxlength="128"><p class="mu">سيتم إنشاء الحساب فورًا. الموظف يدخل باسم المستخدم وكلمة المرور، ويمكنه تغيير كلمة المرور بعد الدخول.</p></div></div>`:"";
@@ -1125,56 +1186,33 @@ function eForm(id){
  h+='<div class="row employee-contact-row"><input id="e1" placeholder="اسم الموظف" value="'+escE(e?.name)+'"><input id="e2" type="tel" dir="ltr" placeholder="رقم التليفون 1 (اختياري)" value="'+escE(e?.p1)+'"><input id="e3" type="tel" dir="ltr" placeholder="رقم التليفون 2 (اختياري)" value="'+escE(e?.p2)+'"></div>';
  h+=addrF(e||{});
  h+='<div class="row employee-account-image-row '+(e?'employee-image-only':'')+'">'+accountCard+'<div class="employee-id-image"><label>صورة البطاقة (اختياري)</label><input type="file" accept="image/*" onchange="pick(this,v=>idImg=v)">'+(idImg?'<img src="'+escE(idImg)+'" alt="صورة بطاقة الموظف">':'')+'</div></div>';
- h+='<div class="employee-access-level"><label>قالب جاهز للصلاحيات</label><select id="e-template" onchange="applyEmployeePermissionTemplate(this.value)"><option value="">اختر قالبًا أو خصص يدويًا</option><option value="sales">مبيعات</option><option value="purchasing">مشتريات</option><option value="warehouse">مخازن</option><option value="production">إنتاج</option><option value="accountant">محاسب</option><option value="viewer">مشاهدة فقط</option><option value="operations">إدارة تشغيل</option></select>'+employeeAccessHtml(e)+'</div>';
- h+='<p id="e-access-note" class="mu"'+(e&&(e.perm||[]).includes("edit")?" hidden":"")+'>الموظف يرى الشاشات المسموحة والأرصدة والتقارير فقط، ولا تظهر له أزرار الحفظ أو التعديل أو الحذف.</p>';
- h+='<p class="mu employee-permission-model-note">ملاحظة: الصلاحيات الحالية تحفظ اختيار الشاشات، وتطبق مستوى القراءة أو الكتابة بصورة موحدة على الشاشات المختارة. لا يوجد حاليًا إعداد مستقل للقراءة/الكتابة لكل شاشة؛ لن أغيّر هذا السلوك أو أمنح صلاحيات إضافية ضمنيًا.</p>';
- h+='<div class="row employee-screen-heading"><b>الموظف يرى الشاشات</b><button type="button" class="g" onclick="toggleAllEmployeePermissions(this)">تحديد الكل</button></div>';
- h+='<div class="employee-screen-permissions">'+U(T,t=>'<label class="employee-screen-permission"><input type="checkbox" class="pm" value="'+t[0]+'" '+(e&&(e.perm||[]).includes(t[0])?"checked":"")+'> '+t[2]+'</label>')+'</div>';
- h+='<div class="row employee-global-permissions"><label><input type="checkbox" class="pm" value="edit" '+(e&&(e.perm||[]).includes("edit")?"checked":"")+'> تعديل المستندات على الشاشات المختارة</label><label><input type="checkbox" class="pm" value="del" '+(e&&(e.perm||[]).includes("del")?"checked":"")+'> حذف الحركات</label></div>';
+ h+='<div class="employee-access-level"><label>قالب جاهز للصلاحيات</label><select id="e-template" onchange="applyEmployeePermissionTemplate(this.value)"><option value="">اختر قالبًا أو خصص يدويًا</option><option value="sales">مبيعات</option><option value="purchasing">مشتريات</option><option value="warehouse">مخازن</option><option value="production">إنتاج</option><option value="accountant">محاسب</option><option value="viewer">مشاهدة فقط</option><option value="operations">إدارة تشغيل</option></select></div>';
+ h+='<p class="mu employee-permission-model-note">حدد لكل شاشة مستوى واحدًا فقط: قراءة فقط أو قراءة / كتابة. صلاحية حذف الحركات منفصلة ولا تُمنح تلقائيًا مع الكتابة.</p>';
+ h+='<div class="row employee-screen-heading"><b>صلاحيات الشاشات</b><button type="button" class="g" onclick="toggleAllEmployeePermissions(this)">تحديد الكل</button></div>';
+ h+='<div class="employee-screen-permissions">'+U(T,t=>'<div class="employee-screen-permission"><span>'+t[2]+'</span><label><input type="checkbox" class="employee-screen-choice" data-screen="'+t[0]+'" data-mode="read" onchange="setEmployeeScreenAccess(\''+t[0]+'\',\'read\',this.checked)" '+(screenAccess[t[0]]==="read"?"checked":"")+'> قراءة فقط</label><label><input type="checkbox" class="employee-screen-choice" data-screen="'+t[0]+'" data-mode="write" onchange="setEmployeeScreenAccess(\''+t[0]+'\',\'write\',this.checked)" '+(screenAccess[t[0]]==="write"?"checked":"")+'> قراءة / كتابة</label></div>')+'</div>';
+ h+='<div class="row employee-global-permissions"><label><input type="checkbox" id="e-delete" '+(e&&(e.perm||[]).includes("del")?"checked":"")+'> حذف الحركات — صلاحية منفصلة</label></div>';
  h+='<p id="er" class="mu"></p><div class="row fpage-actions employee-form-actions"><button type="button" onclick="saveE('+(id||0)+')">حفظ</button>'+bk+'</div>';
  sh(h);
  if(e)gvChg(e.city||"");
 }
-/* Read-write versus read-only is the only distinction most owners reason
-   about, so it gets a single explicit control. It drives the two existing
-   flags (edit / del) that the rest of the app already checks, which keeps the
-   stored permission shape and the backend contract unchanged. */
-function employeeAccessHtml(e){
- const perm=(e&&e.perm)||[];
- const writable=perm.includes("edit");
- return '<label>مستوى الصلاحية على الشاشات المختارة</label><select id="e-access" onchange="applyEmployeeAccess(this.value)">'
-  +'<option value="rw"'+(writable?" selected":"")+'>قراءة / كتابة — على كل الشاشات المحددة</option>'
-  +'<option value="ro"'+(!writable?" selected":"")+'>قراءة فقط — على كل الشاشات المحددة</option>'
-  +'</select>';
-}
-function applyEmployeeAccess(level){
- const ro=level==="ro";
- document.querySelectorAll('.pm').forEach(box=>{
-  if(box.value!=="edit"&&box.value!=="del")return;
-  box.checked=!ro;
-  box.disabled=ro;
- });
- const note=$("#e-access-note");
- if(note)note.hidden=!ro;
-}
-function syncEmployeeAccess(){
- const boxes=[...document.querySelectorAll('.pm')].filter(b=>b.value==="edit"||b.value==="del");
- const writable=boxes.some(b=>b.checked);
- const select=$("#e-access");
- if(select)select.value=writable?"rw":"ro";
- const note=$("#e-access-note");
- if(note)note.hidden=writable;
-}
 function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;for(const el of [$g("#e-username"),$g("#e-password"),$g("#e-password-confirm")])if(el){el.required=enabled;el.setAttribute("aria-required",String(enabled));if(!enabled)el.value="";}}
-function toggleAllEmployeePermissions(btn){const boxes=[...document.querySelectorAll(".employee-screen-permissions .pm")].filter(x=>!x.disabled),all=boxes.length>0&&boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all);syncEmployeeAccess();if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";}
+function toggleAllEmployeePermissions(btn){
+ const screens=T.map(([screen])=>screen);
+ const all=screens.length>0&&screens.every(screen=>!!document.querySelector('.employee-screen-choice[data-screen="'+screen+'"]:checked'));
+ screens.forEach(screen=>setEmployeeScreenAccess(screen,"read",!all));
+ if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";
+}
 async function saveE(id){
  if(id&&!can("edit"))return;
  const n=$("#e1").value.trim(),a=$("#e2").value.trim(),b=$("#e3").value.trim();
  const old=id?S.emp.find(x=>x.id==id):null;
  if(!n){$("#er").textContent="اكتب اسم الموظف على الأقل";return;}
  if(!guard())return;
- const data={name:n,p1:a,p2:b,img:idImg,...rdA(),perm:(()=>{const picked=[...document.querySelectorAll(".pm:checked")].map(x=>x.value);return $("#e-access")?.value==="ro"?picked.filter(p=>p!=="edit"&&p!=="del"):picked;})()};
- const permissions=employeeCloudPermissions(data.perm);
+ const screenAccess=readEmployeeScreenAccessForm();
+ const selectedScreens=Object.entries(screenAccess).filter(([,mode])=>mode==="read"||mode==="write").map(([screen])=>screen);
+ const hasWrite=Object.values(screenAccess).includes("write");
+ const data={name:n,p1:a,p2:b,img:idImg,...rdA(),perm:[...selectedScreens,...(hasWrite?["edit"]:[]),...($("#e-delete")?.checked?["del"]:[])],screenAccess};
+ const permissions=employeeCloudPermissions(data.perm,data.screenAccess);
  let authUserId=old?.authUserId||null;
  let username=old?.username||"";
  let employeeProfileId=old?.id||null;
