@@ -1926,3 +1926,60 @@ body.factory-preview-viewport #cn main .fpage .field-grid .field-pair > textarea
   margin: 0;
   accent-color: var(--pr);
 }
+
+
+/* PR 16 follow-up — keep quick-range actions together instead of squeezing
+   five buttons into one narrow auto-fit grid track. */
+.filter-card:has(.filter-quick-period)>.filter-controls>.filter-actions {
+  grid-column: 1 / -1 !important;
+  width: 100%;
+  min-width: 0;
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.filter-card:has(.filter-quick-period)>.filter-controls>.filter-actions button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 36px;
+  padding: 6px 11px;
+}
+
+/* The production material row replaces native selects with searchable input
+   wrappers. Its legacy flex-basis rule was then interpreted as a 150px
+   vertical basis by the wrapper's column layout, making the two fields huge. */
+#cn main .fpage .production-material-entry .fc-input,
+#cn main .fpage .production-material-entry .factory-search-select > input {
+  box-sizing: border-box;
+  flex: 0 0 42px !important;
+  width: 100%;
+  height: 42px !important;
+  min-height: 42px !important;
+  margin: 0 !important;
+}
+
+@media (max-width: 860px) {
+  .filter-card:has(.filter-quick-period)>.filter-controls>.filter-actions button {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  #cn main .fpage .production-material-entry .fc-input,
+  #cn main .fpage .production-material-entry .factory-search-select > input {
+    flex-basis: 46px !important;
+    height: 46px !important;
+    min-height: 46px !important;
+    font-size: 16px;
+  }
+}
+
+/* The desktop-hosted phone simulator does not trigger viewport media queries. */
+body.factory-preview-viewport #cn main .fpage .production-material-entry .fc-input,
+body.factory-preview-viewport #cn main .fpage .production-material-entry .factory-search-select > input {
+  flex-basis: 46px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  font-size: 16px;
+}
