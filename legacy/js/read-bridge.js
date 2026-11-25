@@ -411,6 +411,8 @@ function mapTeam(rows) {
     img: employee.id_image_url || '',
     idImagePath: employee.id_image_path || '',
     perm: Array.isArray(employee.permissions?.selected) ? employee.permissions.selected : [],
+    screenAccess: employee.permissions?.screen_access && typeof employee.permissions.screen_access === 'object'
+      ? employee.permissions.screen_access : null,
     authUserId: employee.auth_user_id || null,
     username: employee.username || '',
     role: employee.role,

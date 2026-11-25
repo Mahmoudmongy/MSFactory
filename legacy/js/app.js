@@ -55,6 +55,15 @@ function ledgerByAccount(){
  return idx;
 }
 const bal=(id,fr,to)=>(ledgerByAccount().get(String(id))||[]).filter(l=>(!fr||l.d>=fr)&&(!to||l.d<=to)).reduce((s,l)=>s+l.dr-l.cr,0)*nat(ac_(id));
+function factoryHasAccountMovement(id,from,to){
+ return (ledgerByAccount().get(String(id))||[]).some(l=>
+  (!from||l.d>=from)&&(!to||l.d<=to)&&
+  (Math.abs(Number(l.dr)||0)>1e-9||Math.abs(Number(l.cr)||0)>1e-9)
+ );
+}
+function factoryStatementAccountVisible(account,balance,from,to){
+ return Math.abs(Number(balance)||0)>1e-9||factoryHasAccountMovement(account.id,from,to);
+}
 const it_=id=>S.items.find(i=>i.id==id);
 let stockMoveSrc=null,stockMoveLen=-1,stockMoveGen=-1,stockMoveIdx=new Map();
 function stockMovementIndex(){
@@ -103,7 +112,28 @@ const poCost=o=>{const purchases=S.docs.filter(d=>d.t=="pur"&&String(d.dest)===S
 const CLOUD_SCREEN_PERMISSIONS={statements:"reports",sale:"invoices",sret:"invoices",pur:"invoices",pret:"invoices",rc:"invoices",py:"invoices",bank:"settings",cust:"customers",supp:"suppliers",stock:"inventory",prod:"production",coa:"settings",je:"settings",tl:"reports",emp:null,rep:"reports",ai:"reports",set:"settings"};
 const cloudProfile=()=>window.__factoryAuthProfile||null;
 const cloudCan=(key)=>{const p=cloudProfile();if(!p)return null;if(p.is_admin===true)return true;return p.permissions?.[key]===true;};
-const can=p=>{const cp=cloudProfile();if(cp&&!cp.is_admin){const key=CLOUD_SCREEN_PERMISSIONS[tab];if(!key||cloudCan(key)!==true)return false;if(p==="edit")return cloudCan("edit")===true;if(p==="del")return cloudCan("delete")===true&&cloudCan("edit")===true;return key!=="reports";}const localPerm=(S.emp.find(e=>e.id==who)||{}).perm||[];if(p==="del")return who=="0"||(localPerm.includes("del")&&localPerm.includes("edit"));return who=="0"||localPerm.includes(p);};
+const can=p=>{
+ const cp=cloudProfile(),employee=cp?null:S.emp.find(e=>e.id==who);
+ const screenAccess=cp?.permissions?.screen_access||employee?.screenAccess||null;
+ const mode=screenAccess&&typeof screenAccess==="object"?screenAccess[tab]:null;
+ const readable=mode==="read"||mode==="write",writable=mode==="write";
+ if(cp&&!cp.is_admin){
+  const key=CLOUD_SCREEN_PERMISSIONS[tab];
+  if(!key||cloudCan(key)!==true)return false;
+  if(screenAccess&&!readable)return false;
+  if(p==="edit")return screenAccess?writable:cloudCan("edit")===true;
+  if(p==="del")return cloudCan("delete")===true&&(screenAccess?writable:cloudCan("edit")===true);
+  return key!=="reports";
+ }
+ const localPerm=employee?.perm||[];
+ if(screenAccess&&typeof screenAccess==="object"){
+  if(p==="del")return localPerm.includes("del")&&writable;
+  if(p==="edit")return writable;
+  return readable;
+ }
+ if(p==="del")return who=="0"||(localPerm.includes("del")&&localPerm.includes("edit"));
+ return who=="0"||localPerm.includes(p);
+};
 /* ===== user-facing error text =====
    Backend and browser failures arrive in English ("JWT expired",
    "Failed to fetch", "duplicate key value violates unique constraint").
@@ -194,7 +224,21 @@ const icoColor=k=>APP_ICON_COLORS[k]||"var(--chart-5)";
 const ico=k=>'<svg class="nav-ico" data-ico="'+k+'" style="--icon-color:'+icoColor(k)+'" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+(APP_ICONS[k]||APP_ICONS.settings)+'</svg>';
 const T=[["home",ico("home"),"الملخص"],["bank",ico("bank"),"الحسابات النقدية والبنوك"],["rc",ico("receipt"),"المقبوضات"],["py",ico("payment"),"المدفوعات"],["cust",ico("customer"),"العملاء"],["supp",ico("supplier"),"الموردون"],["sale",ico("sale"),"فواتير البيع"],["sret",ico("return"),"إشعارات دائنة (مرتجع بيع)"],["pur",ico("purchase"),"فواتير الشراء"],["pret",ico("returnPurchase"),"إشعارات مدينة (مرتجع شراء)"],["stock",ico("inventory"),"أصناف المخزون"],["prod",ico("production"),"أوامر الإنتاج"],["coa",ico("coa"),"شجرة الحسابات"],["je",ico("journal"),"قيود اليومية"],["tl",ico("timeline"),"السجل الزمني"],["emp",ico("employee"),"الموظفون"],["rep",ico("report"),"التقارير"],["statements",ico("report"),"القوائم المالية"],["ai",ico("ai"),"المساعد الذكي"],["set",ico("settings"),"الإعدادات"]];
 const N=Object.fromEntries(T.map(t=>[t[0],t[2]])),ph=(t,b)=>`<div class="ph"><h2>${t}</h2><div class="row">${b||""}</div></div>`;
-function allowed(){const cp=cloudProfile();if(cp&&!cp.is_admin){return T.filter(t=>{if(t[0]==="home"||t[0]==="dash")return true;const key=CLOUD_SCREEN_PERMISSIONS[t[0]];return !!key&&cloudCan(key)===true;});}const e=S.emp.find(x=>x.id==who);return T.filter(t=>(t[0]=="home"||t[0]=="dash"||t[0]=="set"||!S.hide.includes(t[0]))&&(!e||t[0]=="home"||t[0]=="dash"||(t[0]=="statements"?e.perm.includes("rep"):e.perm.includes(t[0]))));}
+function allowed(){
+ const cp=cloudProfile();
+ if(cp&&!cp.is_admin){
+  const access=cp.permissions?.screen_access;
+  return T.filter(t=>{
+   if(t[0]==="home"||t[0]==="dash")return true;
+   const key=CLOUD_SCREEN_PERMISSIONS[t[0]];
+   if(!key||cloudCan(key)!==true)return false;
+   if(access&&typeof access==="object")return access[t[0]]==="read"||access[t[0]]==="write";
+   return true;
+  });
+ }
+ const e=S.emp.find(x=>x.id==who);
+ return T.filter(t=>(t[0]=="home"||t[0]=="dash"||t[0]=="set"||!S.hide.includes(t[0]))&&(!e||t[0]=="home"||t[0]=="dash"||(e.screenAccess&&typeof e.screenAccess==="object"?(e.screenAccess[t[0]]==="read"||e.screenAccess[t[0]]==="write"):(t[0]=="statements"?e.perm.includes("rep"):e.perm.includes(t[0])))));
+}
 function swho(v){if(cloudProfile()&&!cloudProfile().is_admin)return;who=v;go(allowed()[0][0])}
 function pick(inp,cb){const fl=inp.files[0];if(!fl)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,420/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);const v=c.toDataURL("image/jpeg",.6);cb(v);const n=inp.nextElementSibling;if(n&&n.tagName=="IMG")n.remove();inp.insertAdjacentHTML("afterend",`<img src="${v}" width="60">`)};im.src=r.result};r.readAsDataURL(fl)}
 /* ===== global table tools: search (contains) + sort every header + Excel export + date format ===== */
@@ -471,8 +515,8 @@ function drawLb(){const n=Math.max(1,+$("#cp").value||1);let h="";LB.forEach(l=>
 
 /* ===== Summary ===== */
 const card=(t,tot,rows)=>`<div class="sc"><div class="row sp sh"><b>${t}</b><b>${f(tot)} ج.م</b></div>${rows?`<details class="summary-details"><summary>عرض التفاصيل</summary><div style="padding:6px 0">${rows}</div></details>`:""}</div>`,lr=(n,v,fn)=>`<div class="row sp lr"><span>${n}</span>${fn?lk(f(v),fn):`<span>${f(v)}</span>`}</div>`;
-function isHtml(fr,to){const B=a=>bal(a.id,fr,to),I_=S.accts.filter(a=>a.t=="I"&&Math.abs(B(a))>.005),X_=S.accts.filter(a=>a.t=="X"&&Math.abs(B(a))>.005),row=a=>lr(accountLabel(a),B(a),`drillAcct(${a.id},'${fr}','${to}')`),iT=I_.reduce((s,a)=>s+B(a),0),xT=X_.reduce((s,a)=>s+B(a),0);
- return `<h4 class="mu">قائمة الدخل — للفترة من ${fr?dfm(fr):"البداية"} إلى ${dfm(to)}</h4>`+card("الدخل",iT,U(I_,row))+card("يخصم المصروفات",xT,U(X_.filter(a=>B(a)),row))+card("صافي الربح (الخسارة)",iT-xT,"")}
+function isHtml(fr,to){const B=a=>bal(a.id,fr,to),I_=S.accts.filter(a=>a.t=="I"&&factoryStatementAccountVisible(a,B(a),fr,to)),X_=S.accts.filter(a=>a.t=="X"&&factoryStatementAccountVisible(a,B(a),fr,to)),row=a=>lr(accountLabel(a),B(a),`drillAcct(${a.id},'${fr}','${to}')`),iT=I_.reduce((s,a)=>s+B(a),0),xT=X_.reduce((s,a)=>s+B(a),0);
+ return `<h4 class="mu">قائمة الدخل — للفترة من ${fr?dfm(fr):"البداية"} إلى ${dfm(to)}</h4>`+card("الدخل",iT,U(I_,row))+card("يخصم المصروفات",xT,U(X_,row))+card("صافي الربح (الخسارة)",iT-xT,"")}
 let HOME_PERIOD_OVERRIDE=null;
 function hpr(k){const [from,to]=rng(k);if(window.factorySetFinancialPeriod)window.factorySetFinancialPeriod(from,to);else{S.per={...(S.per||{}),from,to};}HOME_PERIOD_OVERRIDE=null;render()}
 // The period panel always starts collapsed. Persisting "open" meant a reload
@@ -886,7 +930,7 @@ async function saveManualStockMove(){
  if(errorNode)errorNode.textContent="جارٍ ترحيل الحركة والتحقق من الرصيد...";
  try{
   const {apiJson}=await import("./supabase.js");
-  const {hydrateLegacyState}=await import("./read-bridge.js?v=7");
+  const {hydrateLegacyState}=await import("./read-bridge.js?v=8");
   const payload={kind,item_id:Number(item.cloudId||item.id),variant_id:variantId,warehouse_id:warehouseId,
    to_warehouse_id:kind==="transfer"?toWarehouseId:null,quantity:kind==="count"?null:quantity,
    counted_quantity:kind==="count"?counted:null,unit_cost:kind==="receipt"?unitCost:null,
@@ -910,7 +954,7 @@ async function inventoryMastersForm(){
  sh('<h3>مجموعات الأصناف ووحدات القياس</h3><div class="card"><b>إضافة مجموعة أصناف</b><input id="ig-name" placeholder="اسم المجموعة"><select id="ig-parent"><option value="">مجموعة رئيسية</option>'+U(S.itemGroups||[],g=>'<option value="'+g.id+'">'+factoryEsc(g.name)+'</option>')+'</select><button onclick="saveInventoryGroup()">إضافة المجموعة</button>'+groups+'</div><div class="card"><b>إضافة وحدة قياس</b><div class="row"><input id="iu-code" dir="ltr" placeholder="الكود مثل PCS"><input id="iu-name" placeholder="الاسم بالعربية"></div><input id="iu-en" placeholder="الاسم بالإنجليزية (اختياري)"><button onclick="saveInventoryUnit()">إضافة الوحدة</button>'+units+'</div>'+bk);
 }
 async function refreshInventoryMasters(){
- const {hydrateLegacyState}=await import("./read-bridge.js?v=7");await hydrateLegacyState({fresh:true});
+ const {hydrateLegacyState}=await import("./read-bridge.js?v=8");await hydrateLegacyState({fresh:true});
 }
 async function saveInventoryGroup(){
  const name=$("#ig-name")?.value.trim();if(!name)return toast("اكتب اسم المجموعة");
@@ -1040,27 +1084,59 @@ const EMP_PERMISSION_TEMPLATES={
  viewer:["rep","tl"],
  operations:["cust","supp","sale","sret","pur","pret","stock","prod","bank","rc","py","rep","tl","edit"]
 };
+function employeeScreenAccess(e){
+ const saved=e?.screenAccess;
+ if(saved&&typeof saved==="object")return Object.fromEntries(T.map(([screen])=>[screen,["read","write"].includes(saved[screen])?saved[screen]:"none"]));
+ const permissions=e?.perm||[];
+ return Object.fromEntries(T.map(([screen])=>{
+  const legacyScreen=screen==="statements"?"rep":screen;
+  return [screen,permissions.includes(legacyScreen)?(permissions.includes("edit")?"write":"read"):"none"];
+ }));
+}
+function setEmployeeScreenAccess(screen,mode,checked){
+ const boxes=[...document.querySelectorAll('.employee-screen-choice[data-screen="'+screen+'"]')];
+ boxes.forEach(box=>{box.checked=!!checked&&box.dataset.mode===mode;});
+}
+function readEmployeeScreenAccessForm(){
+ return Object.fromEntries(T.map(([screen])=>{
+  const selected=document.querySelector('.employee-screen-choice[data-screen="'+screen+'"]:checked');
+  return [screen,selected?.dataset.mode||"none"];
+ }));
+}
+function renderEmployeeScreenAccess(access){
+ document.querySelectorAll(".employee-screen-choice").forEach(box=>{box.checked=access[box.dataset.screen]===box.dataset.mode;});
+}
 function applyEmployeePermissionTemplate(key){
  const permissions=EMP_PERMISSION_TEMPLATES[key];if(!permissions)return;
- document.querySelectorAll(".pm").forEach(box=>{box.checked=permissions.includes(box.value);box.disabled=false;});
- syncEmployeeAccess();
- const message=$("#er");if(message)message.textContent="تم تطبيق القالب. راجع الصلاحيات ثم اضغط حفظ.";
+ const screens=permissions.filter(value=>value!=="edit"&&value!=="del");
+ const mode=permissions.includes("edit")?"write":"read";
+ const access=Object.fromEntries(T.map(([screen])=>[screen,screens.includes(screen)||(screen==="statements"&&screens.includes("rep"))?mode:"none"]));
+ renderEmployeeScreenAccess(access);
+ const remove=$("#e-delete");if(remove)remove.checked=permissions.includes("del");
+ const message=$("#er");if(message)message.textContent="تم تطبيق القالب. راجع صلاحية كل شاشة وصلاحية الحذف المنفصلة ثم اضغط حفظ.";
 }
-function employeeCloudPermissions(selected){
+function employeeCloudPermissions(selected,screenAccess){
+ const writable=Object.values(screenAccess||{}).includes("write");
  return {
   invoices:selected.some(x=>["sale","sret","pur","pret","rc","py"].includes(x)),
   inventory:selected.includes("stock"),customers:selected.includes("cust"),suppliers:selected.includes("supp"),
-  production:selected.includes("prod"),reports:selected.some(x=>["rep","tl","ai"].includes(x)),
+  production:selected.includes("prod"),reports:selected.some(x=>["rep","tl","ai","statements"].includes(x)),
   settings:selected.some(x=>["set","coa","je","bank"].includes(x)),
-  edit:selected.includes("edit"),delete:selected.includes("del")&&selected.includes("edit"),selected:[...selected]
+  edit:writable,delete:selected.includes("del")&&writable,selected:[...selected],
+  screen_access:{...(screenAccess||{})}
  };
 }
 function eForm(id){
- if(id&&!can("edit"))return;const e=id?S.emp.find(x=>x.id==id):null;if(id&&!e)return;idImg=e?e.img||"":"";
+ if(id&&!can("edit"))return;const e=id?S.emp.find(x=>x.id==id):null;if(id&&!e)return;const screenAccess=employeeScreenAccess(e);idImg=e?e.img||"":"";
  const escE=v=>String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
  let h="<h3>"+(e?"تعديل بيانات موظف":"تعيين موظف")+"</h3><input id=\"e1\" placeholder=\"اسم الموظف\" value=\""+escE(e?.name)+"\"><input id=\"e2\" type=\"tel\" dir=\"ltr\" placeholder=\"رقم التليفون 1 (اختياري)\" value=\""+escE(e?.p1)+"\"><input id=\"e3\" type=\"tel\" dir=\"ltr\" placeholder=\"رقم التليفون 2 (اختياري)\" value=\""+escE(e?.p2)+"\">"+addrF(e||{})+"<label>صورة البطاقة (اختياري)</label><input type=\"file\" accept=\"image/*\" onchange=\"pick(this,v=>idImg=v)\">";
  if(!e)h+="<div class=\"card\"><label><input type=\"checkbox\" id=\"e-account\" onchange=\"toggleEmployeeAccount()\"> إنشاء حساب دخول للموظف</label><div id=\"e-account-fields\" hidden><label>اسم المستخدم</label><input id=\"e-username\" dir=\"ltr\" autocomplete=\"off\" placeholder=\"3 إلى 40 حرفًا\"><label>كلمة المرور الأولية</label><input id=\"e-password\" type=\"password\" dir=\"ltr\" autocomplete=\"new-password\" minlength=\"10\" maxlength=\"128\" placeholder=\"10 أحرف على الأقل\"><label>تأكيد كلمة المرور</label><input id=\"e-password-confirm\" type=\"password\" dir=\"ltr\" autocomplete=\"new-password\" minlength=\"10\" maxlength=\"128\"><p class=\"mu\">سيتم إنشاء الحساب فورًا. الموظف يدخل باسم المستخدم وكلمة المرور، ويمكنه تغيير كلمة المرور بعد الدخول.</p></div></div>";
- h+="<label>قالب جاهز للصلاحيات</label><select id=\"e-template\" onchange=\"applyEmployeePermissionTemplate(this.value)\"><option value=\"\">اختر قالبًا أو خصص يدويًا</option><option value=\"sales\">مبيعات</option><option value=\"purchasing\">مشتريات</option><option value=\"warehouse\">مخازن</option><option value=\"production\">إنتاج</option><option value=\"accountant\">محاسب</option><option value=\"viewer\">مشاهدة فقط</option><option value=\"operations\">إدارة تشغيل</option></select>"+employeeAccessHtml(e)+"<p id=\"e-access-note\" class=\"mu\""+(e&&(e.perm||[]).includes("edit")?" hidden":"")+">الموظف يرى الشاشات المسموحة والأرصدة والتقارير فقط، ولا تظهر له أزرار الحفظ أو التعديل أو الحذف.</p><div class=\"row\"><b>الصلاحيات</b><button type=\"button\" class=\"g\" onclick=\"toggleAllEmployeePermissions(this)\">تحديد الكل</button></div>"+U(T,t=>"<label style=\"display:block\"><input type=\"checkbox\" class=\"pm\" value=\""+t[0]+"\" "+(e&&(e.perm||[]).includes(t[0])?"checked":"")+"> "+t[2]+"</label>")+"<label><input type=\"checkbox\" class=\"pm\" value=\"edit\" "+(e&&(e.perm||[]).includes("edit")?"checked":"")+"> تعديل المستندات</label><label><input type=\"checkbox\" class=\"pm\" value=\"del\" "+(e&&(e.perm||[]).includes("del")?"checked":"")+"> حذف الحركات</label><p id=\"er\" class=\"mu\"></p><div class=\"row\"><button onclick=\"saveE("+(id||0)+")\">حفظ</button>"+bk+"</div>";sh(h);if(e)gvChg(e.city||"");
+ h+='<div class="employee-access-level"><label>قالب جاهز للصلاحيات</label><select id="e-template" onchange="applyEmployeePermissionTemplate(this.value)"><option value="">اختر قالبًا أو خصص يدويًا</option><option value="sales">مبيعات</option><option value="purchasing">مشتريات</option><option value="warehouse">مخازن</option><option value="production">إنتاج</option><option value="accountant">محاسب</option><option value="viewer">مشاهدة فقط</option><option value="operations">إدارة تشغيل</option></select></div>';
+ h+='<p class="mu employee-permission-model-note">حدد لكل شاشة مستوى واحدًا فقط: قراءة فقط أو قراءة / كتابة. صلاحية حذف الحركات منفصلة ولا تُمنح تلقائيًا مع الكتابة.</p>';
+ h+='<div class="row employee-screen-heading"><b>صلاحيات الشاشات</b><button type="button" class="g" onclick="toggleAllEmployeePermissions(this)">تحديد الكل</button></div>';
+ h+='<div class="employee-screen-permissions">'+U(T,t=>'<div class="employee-screen-permission"><span>'+t[2]+'</span><label><input type="checkbox" class="employee-screen-choice" data-screen="'+t[0]+'" data-mode="read" onchange="setEmployeeScreenAccess(\''+t[0]+'\',\'read\',this.checked)" '+(screenAccess[t[0]]==="read"?"checked":"")+'> قراءة فقط</label><label><input type="checkbox" class="employee-screen-choice" data-screen="'+t[0]+'" data-mode="write" onchange="setEmployeeScreenAccess(\''+t[0]+'\',\'write\',this.checked)" '+(screenAccess[t[0]]==="write"?"checked":"")+'> قراءة / كتابة</label></div>')+'</div>';
+ h+='<div class="row employee-global-permissions"><label><input type="checkbox" id="e-delete" '+(e&&(e.perm||[]).includes("del")?"checked":"")+'> حذف الحركات — صلاحية منفصلة</label></div>';
+ h+='<p id="er" class="mu"></p><div class="row fpage-actions employee-form-actions"><button type="button" onclick="saveE('+(id||0)+')">حفظ</button>'+bk+'</div>';;sh(h);if(e)gvChg(e.city||"");
 }
 /* Read-write versus read-only is the only distinction most owners reason
    about, so it gets a single explicit control. It drives the two existing
@@ -1093,15 +1169,23 @@ function syncEmployeeAccess(){
  if(note)note.hidden=writable;
 }
 function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;for(const el of [$g("#e-username"),$g("#e-password"),$g("#e-password-confirm")])if(el){el.required=enabled;el.setAttribute("aria-required",String(enabled));if(!enabled)el.value="";}}
-function toggleAllEmployeePermissions(btn){const boxes=[...document.querySelectorAll(".pm")].filter(x=>!x.disabled),all=boxes.length>0&&boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all);syncEmployeeAccess();if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";}
+function toggleAllEmployeePermissions(btn){
+ const screens=T.map(([screen])=>screen);
+ const all=screens.length>0&&screens.every(screen=>!!document.querySelector('.employee-screen-choice[data-screen="'+screen+'"]:checked'));
+ screens.forEach(screen=>setEmployeeScreenAccess(screen,"read",!all));
+ if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";
+}
 async function saveE(id){
  if(id&&!can("edit"))return;
  const n=$("#e1").value.trim(),a=$("#e2").value.trim(),b=$("#e3").value.trim();
  const old=id?S.emp.find(x=>x.id==id):null;
  if(!n){$("#er").textContent="اكتب اسم الموظف على الأقل";return;}
  if(!guard())return;
- const data={name:n,p1:a,p2:b,img:idImg,...rdA(),perm:(()=>{const picked=[...document.querySelectorAll(".pm:checked")].map(x=>x.value);return $("#e-access")?.value==="ro"?picked.filter(p=>p!=="edit"&&p!=="del"):picked;})()};
- const permissions=employeeCloudPermissions(data.perm);
+ const screenAccess=readEmployeeScreenAccessForm();
+ const selectedScreens=Object.entries(screenAccess).filter(([,mode])=>mode==="read"||mode==="write").map(([screen])=>screen);
+ const hasWrite=Object.values(screenAccess).includes("write");
+ const data={name:n,p1:a,p2:b,img:idImg,...rdA(),perm:[...selectedScreens,...(hasWrite?["edit"]:[]),...($("#e-delete")?.checked?["del"]:[])],screenAccess};
+ const permissions=employeeCloudPermissions(data.perm,data.screenAccess);
  let authUserId=old?.authUserId||null;
  let username=old?.username||"";
  let employeeProfileId=old?.id||null;
@@ -1542,8 +1626,8 @@ function saveAccName(id){
 function drillAcct(id,fr,to){const a=ac_(id),pl="IX".includes(a.t);fr=fr??(pl?S.per.from:"");to=to||S.per.to;const ls=srt(S.L.filter(l=>l.a==id&&(!fr||l.d>=fr)&&l.d<=to));
  if(cur_(a)=="EGP"){sh(`<div class="ph"><h3>${a.name}</h3>${bk}</div>${lgTbl(ls,nat(a))}<b>الرصيد: ${f(bal(id,fr,to))} ج.م</b>`);return}
  let b=0;sh(`<div class="ph"><h3>${accountLabel(a)} (${cur_(a)})</h3>${bk}</div><table class="l"><tr><th>التاريخ / الوقت</th><th>المرجع</th><th>البيان</th><th>الطرف</th><th>المبلغ (${cur_(a)})</th><th>سعر الصرف</th><th>المعادل (ج.م)</th><th>الرصيد (${cur_(a)})</th><th></th></tr>${U(ls,l=>{const s=l.fc||0;b+=s*nat(a);return `<tr><td>${l.ts?fts(l.ts):dfm(l.d)}</td><td>${l.ref}</td><td>${l.desc||""}</td><td>${l.pid?pn(l.pid):""}</td><td>${f(s)}</td><td>${s?f(Math.abs((l.dr-l.cr)/s)):""}</td><td>${f(l.dr-l.cr)}</td><td>${f(b)} ${cur_(a)}</td><td>${rb(l)}</td></tr>`})}</table><b>الرصيد: ${cf(a,balc(id,fr,to))}</b>`)}
-function bsHtml(to){const B=a=>bal(a.id,"",to),A_=S.accts.filter(a=>a.t=="A"&&Math.abs(B(a))>.005),Ls=S.accts.filter(a=>a.t=="L"&&Math.abs(B(a))>.005),Qs=S.accts.filter(a=>a.t=="Q"&&Math.abs(B(a))>.005),sm=t=>S.accts.filter(x=>x.t==t).reduce((s,x)=>s+B(x),0),re=sm("I")-sm("X"),cashT=A_.filter(a=>a.cash).reduce((s,a)=>s+B(a),0),fo=A_.filter(a=>a.cash&&cur_(a)!="EGP");
- return `<h4 class="mu">قائمة المركز المالي — كما في ${dfm(to)}</h4>`+card("الأصول",sm("A"),U(A_.filter(a=>!a.cash),a=>lr(a.name,B(a),`drillAcct(${a.id})`))+(Math.abs(cashT)>.005?lr("النقد وما في حكمه",cashT,"go('bank')"):"")+U(fo,a=>`<div class="mu" style="padding:2px 24px">${a.name}: ${cf(a,balc(a.id,"",to))} ≈ ${f(B(a))} ج.م (بسعر الصرف المسجّل)</div>`))+card("الالتزامات",sm("L"),U(Ls,a=>lr(a.name,B(a),`drillAcct(${a.id})`)))+card("حقوق الملكية",Qs.reduce((s,a)=>s+B(a),0)+re,U(Qs,a=>lr(a.name,B(a),`drillAcct(${a.id})`))+(Math.abs(re)>.005?lr("الأرباح المحتجزة",re,`R.rep='is';R.from='';R.to='${to}';go('rep')`):""))}
+function bsHtml(to){const B=a=>bal(a.id,"",to),A_=S.accts.filter(a=>a.t=="A"&&factoryStatementAccountVisible(a,B(a),"",to)),Ls=S.accts.filter(a=>a.t=="L"&&factoryStatementAccountVisible(a,B(a),"",to)),Qs=S.accts.filter(a=>a.t=="Q"&&factoryStatementAccountVisible(a,B(a),"",to)),sm=t=>S.accts.filter(x=>x.t==t).reduce((s,x)=>s+B(x),0),re=sm("I")-sm("X"),cashT=A_.filter(a=>a.cash).reduce((s,a)=>s+B(a),0),cashActivity=A_.some(a=>a.cash&&factoryHasAccountMovement(a.id,"",to)),incomeExpenseActivity=S.accts.some(a=>(a.t=="I"||a.t=="X")&&factoryHasAccountMovement(a.id,"",to)),fo=A_.filter(a=>a.cash&&cur_(a)!="EGP");
+ return `<h4 class="mu">قائمة المركز المالي — كما في ${dfm(to)}</h4>`+card("الأصول",sm("A"),U(A_.filter(a=>!a.cash),a=>lr(a.name,B(a),`drillAcct(${a.id})`))+((Math.abs(cashT)>1e-9||cashActivity)?lr("النقد وما في حكمه",cashT,"go('bank')"):"")+U(fo,a=>`<div class="mu" style="padding:2px 24px">${a.name}: ${cf(a,balc(a.id,"",to))} ≈ ${f(B(a))} ج.م (بسعر الصرف المسجّل)</div>`))+card("الالتزامات",sm("L"),U(Ls,a=>lr(a.name,B(a),`drillAcct(${a.id})`)))+card("حقوق الملكية",Qs.reduce((s,a)=>s+B(a),0)+re,U(Qs,a=>lr(a.name,B(a),`drillAcct(${a.id})`))+((Math.abs(re)>1e-9||incomeExpenseActivity)?lr("الأرباح المحتجزة",re,`R.rep='is';R.from='';R.to='${to}';go('rep')`):""))}
 function vStatements(){
  const from=S.per?.from||"",to=S.per?.to||td(),dateOpen=!!FL.statements?._dateOpen;
  return ph(N.statements,'<button type="button" class="g" onclick="printStatements()" title="طباعة القوائم أو حفظها PDF" aria-label="طباعة القوائم المالية">🖨️ طباعة / PDF</button>')+

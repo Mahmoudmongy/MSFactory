@@ -65,10 +65,15 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
     created_by: profile.id,
     is_admin: role === 'owner' || role === 'admin',
     role,
-    permissions: Object.fromEntries(
-      ['invoices','customers','suppliers','inventory','production','reports','settings','edit','delete','team']
-        .map((key) => [key, allowed.has(key)]),
-    ),
+    permissions: {
+      ...Object.fromEntries(
+        ['invoices','customers','suppliers','inventory','production','reports','settings','edit','delete','team']
+          .map((key) => [key, allowed.has(key)]),
+      ),
+      screen_access: employeeProfile?.permissions?.screen_access &&
+        typeof employeeProfile.permissions.screen_access === 'object'
+        ? employeeProfile.permissions.screen_access : null,
+    },
     must_change_password: false,
     username: employeeProfile?.username || profile.username || '',
     full_name: profile.full_name || profile.email,
