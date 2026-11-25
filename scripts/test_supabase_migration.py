@@ -3189,10 +3189,11 @@ def main() -> None:
                     (viewer_logged_id,),
                 ).fetchone() is None, "A non-admin viewer resolved a runtime error"
                 try:
-                    conn.execute(
-                        "INSERT INTO public.runtime_errors(company_id,message) VALUES(%s,'CI direct insert denial')",
-                        (company_a,),
-                    )
+                    with conn.transaction():
+                        conn.execute(
+                            "INSERT INTO public.runtime_errors(company_id,message) VALUES(%s,'CI direct insert denial')",
+                            (company_a,),
+                        )
                 except psycopg.Error as exc:
                     assert exc.sqlstate == "42501", f"Expected direct insert denial, got {exc.sqlstate}"
                 else:
@@ -3214,10 +3215,11 @@ def main() -> None:
                 ).fetchone()
                 assert resolved and resolved[0] == viewer_logged_id, "The owner could not resolve its runtime error"
                 try:
-                    conn.execute(
-                        "UPDATE public.runtime_errors SET message='tampered' WHERE id=%s",
-                        (viewer_logged_id,),
-                    )
+                    with conn.transaction():
+                        conn.execute(
+                            "UPDATE public.runtime_errors SET message='tampered' WHERE id=%s",
+                            (viewer_logged_id,),
+                        )
                 except psycopg.Error as exc:
                     assert exc.sqlstate == "42501", f"Expected message-column update denial, got {exc.sqlstate}"
                 else:
