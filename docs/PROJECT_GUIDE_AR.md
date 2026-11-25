@@ -119,6 +119,9 @@
 
 ## 7. الاختبارات
 
+- `tests/test_mobile_first_load_weight.py`: ميزانية التحميل الأولي، تطابق مفاتيح Cache، تغطية static module graph، وحواجز نشر Preview/Production.
+- `tests/test_ui_ux_contract.py`: عقود الواجهة وصلاحيات الشاشة والتحقق من lazy rendering في سجل Manager History.
+
 - آخر CI مسجل على Main بعد دمج PR20 كان ناجحًا.
 - عند مراجعة PR، يجب أن يطابق CI أحدث head commit حرفيًا؛ أي نتيجة من commit سابق بعد force-push أو تحديث الفرع لا تُعد قبولًا للنسخة الحالية.
 - CI الخاص بـPR20 سجل 548 اختبار Python ناجحًا وتغطية 87.72%، إضافة إلى اختبارات PostgreSQL وRLS وDeno وفحوص الواجهة والبناء.
