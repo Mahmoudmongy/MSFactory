@@ -16,3 +16,14 @@ def test_runtime_error_logger_rejects_cross_company_writes() -> None:
 
     expected_signature = "integer, varchar, text, text, text, varchar, text, text, varchar, jsonb"
     assert sql.count(expected_signature) == 2
+
+
+def test_runtime_error_log_migration_checks_schema_and_refreshes_postgrest() -> None:
+    migration = ROOT / "supabase" / "migrations" / "20261125140000_refresh_runtime_error_schema_cache.sql"
+    sql = migration.read_text(encoding="utf-8")
+    assert "to_regclass('public.runtime_errors')" in sql
+    assert "to_regprocedure(" in sql
+    assert "relrowsecurity" in sql
+    assert "runtime_errors_select_admin" in sql
+    assert "NOTIFY pgrst, 'reload schema';" in sql
+    assert "CREATE TABLE" not in sql.upper()
