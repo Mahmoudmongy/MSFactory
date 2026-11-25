@@ -1170,7 +1170,7 @@ function employeeCloudPermissions(selected,screenAccess){
  return {
   invoices:selected.some(x=>["sale","sret","pur","pret","rc","py"].includes(x)),
   inventory:selected.includes("stock"),customers:selected.includes("cust"),suppliers:selected.includes("supp"),
-  production:selected.includes("prod"),reports:selected.some(x=>["rep","tl","ai"].includes(x)),
+  production:selected.includes("prod"),reports:selected.some(x=>["rep","tl","ai","statements"].includes(x)),
   settings:selected.some(x=>["set","coa","je","bank"].includes(x)),
   edit:writable,delete:selected.includes("del")&&writable,selected:[...selected],
   screen_access:{...(screenAccess||{})}
