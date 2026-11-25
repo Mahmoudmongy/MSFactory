@@ -332,7 +332,7 @@ def test_auth_page_resumes_existing_session_and_disables_public_signup():
 def test_stock_damage_bootstrap_returns_only_required_scalar_fields():
     """The consolidated RPC keeps damage rows lean and avoids ambiguous warehouse joins."""
     root = Path(__file__).resolve().parents[1]
-    migration = (root / "supabase" / "migrations" / "20261124120004_factory_load_bootstrap.sql").read_text()
+    migration = (root / "supabase" / "migrations" / "20261125002004_factory_load_bootstrap.sql").read_text()
 
     assert "'damage_events'" in migration
     assert "'movement_date', d.movement_date" in migration
@@ -386,7 +386,7 @@ def test_sign_out_uses_accessible_branded_confirmation_instead_of_native_confirm
 def test_factory_bootstrap_uses_single_rls_invoker_rpc():
     root = Path(__file__).resolve().parents[1]
     client = (root / "legacy" / "js" / "supabase.js").read_text()
-    migration = (root / "supabase" / "migrations" / "20261124120004_factory_load_bootstrap.sql").read_text()
+    migration = (root / "supabase" / "migrations" / "20261125002004_factory_load_bootstrap.sql").read_text()
     start = client.index("export function loadBootstrap")
     end = client.index("function parseBody", start)
     loader = client[start:end]
@@ -410,7 +410,7 @@ def test_manual_stock_movement_draws_layers_from_the_source_warehouse_only() -> 
     both the cost of the movement and the remaining value were wrong.
     """
     root = Path(__file__).resolve().parent.parent
-    sql = (root / "supabase" / "migrations" / "20261124120003_202611220023_manual_stock_movements.sql").read_text()
+    sql = (root / "supabase" / "migrations" / "20261125002003_202611220023_manual_stock_movements.sql").read_text()
 
     draw = sql[sql.index("FOR v_layer IN") : sql.index("ORDER BY received_at,id FOR UPDATE")]
     assert "warehouse_id=v_source_wh" in draw, "the FIFO draw is not scoped to the source warehouse"
@@ -426,7 +426,7 @@ def test_manual_stock_movement_draws_layers_from_the_source_warehouse_only() -> 
 def test_damage_write_off_draws_layers_from_the_source_warehouse_only() -> None:
     """A write-off costs the warehouse the goods actually left."""
     root = Path(__file__).resolve().parent.parent
-    sql = (root / "supabase" / "migrations" / "20261124120023_stock_damage_source_warehouse_costing.sql").read_text()
+    sql = (root / "supabase" / "migrations" / "20261125002019_stock_damage_source_warehouse_costing.sql").read_text()
 
     draw = sql[sql.index("FOR v_layer IN") : sql.index("ORDER BY received_at,id FOR UPDATE")]
     assert "warehouse_id=v_source_wh" in draw, "the FIFO draw is not scoped to the source warehouse"
