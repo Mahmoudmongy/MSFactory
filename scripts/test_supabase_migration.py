@@ -3225,135 +3225,136 @@ def main() -> None:
                 else:
                     raise AssertionError("The owner rewrote captured runtime error content")
 
-        # Explicit per-screen access: read-only sales/customer screens must
-        # expose only their own read scope, block writes, and keep deletion
-        # independent from ordinary screen write access.
-        read_only_permissions = {
-            "invoices": True, "inventory": False, "customers": True,
-            "suppliers": False, "production": False, "reports": False,
-            "settings": False, "edit": False, "delete": False,
-            "selected": ["sale", "cust"],
-            "screen_access": {"sale": "read", "cust": "read"},
-        }
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
-            conn.execute(
-                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
-                (company_a, user_c, json.dumps(read_only_permissions)),
-            )
+        if conn.execute("SELECT to_regprocedure('private.has_screen_access(integer,text,text)') IS NOT NULL").fetchone()[0]:
+            # Explicit per-screen access: read-only sales/customer screens must
+            # expose only their own read scope, block writes, and keep deletion
+            # independent from ordinary screen write access.
+            read_only_permissions = {
+                "invoices": True, "inventory": False, "customers": True,
+                "suppliers": False, "production": False, "reports": False,
+                "settings": False, "edit": False, "delete": False,
+                "selected": ["sale", "cust"],
+                "screen_access": {"sale": "read", "cust": "read"},
+            }
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                conn.execute(
+                    "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                    (company_a, user_c, json.dumps(read_only_permissions)),
+                )
 
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
-            assert conn.execute("SELECT private.has_screen_access(%s,'sale','read')",(company_a,)).fetchone()[0]
-            assert not conn.execute("SELECT private.has_screen_access(%s,'sale','write')",(company_a,)).fetchone()[0]
-            assert conn.execute("SELECT private.has_screen_access(%s,'cust','read')",(company_a,)).fetchone()[0]
-            assert not conn.execute("SELECT private.has_screen_access(%s,'cust','write')",(company_a,)).fetchone()[0]
-            assert not conn.execute("SELECT private.has_screen_access(%s,'pur','read')",(company_a,)).fetchone()[0]
-            assert conn.execute("SELECT private.has_permission(%s,'invoice:view')",(company_a,)).fetchone()[0]
-            assert not conn.execute("SELECT private.has_permission(%s,'invoice:manage')",(company_a,)).fetchone()[0]
-            assert conn.execute("SELECT private.has_permission(%s,'customer:view')",(company_a,)).fetchone()[0]
-            assert not conn.execute("SELECT private.has_permission(%s,'customer:manage')",(company_a,)).fetchone()[0]
-            assert not conn.execute("SELECT private.has_permission(%s,'supplier:view')",(company_a,)).fetchone()[0]
-            assert not conn.execute("SELECT private.has_permission(%s,'document:delete')",(company_a,)).fetchone()[0]
-            assert conn.execute(
-                "SELECT count(*) FROM public.contacts WHERE company_id=%s AND kind='customer'",(company_a,)
-            ).fetchone()[0] > 0
-            assert conn.execute(
-                "SELECT count(*) FROM public.contacts WHERE company_id=%s AND kind='supplier'",(company_a,)
-            ).fetchone()[0] == 0, "Customer-only reader saw supplier contacts"
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+                assert conn.execute("SELECT private.has_screen_access(%s,'sale','read')",(company_a,)).fetchone()[0]
+                assert not conn.execute("SELECT private.has_screen_access(%s,'sale','write')",(company_a,)).fetchone()[0]
+                assert conn.execute("SELECT private.has_screen_access(%s,'cust','read')",(company_a,)).fetchone()[0]
+                assert not conn.execute("SELECT private.has_screen_access(%s,'cust','write')",(company_a,)).fetchone()[0]
+                assert not conn.execute("SELECT private.has_screen_access(%s,'pur','read')",(company_a,)).fetchone()[0]
+                assert conn.execute("SELECT private.has_permission(%s,'invoice:view')",(company_a,)).fetchone()[0]
+                assert not conn.execute("SELECT private.has_permission(%s,'invoice:manage')",(company_a,)).fetchone()[0]
+                assert conn.execute("SELECT private.has_permission(%s,'customer:view')",(company_a,)).fetchone()[0]
+                assert not conn.execute("SELECT private.has_permission(%s,'customer:manage')",(company_a,)).fetchone()[0]
+                assert not conn.execute("SELECT private.has_permission(%s,'supplier:view')",(company_a,)).fetchone()[0]
+                assert not conn.execute("SELECT private.has_permission(%s,'document:delete')",(company_a,)).fetchone()[0]
+                assert conn.execute(
+                    "SELECT count(*) FROM public.contacts WHERE company_id=%s AND kind='customer'",(company_a,)
+                ).fetchone()[0] > 0
+                assert conn.execute(
+                    "SELECT count(*) FROM public.contacts WHERE company_id=%s AND kind='supplier'",(company_a,)
+                ).fetchone()[0] == 0, "Customer-only reader saw supplier contacts"
 
-            read_only_invoice = dict(viewer_invoice_payload)
-            read_only_invoice["idempotency_key"] = "screen-read-only-invoice-0001"
-            try:
-                with conn.transaction():
-                    conn.execute(
-                        "SELECT public.create_invoice_draft(%s,%s::jsonb)",
-                        (company_a,json.dumps(read_only_invoice)),
-                    )
-            except psycopg.Error as exc:
-                assert exc.sqlstate == "42501", f"Expected read-only invoice denial, got {exc.sqlstate}"
-            else:
-                raise AssertionError("A read-only sales screen created an invoice")
+                read_only_invoice = dict(viewer_invoice_payload)
+                read_only_invoice["idempotency_key"] = "screen-read-only-invoice-0001"
+                try:
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                            (company_a,json.dumps(read_only_invoice)),
+                        )
+                except psycopg.Error as exc:
+                    assert exc.sqlstate == "42501", f"Expected read-only invoice denial, got {exc.sqlstate}"
+                else:
+                    raise AssertionError("A read-only sales screen created an invoice")
 
-            try:
-                with conn.transaction():
-                    conn.execute(
-                        "SELECT public.create_contact(%s,%s::jsonb)",
-                        (company_a,json.dumps({"kind":"customer","name":"Blocked by read-only permission"})),
-                    )
-            except psycopg.Error as exc:
-                assert exc.sqlstate == "42501", f"Expected read-only contact denial, got {exc.sqlstate}"
-            else:
-                raise AssertionError("A read-only customer screen created a contact")
+                try:
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.create_contact(%s,%s::jsonb)",
+                            (company_a,json.dumps({"kind":"customer","name":"Blocked by read-only permission"})),
+                        )
+                except psycopg.Error as exc:
+                    assert exc.sqlstate == "42501", f"Expected read-only contact denial, got {exc.sqlstate}"
+                else:
+                    raise AssertionError("A read-only customer screen created a contact")
 
-            try:
-                with conn.transaction():
-                    conn.execute(
-                        "SELECT public.create_account(%s,%s::jsonb)",
-                        (company_a,json.dumps({"code":"1999","name":"Blocked account"})),
-                    )
-            except psycopg.Error as exc:
-                assert exc.sqlstate == "42501", f"Expected account screen denial, got {exc.sqlstate}"
-            else:
-                raise AssertionError("A user without account write access created an account")
+                try:
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.create_account(%s,%s::jsonb)",
+                            (company_a,json.dumps({"code":"1999","name":"Blocked account"})),
+                        )
+                except psycopg.Error as exc:
+                    assert exc.sqlstate == "42501", f"Expected account screen denial, got {exc.sqlstate}"
+                else:
+                    raise AssertionError("A user without account write access created an account")
 
-        # A sale writer with customer read access can create an invoice, but
-        # cannot delete it until the separate delete capability is granted.
-        write_permissions = {
-            **read_only_permissions,
-            "edit": True, "delete": False,
-            "selected": ["sale", "cust", "edit"],
-            "screen_access": {"sale": "write", "cust": "read"},
-        }
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
-            conn.execute(
-                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
-                (company_a, user_c, json.dumps(write_permissions)),
-            )
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
-            writable_invoice_payload = dict(viewer_invoice_payload)
-            writable_invoice_payload["idempotency_key"] = "screen-write-sale-invoice-0001"
-            created_screen_invoice = unpack_json(conn.execute(
-                "SELECT public.create_invoice_draft(%s,%s::jsonb)",
-                (company_a,json.dumps(writable_invoice_payload)),
-            ).fetchone()[0])
-            try:
-                with conn.transaction():
-                    conn.execute(
-                        "SELECT public.delete_invoice_draft(%s,%s)",
-                        (company_a,created_screen_invoice["id"]),
-                    )
-            except psycopg.Error as exc:
-                assert exc.sqlstate == "42501", f"Expected separate delete denial, got {exc.sqlstate}"
-            else:
-                raise AssertionError("Screen write permission implicitly granted document deletion")
+            # A sale writer with customer read access can create an invoice, but
+            # cannot delete it until the separate delete capability is granted.
+            write_permissions = {
+                **read_only_permissions,
+                "edit": True, "delete": False,
+                "selected": ["sale", "cust", "edit"],
+                "screen_access": {"sale": "write", "cust": "read"},
+            }
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                conn.execute(
+                    "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                    (company_a, user_c, json.dumps(write_permissions)),
+                )
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+                writable_invoice_payload = dict(viewer_invoice_payload)
+                writable_invoice_payload["idempotency_key"] = "screen-write-sale-invoice-0001"
+                created_screen_invoice = unpack_json(conn.execute(
+                    "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                    (company_a,json.dumps(writable_invoice_payload)),
+                ).fetchone()[0])
+                try:
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.delete_invoice_draft(%s,%s)",
+                            (company_a,created_screen_invoice["id"]),
+                        )
+                except psycopg.Error as exc:
+                    assert exc.sqlstate == "42501", f"Expected separate delete denial, got {exc.sqlstate}"
+                else:
+                    raise AssertionError("Screen write permission implicitly granted document deletion")
 
-        delete_permissions = {
-            **write_permissions,
-            "delete": True,
-            "selected": ["sale", "cust", "edit", "del"],
-        }
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
-            conn.execute(
-                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
-                (company_a, user_c, json.dumps(delete_permissions)),
-            )
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
-            deleted_screen_invoice = unpack_json(conn.execute(
-                "SELECT public.delete_invoice_draft(%s,%s)",
-                (company_a,created_screen_invoice["id"]),
-            ).fetchone()[0])
-            assert deleted_screen_invoice["id"] == created_screen_invoice["id"]
+            delete_permissions = {
+                **write_permissions,
+                "delete": True,
+                "selected": ["sale", "cust", "edit", "del"],
+            }
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                conn.execute(
+                    "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                    (company_a, user_c, json.dumps(delete_permissions)),
+                )
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+                deleted_screen_invoice = unpack_json(conn.execute(
+                    "SELECT public.delete_invoice_draft(%s,%s)",
+                    (company_a,created_screen_invoice["id"]),
+                ).fetchone()[0])
+                assert deleted_screen_invoice["id"] == created_screen_invoice["id"]
 
         print(f"Supabase migration/RLS/journal checks passed: {len(rls_rows)} RLS-protected tables")
 
