@@ -36,7 +36,7 @@ Current live catalog counts match the replayed-schema manifest:
 ## Security snapshot
 
 - 54 public `SECURITY DEFINER` routines; 53 are executable by `authenticated`, zero by `anon`.
-- All 54 have a fixed `search_path`.
+- All 54 have a fixed `search_path`. A static guard scan found identity/tenant/permission guard markers in all 53 authenticated-executable routines; the only routine without such markers is `handle_new_auth_user`, a trigger function not API-executable.
 - The nine critical RPCs have the expected security mode and execute grants; all nine definition hashes match the replay manifest.
 - `manager_import_account_maps` is read through the guarded RPC; direct reads by `anon` and `authenticated` are denied.
 - Five RLS-enabled tables have no policies, but they also have no API-role table grants; no direct `anon`/`authenticated` path was found for those tables.
@@ -73,11 +73,13 @@ A complete purge requires rewriting the affected branches/refs, force-pushing co
 
 ## Deployment and QA
 
-- Isolated Preview Worker: **version 590**.
+- Isolated Preview Worker: **version 592**.
 - Production Worker: **version 5**, unchanged.
 - Headless preview smoke test on `/app/auth`: HTTP 200, Arabic RTL, no horizontal overflow at desktop `1365×900` or mobile `390×844`, no console errors or failed network requests. The missing auth-page favicon was fixed using the existing app icon.
 - Authenticated business-flow QA (company isolation, Manager import, sales, purchases, returns, payments, inventory, production, and reports) is still outstanding because no temporary test login/session is available. The Browser connector cannot attach to the originating browser context; no authenticated E2E completion is claimed.
 - No Production Worker deployment has been performed.
+
+The Production workflow supports `workflow_dispatch` and checks the correct Cloudflare account. The current `main` branch is 2 commits ahead and 449 commits behind the preview branch; do not merge the entire preview branch into `main`. After PR #12 is accepted and all release gates pass, dispatch the Production workflow with `preview/msfactory-mainline-2026-11-23` selected as the run ref.
 
 ## Release gates
 
@@ -86,6 +88,6 @@ A complete purge requires rewriting the affected branches/refs, force-pushing co
 3. Obtain explicit approval for the test-data reset, then create a manual database dump and separate Storage backup before executing it.
 4. Obtain explicit approval for Git history rewrite/force-push and complete the GitHub Support purge.
 5. If leaked-password protection is required, upgrade the Supabase organization to Pro and enable it in Auth settings.
-6. Only after these gates pass, mark PR #12 ready, merge it, and deploy Production.
+6. Only after these gates pass, mark PR #12 ready and merge it into the preview branch; then dispatch the Production workflow from the preview branch. Do not merge the full preview history into `main`.
 
 The PR remains Draft; Production has not been changed.
