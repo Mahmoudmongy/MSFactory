@@ -27,9 +27,15 @@ def test_api_config_is_served_at_the_root(client):
     assert "service_role" not in response.text
 
 
-def test_api_config_points_to_new_supabase_project(client):
+def test_api_config_points_to_a_valid_supabase_project(client):
     body = client.get("/api-config.js").text
-    assert "wgdldjvmjrvpzqivauii.supabase.co" in body
+    # The same static bundle is deployed to isolated preview and production
+    # environments, each with its own Supabase project URL and public key.
+    match = re.search(
+        r"MSFACTORY_SUPABASE_URL\\s*=\\s*['\"]https://([a-z0-9-]+)\\.supabase\\.co['\"]",
+        body,
+    )
+    assert match, "Supabase URL must be a project-specific HTTPS endpoint"
     assert "sb_publishable_" in body
     assert "MSFACTORY_API_BASE" not in body
     assert "service_role" not in body
