@@ -1429,3 +1429,23 @@ dialog.ms-dialog-wide:focus-visible{outline:2px solid var(--pr);outline-offset:2
  .factory-barcode-button{min-height:44px}
  #pg table{min-width:max-content}
 }
+
+
+/* Invoice header: customer right, date center and external reference left. */
+.fpage .row.doc-row-invoice-head{grid-template-columns:minmax(180px,1.5fr) minmax(128px,.75fr) minmax(140px,.85fr)}
+.fpage .row.doc-row-invoice-head>div{min-width:0}
+.fpage .row.doc-row-invoice-head .doc-partner-field{min-width:0}
+/* Keep model image and discount compact while the invoice note gets the wide track. */
+.fpage .row.doc-row-media{grid-template-columns:minmax(105px,.55fr) minmax(124px,.65fr) minmax(220px,1.6fr)}
+.fpage .row.doc-row-media-return{grid-template-columns:minmax(0,1fr) minmax(150px,2fr)}
+@media(max-width:860px){
+ .fpage .row.doc-row-invoice-head{grid-template-columns:minmax(0,1.3fr) minmax(115px,.7fr) minmax(125px,.75fr)}
+}
+@media(max-width:560px){
+ .fpage .row.doc-row-invoice-head{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .fpage .row.doc-row-invoice-head .doc-partner-field{grid-column:1/-1}
+ .fpage .row.doc-row-media{grid-template-columns:minmax(0,1fr) minmax(110px,.85fr)}
+ .fpage .row.doc-row-media .doc-note-field{grid-column:1/-1}
+ .fpage .row.doc-row-media-return{grid-template-columns:minmax(0,1fr)}
+ .fpage .row.doc-row-media-return .doc-note-field{grid-column:1/-1}
+}
