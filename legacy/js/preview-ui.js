@@ -251,25 +251,29 @@
     const id=kind==='group'?node.dataset.finGroupId:node.dataset.finNodeId;
     try{localStorage.setItem('ms-factory-fin-'+kind+'-open:'+String(id),node.open?'1':'0');}catch(_){}
   },true);
+  let statementActivityScope='',statementActivityAccounts=new Set();
   function statementLineDate(line){return line.d||(line.ts?lday(new Date(line.ts)):'');}
-  function statementDirectActivity(id,from,to){
-    return (S.L||[]).some(line=>{
-      if(String(line.a)!==String(id))return false;
+  function refreshStatementActivity(from,to){
+    statementActivityScope=String(from||'')+'|'+String(to||'');
+    statementActivityAccounts=new Set();
+    (S.L||[]).forEach(line=>{
       const date=statementLineDate(line);
-      if(from&&date&&date<from)return false;
-      if(to&&date&&date>to)return false;
-      return Math.abs(Number(line.dr)||0)>1e-8||Math.abs(Number(line.cr)||0)>1e-8;
+      if(from&&date&&date<from)return;
+      if(to&&date&&date>to)return;
+      if(Math.abs(Number(line.dr)||0)>1e-8||Math.abs(Number(line.cr)||0)>1e-8)statementActivityAccounts.add(String(line.a));
     });
   }
+  function ensureStatementActivity(from,to){
+    const scope=String(from||'')+'|'+String(to||'');
+    if(scope!==statementActivityScope)refreshStatementActivity(from,to);
+  }
+  function statementDirectActivity(id,from,to){
+    ensureStatementActivity(from,to);
+    return statementActivityAccounts.has(String(id));
+  }
   function statementHasActivity(id,from,to){
-    const ids=new Set(accountTreeIds(id).map(String));
-    return (S.L||[]).some(line=>{
-      if(!ids.has(String(line.a)))return false;
-      const date=statementLineDate(line);
-      if(from&&date&&date<from)return false;
-      if(to&&date&&date>to)return false;
-      return Math.abs(Number(line.dr)||0)>1e-8||Math.abs(Number(line.cr)||0)>1e-8;
-    });
+    ensureStatementActivity(from,to);
+    return accountTreeIds(id).some(accountId=>statementActivityAccounts.has(String(accountId)));
   }
   function statementVisible(account,from,to){
     return Math.abs(accountTotal(account,from,to))>1e-8||statementHasActivity(account.id,from,to);
@@ -297,7 +301,9 @@
   window.factorySetFinancialPeriod=(from,to)=>applyFinancialPeriod(from,to,{partial:true});
   /** Statement body only. Kept separate so the period inputs never remount. */
   function financialBodyHtml(){
-    const from=fsState.from||'',to=fsState.to||td(),income=totalType('I',from,to),expenses=totalType('X',from,to),profit=income-expenses;
+    const from=fsState.from||'',to=fsState.to||td();
+    refreshStatementActivity(fsState.kind==='income'?from:'',to);
+    const income=totalType('I',from,to),expenses=totalType('X',from,to),profit=income-expenses;
     const assets=totalType('A','',to),liabilities=totalType('L','',to),equityAccounts=totalType('Q','',to),retained=totalType('I','',to)-totalType('X','',to),equity=equityAccounts+retained,delta=assets-liabilities-equity;
     const tabs='<div class="factory-fin-tabs"><button type="button" data-fs-kind="income" class="'+(fsState.kind==='income'?'active':'')+'">قائمة الدخل</button><button type="button" data-fs-kind="balance" class="'+(fsState.kind==='balance'?'active':'')+'">قائمة المركز المالي</button></div>';
     if(fsState.kind!=='income'){
