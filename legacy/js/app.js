@@ -1175,11 +1175,6 @@ function toggleAllEmployeePermissions(btn){
  screens.forEach(screen=>setEmployeeScreenAccess(screen,"read",!all));
  if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";
 }
- const screens=T.map(([screen])=>screen);
- const all=screens.length>0&&screens.every(screen=>!!document.querySelector('.employee-screen-choice[data-screen="'+screen+'"]:checked'));
- screens.forEach(screen=>setEmployeeScreenAccess(screen,"read",!all));
- if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";
-}
 async function saveE(id){
  if(id&&!can("edit"))return;
  const n=$("#e1").value.trim(),a=$("#e2").value.trim(),b=$("#e3").value.trim();
