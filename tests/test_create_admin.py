@@ -90,6 +90,7 @@ class TestProductionDatabaseGuard:
             Settings(
                 _env_file=None,
                 environment="production",
+                manager_allow_private_urls=False,
                 secret_key="x" * 40,
                 database_url="postgresql+psycopg://u:p@127.0.0.1:5432/msfactory",
             )
@@ -98,6 +99,7 @@ class TestProductionDatabaseGuard:
         settings = Settings(
             _env_file=None,
             environment="production",
+                manager_allow_private_urls=False,
             secret_key="x" * 40,
             database_url="postgresql+psycopg://u:p@db.example.com:5432/postgres",
         )
