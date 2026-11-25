@@ -14,7 +14,7 @@ def test_new_partner_dialog_reads_fields_from_its_own_root():
     save = _function("saveP", "/* ---- vouchers:")
     assert 'document.getElementById("partner-form-dialog")' in save
     assert "root=dialog||ACT||document" in save
-    assert "const q=selector=>root.querySelector(selector)" in save
+    assert "q=selector=>root.querySelector(selector)" in save
     assert "rdA(root)" in save
     assert "factoryEnhanceCombos(dlg)" in _function("pForm", "function closePartnerDialog")
     assert '$("#b1")' not in save
@@ -28,6 +28,9 @@ def test_partner_address_and_city_controls_work_inside_the_dialog():
     assert "const root=partnerFormRoot()" in geo
     assert 'root.querySelector("#gv")' in geo
     assert "gvChg(c,root)" in geo
+    city_start = APP.index("gvChg=(c,root)=>")
+    city_end = APP.index("\\nfunction geoAdd", city_start)
+    assert "factoryEnhanceCombos(root)" in APP[city_start:city_end]
     assert "const rdA=(root)=>{root=root||partnerFormRoot()" in APP
 
 

@@ -65,3 +65,5 @@
 - Searchable select lists now use viewport-fixed positioning, calculate whether to open above or below the field, constrain their height to available screen space, and reposition on scroll/resize. This prevents clipping by horizontally scrollable cards and other overflow containers.
 - The new customer/supplier dialog now runs the same searchable-select enhancer for governorate and city fields; the underlying native select values remain the source of truth for save logic.
 - Added regression assertions for fixed positioning, scroll/resize tracking, and enhancement inside the partner dialog.
+
+- City selects are re-enhanced after the governorate change populates their options, so long city lists remain searchable in both page forms and the partner dialog.

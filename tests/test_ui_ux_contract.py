@@ -735,4 +735,4 @@ def test_searchable_select_lists_escape_scroll_container_clipping() -> None:
     assert "window.addEventListener(\"scroll\",reposition,true)" in combo
     assert "window.addEventListener(\"resize\",reposition)" in combo
     assert "window.removeEventListener(\"scroll\",reposition,true)" in combo
-    assert ".fc>.fc-list{position:fixed" in LEGACY_CSS
+    assert ".fc>.fc-list{\\n position:fixed" in LEGACY_CSS
