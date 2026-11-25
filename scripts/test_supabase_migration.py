@@ -2435,6 +2435,12 @@ def main() -> None:
             ).fetchone()[0])
             assert isinstance(trial["rows"],list) and isinstance(profit["rows"],list)
             assert isinstance(balance["rows"],list) and isinstance(activity["rows"],list)
+            assert abs(float(balance["difference"])) < 0.0001, (
+                f"Balance sheet must satisfy assets = liabilities + equity + current earnings: {balance}"
+            )
+            assert abs(float(balance["current_earnings"]) - float(profit["net_profit"])) < 0.0001, (
+                "Balance-sheet current earnings must match the profit-and-loss report for the same period"
+            )
             try:
                 with conn.transaction():
                     conn.execute("SELECT public.delete_item_group(%s,%s)",(company_a,group["id"]))
