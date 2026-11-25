@@ -1363,3 +1363,45 @@ dialog.ms-dialog::backdrop{
   #cn main .dash-kpi-note { font-size: 12px; }
   #cn main .dash-period-chip { min-height: 34px; font-size: 12.5px; padding: 5px 8px; }
 }
+
+
+/* Wide, bounded floating forms for invoices, returns and cash vouchers.
+   The dialog owns the scroll area; the page behind it remains fixed. */
+dialog.ms-dialog-wide{
+  width:min(1120px,calc(100vw - 28px));
+  max-width:calc(100vw - 28px);
+  max-height:min(94dvh,920px);
+  padding:0;
+  overflow:hidden;
+  overscroll-behavior:contain;
+}
+dialog.ms-dialog-wide>.fpage{
+  width:100%;
+  max-height:94dvh;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:18px;
+}
+dialog.ms-dialog-wide .fpage-actions.doc-actions{
+  position:sticky;
+  bottom:-18px;
+  z-index:2;
+  padding:12px 0 2px;
+  background:var(--card);
+}
+dialog.ms-dialog-wide:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+@media(max-width:860px){
+  dialog.ms-dialog-wide{width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:95dvh}
+  dialog.ms-dialog-wide>.fpage{max-height:95dvh;padding:14px}
+}
+@media(max-width:560px){
+  dialog.ms-dialog-wide{
+    width:calc(100vw - 12px);
+    max-width:calc(100vw - 12px);
+    max-height:96dvh;
+    border-radius:14px;
+  }
+  dialog.ms-dialog-wide>.fpage{max-height:96dvh;padding:10px}
+  dialog.ms-dialog-wide .fpage-actions.doc-actions{bottom:-10px;gap:7px;padding-top:9px}
+  dialog.ms-dialog-wide .fpage-actions.doc-actions>button{min-height:44px!important;height:44px!important}
+}
