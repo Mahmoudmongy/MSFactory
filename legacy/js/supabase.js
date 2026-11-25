@@ -88,6 +88,9 @@ export async function getCurrentContext({ fresh = false } = {}) {
     if (sessionError) throw sessionError;
     const user = session?.user;
     if (!user) throw new Error('جلسة الدخول غير موجودة أو انتهت. سجّل الدخول مرة أخرى.');
+    // Used only to scope local UI preferences (for example visible table columns).
+    // Authorization remains enforced by the database's RLS policies.
+    window.__factoryAuthUserId = user.id;
 
     // Reuse the short-lived context returned by the preview login endpoint.
     // This is a client bootstrap optimization only; RLS remains the authority
