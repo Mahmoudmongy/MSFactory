@@ -52,6 +52,13 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
       if (selectedSections.includes('cust')) allowed.add('customers');
       if (selectedSections.includes('supp')) allowed.add('suppliers');
     }
+    const screenAccess = employeeProfile?.permissions?.screen_access;
+    if (screenAccess && typeof screenAccess === 'object') {
+      if (['bank','coa','je','set'].some((screen) => ['read','write'].includes(screenAccess[screen]))) {
+        allowed.add('settings');
+      }
+      if (['read','write'].includes(screenAccess.emp)) allowed.add('team');
+    }
     if (grants.has('item:view') || grants.has('stock:view')) allowed.add('inventory');
     if (grants.has('production:view')) allowed.add('production');
     if (grants.has('report:view')) allowed.add('reports');
