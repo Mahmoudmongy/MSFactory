@@ -177,6 +177,24 @@ def test_form_controls_cannot_overflow_their_cell() -> None:
     assert "input,select,textarea{font-size:15px;width:100%;max-width:100%;min-width:0" in LEGACY_CSS
 
 
+
+def test_shared_form_geometry_matches_pages_dialogs_and_phone_controls() -> None:
+    """Every screen and modal uses the same field sizing without replacing its grid."""
+    for selector in (
+        "#cn main .fpage .row > input",
+        "#cn main .fpage .row > select",
+        "dialog.ms-dialog .fpage .row > input",
+        "dialog.ms-dialog .fpage .row > select",
+        ".fpage .field-grid .field-pair > input",
+        ".fpage .fc > .fc-input",
+    ):
+        assert selector in LEGACY_TABLES_CSS
+    assert "height: 42px;" in LEGACY_TABLES_CSS
+    assert "height: 46px;" in LEGACY_TABLES_CSS
+    assert "min-height: 44px;" in LEGACY_TABLES_CSS
+    assert "dialog.ms-dialog > div" in LEGACY_TABLES_CSS
+
+
 def test_dashboard_filter_selected_state_uses_program_color() -> None:
     assert ".dash-period-bar .dash-period-chip.is-on" in LEGACY_DASHBOARD_CSS
 
@@ -516,13 +534,15 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./js/dashboard.js?v=6" in index_html
     assert "./css/style.css?v=164" in index_html
     assert "./css/preview-ui.css?v=11" in index_html
+    assert "./css/tables.css?v=5" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
     assert "./js/app.js?v=190" in index_html
     assert "./js/database-first.js?v=12" in index_html
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=8" in database_first
     assert "./js/error-tracker.js?v=3" in index_html
-    assert "const VERSION = 'factory-v215';" in service_worker
+    assert "const VERSION = 'factory-v216';" in service_worker
+    assert "./css/tables.css?v=5" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
