@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const migration = await readFile(
-  new URL("../supabase/migrations/20261124120022_stock_on_hand_view_least_privilege.sql", import.meta.url),
+  new URL("../supabase/migrations/20261124235532_20261124120022_stock_on_hand_view_least_privilege.sql", import.meta.url),
   "utf8",
 );
 const integrationTest = await readFile(
