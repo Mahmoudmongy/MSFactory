@@ -28,6 +28,9 @@ alter table public.manager_import_postings enable row level security;
 revoke all on public.manager_import_account_maps from anon, authenticated;
 revoke all on public.manager_import_postings from anon, authenticated;
 grant select on public.manager_import_account_maps, public.manager_import_postings to service_role;
+-- Keep the existing browser path working during rollout; the dedicated post-release
+-- migration revokes this direct grant after the UI has switched to the guarded RPC.
+grant select on public.manager_import_account_maps to authenticated;
 
 create or replace function public.manager_import_amount(p_value text)
 returns numeric
