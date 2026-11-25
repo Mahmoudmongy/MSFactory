@@ -2043,7 +2043,6 @@ dialog.ms-dialog button {
 }
 #app input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
 #app select,
-#cn main textarea,
 #app .fc > .fc-input,
 #app .factory-date-box > input[type="date"],
 dialog.ms-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
