@@ -667,3 +667,15 @@ def test_financial_statement_groups_and_accounts_restore_expansion_state() -> No
     assert "document.addEventListener('toggle'" in preview
     assert "statementVisible(account,from,to)" in preview
     assert "Math.abs(accountTotal(account,from,to))>1e-8||statementHasActivity" in preview
+
+
+def test_table_toolbar_avoids_duplicate_search_and_excel_and_restores_columns() -> None:
+    assert "screenSearch=!!filterControls?.querySelector" in LEGACY_JS
+    assert "screenExport=!!root.querySelector" in LEGACY_JS
+    assert "needSearch=!screenSearch,needExport=!screenExport" in LEGACY_JS
+    assert "data-columns-reset" in LEGACY_JS
+    assert "استعادة الأعمدة الافتراضية" in LEGACY_JS
+    assert "factory-table-summary" in LEGACY_JS
+    supabase = (ROOT / "legacy" / "js" / "supabase.js").read_text(encoding="utf-8")
+    assert "window.__factoryAuthUserId = user.id" in supabase
+    assert 'userKey=String(window.__factoryAuthUserId||"local")' in LEGACY_JS
