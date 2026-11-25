@@ -46,6 +46,7 @@ def test_invoice_payment_and_allocation_reads_are_screen_scoped() -> None:
 def test_contact_account_and_stock_writes_are_screen_scoped() -> None:
     assert "DROP POLICY IF EXISTS contacts_manage ON public.contacts" in MIGRATION
     assert "private.can_manage_contact(company_id,kind)" in MIGRATION
+    assert "IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,'contact:manage')" not in MIGRATION
     assert "private.has_screen_access(p_company_id,'coa','write')" in MIGRATION
     assert "private.has_screen_access(p_company_id,'bank','write')" in MIGRATION
     assert "private.delete_item_group_screen_internal" in MIGRATION
@@ -53,6 +54,8 @@ def test_contact_account_and_stock_writes_are_screen_scoped() -> None:
     assert "CREATE POLICY contacts_insert" in MIGRATION
     assert "CREATE POLICY contacts_update" in MIGRATION
     assert "CREATE POLICY contacts_delete" in MIGRATION
+    assert "CREATE OR REPLACE FUNCTION public.update_contact" in MIGRATION
+    assert "CREATE OR REPLACE FUNCTION public.delete_contact" in MIGRATION
     assert "private.create_account_screen_internal" in MIGRATION
     assert "private.update_account_screen_internal" in MIGRATION
     assert "private.delete_account_screen_internal" in MIGRATION
