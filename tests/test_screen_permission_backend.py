@@ -40,7 +40,9 @@ def test_invoice_payment_and_allocation_reads_are_screen_scoped() -> None:
     assert "CREATE POLICY payments_screen_scope_read" in MIGRATION
     assert "WHEN 'spend' THEN 'py'" in MIGRATION
     assert "CREATE POLICY payment_allocations_screen_scope_read" in MIGRATION
-    assert "ARRAY['je','rep','statements','tl','ai','set']" in MIGRATION
+    fiscal_start = MIGRATION.index("CREATE POLICY fiscal_periods_read")
+    fiscal_end = MIGRATION.index(";", fiscal_start)
+    assert "ARRAY['je','rep','statements','tl','ai','set']" in MIGRATION[fiscal_start:fiscal_end]
 
 
 def test_contact_account_and_stock_writes_are_screen_scoped() -> None:
