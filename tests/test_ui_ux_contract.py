@@ -520,7 +520,7 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./read-bridge.js?v=8" in database_first
     assert "./write-bridge.js?v=6" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v207';" in service_worker
+    assert "const VERSION = 'factory-v209';" in service_worker
     assert "./js/preview-ui.js?v=5" in index_html
     write_bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
@@ -533,3 +533,38 @@ def test_employee_screen_access_maps_to_legacy_capability_groups() -> None:
     assert 'team:selected.includes("emp")' in LEGACY_JS
     assert "if (['read','write'].includes(screenAccess.emp)) allowed.add('team');" in LEGACY_SUPABASE_JS
     assert "if (['bank','coa','je','set'].some((screen) => ['read','write'].includes(screenAccess[screen])))" in LEGACY_SUPABASE_JS
+
+
+LEGACY = ROOT / "legacy"
+
+
+def test_manager_history_details_render_the_selected_job_report():
+    source = (LEGACY / "js" / "manager-history.js").read_text(encoding="utf-8")
+
+    assert "jobReport(activeJob)" in source
+    assert "activeJob.window.arError(report" not in source
+
+
+def test_manager_history_startup_read_is_admin_scoped_and_selects_needed_fields():
+    source = (LEGACY / "js" / "manager-history.js").read_text(encoding="utf-8")
+
+    assert "context.legacyProfile?.is_admin" in source
+    assert 'select("id,business_name,business_key,status,created_at,started_at,report")' in source
+
+
+def test_manager_import_iso_date_regex_matches_digit_groups():
+    source = (LEGACY / "js" / "manager-local-import.js").read_text(encoding="utf-8")
+
+    assert r"/^\d{4}-\d{2}-\d{2}(?:T|$)/" in source
+    assert r"/^\\d{4}-\\d{2}-\\d{2}(?:T|$)/" not in source
+
+
+def test_manager_history_defers_payload_html_until_a_row_is_opened():
+    source = (LEGACY / "js" / "manager-history.js").read_text(encoding="utf-8")
+
+    assert "manager-history-payload-placeholder" in source
+    assert "stagedRowsById.get(details.dataset.rowId)" in source
+    assert "target.innerHTML=renderPayload(row.payload,row.entity)" in source
+    assert source.count("renderPayload(row.payload,row.entity)") == 1
+    assert "rowSearchCache.get(row)" in source
+    assert 'select("id,entity,external_key,label,payload")' in source

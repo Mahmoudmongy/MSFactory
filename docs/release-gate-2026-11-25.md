@@ -1,5 +1,8 @@
 # MSFactory release gate — 2026-11-25
 
+> **لقطة تاريخية مؤرخة.** هذه الوثيقة تحفظ نتيجة الفحص في تاريخها ولا تمثل حالة الفروع أو إعدادات النشر أو سجلات Supabase الحالية. راجع [دليل المشروع الحالي](PROJECT_GUIDE_AR.md) و[تقرير الأداء](UI-PERFORMANCE-AUDIT-2026-11-26.md) قبل اتخاذ أي قرار تنفيذي.
+
+
 ## Verified state at this revision
 
 - Repository: `Mahmoudmongy/MSFactory`.

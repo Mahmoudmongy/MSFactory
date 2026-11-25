@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Build output for Cloudflare Workers Static Assets.
-# Assemble the static screens into ``dist/`` for Cloudflare Workers Static Assets (or a compatible file host such as
-# Netlify, GitHub Pages). The app is normally served by FastAPI, where absolute
-# ``/static/...`` paths resolve; a bare file host has no such prefix, so the
-# entry page is rewritten to relative paths and the API origin is read from
-# ``api-config.js`` at runtime.
+# The active browser application is the Supabase-backed PWA in legacy/. The
+# former FastAPI runtime remains in the repository for tests and migration
+# reference, but it is not part of this static bundle. The API origin is read
+# from api-config.js at runtime; the checked-in file is the testing target and
+# must never be treated as production configuration.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

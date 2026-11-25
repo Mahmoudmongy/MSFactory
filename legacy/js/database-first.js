@@ -2,8 +2,9 @@
  * Persistence bridge for the legacy screen set.
  *
  * Replaces the old record-batch synchroniser with a direct call to this
- * project's API. The relational database is the only source of truth: there is
- * no local queue, no version diffing and no document store.
+ * project's API. The relational database is the only source of truth. Writes
+ * are serialized by a small in-memory queue; it is not a durable offline queue,
+ * and no write is retained for retry after a browser restart.
  *
  * The legacy ``app.js`` calls ``window.__factoryPersistState(S)`` after every
  * change. For now this bridge persists nothing on write — the write half is

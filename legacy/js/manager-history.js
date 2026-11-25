@@ -1,7 +1,8 @@
 import { supabase, getCurrentContext } from "./supabase.js";
 
 const $ = (selector, root=document) => root.querySelector(selector);
-let context=null, jobs=[], activeJob=null, stagedRows=[], searchText="", mounted=false;
+let context=null, jobs=[], activeJob=null, stagedRows=[], stagedRowsById=new Map(), searchText="", mounted=false;
+const rowSearchCache = new WeakMap();
 
 function esc(value){
  return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -12,7 +13,8 @@ async function readJobs(){
  // Reuse the authenticated context created by auth-bootstrap. Forcing a fresh
  // context here repeated profile, membership and permission reads after startup.
  context=await getCurrentContext();
- const {data,error}=await supabase.from("import_jobs").select("*")
+ if(!context.legacyProfile?.is_admin){jobs=[];return jobs;}
+ const {data,error}=await supabase.from("import_jobs").select("id,business_name,business_key,status,created_at,started_at,report")
   .eq("company_id",context.company.id).order("created_at",{ascending:false}).limit(100);
  if(error)throw error;
  jobs=(data||[]).filter(job=>!job.report?.archived);
@@ -21,13 +23,14 @@ async function readJobs(){
 async function readStaged(jobId){
  const all=[];const pageSize=1000;
  for(let from=0;;from+=pageSize){
-  const {data,error}=await supabase.from("manager_import_staging").select("id,entity,external_key,label,payload,created_at")
+  const {data,error}=await supabase.from("manager_import_staging").select("id,entity,external_key,label,payload")
    .eq("company_id",context.company.id).eq("job_id",jobId).order("id",{ascending:true}).range(from,from+pageSize-1);
   if(error)throw error;
   all.push(...(data||[]));
   if(!data||data.length<pageSize)break;
  }
  stagedRows=all;
+ stagedRowsById=new Map(all.map(row=>[String(row.id),row]));
 }
 function ensurePanel(){
  if($("#manager-history-panel"))return;
@@ -36,6 +39,19 @@ function ensurePanel(){
  panel.style.cssText="position:fixed;inset:0;z-index:100500;background:var(--bg,#f7f8fa);color:var(--tx,#17212b);display:none;overflow:auto;padding:clamp(10px,2vw,24px)";
  panel.innerHTML='<div style="max-width:1500px;margin:auto"><header class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0">السجل التاريخي — Manager.io</h2><p class="mu">ملفات المصدر الأصلية محفوظة للمراجعة، والحركات التي اكتمل ترحيلها تظهر كذلك في شاشات الفواتير والسندات والقيود والمخزون والإنتاج.</p></div><button id="manager-history-close" class="g">إغلاق</button></header><div id="manager-history-jobs" class="card"></div><div id="manager-history-content"></div></div>';
  document.body.appendChild(panel);
+ panel.addEventListener("click",event=>{
+  const summary=event.target.closest("details.manager-history-details > summary");
+  if(!summary)return;
+  const details=summary.parentElement;
+  setTimeout(()=>{
+   if(!details.open||details.dataset.rendered==="1")return;
+   const row=stagedRowsById.get(details.dataset.rowId);
+   const target=details.querySelector(".manager-history-payload-placeholder");
+   if(!row||!target)return;
+   target.innerHTML=renderPayload(row.payload,row.entity);
+   details.dataset.rendered="1";
+  },0);
+ });
  $("#manager-history-close",panel).addEventListener("click",closePanel);
 }
 function mountButton(){
@@ -101,10 +117,23 @@ function renderRows(){
  const root=$("#manager-history-content");if(!root)return;
  if(!activeJob){root.innerHTML='<div class="card mu">اختر عملية جلب لعرض سجلات المصدر.</div>';return;}
  const q=searchText.toLowerCase();
- const rows=stagedRows.filter(row=>!q||[row.entity,row.external_key,row.label,JSON.stringify(row.payload)].join(" ").toLowerCase().includes(q));
- const grouped=[...new Set(rows.map(row=>row.entity))];
- root.innerHTML='<section class="card"><h3>العملية #'+activeJob.id+' — '+esc(activeJob.business_name||activeJob.business_key)+'</h3><p class="mu">'+esc(activeJob.window.arError(report, "نسخة مصدر محفوظة للمعاينة."))+'</p><p>إجمالي السجلات المحفوظة: <b>'+stagedRows.length.toLocaleString("en-US")+'</b> — المعروض بعد البحث: <b>'+rows.length.toLocaleString("en-US")+'</b></p><input id="manager-history-search" type="search" placeholder="بحث في البيانات التاريخية..." value="'+esc(searchText)+'"></section>'+
- grouped.map(entity=>'<section class="card manager-history-group"><h3>'+esc(entity)+' ('+rows.filter(row=>row.entity===entity).length+')</h3><div style="overflow:auto"><table class="l"><thead><tr><th>المعرف الخارجي</th><th>الاسم / المرجع</th><th>التفاصيل</th></tr></thead><tbody>'+rows.filter(row=>row.entity===entity).slice(0,500).map(row=>'<tr><td dir="ltr">'+esc(row.external_key)+'</td><td>'+esc(row.label)+'</td><td><details class="manager-history-details"><summary>عرض التفاصيل</summary>'+renderPayload(row.payload,entity)+'</details></td></tr>').join("")+'</tbody></table></div></section>').join("");
+ const rows=stagedRows.filter(row=>{
+  if(!q)return true;
+  let indexed=rowSearchCache.get(row);
+  if(indexed===undefined){
+   indexed=[row.entity,row.external_key,row.label,JSON.stringify(row.payload)].join(" ").toLowerCase();
+   rowSearchCache.set(row,indexed);
+  }
+  return indexed.includes(q);
+ });
+ const grouped=new Map();
+ for(const row of rows){
+  const bucket=grouped.get(row.entity)||[];
+  bucket.push(row);
+  grouped.set(row.entity,bucket);
+ }
+ root.innerHTML='<section class="card"><h3>العملية #'+activeJob.id+' — '+esc(activeJob.business_name||activeJob.business_key)+'</h3><div class="manager-history-summary">'+jobReport(activeJob)+'</div><p>إجمالي السجلات المحفوظة: <b>'+stagedRows.length.toLocaleString("en-US")+'</b> — المعروض بعد البحث: <b>'+rows.length.toLocaleString("en-US")+'</b></p><input id="manager-history-search" type="search" placeholder="بحث في البيانات التاريخية..." value="'+esc(searchText)+'"></section>'+
+ [...grouped.entries()].map(([entity,entityRows])=>'<section class="card manager-history-group"><h3>'+esc(entity)+' ('+entityRows.length+')</h3><div style="overflow:auto"><table class="l"><thead><tr><th>المعرف الخارجي</th><th>الاسم / المرجع</th><th>التفاصيل</th></tr></thead><tbody>'+entityRows.slice(0,500).map(row=>'<tr><td dir="ltr">'+esc(row.external_key)+'</td><td>'+esc(row.label)+'</td><td><details class="manager-history-details" data-row-id="'+esc(row.id)+'"><summary>عرض التفاصيل</summary><div class="manager-history-payload-placeholder"></div></details></td></tr>').join("")+'</tbody></table></div></section>').join("");
  $("#manager-history-search")?.addEventListener("input",event=>{searchText=event.target.value;renderRows();const input=$("#manager-history-search");if(input){input.focus();input.setSelectionRange(searchText.length,searchText.length);}});
 }
 async function selectJob(id){

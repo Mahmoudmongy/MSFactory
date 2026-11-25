@@ -1,5 +1,8 @@
 # MSFactory migration-history audit — 2026-11-24
 
+> **لقطة تاريخية مؤرخة.** هذه الوثيقة تحفظ نتيجة الفحص في تاريخها ولا تمثل حالة الفروع أو إعدادات النشر أو سجلات Supabase الحالية. راجع [دليل المشروع الحالي](PROJECT_GUIDE_AR.md) و[تقرير الأداء](UI-PERFORMANCE-AUDIT-2026-11-26.md) قبل اتخاذ أي قرار تنفيذي.
+
+
 ## Scope and safety
 
 Read-only inspection of the Supabase project named **MSFactory** in the secondary Supabase connection (the connection labeled `outlook`), project ref `wgdldjvmjrvpzqivauii`.

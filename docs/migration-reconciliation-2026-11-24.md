@@ -1,5 +1,8 @@
 # MSFactory migration reconciliation — 2026-11-24
 
+> **لقطة تاريخية مؤرخة.** هذه الوثيقة تحفظ نتيجة الفحص في تاريخها ولا تمثل حالة الفروع أو إعدادات النشر أو سجلات Supabase الحالية. راجع [دليل المشروع الحالي](PROJECT_GUIDE_AR.md) و[تقرير الأداء](UI-PERFORMANCE-AUDIT-2026-11-26.md) قبل اتخاذ أي قرار تنفيذي.
+
+
 ## Scope
 
 Compared all 36 migration rows from the secondary Supabase connection's MSFactory project (`wgdldjvmjrvpzqivauii`) against all 48 SQL files in the PR branch's `supabase/migrations/` directory. Comparison used normalized line endings and outer whitespace only; SQL content was not rewritten.

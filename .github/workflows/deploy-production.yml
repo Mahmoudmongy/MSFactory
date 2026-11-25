@@ -32,10 +32,30 @@ jobs:
             exit 1
           fi
 
-      - name: Checkout selected deployment ref
+      - name: Checkout selected deployment ref with history
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Require the production candidate to contain current Main
+        run: |
+          git fetch origin main --no-tags
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "::error::Production candidate is behind or diverged from Main. Sync the reviewed preview branch with current Main before promotion."
+            exit 1
+          fi
+
+      - name: Block production build if Supabase points to the testing project
+        run: |
+          if grep -Fq "lwdoxnetioqtgmkloygp.supabase.co" legacy/api-config.js; then
+            echo "::error::Production build is configured for MSFactory-Testing. Production deployment is blocked."
+            exit 1
+          fi
+          if ! grep -Fq "wgdldjvmjrvpzqivauii.supabase.co" legacy/api-config.js; then
+            echo "::error::Production build does not target the verified MSFactory Supabase project. Configure the production API target before promotion."
+            exit 1
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -51,15 +71,19 @@ jobs:
       - name: Verify Cloudflare account and deploy Production Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: b104119c82a95a362525a2c1467cf7e0
+          MSFACTORY_CLOUDFLARE_ACCOUNT_ID: ${{ vars.MSFACTORY_CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN is not configured."
             exit 1
           fi
+          if [ -z "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set the repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID to the verified MSFactory Cloudflare account ID before deploying."
+            exit 1
+          fi
           npx --prefix cloudflare wrangler whoami | tee /tmp/cloudflare-whoami.txt
-          if ! grep -Fq "$CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt; then
-            echo "::error::The GitHub token resolves to a different Cloudflare account. Production deployment is blocked."
+          if ! grep -Fq "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt; then
+            echo "::error::The GitHub Cloudflare token does not resolve to the configured MSFactory account. Production deployment is blocked."
             exit 1
           fi
           npx --prefix cloudflare wrangler deploy --config cloudflare/wrangler.production.jsonc
