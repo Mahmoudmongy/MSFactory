@@ -510,11 +510,13 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
+    assert "./css/style.css?v=157" in index_html
+    assert "./css/preview-ui.css?v=9" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=180" in index_html
+    assert "./js/app.js?v=181" in index_html
     assert "./js/database-first.js?v=10" in index_html
     assert "./read-bridge.js?v=7" in database_first
     assert "./write-bridge.js?v=6" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v204';" in service_worker
+    assert "const VERSION = 'factory-v205';" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
