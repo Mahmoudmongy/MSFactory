@@ -5538,3 +5538,97 @@ body.factory-preview-viewport #app .factory-table-tools button {
 #app select:invalid,dialog.ms-dialog select:invalid{color:var(--mu)}
 @media(max-width:860px){:root{--ms-control-h:38px;--ms-button-h:32px}body.factory-preview-viewport{--ms-control-h:38px;--ms-button-h:32px}#app button,#app a.g,#app a.new,#app .filter-actions button,#app .factory-table-tools button,dialog.ms-dialog button{height:var(--ms-button-h)!important;min-height:var(--ms-button-h)!important;max-height:var(--ms-button-h)!important;font-size:12px!important;padding-inline:8px!important}#app input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),#app select,#app .fc>.fc-input,#app .factory-date-box>input[type=date],dialog.ms-dialog input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),dialog.ms-dialog select,dialog.ms-dialog .fc>.fc-input{font-size:14px!important;padding-inline:8px!important}}
 @media(max-width:380px){:root{--ms-control-h:36px;--ms-button-h:30px}body.factory-preview-viewport{--ms-control-h:36px;--ms-button-h:30px}}
+
+/* ================================================================
+   Mobile visual recovery — PR16 screenshot regression fixes
+   Keep compact action buttons, but never constrain content cards that
+   happen to be implemented as buttons (dashboard KPI cards).
+   ================================================================ */
+#app button:not(.dash-kpi),
+#app a.g,
+#app a.new,
+#app .filter-actions button,
+#app .factory-table-tools button,
+dialog.ms-dialog button {
+  box-sizing: border-box !important;
+  height: var(--ms-button-h) !important;
+  min-height: var(--ms-button-h) !important;
+  max-height: var(--ms-button-h) !important;
+}
+#app button.dash-kpi {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  width: 100%;
+  height: auto !important;
+  min-height: 86px !important;
+  max-height: none !important;
+  padding: 10px 11px !important;
+  gap: 4px !important;
+  white-space: normal !important;
+  line-height: 1.4 !important;
+  text-align: start !important;
+}
+#app .dash-kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+}
+#app .dash-kpi-title,
+#app .dash-kpi-value,
+#app .dash-kpi-note {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#app .dash-kpi-value { line-height: 1.35 !important; }
+@media (max-width: 380px) {
+  #app button.dash-kpi { min-height: 82px !important; padding: 8px !important; }
+  #app .dash-kpi-title { font-size: 12px !important; }
+  #app .dash-kpi-value { font-size: 15px !important; }
+  #app .dash-kpi-note { font-size: 11px !important; }
+}
+
+/* Invoice dialog: content determines its height; only the dialog scrolls.
+   A grid row must never stretch vertically and leave a blank block between
+   the item picker and barcode entry on a phone. */
+dialog.ms-dialog-wide {
+  height: auto !important;
+  min-height: 0 !important;
+  align-self: center;
+}
+dialog.ms-dialog-wide > div {
+  height: auto !important;
+  min-height: 0 !important;
+}
+dialog.ms-dialog-wide > div > .fpage {
+  display: block !important;
+  height: auto !important;
+  min-height: 0 !important;
+  align-content: start !important;
+}
+dialog.ms-dialog-wide .fpage .row.doc-row {
+  height: auto !important;
+  min-height: 0 !important;
+  align-content: start !important;
+  grid-auto-rows: max-content !important;
+}
+dialog.ms-dialog-wide .fpage .doc-row-triad,
+dialog.ms-dialog-wide .fpage .doc-row-barcode,
+dialog.ms-dialog-wide .fpage .doc-row-line {
+  margin-block: 7px !important;
+}
+dialog.ms-dialog-wide .fpage #bcam:empty,
+dialog.ms-dialog-wide .fpage #info:empty,
+dialog.ms-dialog-wide .fpage #bmsg:empty {
+  display: none !important;
+}
+
+/* Keep tab labels clear of the close control on narrow screens. */
+@media (max-width: 560px) {
+  #tabs .tb-group { max-width: min(220px, 66vw) !important; }
+  #tabs .tb-group .tb { min-width: 0 !important; max-width: 100% !important; padding-inline-end: 30px !important; }
+  #tabs .tb-group .tb-label { overflow: hidden; text-overflow: ellipsis; }
+}
