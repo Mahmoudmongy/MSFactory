@@ -830,7 +830,7 @@ def test_reports_have_collapsed_date_range_and_quick_periods() -> None:
     start = LEGACY_JS.index("function vRep(){")
     end = LEGACY_JS.index("async function loadSqlReport", start)
     reports = LEGACY_JS[start:end]
-    assert 'class="filter-quick-period' in reports
+    assert 'class="g filter-quick-period' in reports
     assert 'id="report-date-panel" class="filter-date-panel" hidden' in reports
     assert "function toggleReportDates(btn)" in LEGACY_JS
     assert "R.quickPeriod=k" in LEGACY_JS
