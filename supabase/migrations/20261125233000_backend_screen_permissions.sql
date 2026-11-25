@@ -86,7 +86,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $ 
+AS $$ 
 DECLARE
   v_access jsonb;
   v_membership_id integer;
@@ -477,7 +477,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path=''
-AS $
+AS $$
   SELECT EXISTS(
     SELECT 1 FROM public.accounts a
     WHERE a.company_id=p_company_id AND a.id=p_account_id
@@ -491,7 +491,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path=''
-AS $
+AS $$
   SELECT EXISTS(
     SELECT 1 FROM public.journal_lines jl
     WHERE jl.company_id=p_company_id AND jl.entry_id=p_entry_id
@@ -505,7 +505,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path=''
-AS $
+AS $$
   SELECT count(*)>0
      AND COALESCE(bool_and(private.is_cash_account(p_company_id,jl.account_id)),FALSE)
   FROM public.journal_lines jl
@@ -949,7 +949,7 @@ CREATE OR REPLACE FUNCTION public.post_journal_entry(
   p_idempotency_key text,p_reference text DEFAULT NULL
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
-AS $
+AS $$
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
@@ -980,7 +980,7 @@ CREATE OR REPLACE FUNCTION public.reverse_journal_entry(
   p_company_id integer,p_entry_id integer,p_entry_date date,p_idempotency_key text
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
-AS $
+AS $$
 DECLARE v_cash_only boolean;
 BEGIN
   IF auth.uid() IS NULL OR NOT private.has_permission(p_company_id,'document:delete') THEN
@@ -1079,7 +1079,7 @@ CREATE OR REPLACE FUNCTION public.get_account_activity(
   p_company_id integer,p_account_id integer,p_start_date date DEFAULT NULL,p_end_date date DEFAULT CURRENT_DATE
 )
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
-AS $
+AS $$
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
   IF NOT (
