@@ -6,7 +6,6 @@ cross-origin response, and whether a threadless runtime can still serve startup.
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 from pathlib import Path
@@ -515,6 +514,8 @@ def test_production_deploy_requires_current_main_and_live_supabase_target():
 
 
 def test_vendored_supabase_client_matches_locked_dependency_version():
+    import json
+
     lock = json.loads((ROOT / "cloudflare" / "package-lock.json").read_text(encoding="utf-8"))
     version = lock["packages"]["node_modules/@supabase/supabase-js"]["version"]
     vendor = (ROOT / "legacy" / "vendor" / "supabase-js.mjs").read_text(encoding="utf-8")
