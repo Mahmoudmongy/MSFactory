@@ -675,7 +675,7 @@ async function saveManagerJournalContact(entryId,lineId,contactId){
  catch(error){toast(arError(error, "تعذر حفظ التعديل"));}
 }
 /* ===== address (governorate -> city) ===== */
-const addrF=(p)=>{p=p||{};return `<div class="row"><select id="gv" onchange="gvChg()"><option value="">المحافظة</option>${U(Object.keys(S.geo),g=>`<option ${p.gov==g?"selected":""}>${g}</option>`)}</select><select id="ct2"><option value="">المدينة</option></select></div><input id="adr" placeholder="العنوان بالتفصيل: شارع / عمارة / دور" value="${p.adr||""}"><div class="row"><input id="ngv" placeholder="إضافة محافظة جديدة"><input id="nct" placeholder="إضافة مدينة للمحافظة المختارة"><button class="g" onclick="geoAdd()">+ إضافة</button></div>`},gvChg=(c)=>{$("#ct2").innerHTML=`<option value="">المدينة</option>`+U(S.geo[$("#gv").value]||[],x=>`<option ${c==x?"selected":""}>${x}</option>`)};
+const addrF=(p)=>{p=p||{};return `<div class="row partner-address-row"><div class="partner-gov-field"><select id="gv" aria-label="المحافظة" onchange="gvChg()"><option value="">المحافظة</option>${U(Object.keys(S.geo),g=>`<option ${p.gov==g?"selected":""}>${factoryEsc(g)}</option>`)}</select></div><div class="partner-city-field"><select id="ct2" aria-label="المدينة"><option value="">المدينة</option></select></div><div class="partner-address-field"><input id="adr" placeholder="العنوان بالتفصيل: شارع / عمارة / دور" value="${factoryEsc(p.adr||"")}"></div></div><div class="row partner-geo-add-row"><input id="ngv" placeholder="إضافة محافظة جديدة"><input id="nct" placeholder="إضافة مدينة للمحافظة المختارة"><button class="g" type="button" onclick="geoAdd()">+ إضافة</button></div>`},gvChg=(c)=>{$("#ct2").innerHTML=`<option value="">المدينة</option>`+U(S.geo[$("#gv").value]||[],x=>`<option ${c==x?"selected":""}>${factoryEsc(x)}</option>`)};
 function geoAdd(){const g=$("#ngv").value.trim(),c=$("#nct").value.trim();if(g&&!S.geo[g])S.geo[g]=[];const t=g||$("#gv").value;if(c&&t&&!S.geo[t].includes(c))S.geo[t].push(c);sv();const cur=$("#gv").value;$("#gv").innerHTML=`<option value="">المحافظة</option>`+U(Object.keys(S.geo),x=>`<option ${(g||cur)==x?"selected":""}>${x}</option>`);gvChg(c);$("#ngv").value=$("#nct").value=""}
 const rdA=()=>({gov:$("#gv").value,city:$("#ct2").value,adr:$("#adr").value.trim()});
 /* ===== customers / suppliers (merged balances) ===== */
@@ -1375,7 +1375,7 @@ function go(t,np,forceNew){
 }
 function goNew(t){ go(t,0,true); }
 function render(){if(!CUR||CUR.kind!="screen")return;RENDER_GEN++;ACT.innerHTML=SCR[CUR.sid]();enh()}
-function sh(h,ti,opts){const m=h.match(/<h3[^>]*>([\s\S]*?)<\/h3>/),t=newTab("page",0,ti||(m?m[1].replace(/<[^>]+>/g,"").trim():"صفحة"));t.form=/onclick="(save|conf|apply|addWh|importGo|tplSave|curAdd)/.test(h);t.el.innerHTML=`<div class="fpage">${h}</div>`;if(opts?.modal){const dlg=document.createElement("dialog");dlg.className="ms-dialog"+(opts.wide?" ms-dialog-wide":"");dlg.setAttribute("aria-label",t.title);dlg.appendChild(t.el);document.body.appendChild(dlg);t.dialog=dlg;dlg.addEventListener("cancel",event=>{event.preventDefault();closeTab(t)});dlg.addEventListener("click",event=>{if(event.target===dlg)closeTab(t)})}actTab(t);enh();scrollTo(0,0)}
+function sh(h,ti,opts){const m=h.match(/<h3[^>]*>([\s\S]*?)<\/h3>/),t=newTab("page",0,ti||(m?m[1].replace(/<[^>]+>/g,"").trim():"صفحة"));t.form=/onclick="(save|conf|apply|addWh|importGo|tplSave|curAdd)/.test(h);t.el.innerHTML=`<div class="fpage">${h}</div>`;if(opts?.modal){const dlg=document.createElement("dialog");dlg.className="ms-dialog"+(opts.wide?" ms-dialog-wide":"")+(opts.partner?" ms-dialog-partner":"");dlg.setAttribute("aria-label",t.title);dlg.appendChild(t.el);document.body.appendChild(dlg);t.dialog=dlg;dlg.addEventListener("cancel",event=>{event.preventDefault();closeTab(t)});dlg.addEventListener("click",event=>{if(event.target===dlg)closeTab(t)})}actTab(t);enh();scrollTo(0,0)}
 function closeTab(t,force){if(!t)return;if(!force&&t.dirty){askClose(t);return}const wasCur=CUR===t;if(t.dialog){if(t.dialog.open)t.dialog.close();t.dialog.remove()}t.el.remove();TB.splice(TB.indexOf(t),1);hs=hs.filter(x=>x!==t.id);hi=Math.min(hi,hs.length-1);if(wasCur){CUR=null;ACT=null;const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x)),n=TB.find(y=>y.id===id)||TB.find(y=>y.kind==="screen");if(n)actTab(n,1);else go("home")}else drawTabs()}
 function tryClose(){closeTab(CUR)}
 const cl=()=>{if(CUR&&CUR.kind=="page")closeTab(CUR,1);else render()};
@@ -1732,24 +1732,24 @@ function pForm(c,id){
  if(id&&!p)return;
  const title=p?"تعديل بيانات":c?"عميل جديد":"مورد جديد";
  const fields=`<h3>${title}</h3>
- <input id="b1" placeholder="الاسم: محلات الأمل" value="${p?p.name:""}">
- <input id="b2" type="tel" dir="ltr" placeholder="الموبايل: 01012345678" value="${p?p.phone||"":""}">
+ <div class="row partner-contact-row">
+  <div class="partner-name-field"><input id="b1" placeholder="الاسم: محلات الأمل" value="${p?factoryEsc(p.name):""}"></div>
+  <div class="partner-phone-field"><input id="b2" type="tel" dir="ltr" placeholder="الموبايل: 01012345678" value="${p?factoryEsc(p.phone||""):""}"></div>
+ </div>
  ${addrF(p||{})}
- <div class="row">
+ <div class="row partner-classification-row">
+  <div class="partner-type-field"><label>تصنيف الطرف</label><select id="b5"><option value="r" ${p&&p.type=="r"?"selected":""}>قطاعي</option><option value="w" ${p&&p.type=="w"?"selected":""}>جملة</option></select></div>
   <label><input type="checkbox" id="b3" ${p?(p.c?"checked":""):c?"checked":""}> عميل</label>
   <label><input type="checkbox" id="b4" ${p?(p.s?"checked":""):c?"":"checked"}> مورد</label>
- </div>
- <select id="b5">
-  <option value="r" ${p&&p.type=="r"?"selected":""}>قطاعي</option>
-  <option value="w" ${p&&p.type=="w"?"selected":""}>جملة</option>
- </select>
- ${p?`<label class="factory-partner-status-field"><span>حالة الطرف</span><select id="b6"><option value="active"${partyIsActive(p)?" selected":""}>نشط</option><option value="inactive"${partyIsActive(p)?"":" selected"}>موقوف</option></select></label>`:""}`;
+  ${p?`<label class="factory-partner-status-field"><span>حالة الطرف</span><select id="b6"><option value="active"${partyIsActive(p)?" selected":""}>نشط</option><option value="inactive"${partyIsActive(p)?"":" selected"}>موقوف</option></select></label>`:""}
+ </div>`;
+ const actions=`<div class="row fpage-actions partner-form-actions"><button type="button" onclick="saveP(${id||0})">حفظ</button>${id?bk:'<button type="button" class="g" onclick="closePartnerDialog()">رجوع</button>'}</div>`;
  if(!id){
   const dlg=document.createElement("dialog");
   dlg.id="partner-form-dialog";
-  dlg.className="ms-dialog";
+  dlg.className="ms-dialog ms-dialog-partner";
   dlg.setAttribute("aria-label",title);
-  dlg.innerHTML=fields+`<div class="row fpage-actions"><button type="button" onclick="saveP(0)">حفظ</button><button type="button" class="g" onclick="closePartnerDialog()">إلغاء</button></div>`;
+  dlg.innerHTML=fields+actions;
   dlg.addEventListener("close",()=>dlg.remove(),{once:true});
   dlg.addEventListener("click",event=>{if(event.target===dlg)dlg.close()});
   document.body.appendChild(dlg);
@@ -1760,8 +1760,8 @@ function pForm(c,id){
   if(first)first.focus();
   return;
  }
- sh(fields+`<div class="row fpage-actions"><button onclick="saveP(${id||0})">حفظ</button>${bk}</div>`,title,{modal:true});
- if(p)gvChg(p.city||"");
+ sh(fields+actions,title,{modal:true,partner:true});
+ gvChg(p.city||"");
 }
 function closePartnerDialog(){
  const dlg=document.getElementById("partner-form-dialog");
