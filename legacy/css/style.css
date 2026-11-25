@@ -1576,3 +1576,22 @@ dialog.ms-dialog-partner .partner-form-actions{margin-inline-start:auto;display:
  .fpage .row.employee-form-actions{display:grid;grid-template-columns:1fr 1fr}
  .fpage .row.employee-form-actions>button{width:100%;min-height:44px}
 }
+
+
+/* One consolidated tools & appearance workspace. */
+.factory-tools-appearance{display:grid;gap:12px;min-width:0}
+.factory-tools-section{min-width:0;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--card)}
+.factory-tools-section>h4{margin:0 0 8px}
+.factory-tools-section .factory-screens-summary{margin:0}
+.factory-tools-section .factory-screens-group{margin-top:8px}
+.factory-tools-section .factory-layout-group{margin:8px 0}
+.factory-tools-section .factory-screen-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+.factory-tools-section #sidebar-order-rows .factory-layout-row{min-height:42px}
+.factory-settings-groups{display:grid;gap:14px}
+.factory-settings-group{min-width:0}
+@media(max-width:900px){.factory-tools-section .factory-screen-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){
+ .factory-tools-section{padding:9px}
+ .factory-tools-section .factory-screen-list{grid-template-columns:minmax(0,1fr)}
+ .factory-tools-section .factory-layout-row{grid-template-columns:minmax(0,1fr) auto}
+}
