@@ -55,6 +55,7 @@ def main() -> None:
         # Roles are cluster-wide, so a second run on the same cluster would
         # otherwise abort here before the database-specific checks start.
         for role, options in (
+            ("postgres", "NOLOGIN"),
             ("anon", "NOLOGIN"),
             ("authenticated", "NOLOGIN"),
             ("service_role", "NOLOGIN BYPASSRLS"),
@@ -146,6 +147,34 @@ def main() -> None:
                 )
         conn.commit()
 
+        service_role_admin_grants = conn.execute(
+            """SELECT count(*) FROM information_schema.table_privileges
+               WHERE table_schema='public' AND grantee='service_role'
+                 AND privilege_type IN ('REFERENCES','TRIGGER','TRUNCATE','MAINTAIN')"""
+        ).fetchone()[0]
+        if service_role_admin_grants:
+            raise RuntimeError(
+                f"service_role retains {service_role_admin_grants} unnecessary public-table admin grants"
+            )
+        service_role_default_admin_grants = conn.execute(
+            """SELECT count(*) FROM pg_default_acl d
+               CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+               WHERE d.defaclrole='postgres'::regrole AND d.defaclobjtype='r'
+                 AND a.grantee='service_role'::regrole
+                 AND a.privilege_type IN ('REFERENCES','TRIGGER','TRUNCATE','MAINTAIN')"""
+        ).fetchone()[0]
+        if service_role_default_admin_grants:
+            raise RuntimeError(
+                f"postgres default ACL still grants {service_role_default_admin_grants} administrative privileges to service_role"
+            )
+        manager_map_grants = conn.execute(
+            """SELECT has_table_privilege('authenticated','public.manager_import_account_maps','SELECT'),
+                      has_table_privilege('service_role','public.manager_import_account_maps','SELECT')"""
+        ).fetchone()
+        if manager_map_grants[0] or not manager_map_grants[1]:
+            raise RuntimeError(
+                "Manager account mappings must deny direct authenticated reads and retain service-role reads"
+            )
         # The stock_on_hand reporting view must preserve caller RLS and expose
         # only SELECT to authenticated users; TRUNCATE/TRIGGER/REFERENCES on a
         # view are unnecessary and must not be granted to API roles.
