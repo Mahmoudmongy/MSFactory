@@ -92,6 +92,14 @@ DECLARE
   v_membership_id integer;
   v_role text;
   v_grants text[] := ARRAY[]::text[];
+  v_edit boolean;
+  v_invoices boolean;
+  v_inventory boolean;
+  v_customers boolean;
+  v_suppliers boolean;
+  v_production boolean;
+  v_reports boolean;
+  v_settings boolean;
   v_invoice_read boolean;
   v_invoice_write boolean;
   v_payment_read boolean;
@@ -108,12 +116,50 @@ DECLARE
   v_account_write boolean;
   v_journal_write boolean;
   v_settings_write boolean;
+  v_user_write boolean;
   v_any_write boolean;
   v_delete boolean;
 BEGIN
-  v_access:=NEW.permissions->'screen_access';
-  IF NEW.profile_id IS NULL OR jsonb_typeof(v_access) IS DISTINCT FROM 'object' THEN
+  IF NEW.profile_id IS NULL THEN
     RETURN NEW;
+  END IF;
+
+  v_access:=NEW.permissions->'screen_access';
+  IF jsonb_typeof(v_access) IS DISTINCT FROM 'object' THEN
+    -- Upgrade legacy grouped permissions into an explicit per-screen map.
+    -- This preserves the old access level without retaining group-wide write
+    -- grants after the user next edits their employee record.
+    v_edit:=COALESCE((NEW.permissions->>'edit')::boolean,FALSE);
+    v_invoices:=COALESCE((NEW.permissions->>'invoices')::boolean,FALSE);
+    v_inventory:=COALESCE((NEW.permissions->>'inventory')::boolean,FALSE);
+    v_customers:=COALESCE((NEW.permissions->>'customers')::boolean,FALSE);
+    v_suppliers:=COALESCE((NEW.permissions->>'suppliers')::boolean,FALSE);
+    v_production:=COALESCE((NEW.permissions->>'production')::boolean,FALSE);
+    v_reports:=COALESCE((NEW.permissions->>'reports')::boolean,FALSE);
+    v_settings:=COALESCE((NEW.permissions->>'settings')::boolean,FALSE);
+    v_access:=jsonb_build_object(
+      'home',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
+      'bank',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'rc',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'py',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'cust',CASE WHEN v_customers THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'supp',CASE WHEN v_suppliers THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'sale',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'sret',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'pur',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'pret',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'stock',CASE WHEN v_inventory THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'prod',CASE WHEN v_production THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'coa',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'je',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+      'tl',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
+      'emp','none',
+      'rep',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
+      'statements',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
+      'ai',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
+      'set',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END
+    );
+    NEW.permissions:=COALESCE(NEW.permissions,'{}'::jsonb)||jsonb_build_object('screen_access',v_access);
   END IF;
 
   IF EXISTS (
@@ -145,7 +191,7 @@ BEGIN
   );
   v_payment_read:=EXISTS(
     SELECT 1 FROM jsonb_each_text(v_access) a(screen,mode)
-    WHERE a.screen=ANY(ARRAY['rc','py','rep','ai','tl']) AND a.mode IN ('read','write')
+    WHERE a.screen=ANY(ARRAY['rc','py','bank','rep','ai','tl']) AND a.mode IN ('read','write')
   );
   v_payment_write:=EXISTS(
     SELECT 1 FROM jsonb_each_text(v_access) a(screen,mode)
@@ -180,13 +226,17 @@ BEGIN
     SELECT 1 FROM jsonb_each_text(v_access) a(screen,mode)
     WHERE a.screen=ANY(ARRAY['bank','coa']) AND a.mode='write'
   );
-  v_journal_write:=COALESCE(v_access->>'je','none')='write';
+  v_journal_write:=EXISTS(
+    SELECT 1 FROM jsonb_each_text(v_access) a(screen,mode)
+    WHERE a.screen=ANY(ARRAY['bank','je']) AND a.mode='write'
+  );
   v_settings_write:=COALESCE(v_access->>'set','none')='write';
+  v_user_write:=COALESCE(v_access->>'emp','none')='write';
   v_any_write:=EXISTS(
     SELECT 1 FROM jsonb_each_text(v_access) a(screen,mode)
     WHERE a.screen=ANY(ARRAY[
-      'home','bank','rc','py','cust','supp','sale','sret','pur','pret',
-      'stock','prod','coa','je','tl','emp','rep','statements','ai','set'
+      'bank','rc','py','cust','supp','sale','sret','pur','pret',
+      'stock','prod','coa','je','emp','set'
     ]) AND a.mode='write'
   );
   v_delete:=COALESCE((NEW.permissions->>'delete')::boolean,FALSE) AND v_any_write;
@@ -199,20 +249,15 @@ BEGIN
   IF v_customer_write THEN v_grants:=array_append(v_grants,'customer:manage'); END IF;
   IF v_supplier_read THEN v_grants:=array_append(v_grants,'supplier:view'); END IF;
   IF v_supplier_write THEN v_grants:=array_append(v_grants,'supplier:manage'); END IF;
-  IF v_stock_read THEN
-    v_grants:=array_cat(v_grants,ARRAY['item:view','stock:view']);
-  END IF;
-  IF v_stock_write THEN
-    v_grants:=array_cat(v_grants,ARRAY['item:manage','stock:manage','warehouse:manage']);
-  END IF;
+  IF v_stock_read THEN v_grants:=array_cat(v_grants,ARRAY['item:view','stock:view']); END IF;
+  IF v_stock_write THEN v_grants:=array_cat(v_grants,ARRAY['item:manage','stock:manage','warehouse:manage']); END IF;
   IF v_production_read THEN v_grants:=array_append(v_grants,'production:view'); END IF;
   IF v_production_write THEN v_grants:=array_append(v_grants,'production:manage'); END IF;
   IF v_report_read THEN v_grants:=array_append(v_grants,'report:view'); END IF;
   IF v_account_write THEN v_grants:=array_append(v_grants,'account:manage'); END IF;
   IF v_journal_write THEN v_grants:=array_append(v_grants,'journal:manage'); END IF;
-  IF v_settings_write THEN
-    v_grants:=array_cat(v_grants,ARRAY['settings:manage','period:manage']);
-  END IF;
+  IF v_settings_write THEN v_grants:=array_cat(v_grants,ARRAY['settings:manage','period:manage']); END IF;
+  IF v_user_write THEN v_grants:=array_append(v_grants,'user:manage'); END IF;
   IF v_delete THEN v_grants:=array_append(v_grants,'document:delete'); END IF;
 
   DELETE FROM public.membership_permissions
@@ -227,6 +272,17 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION private.sync_employee_screen_permissions() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS employee_profiles_sync_screen_permissions ON public.employee_profiles;
+CREATE TRIGGER employee_profiles_sync_screen_permissions
+BEFORE INSERT OR UPDATE OF permissions ON public.employee_profiles
+FOR EACH ROW EXECUTE FUNCTION private.sync_employee_screen_permissions();
+
+-- Upgrade already-linked employees while preserving their previous grouped grants.
+UPDATE public.employee_profiles
+SET permissions=COALESCE(permissions,'{}'::jsonb),updated_at=now()
+WHERE profile_id IS NOT NULL
+  AND jsonb_typeof(permissions->'screen_access') IS DISTINCT FROM 'object';
+
 DROP TRIGGER IF EXISTS employee_profiles_sync_screen_permissions ON public.employee_profiles;
 CREATE TRIGGER employee_profiles_sync_screen_permissions
 AFTER INSERT OR UPDATE OF permissions ON public.employee_profiles
@@ -338,6 +394,57 @@ GRANT EXECUTE ON FUNCTION public.update_employee_profile(integer,bigint,jsonb) T
 REVOKE ALL ON FUNCTION public.update_employee_permissions(integer,uuid,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.update_employee_permissions(integer,uuid,jsonb) TO authenticated;
 
+
+-- Cash/bank accounts are a strict subset of the chart of accounts. These
+-- helpers let the bank screen see only its own account lines and cash transfers.
+CREATE OR REPLACE FUNCTION private.is_cash_account(p_company_id integer,p_account_id integer)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path=''
+AS $
+  SELECT EXISTS(
+    SELECT 1 FROM public.accounts a
+    WHERE a.company_id=p_company_id AND a.id=p_account_id
+      AND (a.code IN ('1010','1020') OR a.code LIKE 'MGR5-CASH-%')
+  )
+$;
+
+CREATE OR REPLACE FUNCTION private.journal_entry_has_cash_account(p_company_id integer,p_entry_id integer)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path=''
+AS $
+  SELECT EXISTS(
+    SELECT 1 FROM public.journal_lines jl
+    WHERE jl.company_id=p_company_id AND jl.entry_id=p_entry_id
+      AND private.is_cash_account(p_company_id,jl.account_id)
+  )
+$;
+
+CREATE OR REPLACE FUNCTION private.journal_entry_is_cash_only(p_company_id integer,p_entry_id integer)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path=''
+AS $
+  SELECT count(*)>0
+     AND COALESCE(bool_and(private.is_cash_account(p_company_id,jl.account_id)),FALSE)
+  FROM public.journal_lines jl
+  WHERE jl.company_id=p_company_id AND jl.entry_id=p_entry_id
+$;
+
+REVOKE ALL ON FUNCTION private.is_cash_account(integer,integer) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION private.journal_entry_has_cash_account(integer,integer) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION private.journal_entry_is_cash_only(integer,integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION private.is_cash_account(integer,integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.journal_entry_has_cash_account(integer,integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.journal_entry_is_cash_only(integer,integer) TO authenticated;
+
 -- Restrict invoice and payment reads by document kind, even when a custom
 -- employee can write a different invoice/payment screen in the same family.
 DROP POLICY IF EXISTS invoices_screen_scope_read ON public.invoices;
@@ -348,9 +455,9 @@ USING (
   OR private.has_screen_access(
     company_id,
     CASE kind
-      WHEN 'sales' THEN 'sale'
+      WHEN 'sales' THEN CASE WHEN private.has_any_screen_access(company_id,ARRAY['sale','sret'],'read') THEN 'sale' ELSE 'unknown' END
       WHEN 'sales_return' THEN 'sret'
-      WHEN 'purchase' THEN 'pur'
+      WHEN 'purchase' THEN CASE WHEN private.has_any_screen_access(company_id,ARRAY['pur','pret'],'read') THEN 'pur' ELSE 'unknown' END
       WHEN 'purchase_return' THEN 'pret'
       ELSE 'unknown'
     END,
@@ -389,8 +496,12 @@ USING (
   private.has_any_screen_access(company_id,ARRAY['rep','ai','tl'],'read')
   OR private.has_screen_access(
     company_id,
-    CASE kind WHEN 'receive' THEN 'rc' WHEN 'pay' THEN 'py' ELSE 'unknown' END,
+    CASE kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE 'unknown' END,
     'read'
+  )
+  OR (
+    private.has_screen_access(company_id,'bank','read')
+    AND private.is_cash_account(company_id,bank_account_id)
   )
 );
 
@@ -398,12 +509,11 @@ USING (
 -- read-only source data; no report screen gains contact write access.
 DROP POLICY IF EXISTS contacts_read ON public.contacts;
 CREATE POLICY contacts_read ON public.contacts FOR SELECT TO authenticated USING (
-  private.has_any_screen_access(company_id,ARRAY['rep','ai','tl'],'read')
-  OR (kind='customer' AND private.has_screen_access(company_id,'cust','read'))
-  OR (kind='supplier' AND private.has_screen_access(company_id,'supp','read'))
+  (kind='customer' AND private.has_any_screen_access(company_id,ARRAY['cust','sale','sret','rc','rep','ai','tl'],'read'))
+  OR (kind='supplier' AND private.has_any_screen_access(company_id,ARRAY['supp','pur','pret','py','rep','ai','tl'],'read'))
   OR (kind='both'
-      AND private.has_screen_access(company_id,'cust','read')
-      AND private.has_screen_access(company_id,'supp','read'))
+      AND private.has_any_screen_access(company_id,ARRAY['cust','sale','sret','rc','rep','ai','tl'],'read')
+      AND private.has_any_screen_access(company_id,ARRAY['supp','pur','pret','py','rep','ai','tl'],'read'))
 );
 
 DROP POLICY IF EXISTS items_read ON public.items;
@@ -446,10 +556,7 @@ DROP POLICY IF EXISTS accounts_manage ON public.accounts;
 DROP POLICY IF EXISTS accounts_read ON public.accounts;
 CREATE POLICY accounts_read ON public.accounts FOR SELECT TO authenticated USING (
   private.has_any_screen_access(company_id,ARRAY['coa','je','rep','statements','tl','ai'],'read')
-  OR (
-    private.has_screen_access(company_id,'bank','read')
-    AND (code IN ('1010','1020') OR code LIKE 'MGR5-CASH-%')
-  )
+  OR (private.has_screen_access(company_id,'bank','read') AND private.is_cash_account(company_id,id))
 );
 CREATE POLICY accounts_insert ON public.accounts FOR INSERT TO authenticated
 WITH CHECK (
@@ -489,15 +596,54 @@ USING (
 DROP POLICY IF EXISTS journal_entries_read ON public.journal_entries;
 CREATE POLICY journal_entries_read ON public.journal_entries FOR SELECT TO authenticated USING (
   private.has_any_screen_access(company_id,ARRAY['je','rep','statements','tl','ai'],'read')
+  OR (
+    private.has_screen_access(company_id,'bank','read')
+    AND private.journal_entry_has_cash_account(company_id,id)
+  )
 );
 DROP POLICY IF EXISTS journal_lines_read ON public.journal_lines;
 CREATE POLICY journal_lines_read ON public.journal_lines FOR SELECT TO authenticated USING (
   private.has_any_screen_access(company_id,ARRAY['je','rep','statements','tl','ai'],'read')
+  OR (
+    private.has_screen_access(company_id,'bank','read')
+    AND private.is_cash_account(company_id,account_id)
+  )
 );
 DROP POLICY IF EXISTS fiscal_periods_read ON public.fiscal_periods;
 CREATE POLICY fiscal_periods_read ON public.fiscal_periods FOR SELECT TO authenticated USING (
   private.has_any_screen_access(company_id,ARRAY['je','rep','statements','tl','ai'],'read')
 );
+
+-- Per-screen employee read access; write remains the user:manage capability.
+DROP POLICY IF EXISTS employee_profiles_read ON public.employee_profiles;
+CREATE POLICY employee_profiles_read ON public.employee_profiles FOR SELECT TO authenticated USING (
+  profile_id=private.current_profile_id()
+  OR private.has_permission(company_id,'user:manage')
+  OR private.has_screen_access(company_id,'emp','read')
+);
+DROP POLICY IF EXISTS membership_permissions_read ON public.membership_permissions;
+CREATE POLICY membership_permissions_read ON public.membership_permissions FOR SELECT TO authenticated USING (
+  EXISTS (
+    SELECT 1 FROM public.memberships m
+    WHERE m.id=membership_permissions.membership_id
+      AND m.company_id=membership_permissions.company_id
+      AND (
+        m.user_id=private.current_profile_id()
+        OR private.has_permission(membership_permissions.company_id,'user:manage')
+        OR private.has_screen_access(membership_permissions.company_id,'emp','read')
+      )
+  )
+);
+DROP POLICY IF EXISTS memberships_read_self_or_manager ON public.memberships;
+CREATE POLICY memberships_read_self_or_manager ON public.memberships FOR SELECT TO authenticated USING (
+  user_id=private.current_profile_id()
+  OR private.has_permission(company_id,'user:manage')
+  OR private.has_screen_access(company_id,'emp','read')
+);
+DROP POLICY IF EXISTS employee_profiles_delete_requires_document_delete ON public.employee_profiles;
+CREATE POLICY employee_profiles_delete_requires_document_delete ON public.employee_profiles
+AS RESTRICTIVE FOR DELETE TO authenticated
+USING (private.has_permission(company_id,'document:delete'));
 
 -- Deletion remains a separate capability from screen write access.
 DROP POLICY IF EXISTS contacts_delete_requires_document_delete ON public.contacts;
@@ -692,7 +838,7 @@ BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
   SELECT kind INTO v_kind FROM public.payments WHERE id=p_payment_id AND company_id=p_company_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Payment not found' USING ERRCODE='P0002'; END IF;
-  v_screen:=CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'pay' THEN 'py' ELSE NULL END;
+  v_screen:=CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
   IF v_screen IS NULL
      OR NOT private.has_screen_access(p_company_id,v_screen,'write')
      OR NOT private.has_permission(p_company_id,'document:delete') THEN
@@ -725,33 +871,55 @@ CREATE OR REPLACE FUNCTION public.post_journal_entry(
   p_idempotency_key text,p_reference text DEFAULT NULL
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
-AS $$
+AS $
 BEGIN
-  IF auth.uid() IS NULL OR NOT private.has_screen_access(p_company_id,'je','write') THEN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
+  END IF;
+  IF COALESCE(p_idempotency_key,'') LIKE 'cash-transfer:%' THEN
+    IF NOT private.has_screen_access(p_company_id,'bank','write')
+       OR jsonb_typeof(p_lines) IS DISTINCT FROM 'array'
+       OR jsonb_array_length(p_lines)<2
+       OR EXISTS (
+         SELECT 1
+         FROM jsonb_array_elements(p_lines) line(value)
+         WHERE NOT private.is_cash_account(
+           p_company_id,NULLIF(line.value->>'account_id','')::integer
+         )
+       ) THEN
+      RAISE EXCEPTION 'A cash transfer requires bank write access and cash accounts only' USING ERRCODE='42501';
+    END IF;
+  ELSIF NOT private.has_screen_access(p_company_id,'je','write') THEN
     RAISE EXCEPTION 'Journal screen write permission is required' USING ERRCODE='42501';
   END IF;
   RETURN private.post_journal_entry_screen_internal(
     p_company_id,p_entry_date,p_memo,p_lines,p_idempotency_key,p_reference
   );
 END
-$$;
+$;
 
 CREATE OR REPLACE FUNCTION public.reverse_journal_entry(
   p_company_id integer,p_entry_id integer,p_entry_date date,p_idempotency_key text
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
-AS $$
+AS $
+DECLARE v_cash_only boolean;
 BEGIN
-  IF auth.uid() IS NULL
-     OR NOT private.has_screen_access(p_company_id,'je','write')
-     OR NOT private.has_permission(p_company_id,'document:delete') THEN
-    RAISE EXCEPTION 'Journal screen write and separate delete permissions are required' USING ERRCODE='42501';
+  IF auth.uid() IS NULL OR NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Authentication and separate delete permissions are required' USING ERRCODE='42501';
+  END IF;
+  v_cash_only:=private.journal_entry_is_cash_only(p_company_id,p_entry_id);
+  IF NOT (
+    private.has_screen_access(p_company_id,'je','write')
+    OR (v_cash_only AND private.has_screen_access(p_company_id,'bank','write'))
+  ) THEN
+    RAISE EXCEPTION 'Journal or cash-transfer screen write permission is required' USING ERRCODE='42501';
   END IF;
   RETURN private.reverse_journal_entry_screen_internal(
     p_company_id,p_entry_id,p_entry_date,p_idempotency_key
   );
 END
-$$;
+$;
 
 -- Read-only report RPCs stay SECURITY INVOKER so their underlying RLS policies
 -- remain active. Their original implementations move to the private schema.
@@ -783,7 +951,7 @@ CREATE OR REPLACE FUNCTION public.get_trial_balance(
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
 AS $$
 BEGIN
-  IF auth.uid() IS NULL OR NOT private.has_any_screen_access(p_company_id,ARRAY['rep','statements'],'read') THEN
+  IF auth.uid() IS NULL OR NOT private.has_any_screen_access(p_company_id,ARRAY['rep','statements','ai'],'read') THEN
     RAISE EXCEPTION 'Financial statements/report read permission is required' USING ERRCODE='42501';
   END IF;
   RETURN private.get_trial_balance_screen_internal(p_company_id,p_start_date,p_end_date);
@@ -822,7 +990,7 @@ CREATE OR REPLACE FUNCTION public.get_stock_valuation(
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
 AS $$
 BEGIN
-  IF auth.uid() IS NULL OR NOT private.has_any_screen_access(p_company_id,ARRAY['rep','stock'],'read') THEN
+  IF auth.uid() IS NULL OR NOT private.has_any_screen_access(p_company_id,ARRAY['rep','stock','ai'],'read') THEN
     RAISE EXCEPTION 'Stock screen/report read permission is required' USING ERRCODE='42501';
   END IF;
   RETURN private.get_stock_valuation_screen_internal(p_company_id,p_warehouse_id,p_item_id);
@@ -833,25 +1001,21 @@ CREATE OR REPLACE FUNCTION public.get_account_activity(
   p_company_id integer,p_account_id integer,p_start_date date DEFAULT NULL,p_end_date date DEFAULT CURRENT_DATE
 )
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
-AS $$
-DECLARE v_code text;
+AS $
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
-  SELECT code INTO v_code FROM public.accounts
-  WHERE id=p_account_id AND company_id=p_company_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Account is not available in this screen' USING ERRCODE='P0002'; END IF;
   IF NOT (
     private.has_any_screen_access(p_company_id,ARRAY['coa','je','rep','statements','tl','ai'],'read')
     OR (
       private.has_screen_access(p_company_id,'bank','read')
-      AND (v_code IN ('1010','1020') OR v_code LIKE 'MGR5-CASH-%')
+      AND private.is_cash_account(p_company_id,p_account_id)
     )
   ) THEN
     RAISE EXCEPTION 'Read permission for this account screen is required' USING ERRCODE='42501';
   END IF;
   RETURN private.get_account_activity_screen_internal(p_company_id,p_account_id,p_start_date,p_end_date);
 END
-$$;
+$;
 
 REVOKE ALL ON FUNCTION public.create_invoice_draft(integer,jsonb) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.update_invoice_draft(integer,integer,jsonb) FROM PUBLIC,anon;
