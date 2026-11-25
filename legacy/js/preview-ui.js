@@ -238,15 +238,46 @@
     sh('<div class="ph"><h3>حركة '+esc(title)+'</h3><div class="row"><span>'+esc(from?dfm(from)+' إلى ':'حتى ')+esc(to?dfm(to):'')+'</span>'+bk+'</div></div><div class="factory-table-scroll"><table class="l"><thead><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>الحساب</th><th>الطرف</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th></th></tr></thead><tbody>'+(body||'<tr><td colspan="9" class="mu">لا توجد حركات في الفترة المحددة</td></tr>')+'</tbody></table></div><b>إجمالي الحركة: '+money(total)+' ج.م</b>');
   }
   function openAccountTreeLedger(id,from,to){const a=(S.accts||[]).find(x=>String(x.id)===String(id));if(!a)return;openFinancialLedger(accountTreeIds(id),'الحساب '+accountLabel(a),from,to);}
+  let statementActivityScope='',statementActivityAccounts=new Set();
+  function statementLineDate(line){return line.d||(line.ts?lday(new Date(line.ts)):'');}
+  function refreshStatementActivity(from,to){
+    statementActivityScope=String(from||'')+'|'+String(to||'');
+    statementActivityAccounts=new Set();
+    (S.L||[]).forEach(line=>{
+      const date=statementLineDate(line);
+      if(from&&date&&date<from)return;
+      if(to&&date&&date>to)return;
+      if(Math.abs(Number(line.dr)||0)>1e-8||Math.abs(Number(line.cr)||0)>1e-8)statementActivityAccounts.add(String(line.a));
+    });
+  }
+  function ensureStatementActivity(from,to){
+    const scope=String(from||'')+'|'+String(to||'');
+    if(scope!==statementActivityScope)refreshStatementActivity(from,to);
+  }
+  function statementDirectActivity(id,from,to){
+    ensureStatementActivity(from,to);
+    return statementActivityAccounts.has(String(id));
+  }
+  function statementHasActivity(id,from,to){
+    ensureStatementActivity(from,to);
+    return accountTreeIds(id).some(accountId=>statementActivityAccounts.has(String(accountId)));
+  }
+  function statementVisible(account,from,to){
+    return Math.abs(accountTotal(account,from,to))>1e-8||statementHasActivity(account.id,from,to);
+  }
   function statementNode(a,from,to,depth=0){
-    const kids=childrenOf(a.id),total=accountTotal(a,from,to),label=esc(accountLabel(a));
-    const own=bal(a.id,from||'',to||'');
+    const kids=childrenOf(a.id).filter(child=>statementVisible(child,from,to)),total=accountTotal(a,from,to),label=esc(accountLabel(a));
+    const own=bal(a.id,from||'',to||''),ownActivity=statementDirectActivity(a.id,from,to);
     if(!kids.length)return '<div class="factory-fin-leaf" style="--depth:'+depth+'"><span>'+label+'</span><button type="button" class="factory-fin-amount" data-fin-account="'+esc(a.id)+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'" aria-label="فتح حركة '+label+'">'+money(total)+' ج.م</button></div>';
-    return '<details class="factory-fin-node" style="--depth:'+depth+'"><summary><span>'+label+'</span><button type="button" class="factory-fin-amount" data-fin-account="'+esc(a.id)+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'" aria-label="فتح حركة الحساب '+label+'">'+money(total)+' ج.م</button></summary><div class="factory-fin-children">'+(Math.abs(own)>.005?'<div class="factory-fin-leaf"><span>حركة الحساب الرئيسي مباشرة</span><button type="button" class="factory-fin-amount" data-fin-account="'+esc(a.id)+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'">'+money(own)+' ج.م</button></div>':'')+kids.map(k=>statementNode(k,from,to,depth+1)).join('')+'</div></details>';
+    const direct=Math.abs(own)>1e-8||ownActivity
+      ?'<div class="factory-fin-leaf"><span>حركة الحساب الرئيسي مباشرة</span><button type="button" class="factory-fin-amount" data-fin-account="'+esc(a.id)+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'">'+money(own)+' ج.م</button></div>'
+      :'';
+    return '<details class="factory-fin-node" style="--depth:'+depth+'"><summary><span>'+label+'</span><button type="button" class="factory-fin-amount" data-fin-account="'+esc(a.id)+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'" aria-label="فتح حركة الحساب '+label+'">'+money(total)+' ج.م</button></summary><div class="factory-fin-children">'+direct+kids.map(k=>statementNode(k,from,to,depth+1)).join('')+'</div></details>';
   }
   function statementGroup(type,title,from,to){
-    const roots=rootsOf(type),sum=roots.reduce((n,a)=>n+accountTotal(a,from,to),0);
-    return '<section class="factory-fin-group"><header><b>'+title+'</b><button type="button" class="factory-fin-amount" data-fin-type="'+type+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'" aria-label="فتح حركات '+title+'">'+money(sum)+' ج.م</button></header>'+(roots.length?roots.map(a=>statementNode(a,from,to)).join(''):'<p class="mu">لا توجد حسابات مسجلة في هذا القسم.</p>')+'</section>';
+    const allRoots=rootsOf(type),roots=allRoots.filter(account=>statementVisible(account,from,to));
+    const sum=allRoots.reduce((n,a)=>n+accountTotal(a,from,to),0);
+    return '<section class="factory-fin-group"><header><b>'+title+'</b><button type="button" class="factory-fin-amount" data-fin-type="'+type+'" data-fin-from="'+esc(from||'')+'" data-fin-to="'+esc(to||'')+'" aria-label="فتح حركات '+title+'">'+money(sum)+' ج.م</button></header>'+(roots.length?roots.map(a=>statementNode(a,from,to)).join(''):'<p class="mu">لا توجد حسابات ذات رصيد أو حركة في هذا القسم.</p>')+'</section>';
   }
   let savedFinPeriod={};try{savedFinPeriod=JSON.parse(localStorage.getItem('ms-factory-financial-period-v1')||'{}')||{};}catch(_){}
   let fsState={from:savedFinPeriod.from||S.per?.from||'2025-01-01',to:savedFinPeriod.to||S.per?.to||td(),kind:savedFinPeriod.kind||'income'};
@@ -254,7 +285,9 @@
   window.factorySetFinancialPeriod=(from,to)=>applyFinancialPeriod(from,to,{partial:true});
   /** Statement body only. Kept separate so the period inputs never remount. */
   function financialBodyHtml(){
-    const from=fsState.from||'',to=fsState.to||td(),income=totalType('I',from,to),expenses=totalType('X',from,to),profit=income-expenses;
+    const from=fsState.from||'',to=fsState.to||td();
+    refreshStatementActivity(fsState.kind==='income'?from:'',to);
+    const income=totalType('I',from,to),expenses=totalType('X',from,to),profit=income-expenses;
     const assets=totalType('A','',to),liabilities=totalType('L','',to),equityAccounts=totalType('Q','',to),retained=totalType('I','',to)-totalType('X','',to),equity=equityAccounts+retained,delta=assets-liabilities-equity;
     const tabs='<div class="factory-fin-tabs"><button type="button" data-fs-kind="income" class="'+(fsState.kind==='income'?'active':'')+'">قائمة الدخل</button><button type="button" data-fs-kind="balance" class="'+(fsState.kind==='balance'?'active':'')+'">قائمة المركز المالي</button></div>';
     if(fsState.kind!=='income'){
