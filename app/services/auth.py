@@ -39,7 +39,11 @@ class AuthService:
         return user
 
     def authenticate(self, *, email: str, password: str) -> User:
-        user = self.db.scalar(select(User).where(User.email == email.strip().lower()))
+        # Serialize attempts for the same account. Concurrent failed requests
+        # must not overwrite one another's counter or bypass the lockout.
+        user = self.db.scalar(
+            select(User).where(User.email == email.strip().lower()).with_for_update()
+        )
         # Always run a hash comparison so timing does not reveal whether the
         # email exists.
         if not user:
@@ -92,19 +96,28 @@ class AuthService:
         if not payload or payload.get("type") != "refresh":
             raise AuthenticationError("Invalid refresh token")
 
-        record = self.db.scalar(select(RefreshToken).where(RefreshToken.jti == payload["jti"]))
+        # Lock the persisted token row so two simultaneous refresh requests
+        # cannot both rotate the same token and create two live successors.
+        record = self.db.scalar(
+            select(RefreshToken)
+            .where(RefreshToken.jti == payload["jti"])
+            .with_for_update()
+        )
         if not record or record.revoked_at:
-            # A reused/revoked token means possible theft: revoke the whole
-            # family by refusing to continue.
             raise AuthenticationError("Refresh token is no longer valid")
-        if record.expires_at.replace(tzinfo=UTC) < datetime.now(UTC):
+
+        now = datetime.now(UTC)
+        expires_at = record.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        if expires_at <= now:
             raise AuthenticationError("Refresh token has expired")
 
         user = self.db.get(User, int(payload["sub"]))
         if not user or not user.is_active:
             raise AuthenticationError("Account is disabled")
 
-        record.revoked_at = datetime.now(UTC)  # rotate on every use
+        record.revoked_at = now
         membership = self.db.scalar(
             select(Membership).where(Membership.user_id == user.id, Membership.is_active.is_(True))
         )
