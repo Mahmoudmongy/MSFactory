@@ -425,7 +425,7 @@ def test_sidebar_order_controls_are_clickable_and_keep_the_draft() -> None:
     assert "JSON.stringify(key)" not in rows, "a JSON literal breaks the attribute"
     assert rows.count("factoryAttr(key)") == 2, "both arrows must use the attribute-safe helper"
 
-    move = LEGACY_JS[LEGACY_JS.index("function moveSidebarOrder(") : LEGACY_JS.index("function saveSidebarOrder()")]
+    move = LEGACY_JS[LEGACY_JS.index("function moveSidebarOrder(") : LEGACY_JS.index("function saveSidebarOrder(closeAfter=true)")]
     assert "sidebarOrderForm(" not in move, "re-rendering through sh() would open a second tab"
     assert 'getElementById("sidebar-order-rows")' in move, "the list must redraw in place"
 
@@ -616,11 +616,13 @@ def test_invoice_reference_is_supported_by_database_migration() -> None:
 
 
 def test_partner_forms_use_compact_responsive_floating_layout() -> None:
-    assert 'class="ms-dialog ms-dialog-partner"' in LEGACY_JS
+    assert 'dlg.className = "ms-dialog"' in LEGACY_JS
+    assert '(opts.partner?" ms-dialog-partner":"")' in LEGACY_JS
     assert 'sh(fields,title,{modal:true,partner:true})' in LEGACY_JS
-    assert 'class="row partner-contact-row"' in LEGACY_JS
-    assert 'class="row partner-address-row"' in LEGACY_JS
-    assert 'class="row partner-geo-add-row"' in LEGACY_JS
+    partner_source = LEGACY_JS.replace(r'\\"', '"')
+    assert 'class="row partner-contact-row"' in partner_source
+    assert 'class="row partner-address-row"' in partner_source
+    assert 'class="row partner-geo-add-row"' in partner_source
     assert ".partner-address-row{grid-template-columns" in LEGACY_CSS
     assert "dialog.ms-dialog-partner" in LEGACY_CSS
 
