@@ -2171,6 +2171,11 @@ dialog.ms-dialog input[type="date"] {
   height: var(--ms-control-h) !important;
 }
 
+/* Compact toolbar container and draggable dialog title areas. */
+#app .filter-card { padding: 8px !important; margin-bottom: 8px; }
+dialog.ms-dialog .ms-dialog-head,
+dialog.ms-dialog > header { cursor: move; user-select: none; touch-action: none; }
+
 /* Draggable detail window; clicking the backdrop closes it. */
 .ms-floating-backdrop {
   position: fixed;
