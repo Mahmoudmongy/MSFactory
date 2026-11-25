@@ -19,6 +19,7 @@ def test_each_screen_has_mutually_exclusive_read_or_write_choice():
     assert 'data-mode="read"' in APP
     assert 'data-mode="write"' in APP
     assert "function setEmployeeScreenAccess(screen,mode,checked)" in APP
+    assert "if(!key||cloudCan(key)!==true)return false" in APP
     start = APP.index("function setEmployeeScreenAccess(")
     end = APP.index("function readEmployeeScreenAccessForm(", start)
     setter = APP[start:end]

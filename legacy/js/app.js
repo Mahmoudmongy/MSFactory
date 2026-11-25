@@ -233,9 +233,9 @@ function allowed(){
   return T.filter(t=>{
    if(t[0]==="home"||t[0]==="dash")return true;
    const key=CLOUD_SCREEN_PERMISSIONS[t[0]];
-   if(!key)return false;
+   if(!key||cloudCan(key)!==true)return false;
    if(access&&typeof access==="object")return access[t[0]]==="read"||access[t[0]]==="write";
-   return cloudCan(key)===true;
+   return true;
   });
  }
  const e=S.emp.find(x=>x.id==who);
