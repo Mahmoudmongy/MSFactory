@@ -6,6 +6,7 @@ to regress without a visible build error.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -568,3 +569,40 @@ def test_manager_history_defers_payload_html_until_a_row_is_opened():
     assert source.count("renderPayload(row.payload,row.entity)") == 1
     assert "rowSearchCache.get(row)" in source
     assert 'select("id,entity,external_key,label,payload")' in source
+
+
+WORKFLOWS = ROOT / ".github" / "workflows"
+
+
+def test_preview_deploy_rejects_refs_that_do_not_contain_main():
+    source = (WORKFLOWS / "deploy-preview.yml").read_text(encoding="utf-8")
+
+    assert "git fetch origin main --no-tags" in source
+    assert "git merge-base --is-ancestor origin/main HEAD" in source
+    assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
+    assert 'grep -Fq "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt' in source
+    assert "Set the repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
+    assert "d6d9e923e57e3b039156162fc231617e" not in source
+    assert "b104119c82a95a362525a2c1467cf7e0" not in source
+
+
+def test_production_deploy_requires_current_main_and_live_supabase_target():
+    source = (WORKFLOWS / "deploy-production.yml").read_text(encoding="utf-8")
+
+    assert "confirm_production_deploy == 'YES'" in source
+    assert "git merge-base --is-ancestor origin/main HEAD" in source
+    assert "lwdoxnetioqtgmkloygp.supabase.co" in source
+    assert "wgdldjvmjrvpzqivauii.supabase.co" in source
+    assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
+    assert 'grep -Fq "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt' in source
+    assert "Set the repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
+    assert "d6d9e923e57e3b039156162fc231617e" not in source
+    assert "b104119c82a95a362525a2c1467cf7e0" not in source
+
+
+def test_vendored_supabase_client_matches_locked_dependency_version():
+    lock = json.loads((ROOT / "cloudflare" / "package-lock.json").read_text(encoding="utf-8"))
+    version = lock["packages"]["node_modules/@supabase/supabase-js"]["version"]
+    vendor = (ROOT / "legacy" / "vendor" / "supabase-js.mjs").read_text(encoding="utf-8")
+
+    assert f'var Li="{version}"' in vendor
