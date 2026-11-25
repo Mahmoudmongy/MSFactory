@@ -510,15 +510,15 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
-    assert "./css/style.css?v=160" in index_html
-    assert "./css/preview-ui.css?v=9" in index_html
+    assert "./css/style.css?v=161" in index_html
+    assert "./css/preview-ui.css?v=10" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=184" in index_html
+    assert "./js/app.js?v=185" in index_html
     assert "./js/database-first.js?v=11" in index_html
     assert "./read-bridge.js?v=8" in database_first
     assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v209';" in service_worker
+    assert "const VERSION = 'factory-v210';" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
@@ -613,3 +613,57 @@ def test_invoice_reference_is_supported_by_database_migration() -> None:
     assert "private.save_invoice_draft" in migration
     assert "public.create_invoice_return" in migration
     assert "NOTIFY pgrst, 'reload schema'" in migration
+
+
+def test_partner_forms_use_compact_responsive_floating_layout() -> None:
+    assert 'class="ms-dialog ms-dialog-partner"' in LEGACY_JS
+    assert 'sh(fields,title,{modal:true,partner:true})' in LEGACY_JS
+    assert 'class="row partner-contact-row"' in LEGACY_JS
+    assert 'class="row partner-address-row"' in LEGACY_JS
+    assert 'class="row partner-geo-add-row"' in LEGACY_JS
+    assert ".partner-address-row{grid-template-columns" in LEGACY_CSS
+    assert "dialog.ms-dialog-partner" in LEGACY_CSS
+
+
+def test_item_form_has_compact_identity_pricing_and_image_rows() -> None:
+    assert 'class="row item-identity-row"' in LEGACY_JS
+    assert 'class="row item-classification-row"' in LEGACY_JS
+    assert 'class="row item-price-row"' in LEGACY_JS
+    assert 'class="row item-opening-image-row' in LEGACY_JS
+    assert "اقتراح السعر" in LEGACY_JS
+    assert "unique" in (ROOT / "supabase" / "migrations" / "20261122000000_inventory_core.sql").read_text(encoding="utf-8").lower() or "code" in LEGACY_JS
+
+
+def test_employee_form_preserves_existing_global_permission_semantics() -> None:
+    assert 'class="row employee-contact-row"' in LEGACY_JS
+    assert 'class="row employee-account-image-row' in LEGACY_JS
+    assert 'class="employee-screen-permissions"' in LEGACY_JS
+    assert "لا يوجد حاليًا إعداد مستقل للقراءة/الكتابة لكل شاشة" in LEGACY_JS
+    assert "مستوى الصلاحية على الشاشات المختارة" in LEGACY_JS
+
+
+def test_settings_consolidate_screen_sidebar_and_layout_controls() -> None:
+    start = LEGACY_JS.index("function vSet()")
+    end = LEGACY_JS.index("let managerImportState", start)
+    settings = LEGACY_JS[start:end]
+    assert "الألوان والمظهر" in settings
+    assert "إدارة الحسابات والمواد" in settings
+    assert "هامش الربح المقترح" in settings
+    assert "الأدوات والمظهر" in settings
+    assert "toolsAppearanceForm()" in settings
+    tools = LEGACY_JS[LEGACY_JS.index("function toolsAppearanceForm()"):LEGACY_JS.index("function sidebarOrderForm()")]
+    assert "vScreens()" in tools
+    assert "sidebarOrderRows()" in tools
+    assert "layoutFormHtml()" in tools
+    assert "saveSidebarOrder(false)" in tools
+
+
+def test_financial_statement_groups_and_accounts_restore_expansion_state() -> None:
+    preview = (ROOT / "legacy" / "js" / "preview-ui.js").read_text(encoding="utf-8")
+    assert "financialDetailsOpen('group',type,true)" in preview
+    assert "financialDetailsOpen('node',a.id,false)" in preview
+    assert "data-fin-group-id" in preview
+    assert "data-fin-node-id" in preview
+    assert "document.addEventListener('toggle'" in preview
+    assert "statementVisible(account,from,to)" in preview
+    assert "Math.abs(accountTotal(account,from,to))>1e-8||statementHasActivity" in preview
