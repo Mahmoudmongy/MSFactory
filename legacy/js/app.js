@@ -1731,6 +1731,7 @@ function pForm(c,id){
  const p=id?S.partners.find(x=>x.id==id):null;
  if(id&&!p)return;
  const title=p?"تعديل بيانات":c?"عميل جديد":"مورد جديد";
+ const actions=`<div class="partner-form-actions"><button type="button" onclick="saveP(${id||0})">حفظ</button>${id?bk:'<button type="button" class="g" onclick="closePartnerDialog()">رجوع</button>'}</div>`;
  const fields=`<h3>${title}</h3>
  <div class="row partner-contact-row">
   <div class="partner-name-field"><input id="b1" placeholder="الاسم: محلات الأمل" value="${p?factoryEsc(p.name):""}"></div>
@@ -1742,14 +1743,14 @@ function pForm(c,id){
   <label><input type="checkbox" id="b3" ${p?(p.c?"checked":""):c?"checked":""}> عميل</label>
   <label><input type="checkbox" id="b4" ${p?(p.s?"checked":""):c?"":"checked"}> مورد</label>
   ${p?`<label class="factory-partner-status-field"><span>حالة الطرف</span><select id="b6"><option value="active"${partyIsActive(p)?" selected":""}>نشط</option><option value="inactive"${partyIsActive(p)?"":" selected"}>موقوف</option></select></label>`:""}
+  ${actions}
  </div>`;
- const actions=`<div class="row fpage-actions partner-form-actions"><button type="button" onclick="saveP(${id||0})">حفظ</button>${id?bk:'<button type="button" class="g" onclick="closePartnerDialog()">رجوع</button>'}</div>`;
  if(!id){
   const dlg=document.createElement("dialog");
   dlg.id="partner-form-dialog";
   dlg.className="ms-dialog ms-dialog-partner";
   dlg.setAttribute("aria-label",title);
-  dlg.innerHTML=fields+actions;
+  dlg.innerHTML=fields;
   dlg.addEventListener("close",()=>dlg.remove(),{once:true});
   dlg.addEventListener("click",event=>{if(event.target===dlg)dlg.close()});
   document.body.appendChild(dlg);
@@ -1760,7 +1761,7 @@ function pForm(c,id){
   if(first)first.focus();
   return;
  }
- sh(fields+actions,title,{modal:true,partner:true});
+ sh(fields,title,{modal:true,partner:true});
  gvChg(p.city||"");
 }
 function closePartnerDialog(){
