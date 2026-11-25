@@ -58,3 +58,10 @@
 - Period shortcuts now appear before the date-range toggle and clear action in the requested order. The date toggle no longer injects decorative chevrons, and its minimum width is reduced.
 - The table-local search is labeled بحث داخل الجدول to distinguish it from the screen-level search. Existing duplicate-export suppression remains intact: a table toolbar does not add Excel when the screen already exposes export.
 - The production distribution grid already uses a low-contrast theme-derived header color; no accounting or inventory logic was changed.
+
+
+## Floating searchable dropdowns — 2026-11-25
+
+- Searchable select lists now use viewport-fixed positioning, calculate whether to open above or below the field, constrain their height to available screen space, and reposition on scroll/resize. This prevents clipping by horizontally scrollable cards and other overflow containers.
+- The new customer/supplier dialog now runs the same searchable-select enhancer for governorate and city fields; the underlying native select values remain the source of truth for save logic.
+- Added regression assertions for fixed positioning, scroll/resize tracking, and enhancement inside the partner dialog.

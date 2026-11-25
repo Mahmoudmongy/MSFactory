@@ -1046,7 +1046,7 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
  pointer-events:none!important;
 }
 .fc>.fc-list{
- position:absolute;z-index:1000;top:calc(100% + 2px);right:0;left:0;
+ position:fixed;z-index:1200;top:auto;right:auto;left:0;
  max-height:min(46vh,280px);overflow-y:auto;overscroll-behavior:contain;
  margin:0;padding:4px;list-style:none;
  background:var(--card,#fff);color:var(--tx,#17212b);

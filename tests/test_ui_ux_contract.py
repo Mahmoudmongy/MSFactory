@@ -725,3 +725,14 @@ def test_production_order_code_and_description_share_a_responsive_row() -> None:
     assert "function toggleProductionCodeMode(mode)" in LEGACY_JS
     assert '.fpage .row.production-order-meta-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr)' in PREVIEW_UI_CSS
     assert '@media(max-width:700px){.fpage .row.production-order-meta-row{grid-template-columns:minmax(0,1fr)}}' in PREVIEW_UI_CSS
+
+
+def test_searchable_select_lists_escape_scroll_container_clipping() -> None:
+    start = LEGACY_JS.index("function factoryEnhanceCombos(root)")
+    end = LEGACY_JS.index("function factoryEnh()", start)
+    combo = LEGACY_JS[start:end]
+    assert 'list.style.position="fixed"' in combo
+    assert "window.addEventListener(\"scroll\",reposition,true)" in combo
+    assert "window.addEventListener(\"resize\",reposition)" in combo
+    assert "window.removeEventListener(\"scroll\",reposition,true)" in combo
+    assert ".fc>.fc-list{position:fixed" in LEGACY_CSS

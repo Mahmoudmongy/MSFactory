@@ -13,9 +13,10 @@ def _function(name: str, next_marker: str) -> str:
 def test_new_partner_dialog_reads_fields_from_its_own_root():
     save = _function("saveP", "/* ---- vouchers:")
     assert 'document.getElementById("partner-form-dialog")' in save
-    assert "const root=dialog||ACT||document" in save
+    assert "root=dialog||ACT||document" in save
     assert "const q=selector=>root.querySelector(selector)" in save
     assert "rdA(root)" in save
+    assert "factoryEnhanceCombos(dlg)" in _function("pForm", "function closePartnerDialog")
     assert '$("#b1")' not in save
     assert '$("#b2")' not in save
 

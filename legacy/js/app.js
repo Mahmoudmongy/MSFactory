@@ -1828,6 +1828,7 @@ function pForm(c,id){
   dlg.showModal();
   enh();
   compactFormFields(dlg);
+  factoryEnhanceCombos(dlg);
   const first=dlg.querySelector("#b1");
   if(first)first.focus();
   return;
@@ -2971,6 +2972,15 @@ function factoryEnhanceCombos(root){
   const syncInput=()=>{input.value=label()};
 
   const options=()=>[...select.options];
+  const positionList=()=>{
+   const rect=wrap.getBoundingClientRect(),below=Math.max(0,window.innerHeight-rect.bottom-8),above=Math.max(0,rect.top-8),openAbove=below<180&&above>below;
+   const width=Math.min(rect.width,Math.max(120,window.innerWidth-8)),left=Math.max(4,Math.min(rect.left,window.innerWidth-width-4)),space=openAbove?above:below;
+   list.style.position="fixed";list.style.zIndex="1200";list.style.left=left+"px";list.style.right="auto";list.style.width=width+"px";
+   list.style.top=openAbove?"auto":Math.max(4,rect.bottom+2)+"px";list.style.bottom=openAbove?Math.max(4,window.innerHeight-rect.top+2)+"px":"auto";
+   list.style.maxHeight=Math.max(72,Math.min(320,space))+"px";list.style.overflowY="auto";list.style.boxSizing="border-box";
+  };
+  const reposition=()=>{if(open)positionList()};
+
   const matches=query=>{
    const q=factorySearchNormalize(query.trim());
    return options().map((opt,index)=>({opt,index,text:(opt.textContent||"").trim()}))
@@ -2989,7 +2999,7 @@ function factoryEnhanceCombos(root){
    if(!rows.length){
     const empty=document.createElement("li");
     empty.className="fc-empty";empty.textContent="لا توجد نتائج";
-    list.appendChild(empty);active=-1;return;
+    list.appendChild(empty);active=-1;if(open)positionList();return;
    }
    rows.forEach(({index,text})=>{
     const li=document.createElement("li");
@@ -3001,7 +3011,7 @@ function factoryEnhanceCombos(root){
     li.addEventListener("click",e=>{e.preventDefault();choose(index)});
     list.appendChild(li);
    });
-   highlight(rows.findIndex(row=>row.index===select.selectedIndex));
+   highlight(rows.findIndex(row=>row.index===select.selectedIndex));if(open)positionList();
   };
   const choose=index=>{
    if(picked)return;
@@ -3015,11 +3025,13 @@ function factoryEnhanceCombos(root){
   const openList=()=>{
    if(open)return;
    open=true;list.hidden=false;input.setAttribute("aria-expanded","true");
-   render(input.value===label()?"":input.value);
+   window.addEventListener("scroll",reposition,true);window.addEventListener("resize",reposition);
+   render(input.value===label()?"":input.value);positionList();
   };
   const close=()=>{
    if(!open)return;
    open=false;list.hidden=true;input.setAttribute("aria-expanded","false");
+   window.removeEventListener("scroll",reposition,true);window.removeEventListener("resize",reposition);
    active=-1;syncInput();
   };
 
