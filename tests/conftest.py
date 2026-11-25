@@ -22,6 +22,8 @@ os.environ.setdefault("MSFACTORY_ARGON2_MEMORY_COST", "8192")
 os.environ.setdefault("MSFACTORY_ARGON2_PARALLELISM", "1")
 # Manager URL safety tests use loopback only in this isolated test process.
 os.environ.setdefault("MSFACTORY_MANAGER_ALLOW_PRIVATE_URLS", "true")
+# Manager URL safety tests use loopback only in this isolated test process.
+os.environ.setdefault("MSFACTORY_MANAGER_ALLOW_PRIVATE_URLS", "true")
 
 
 def _load_dotenv() -> None:
