@@ -46,3 +46,11 @@ def test_runtime_error_panel_requires_verified_owner_or_admin_context() -> None:
     assert "role === 'owner' || role === 'admin'" in panel
     assert "if (!canViewRuntimeErrors())" in panel
     assert "factory-database-ready" in panel
+
+
+def test_runtime_error_table_uses_rpc_for_writes_and_limited_resolution_updates() -> None:
+    migration = ROOT / "supabase" / "migrations" / "20261125150000_runtime_error_least_privilege.sql"
+    sql = migration.read_text(encoding="utf-8")
+    assert "REVOKE INSERT, UPDATE ON TABLE public.runtime_errors FROM authenticated" in sql
+    assert "GRANT UPDATE (resolved_at, resolved_note)" in sql
+    assert "NOTIFY pgrst, 'reload schema';" in sql
