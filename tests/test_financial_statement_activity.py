@@ -29,5 +29,5 @@ def test_financial_statements_screen_filters_by_activity_without_replacing_its_l
     node = PREVIEW[PREVIEW.index("function statementNode("):PREVIEW.index("function statementGroup(")]
     assert "childrenOf(a.id).filter(child=>statementVisible(child,from,to))" in node
     group = PREVIEW[PREVIEW.index("function statementGroup("):PREVIEW.index("let savedFinPeriod")]
-    assert "rootsOf(type).filter(account=>statementVisible(account,from,to))" in group
+    assert "allRoots.filter(account=>statementVisible(account,from,to))" in group
     assert "factory-fin-node" in node
