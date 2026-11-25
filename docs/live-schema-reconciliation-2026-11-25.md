@@ -3,13 +3,13 @@
 ## Snapshot and safety boundary
 
 - Supabase project: `wgdldjvmjrvpzqivauii` (`MSFactory`, secondary/non-Primary account), status `ACTIVE_HEALTHY`, PostgreSQL `17.12`, region `eu-west-1`.
-- This document records a read-only audit snapshot. The seven migrations listed below were already present in the remote migration ledger when inspected; this audit did not execute them.
+- This document records the reconciliation snapshot. Seven forward migrations were already present in the remote ledger at the start of this phase. During reconciliation, the direct account-map SELECT revocation was applied as a permission-only change; no business rows were changed.
 - No business rows, Auth users, Storage objects, or Production Worker deployment were changed by this audit.
 - User confirmed that the current database contents are test data, not official business records. No bulk deletion/reset has been performed.
 
 ## Migration history
 
-- Remote Supabase migration ledger: **43 applied records**.
+- Remote Supabase migration ledger: **45 applied records**.
 - Canonical repository chain: **63 SQL migrations = 36 recovered migrations + 27 forward/reconciliation migrations**.
 - The seven forward migrations already recorded remotely are:
   - `20261124235333` — `20261124120017_manager_contact_master_decode`
@@ -19,8 +19,8 @@
   - `20261124235539` — `20261125100001_revoke_unused_service_role_table_privileges`
   - `20261125001156` — `20261125100001_manager_import_approval_preserve_unclassified_items`
   - `20261125001502` — `20261125100002_manager_import_account_maps_read_rpc`
-- The clean replay previously failed because the historical mapping-editor migration references `manager_import_account_maps` before that table was created. The prerequisite migration has now been placed at `20261123150000_manager_import_posting_prerequisites.sql`, before `20261123163516_manager_import_account_mapping_editor.sql`. This ordering fix is awaiting a fresh CI replay.
-- `20261125002020_revoke_manager_import_account_maps_direct_select.sql` is in the repository but is not yet recorded in the live ledger. The frontend has already switched to `get_manager_import_account_maps()`; the remaining direct `authenticated SELECT` grant is therefore ready to be revoked after CI confirms the migration chain.
+- The clean replay initially failed because the historical mapping-editor migration referenced `manager_import_account_maps` before that table was created. The prerequisite is now placed at `20261123150000_manager_import_posting_prerequisites.sql`, before `20261123163516_manager_import_account_mapping_editor.sql`. CI run `986` passed both migration replay paths and the full coverage suite before the latest item-master seed cleanup and migration-version filename alignment. Those latest changes require a fresh CI run.
+- `20261125002020_revoke_manager_import_account_maps_direct_select.sql` has been applied to the live database and recorded as remote version `20261125002656`; the table grant was verified absent for `anon` and `authenticated`. The active and reconciliation-candidate migration filenames are aligned to remote version `20261125002656`.
 
 ## Live schema parity
 
@@ -37,9 +37,9 @@ Current live catalog counts:
 | Triggers | 39 |
 | Sequences | 41 |
 | Routine privileges | 147 |
-| Table privileges | 387 |
+| Table privileges | 386 |
 
-The structural counts now align with the current replay target. The remaining table-grant difference is one extra `SELECT` grant for `authenticated` on `public.manager_import_account_maps`; `service_role SELECT` is retained intentionally. Applying the pending direct-select-revocation migration should remove this single extra grant.
+The structural counts now align with the current replay target. The table-grant parity issue is now closed: direct `SELECT` was revoked from `anon` and `authenticated` on `public.manager_import_account_maps`; `service_role SELECT` is retained intentionally. The live table-privilege count now matches the replay target at 386.
 
 Security snapshot:
 
@@ -47,7 +47,7 @@ Security snapshot:
 - 53 executable by `authenticated`; zero executable by `anon`.
 - All 54 have a fixed `search_path` setting.
 - The account-map read RPC exists, uses an empty `search_path`, and the current frontend calls it rather than selecting the mapping table directly.
-- The nine remaining function bodies requiring forward reconciliation are `update_item`, `factory_load_bootstrap`, `archive_manager_import_copy`, `allocate_manager_import_payments`, `import_manager_transactions`, `reconcile_manager_import_stock`, `value_manager_import_stock`, `record_manual_stock_movement`, and `record_inventory_damage`. Their tested forward definitions are present in the migration chain but have not all been applied to the live database.
+- Nine remaining function bodies requiring forward reconciliation are `update_item`, `factory_load_bootstrap`, `archive_manager_import_copy`, `allocate_manager_import_payments`, `import_manager_transactions`, `reconcile_manager_import_stock`, `value_manager_import_stock`, `record_manual_stock_movement`, and `record_inventory_damage`. Their tested forward definitions are present in the migration chain but have not all been applied to the live database.
 - Supabase leaked-password protection was previously found disabled and still requires verification/enabling in Auth settings.
 
 ## Test-data inventory
@@ -76,7 +76,7 @@ Exact counts from the live database:
 | Stock damage events | 0 |
 | Storage objects | 2 |
 
-A safe clean-start plan is to preserve the single Auth user, its profile, the company row, and its active membership; clear the test business/import/ledger/inventory rows and the two test Storage objects; then run the verified company bootstrap to recreate the default chart, warehouse, and settings. This reset is intentionally not executed until the owner confirms that the login and company identity should be retained.
+The item-master migration previously included a hardcoded seed for `company_id=1`, `job_id=5` (67 imported catalog rows and two unit-of-measure rows). That seed has been removed from the active and legacy working-tree migration copies; the migration now creates only the staging schema. The live database still contains 68 test item-master rows from the earlier import. A safe clean-start plan is to preserve the single Auth user, its profile, the company row, and its active membership; clear test business/import/ledger/inventory rows and the two test Storage objects; then run the verified company bootstrap to recreate the default chart, warehouse, and settings. This reset is intentionally not executed until the owner confirms that the login and company identity should be retained.
 
 ## Git history privacy cleanup
 
