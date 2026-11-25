@@ -2850,6 +2850,22 @@ def main() -> None:
         assert not conn.execute(
             "SELECT has_table_privilege('authenticated','public.invoices','INSERT')"
         ).fetchone()[0]
+
+        # Manager account mappings are readable only through the guarded RPC;
+        # neither table-level nor residual column-level grants may bypass it.
+        for role in ("anon", "authenticated"):
+            assert not conn.execute(
+                "SELECT has_table_privilege(%s,'public.manager_import_account_maps','SELECT')",
+                (role,),
+            ).fetchone()[0], f"{role} must not have direct Manager account-map table SELECT"
+            for column in ("source_name", "account_id", "account_class"):
+                assert not conn.execute(
+                    "SELECT has_column_privilege(%s,'public.manager_import_account_maps',%s,'SELECT')",
+                    (role, column),
+                ).fetchone()[0], f"{role} must not have direct SELECT on Manager account-map column {column}"
+        assert conn.execute(
+            "SELECT has_table_privilege('service_role','public.manager_import_account_maps','SELECT')"
+        ).fetchone()[0], "service_role must retain server-side Manager account-map reads"
         assert company_a != company_b
 
         # Legacy Manager.io item_type='product' values must remain editable,
