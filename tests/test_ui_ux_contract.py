@@ -196,6 +196,22 @@ def test_shared_form_geometry_matches_pages_dialogs_and_phone_controls() -> None
 
 
 
+
+def test_quick_range_filter_actions_use_a_full_width_button_row() -> None:
+    assert ".filter-card:has(.filter-quick-period)>.filter-controls>.filter-actions {" in LEGACY_TABLES_CSS
+    assert "grid-column: 1 / -1 !important;" in LEGACY_TABLES_CSS
+    assert "display: flex !important;" in LEGACY_TABLES_CSS
+    assert "flex: 0 0 auto;" in LEGACY_TABLES_CSS
+
+
+def test_production_material_search_controls_keep_normal_field_height() -> None:
+    assert ".production-material-entry .fc-input" in LEGACY_TABLES_CSS
+    assert ".production-material-entry .factory-search-select > input" in LEGACY_TABLES_CSS
+    assert "flex: 0 0 42px !important;" in LEGACY_TABLES_CSS
+    assert "flex-basis: 46px !important;" in LEGACY_TABLES_CSS
+    assert "body.factory-preview-viewport #cn main .fpage .production-material-entry .fc-input" in LEGACY_TABLES_CSS
+
+
 def test_tablet_header_does_not_reserve_columns_for_hidden_controls() -> None:
     assert "@media (min-width: 701px) and (max-width: 860px)" in LEGACY_TABLES_CSS
     assert 'grid-template-areas: "menu title net who accent theme"' in LEGACY_TABLES_CSS
@@ -553,15 +569,15 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./js/dashboard.js?v=6" in index_html
     assert "./css/style.css?v=164" in index_html
     assert "./css/preview-ui.css?v=11" in index_html
-    assert "./css/tables.css?v=6" in index_html
+    assert "./css/tables.css?v=7" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
     assert "./js/app.js?v=191" in index_html
     assert "./js/database-first.js?v=12" in index_html
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=8" in database_first
     assert "./js/error-tracker.js?v=3" in index_html
-    assert "const VERSION = 'factory-v217';" in service_worker
-    assert "./css/tables.css?v=6" in service_worker
+    assert "const VERSION = 'factory-v218';" in service_worker
+    assert "./css/tables.css?v=7" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
