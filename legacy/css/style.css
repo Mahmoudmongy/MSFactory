@@ -1491,3 +1491,17 @@ dialog.ms-dialog-partner .partner-form-actions>button{min-width:108px;min-height
  dialog.ms-dialog-partner .partner-form-actions{display:grid;grid-template-columns:1fr 1fr}
  dialog.ms-dialog-partner .partner-form-actions>button{width:100%;min-height:44px}
 }
+
+
+/* Keep classification and actions on one logical row; let them wrap cleanly on phones. */
+dialog.ms-dialog-partner .row.partner-classification-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+dialog.ms-dialog-partner .partner-type-field{flex:0 0 140px}
+dialog.ms-dialog-partner .partner-classification-row>label{flex:0 0 auto}
+dialog.ms-dialog-partner .factory-partner-status-field{flex:0 0 150px}
+dialog.ms-dialog-partner .partner-form-actions{margin-inline-start:auto;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+@media(max-width:560px){
+ dialog.ms-dialog-partner .partner-type-field{flex:1 1 100%}
+ dialog.ms-dialog-partner .partner-classification-row>label{flex:1 1 calc(50% - 8px)}
+ dialog.ms-dialog-partner .factory-partner-status-field{flex:1 1 100%}
+ dialog.ms-dialog-partner .partner-form-actions{flex:1 1 100%;justify-content:flex-end}
+}
