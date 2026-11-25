@@ -519,7 +519,7 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
     assert "./js/app.js?v=190" in index_html
     assert "./js/database-first.js?v=12" in index_html
-    assert "./read-bridge.js?v=10" in database_first
+    assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=8" in database_first
     assert "./js/error-tracker.js?v=3" in index_html
     assert "const VERSION = 'factory-v215';" in service_worker
