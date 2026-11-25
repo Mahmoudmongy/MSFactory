@@ -510,6 +510,7 @@ export function installWriteBridge() {
               original_invoice_id: sourceInvoiceId,
               issue_date: day(doc.date),
               notes: doc.note || '',
+              reference: doc.ref || '',
               lines: returnLines,
               idempotency_key: 'invoice-return:' + String(doc.id),
             }),
@@ -526,6 +527,7 @@ export function installWriteBridge() {
           contact_id: contactId,
           issue_date: day(doc.date),
           notes: doc.note || '',
+          reference: doc.ref || '',
           lines: invoiceLines(doc, items, codes),
           idempotency_key: 'invoice:' + String(doc.id),
         };
