@@ -300,8 +300,9 @@ def test_balance_sheet_hides_zero_cash_and_retained_earnings_lines() -> None:
     """The cash total and retained earnings always rendered, even at zero."""
     start = LEGACY_JS.index("function bsHtml(")
     block = LEGACY_JS[start:LEGACY_JS.index("function vStatements()", start)]
-    assert 'Math.abs(cashT)>.005?lr("النقد وما في حكمه"' in block
-    assert 'Math.abs(re)>.005?lr("الأرباح المحتجزة"' in block
+    assert '(Math.abs(cashT)>1e-9||cashActivity)?lr("النقد وما في حكمه"' in block
+    assert '(Math.abs(re)>1e-9||incomeExpenseActivity)?lr("الأرباح المحتجزة"' in block
+    assert 'factoryHasAccountMovement(a.id,"",to)' in block
 
 
 def test_summary_detail_keys_use_the_card_heading_not_its_position() -> None:
@@ -327,8 +328,10 @@ def test_startup_render_cannot_block_listener_registration() -> None:
 def test_financial_statements_hide_zero_balance_accounts() -> None:
     income = LEGACY_JS[LEGACY_JS.index("function isHtml("):LEGACY_JS.index("function hpr(")]
     balance = LEGACY_JS[LEGACY_JS.index("function bsHtml("):LEGACY_JS.index("function vStatements(")]
-    assert 'Math.abs(B(a))>.005' in income
-    assert 'Math.abs(B(a))>.005' in balance
+    assert 'factoryStatementAccountVisible(a,B(a),fr,to)' in income
+    assert 'factoryStatementAccountVisible(a,B(a),"",to)' in balance
+    assert 'Math.abs(B(a))>.005' not in income+balance
+    assert 'U(X_,row)' in income
 
 
 def test_filter_date_fields_have_a_single_non_overlapping_responsive_layout() -> None:
@@ -682,3 +685,14 @@ def test_table_toolbar_avoids_duplicate_search_and_excel_and_restores_columns() 
     supabase = (ROOT / "legacy" / "js" / "supabase.js").read_text(encoding="utf-8")
     assert "window.__factoryAuthUserId = user.id" in supabase
     assert 'userKey=String(window.__factoryAuthUserId||"local")' in LEGACY_JS
+
+
+def test_statement_visibility_uses_raw_ledger_activity_not_display_rounding() -> None:
+    start = LEGACY_JS.index("function factoryHasAccountMovement(")
+    end = LEGACY_JS.index("const it_=", start)
+    helper = LEGACY_JS[start:end]
+    assert "ledgerByAccount()" in helper
+    assert "Number(l.dr)||0" in helper
+    assert "Number(l.cr)||0" in helper
+    assert "1e-9" in helper
+    assert "factoryStatementAccountVisible(account,balance,from,to)" in helper

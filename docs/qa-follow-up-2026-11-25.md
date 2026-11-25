@@ -34,3 +34,11 @@
 - The fix scopes partner save, governorate/city selection, and address extraction to the open dialog when present, while keeping the existing active-tab scope for edit forms and employee address fields.
 - Closing a dirty new-partner dialog now asks before discarding input; successful save closes it without a second prompt and refreshes the existing screen.
 - Added regression tests for dialog-root field access, city/address helpers, unsaved-close confirmation, and preservation of the edit-tab flow.
+
+
+## Financial statement zero-balance precision — 2026-11-25
+
+- The previous `0.005` display threshold could hide a non-zero ledger balance that rounds to `0.00`, and could hide a net-zero account that still had movements in the selected period.
+- Added a visibility-only predicate that checks the raw ledger balance and the actual debit/credit rows in the requested date range. The balance sheet checks activity through its as-of date; the income statement checks activity within its period.
+- Cash and retained-earnings summary lines now remain visible when underlying cash or income/expense accounts have movements, even if their displayed total rounds to zero.
+- No journal lines, account balances, or posting logic were changed; only the financial-statement row visibility changed. Regression assertions cover the raw-activity path and the absence of the old `0.005` cutoff.
