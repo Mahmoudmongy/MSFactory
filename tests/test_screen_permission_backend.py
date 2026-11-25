@@ -40,6 +40,7 @@ def test_invoice_payment_and_allocation_reads_are_screen_scoped() -> None:
     assert "CREATE POLICY payments_screen_scope_read" in MIGRATION
     assert "WHEN 'spend' THEN 'py'" in MIGRATION
     assert "CREATE POLICY payment_allocations_screen_scope_read" in MIGRATION
+    assert "ARRAY['je','rep','statements','tl','ai','set']" in MIGRATION
 
 
 def test_contact_account_and_stock_writes_are_screen_scoped() -> None:
@@ -49,9 +50,15 @@ def test_contact_account_and_stock_writes_are_screen_scoped() -> None:
     assert "private.has_screen_access(p_company_id,'bank','write')" in MIGRATION
     assert "private.delete_item_group_screen_internal" in MIGRATION
     assert "private.reverse_inventory_damage_screen_internal" in MIGRATION
+    assert "CREATE POLICY contacts_insert" in MIGRATION
+    assert "CREATE POLICY contacts_update" in MIGRATION
+    assert "CREATE POLICY contacts_delete" in MIGRATION
     assert "private.create_account_screen_internal" in MIGRATION
     assert "private.update_account_screen_internal" in MIGRATION
     assert "private.delete_account_screen_internal" in MIGRATION
+    batch_start = MIGRATION.index("CREATE OR REPLACE FUNCTION private.create_payment_batch_screen_internal")
+    batch_end = MIGRATION.index("CREATE OR REPLACE FUNCTION public.create_account", batch_start)
+    assert "document:delete" not in MIGRATION[batch_start:batch_end]
 
 
 def test_cash_screen_cannot_post_or_reverse_general_journals() -> None:
