@@ -510,15 +510,15 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
-    assert "./css/style.css?v=157" in index_html
+    assert "./css/style.css?v=158" in index_html
     assert "./css/preview-ui.css?v=9" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=181" in index_html
+    assert "./js/app.js?v=182" in index_html
     assert "./js/database-first.js?v=10" in index_html
     assert "./read-bridge.js?v=7" in database_first
     assert "./write-bridge.js?v=6" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v205';" in service_worker
+    assert "const VERSION = 'factory-v207';" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
@@ -551,3 +551,21 @@ def test_item_sku_is_rejected_when_already_used_by_another_item() -> None:
     save = LEGACY_JS[save_start:save_end]
     assert "duplicateSku" in save
     assert "كود الصنف مستخدم بالفعل" in save
+
+
+def test_audit_log_uses_current_membership_model_and_company_scoped_table() -> None:
+    audit = (ROOT / "legacy" / "js" / "audit-trail.js").read_text(encoding="utf-8")
+    assert "getCurrentContext({ fresh: true })" in audit
+    assert "context.membership.role" in audit
+    assert "from('audit_logs')" in audit
+    assert "eq('company_id', companyId)" in audit
+    assert "factory_audit_log" not in audit
+    assert "eq('id',user.id)" not in audit
+    assert "created_by" not in audit
+    assert "is_admin" not in audit
+
+
+def test_audit_log_discloses_that_generic_undo_has_no_database_support() -> None:
+    audit = (ROOT / "legacy" / "js" / "audit-trail.js").read_text(encoding="utf-8")
+    assert "التراجع العام غير متاح" in audit
+    assert "undo_factory_record_change" not in audit
