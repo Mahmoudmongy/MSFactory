@@ -9,6 +9,7 @@ const readBridge = await readFile(new URL("../legacy/js/read-bridge.js", import.
 const archiveGuard = await readFile(new URL("../supabase/migrations/20261124120010_guard_manager_import_archive_reconciliation.sql", import.meta.url), "utf8");
 const stockReconcile = await readFile(new URL("../supabase/migrations/20261124120012_fix_manager_import_stock_reconciliation_report.sql", import.meta.url), "utf8");
 const accountMapsReadRpc = await readFile(new URL("../supabase/migrations/20261125100002_manager_import_account_maps_read_rpc.sql", import.meta.url), "utf8");
+const accountMapsDirectSelect = await readFile(new URL("../supabase/migrations/20261125100003_revoke_manager_import_account_maps_direct_select.sql", import.meta.url), "utf8");
 
 test("Manager import UI runs the four safe posting stages in order", () => {
   const steps = [
@@ -100,6 +101,7 @@ test("Manager account mappings are read through an owner/admin-guarded RPC", () 
   assert.match(accountMapsReadRpc, /private\.current_profile_id\(\)/);
   assert.match(accountMapsReadRpc, /v_role.*IN \('owner', 'admin'\)/s);
   assert.match(accountMapsReadRpc, /REVOKE ALL ON FUNCTION public\.get_manager_import_account_maps\(integer\) FROM PUBLIC/);
-  assert.match(accountMapsReadRpc, /REVOKE ALL ON public\.manager_import_account_maps FROM anon, authenticated/);
   assert.match(accountMapsReadRpc, /GRANT EXECUTE ON FUNCTION public\.get_manager_import_account_maps\(integer\) TO authenticated, service_role/);
+  assert.match(accountMapsDirectSelect, /REVOKE ALL ON public\.manager_import_account_maps FROM anon, authenticated/);
+  assert.match(accountMapsDirectSelect, /GRANT SELECT ON public\.manager_import_account_maps TO service_role/);
 });
