@@ -29,7 +29,7 @@ def test_partner_address_and_city_controls_work_inside_the_dialog():
     assert 'root.querySelector("#gv")' in geo
     assert "gvChg(c,root)" in geo
     city_start = APP.index("gvChg=(c,root)=>")
-    city_end = APP.index("\\nfunction geoAdd", city_start)
+    city_end = APP.index("function geoAdd", city_start)
     assert "factoryEnhanceCombos(root)" in APP[city_start:city_end]
     assert "const rdA=(root)=>{root=root||partnerFormRoot()" in APP
 
