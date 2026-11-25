@@ -452,17 +452,10 @@ CREATE POLICY invoices_screen_scope_read ON public.invoices
 AS RESTRICTIVE FOR SELECT TO authenticated
 USING (
   private.has_any_screen_access(company_id,ARRAY['rep','ai','tl'],'read')
-  OR private.has_screen_access(
-    company_id,
-    CASE kind
-      WHEN 'sales' THEN CASE WHEN private.has_any_screen_access(company_id,ARRAY['sale','sret'],'read') THEN 'sale' ELSE 'unknown' END
-      WHEN 'sales_return' THEN 'sret'
-      WHEN 'purchase' THEN CASE WHEN private.has_any_screen_access(company_id,ARRAY['pur','pret'],'read') THEN 'pur' ELSE 'unknown' END
-      WHEN 'purchase_return' THEN 'pret'
-      ELSE 'unknown'
-    END,
-    'read'
-  )
+  OR (kind='sales' AND private.has_any_screen_access(company_id,ARRAY['sale','sret'],'read'))
+  OR (kind='sales_return' AND private.has_screen_access(company_id,'sret','read'))
+  OR (kind='purchase' AND private.has_any_screen_access(company_id,ARRAY['pur','pret'],'read'))
+  OR (kind='purchase_return' AND private.has_screen_access(company_id,'pret','read'))
 );
 
 DROP POLICY IF EXISTS invoice_lines_screen_scope_read ON public.invoice_lines;
@@ -474,17 +467,10 @@ USING (
     WHERE i.id=invoice_id AND i.company_id=public.invoice_lines.company_id
       AND (
         private.has_any_screen_access(i.company_id,ARRAY['rep','ai','tl'],'read')
-        OR private.has_screen_access(
-          i.company_id,
-          CASE i.kind
-            WHEN 'sales' THEN 'sale'
-            WHEN 'sales_return' THEN 'sret'
-            WHEN 'purchase' THEN 'pur'
-            WHEN 'purchase_return' THEN 'pret'
-            ELSE 'unknown'
-          END,
-          'read'
-        )
+        OR (i.kind='sales' AND private.has_any_screen_access(i.company_id,ARRAY['sale','sret'],'read'))
+        OR (i.kind='sales_return' AND private.has_screen_access(i.company_id,'sret','read'))
+        OR (i.kind='purchase' AND private.has_any_screen_access(i.company_id,ARRAY['pur','pret'],'read'))
+        OR (i.kind='purchase_return' AND private.has_screen_access(i.company_id,'pret','read'))
       )
   )
 );
@@ -644,6 +630,24 @@ DROP POLICY IF EXISTS employee_profiles_delete_requires_document_delete ON publi
 CREATE POLICY employee_profiles_delete_requires_document_delete ON public.employee_profiles
 AS RESTRICTIVE FOR DELETE TO authenticated
 USING (private.has_permission(company_id,'document:delete'));
+
+-- Audit logs remain restricted to owner/admin even if an old permission
+-- row or a legacy client attempts to grant audit:view.
+DELETE FROM public.membership_permissions mp
+USING public.memberships m
+WHERE mp.membership_id=m.id AND mp.company_id=m.company_id
+  AND m.role NOT IN ('owner','admin') AND mp.permission='audit:view';
+DROP POLICY IF EXISTS audit_logs_owner_admin_only ON public.audit_logs;
+CREATE POLICY audit_logs_owner_admin_only ON public.audit_logs
+AS RESTRICTIVE FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1 FROM public.memberships m
+    WHERE m.company_id=audit_logs.company_id
+      AND m.user_id=private.current_profile_id()
+      AND m.is_active AND m.role IN ('owner','admin')
+  )
+);
 
 -- Deletion remains a separate capability from screen write access.
 DROP POLICY IF EXISTS contacts_delete_requires_document_delete ON public.contacts;
