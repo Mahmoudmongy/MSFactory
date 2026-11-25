@@ -1157,3 +1157,16 @@ input[type="date"]::-webkit-calendar-picker-indicator{opacity:.82;filter:var(--d
  .ai-partner-lookup .row{align-items:stretch}
  .ai-partner-lookup .row>button{flex:1 1 100%}
 }
+
+/* Warm, restrained micro-interactions inspired by the reference interface. */
+button:not(:disabled){
+  transition:transform .12s ease,box-shadow .16s ease,background-color .16s ease,
+    border-color .16s ease,color .16s ease;
+}
+button:not(:disabled):hover{box-shadow:0 2px 8px rgba(28,36,48,.12)}
+button:not(:disabled):active{transform:translateY(1px)}
+.filter-card:focus-within{
+  border-color:color-mix(in srgb,var(--pr) 28%,var(--bd));
+  box-shadow:0 2px 10px rgba(28,36,48,.08);
+}
+.filter-card input:focus,.filter-card select:focus{background:var(--card)}
