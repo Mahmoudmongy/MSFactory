@@ -48,14 +48,20 @@ def _function_body(source: str, signature: str) -> str:
 
 
 def _movement_rpc() -> str:
-    """The newest definition of the manual-movement RPC, in full."""
+    """The newest definition of the manual-movement RPC, not its sibling RPCs."""
     latest = None
     for path in sorted(MIGRATIONS.glob("*.sql")):
         text = path.read_text(encoding="utf-8")
         if "FUNCTION public.record_manual_stock_movement" in text:
             latest = text
     assert latest is not None, "the manual stock movement RPC disappeared"
-    return latest
+    start = latest.rfind("CREATE OR REPLACE FUNCTION public.record_manual_stock_movement")
+    assert start >= 0, "the manual stock movement function definition is missing"
+    body_start = latest.find("AS $", start)
+    assert body_start >= 0, "the manual stock movement function body is missing"
+    end = latest.find("$;", body_start + len("AS $"))
+    assert end >= 0, "the manual stock movement function body is unterminated"
+    return latest[start : end + 3]
 
 
 def test_item_without_variants_hides_the_field_instead_of_blocking():
