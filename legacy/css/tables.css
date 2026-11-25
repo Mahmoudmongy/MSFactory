@@ -2308,7 +2308,7 @@ dialog.ms-dialog .row {
 }
 #app .filter-card > .filter-controls > .filter-actions {
   grid-column: auto !important;
-  flex: 1 1 100%;
+  flex: 0 1 auto;
   width: auto !important;
   min-width: 0;
   align-self: center !important;
@@ -2400,7 +2400,7 @@ dialog.ms-dialog input[type="date"] {
     font-size: 13px !important;
   }
   #app .filter-card > .filter-controls > .filter-actions {
-    flex-basis: 100%;
+    flex: 1 1 100%;
   }
   #app .filter-card > .filter-controls > .filter-actions button {
     flex: 0 1 auto;
