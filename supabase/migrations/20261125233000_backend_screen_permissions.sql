@@ -470,6 +470,26 @@ REVOKE ALL ON FUNCTION public.update_employee_permissions(integer,uuid,jsonb) FR
 GRANT EXECUTE ON FUNCTION public.update_employee_permissions(integer,uuid,jsonb) TO authenticated;
 
 
+-- Contact write access is type-specific when a per-screen map exists.
+CREATE OR REPLACE FUNCTION private.can_manage_contact(p_company_id integer,p_kind text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path=''
+AS $
+  SELECT CASE p_kind
+    WHEN 'customer' THEN private.has_screen_access(p_company_id,'cust','write')
+    WHEN 'supplier' THEN private.has_screen_access(p_company_id,'supp','write')
+    WHEN 'both' THEN
+      private.has_screen_access(p_company_id,'cust','write')
+      AND private.has_screen_access(p_company_id,'supp','write')
+    ELSE FALSE
+  END
+$;
+REVOKE ALL ON FUNCTION private.can_manage_contact(integer,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION private.can_manage_contact(integer,text) TO authenticated;
+
 -- Cash/bank accounts are a strict subset of the chart of accounts. These
 -- helpers let the bank screen see only its own account lines and cash transfers.
 CREATE OR REPLACE FUNCTION private.is_cash_account(p_company_id integer,p_account_id integer)
@@ -572,11 +592,21 @@ DROP POLICY IF EXISTS contacts_read ON public.contacts;
 CREATE POLICY contacts_read ON public.contacts FOR SELECT TO authenticated USING (
   (kind='customer' AND private.has_any_screen_access(company_id,ARRAY['cust','sale','sret','rc','rep','ai','tl'],'read'))
   OR (kind='supplier' AND private.has_any_screen_access(company_id,ARRAY['supp','pur','pret','py','rep','ai','tl'],'read'))
-  OR (kind='both'
-      AND (
-        private.has_any_screen_access(company_id,ARRAY['cust','sale','sret','rc','rep','ai','tl'],'read')
-        OR private.has_any_screen_access(company_id,ARRAY['supp','pur','pret','py','rep','ai','tl'],'read')
-      ))
+  OR (kind='both' AND (
+    private.has_any_screen_access(company_id,ARRAY['cust','sale','sret','rc','rep','ai','tl'],'read')
+    OR private.has_any_screen_access(company_id,ARRAY['supp','pur','pret','py','rep','ai','tl'],'read')
+  ))
+);
+DROP POLICY IF EXISTS contacts_manage ON public.contacts;
+CREATE POLICY contacts_insert ON public.contacts FOR INSERT TO authenticated
+WITH CHECK (private.can_manage_contact(company_id,kind));
+CREATE POLICY contacts_update ON public.contacts FOR UPDATE TO authenticated
+USING (private.can_manage_contact(company_id,kind))
+WITH CHECK (private.can_manage_contact(company_id,kind));
+CREATE POLICY contacts_delete ON public.contacts FOR DELETE TO authenticated
+USING (
+  private.can_manage_contact(company_id,kind)
+  AND private.has_permission(company_id,'document:delete')
 );
 
 DROP POLICY IF EXISTS items_read ON public.items;
