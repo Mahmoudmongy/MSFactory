@@ -89,6 +89,7 @@ SET search_path = ''
 AS $$ 
 DECLARE
   v_access jsonb;
+  v_screen text;
   v_membership_id integer;
   v_role text;
   v_grants text[] := ARRAY[]::text[];
@@ -139,7 +140,26 @@ BEGIN
       OR NEW.permissions ? 'production' OR NEW.permissions ? 'reports'
       OR NEW.permissions ? 'settings';
 
-    IF v_has_legacy_groups THEN
+    IF jsonb_typeof(NEW.permissions->'selected')='array' THEN
+      -- Preserve the selected screen list from the prior employee editor.
+      v_edit:=COALESCE((NEW.permissions->>'edit')::boolean,FALSE);
+      v_legacy_delete:=COALESCE((NEW.permissions->>'delete')::boolean,FALSE)
+        OR EXISTS (
+          SELECT 1 FROM jsonb_array_elements_text(NEW.permissions->'selected') x(screen)
+          WHERE x.screen='del'
+        );
+      v_access:='{}'::jsonb;
+      FOR v_screen IN
+        SELECT x.screen FROM jsonb_array_elements_text(NEW.permissions->'selected') x(screen)
+        WHERE x.screen=ANY(ARRAY[
+          'home','bank','rc','py','cust','supp','sale','sret','pur','pret',
+          'stock','prod','coa','je','tl','emp','rep','statements','ai','set'
+        ])
+      LOOP
+        v_access:=v_access||jsonb_build_object(v_screen,CASE WHEN v_edit THEN 'write' ELSE 'read' END);
+      END LOOP;
+      NEW.permissions:=COALESCE(NEW.permissions,'{}'::jsonb)||jsonb_build_object('delete',v_legacy_delete);
+    ELSIF v_has_legacy_groups THEN
       v_edit:=COALESCE((NEW.permissions->>'edit')::boolean,FALSE);
       v_invoices:=COALESCE((NEW.permissions->>'invoices')::boolean,FALSE);
       v_inventory:=COALESCE((NEW.permissions->>'inventory')::boolean,FALSE);
@@ -179,10 +199,10 @@ BEGIN
         COALESCE(bool_or(mp.permission='invoice:manage' AND mp.is_allowed),FALSE),
         COALESCE(bool_or(mp.permission='payment:view' AND mp.is_allowed),FALSE),
         COALESCE(bool_or(mp.permission='payment:manage' AND mp.is_allowed),FALSE),
-        COALESCE(bool_or(mp.permission='customer:view' AND mp.is_allowed),FALSE),
-        COALESCE(bool_or(mp.permission='customer:manage' AND mp.is_allowed),FALSE),
-        COALESCE(bool_or(mp.permission='supplier:view' AND mp.is_allowed),FALSE),
-        COALESCE(bool_or(mp.permission='supplier:manage' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission IN ('customer:view','contact:view') AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission IN ('customer:manage','contact:manage') AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission IN ('supplier:view','contact:view') AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission IN ('supplier:manage','contact:manage') AND mp.is_allowed),FALSE),
         COALESCE(bool_or(mp.permission IN ('item:view','stock:view') AND mp.is_allowed),FALSE),
         COALESCE(bool_or(mp.permission IN ('item:manage','stock:manage') AND mp.is_allowed),FALSE),
         COALESCE(bool_or(mp.permission='production:view' AND mp.is_allowed),FALSE),
@@ -190,7 +210,7 @@ BEGIN
         COALESCE(bool_or(mp.permission='report:view' AND mp.is_allowed),FALSE),
         COALESCE(bool_or(mp.permission='account:manage' AND mp.is_allowed),FALSE),
         COALESCE(bool_or(mp.permission='journal:manage' AND mp.is_allowed),FALSE),
-        COALESCE(bool_or(mp.permission='settings:manage' AND mp.is_allowed),FALSE),
+        COALESCE(bool_or(mp.permission IN ('settings:manage','period:manage') AND mp.is_allowed),FALSE),
         COALESCE(bool_or(mp.permission='user:manage' AND mp.is_allowed),FALSE),
         COALESCE(bool_or(mp.permission='document:delete' AND mp.is_allowed),FALSE)
       INTO
