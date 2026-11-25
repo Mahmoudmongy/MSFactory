@@ -1272,6 +1272,23 @@ def main() -> None:
                     NULL,NULL,%s,now(),%s)
         """, (item_id, variant_id, raw_wh, profile_a, company_a,
               item_id, variant_id, fg_wh, profile_a, company_a))
+        # Keep the FIFO layer ledger consistent with the transfer movements:
+        # four units leave RAW and arrive in FG at the same carrying cost.
+        conn.execute(
+            "UPDATE public.stock_layers SET quantity_remaining=6 WHERE company_id=%s AND movement_id=%s",
+            (company_a, receipt_id),
+        )
+        conn.execute("""
+            INSERT INTO public.stock_layers
+              (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+               warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+            VALUES (%s,%s,CURRENT_DATE,4,4,10,%s,
+              (SELECT id FROM public.stock_movements
+               WHERE company_id=%s AND item_id=%s AND variant_id=%s
+                 AND kind='transfer_in' AND reference='TEST-TRANSFER' AND warehouse_id=%s
+               ORDER BY id DESC LIMIT 1),
+              'transfer',NULL,now(),%s)
+        """, (item_id, variant_id, fg_wh, company_a, item_id, variant_id, fg_wh, company_a))
         conn.commit()
 
         with conn.transaction():
