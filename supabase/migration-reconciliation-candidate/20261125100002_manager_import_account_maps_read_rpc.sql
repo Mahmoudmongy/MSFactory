@@ -52,6 +52,10 @@ BEGIN
 END;
 $function$;
 
+-- The browser now uses the guarded RPC; direct table reads are no longer needed.
+REVOKE ALL ON public.manager_import_account_maps FROM anon, authenticated;
+GRANT SELECT ON public.manager_import_account_maps TO service_role;
+
 REVOKE ALL ON FUNCTION public.get_manager_import_account_maps(integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_manager_import_account_maps(integer) FROM anon;
 GRANT EXECUTE ON FUNCTION public.get_manager_import_account_maps(integer) TO authenticated, service_role;
