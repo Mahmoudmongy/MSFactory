@@ -103,7 +103,7 @@ test('production work orders persist their multi-variant outputs and lifecycle t
   assert.match(client, /rpc\('complete_work_order'/);
   assert.match(client, /rpc\('cancel_work_order'/);
   assert.match(client, /rpc\('add_work_order_cost'/);
-  const bootstrapMigration = await readFile(new URL('../supabase/migrations/20261124120004_factory_load_bootstrap.sql', import.meta.url), 'utf8');
+  const bootstrapMigration = await readFile(new URL('../supabase/migrations/20261125002004_factory_load_bootstrap.sql', import.meta.url), 'utf8');
   assert.match(bootstrapMigration, /'costs', COALESCE\([\s\S]*?FROM public\.work_order_costs AS wc/);
   assert.match(bootstrapMigration, /'outputs', COALESCE\([\s\S]*?FROM public\.work_order_outputs AS oo/);
   assert.match(reader, /subs: \(o\.outputs \|\| \[\]\)/);
@@ -184,7 +184,7 @@ test('damage events are read, hidden from normal warehouse pickers, and reversed
 test('item edits and variant additions use tenant-checked atomic RPCs', async () => {
   const { readFile } = await import('node:fs/promises');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/20261124120002_202611220015_atomic_item_maintenance.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261125002002_202611220015_atomic_item_maintenance.sql', import.meta.url), 'utf8');
   assert.match(client, /rpc\('update_item'/);
   assert.match(client, /rpc\('add_item_variant'/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_item/);
@@ -310,7 +310,7 @@ test('fiscal period lifecycle is loaded and managed through the permission-check
   assert.match(migration, /fiscal_period\.create/);
   assert.match(migration, /fiscal_period\.close/);
   assert.match(migration, /fiscal_period\.reopen/);
-  const bootstrapMigration = await readFile(new URL('../supabase/migrations/20261124120004_factory_load_bootstrap.sql', import.meta.url), 'utf8');
+  const bootstrapMigration = await readFile(new URL('../supabase/migrations/20261125002004_factory_load_bootstrap.sql', import.meta.url), 'utf8');
   assert.match(bootstrapMigration, /'periods', COALESCE\([\s\S]*?FROM public\.fiscal_periods AS fp/);
 });
 
@@ -329,7 +329,7 @@ test('manual stock movement UI and API use the atomic company-scoped RPC', async
   const { readFile } = await import('node:fs/promises');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../supabase/migrations/20261124120020_optional_variant_manual_movements.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261125002017_optional_variant_manual_movements.sql', import.meta.url), 'utf8');
   assert.match(app, /function manualStockMoveForm/);
   assert.match(app, /function saveManualStockMove/);
   assert.match(client, /rpc\('record_manual_stock_movement'/);
