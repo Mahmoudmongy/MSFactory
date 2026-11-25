@@ -95,7 +95,6 @@ DECLARE
   v_grants text[] := ARRAY[]::text[];
   v_edit boolean;
   v_invoices boolean;
-  v_payments boolean;
   v_inventory boolean;
   v_customers boolean;
   v_suppliers boolean;
@@ -136,7 +135,7 @@ BEGIN
   v_access:=NEW.permissions->'screen_access';
   IF jsonb_typeof(v_access) IS DISTINCT FROM 'object' THEN
     v_has_legacy_groups :=
-      NEW.permissions ? 'invoices' OR NEW.permissions ? 'payments' OR NEW.permissions ? 'inventory'
+      NEW.permissions ? 'invoices' OR NEW.permissions ? 'inventory'
       OR NEW.permissions ? 'customers' OR NEW.permissions ? 'suppliers'
       OR NEW.permissions ? 'production' OR NEW.permissions ? 'reports'
       OR NEW.permissions ? 'settings';
@@ -163,7 +162,6 @@ BEGIN
     ELSIF v_has_legacy_groups THEN
       v_edit:=COALESCE((NEW.permissions->>'edit')::boolean,FALSE);
       v_invoices:=COALESCE((NEW.permissions->>'invoices')::boolean,FALSE);
-      v_payments:=COALESCE((NEW.permissions->>'payments')::boolean,FALSE);
       v_inventory:=COALESCE((NEW.permissions->>'inventory')::boolean,FALSE);
       v_customers:=COALESCE((NEW.permissions->>'customers')::boolean,FALSE);
       v_suppliers:=COALESCE((NEW.permissions->>'suppliers')::boolean,FALSE);
@@ -174,8 +172,8 @@ BEGIN
       v_access:=jsonb_build_object(
         'home',CASE WHEN v_reports THEN 'read' ELSE 'none' END,
         'bank',CASE WHEN v_settings THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-        'rc',CASE WHEN v_payments THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
-        'py',CASE WHEN v_payments THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'rc',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
+        'py',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
         'cust',CASE WHEN v_customers THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
         'supp',CASE WHEN v_suppliers THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
         'sale',CASE WHEN v_invoices THEN CASE WHEN v_edit THEN 'write' ELSE 'read' END ELSE 'none' END,
@@ -334,8 +332,6 @@ BEGIN
   IF v_customer_write THEN v_grants:=array_append(v_grants,'customer:manage'); END IF;
   IF v_supplier_read THEN v_grants:=array_append(v_grants,'supplier:view'); END IF;
   IF v_supplier_write THEN v_grants:=array_append(v_grants,'supplier:manage'); END IF;
-  IF v_customer_read OR v_supplier_read THEN v_grants:=array_append(v_grants,'contact:view'); END IF;
-  IF v_customer_write OR v_supplier_write THEN v_grants:=array_append(v_grants,'contact:manage'); END IF;
   IF v_stock_read THEN v_grants:=array_cat(v_grants,ARRAY['item:view','stock:view']); END IF;
   IF v_stock_write THEN v_grants:=array_cat(v_grants,ARRAY['item:manage','stock:manage','warehouse:manage']); END IF;
   IF v_production_read THEN v_grants:=array_append(v_grants,'production:view'); END IF;
@@ -441,7 +437,6 @@ BEGIN
   END IF;
 
   v_invoices:=COALESCE((p_permissions->>'invoices')::boolean,FALSE);
-  v_payments:=COALESCE((p_permissions->>'payments')::boolean,FALSE);
   v_inventory:=COALESCE((p_permissions->>'inventory')::boolean,FALSE);
   v_customers:=COALESCE((p_permissions->>'customers')::boolean,FALSE);
   v_suppliers:=COALESCE((p_permissions->>'suppliers')::boolean,FALSE);
@@ -451,10 +446,8 @@ BEGIN
   v_edit:=COALESCE((p_permissions->>'edit')::boolean,FALSE);
   v_delete:=COALESCE((p_permissions->>'delete')::boolean,FALSE);
 
-  IF v_invoices THEN v_permissions:=array_append(v_permissions,'invoice:view'); END IF;
-  IF v_invoices AND v_edit THEN v_permissions:=array_append(v_permissions,'invoice:manage'); END IF;
-  IF v_payments THEN v_permissions:=array_append(v_permissions,'payment:view'); END IF;
-  IF v_payments AND v_edit THEN v_permissions:=array_append(v_permissions,'payment:manage'); END IF;
+  IF v_invoices THEN v_permissions:=array_cat(v_permissions,ARRAY['invoice:view','payment:view']); END IF;
+  IF v_invoices AND v_edit THEN v_permissions:=array_cat(v_permissions,ARRAY['invoice:manage','payment:manage']); END IF;
   IF v_inventory THEN v_permissions:=array_cat(v_permissions,ARRAY['item:view','stock:view']); END IF;
   IF v_inventory AND v_edit THEN v_permissions:=array_cat(v_permissions,ARRAY['item:manage','stock:manage','warehouse:manage']); END IF;
   IF v_customers THEN v_permissions:=array_append(v_permissions,'customer:view'); END IF;
@@ -515,6 +508,127 @@ AS $$  SELECT CASE p_kind
 $$;
 REVOKE ALL ON FUNCTION private.can_manage_contact(integer,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION private.can_manage_contact(integer,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.update_contact(
+  p_company_id integer,
+  p_contact_id integer,
+  p_payload jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_profile_id integer;
+  v_row public.contacts%ROWTYPE;
+  v_before public.contacts%ROWTYPE;
+  v_name text;
+  v_kind text;
+  v_email text;
+  v_phone text;
+  v_address text;
+  v_tax text;
+  v_governorate text;
+  v_city text;
+  v_trade text;
+  v_portal integer;
+  v_credit numeric(18,4);
+  v_terms integer;
+  v_active boolean;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  v_profile_id:=private.current_profile_id();
+  IF v_profile_id IS NULL THEN
+    RAISE EXCEPTION 'Contact management permission required' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_row FROM public.contacts
+  WHERE id=p_contact_id AND company_id=p_company_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Contact not found' USING ERRCODE='P0002'; END IF;
+  v_before:=v_row;
+
+  v_name:=CASE WHEN p_payload ? 'name' THEN btrim(COALESCE(p_payload->>'name','')) ELSE v_row.name END;
+  v_kind:=CASE WHEN p_payload ? 'kind' THEN COALESCE(p_payload->>'kind','') ELSE v_row.kind END;
+  v_email:=CASE WHEN p_payload ? 'email' THEN lower(btrim(COALESCE(p_payload->>'email',''))) ELSE v_row.email END;
+  v_phone:=CASE WHEN p_payload ? 'phone' THEN btrim(COALESCE(p_payload->>'phone','')) ELSE v_row.phone END;
+  v_address:=CASE WHEN p_payload ? 'address' THEN COALESCE(p_payload->>'address','') ELSE v_row.address END;
+  v_tax:=CASE WHEN p_payload ? 'tax_number' THEN btrim(COALESCE(p_payload->>'tax_number','')) ELSE v_row.tax_number END;
+  v_governorate:=CASE WHEN p_payload ? 'governorate' THEN btrim(COALESCE(p_payload->>'governorate','')) ELSE v_row.governorate END;
+  v_city:=CASE WHEN p_payload ? 'city' THEN btrim(COALESCE(p_payload->>'city','')) ELSE v_row.city END;
+  v_trade:=CASE WHEN p_payload ? 'trade_type' THEN COALESCE(p_payload->>'trade_type','') ELSE v_row.trade_type END;
+  v_portal:=CASE WHEN p_payload ? 'portal_user_id' THEN NULLIF(p_payload->>'portal_user_id','')::integer ELSE v_row.portal_user_id END;
+  v_credit:=CASE WHEN p_payload ? 'credit_limit' THEN COALESCE((p_payload->>'credit_limit')::numeric,v_row.credit_limit) ELSE v_row.credit_limit END;
+  v_terms:=CASE WHEN p_payload ? 'payment_terms_days' THEN COALESCE((p_payload->>'payment_terms_days')::integer,v_row.payment_terms_days) ELSE v_row.payment_terms_days END;
+  v_active:=CASE WHEN p_payload ? 'is_active' THEN COALESCE((p_payload->>'is_active')::boolean,v_row.is_active) ELSE v_row.is_active END;
+
+  IF v_name='' OR length(v_name)>200 OR v_kind NOT IN ('customer','supplier','both') THEN
+    RAISE EXCEPTION 'Valid contact name and kind are required' USING ERRCODE='22023';
+  END IF;
+  IF length(v_email)>200 OR length(v_phone)>60 OR length(v_tax)>60
+     OR length(v_governorate)>100 OR length(v_city)>100 THEN
+    RAISE EXCEPTION 'Contact field exceeds its maximum length' USING ERRCODE='22023';
+  END IF;
+  IF v_trade NOT IN ('r','w') OR v_credit<0 OR v_terms<0 OR v_terms>3650 THEN
+    RAISE EXCEPTION 'Invalid trade type, credit limit or payment terms' USING ERRCODE='22023';
+  END IF;
+  IF NOT private.can_manage_contact(p_company_id,v_before.kind)
+     OR NOT private.can_manage_contact(p_company_id,v_kind) THEN
+    RAISE EXCEPTION 'Permission to edit this contact type is required' USING ERRCODE='42501';
+  END IF;
+  IF EXISTS(
+    SELECT 1 FROM public.contacts
+    WHERE company_id=p_company_id AND id<>p_contact_id
+      AND (lower(name)=lower(v_name) OR (v_phone<>'' AND phone=v_phone))
+  ) THEN RAISE EXCEPTION 'A contact with this name or phone already exists' USING ERRCODE='23505'; END IF;
+
+  UPDATE public.contacts SET
+    name=v_name,kind=v_kind,email=v_email,phone=v_phone,address=v_address,tax_number=v_tax,
+    portal_user_id=v_portal,credit_limit=v_credit,payment_terms_days=v_terms,
+    is_active=v_active,governorate=v_governorate,city=v_city,trade_type=v_trade,updated_at=now()
+  WHERE id=p_contact_id AND company_id=p_company_id
+  RETURNING * INTO v_row;
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('contact.update','contact',p_contact_id,'تعديل جهة الاتصال '||v_row.name,
+    jsonb_build_object('before',to_jsonb(v_before),'after',to_jsonb(v_row))::text,
+    v_profile_id,p_company_id,now());
+  RETURN to_jsonb(v_row);
+END
+$;
+
+CREATE OR REPLACE FUNCTION public.delete_contact(
+  p_company_id integer,
+  p_contact_id integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_profile_id integer;
+  v_row public.contacts%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
+  v_profile_id:=private.current_profile_id();
+  IF v_profile_id IS NULL THEN
+    RAISE EXCEPTION 'Contact management permission required' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_row FROM public.contacts
+  WHERE id=p_contact_id AND company_id=p_company_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Contact not found' USING ERRCODE='P0002'; END IF;
+  IF NOT private.can_manage_contact(p_company_id,v_row.kind) THEN
+    RAISE EXCEPTION 'Permission to delete this contact type is required' USING ERRCODE='42501';
+  END IF;
+  IF NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Document deletion permission required' USING ERRCODE='42501';
+  END IF;
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES('contact.delete','contact',p_contact_id,'حذف جهة الاتصال '||v_row.name,
+    jsonb_build_object('before',to_jsonb(v_row))::text,v_profile_id,p_company_id,now());
+  DELETE FROM public.contacts WHERE id=p_contact_id AND company_id=p_company_id;
+  RETURN jsonb_build_object('id',p_contact_id,'deleted',TRUE);
+END
+$;
 
 -- Cash/bank accounts are a strict subset of the chart of accounts. These
 -- helpers let the bank screen see only its own account lines and cash transfers.
@@ -619,8 +733,8 @@ CREATE POLICY contacts_read ON public.contacts FOR SELECT TO authenticated USING
   (kind='customer' AND private.has_any_screen_access(company_id,ARRAY['cust','rep','ai','tl'],'read'))
   OR (kind='supplier' AND private.has_any_screen_access(company_id,ARRAY['supp','rep','ai','tl'],'read'))
   OR (kind='both' AND (
-    private.has_any_screen_access(company_id,ARRAY['cust','sale','sret','rc','rep','ai','tl'],'read')
-    OR private.has_any_screen_access(company_id,ARRAY['supp','pur','pret','py','rep','ai','tl'],'read')
+    private.has_any_screen_access(company_id,ARRAY['cust','rep','ai','tl'],'read')
+    OR private.has_any_screen_access(company_id,ARRAY['supp','rep','ai','tl'],'read')
   ))
 );
 DROP POLICY IF EXISTS contacts_manage ON public.contacts;
