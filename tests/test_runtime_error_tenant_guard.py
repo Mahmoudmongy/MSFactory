@@ -37,3 +37,12 @@ def test_runtime_error_read_and_resolution_are_owner_admin_only() -> None:
     assert "m.role IN ('owner','admin')" in sql
     assert "private.current_profile_id()" in sql
     assert "runtime_errors_insert_member" in sql
+
+
+def test_runtime_error_panel_requires_verified_owner_or_admin_context() -> None:
+    panel = (ROOT / "legacy" / "js" / "error-log-panel.js").read_text(encoding="utf-8")
+    assert "function canViewRuntimeErrors()" in panel
+    assert "profile.is_admin === true" in panel
+    assert "role === 'owner' || role === 'admin'" in panel
+    assert "if (!canViewRuntimeErrors())" in panel
+    assert "factory-database-ready" in panel
