@@ -510,15 +510,15 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
-    assert "./css/style.css?v=158" in index_html
+    assert "./css/style.css?v=159" in index_html
     assert "./css/preview-ui.css?v=9" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=182" in index_html
+    assert "./js/app.js?v=183" in index_html
     assert "./js/database-first.js?v=10" in index_html
     assert "./read-bridge.js?v=7" in database_first
     assert "./write-bridge.js?v=6" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v207';" in service_worker
+    assert "const VERSION = 'factory-v208';" in service_worker
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_invoice_return_and_voucher_forms_open_in_accessible_floating_dialogs() -> None:
@@ -569,3 +569,25 @@ def test_audit_log_discloses_that_generic_undo_has_no_database_support() -> None
     audit = (ROOT / "legacy" / "js" / "audit-trail.js").read_text(encoding="utf-8")
     assert "التراجع العام غير متاح" in audit
     assert "undo_factory_record_change" not in audit
+
+
+def test_production_details_open_as_full_floating_dialog() -> None:
+    assert "function showProductionDetails(id){poView(id);}" in LEGACY_JS
+    assert "sh(header+summary" in LEGACY_JS
+    assert "factory-production-summary" in LEGACY_JS
+    assert "توزيع الألوان والمقاسات والمستلم" in LEGACY_JS
+    assert "تفاصيل المواد والمخازن والتكاليف" in LEGACY_JS
+    assert "factoryBarcodeIcon" in LEGACY_JS
+    assert "dialog.ms-dialog-wide" in LEGACY_CSS
+
+
+def test_production_distribution_clear_requires_confirmation_when_dirty() -> None:
+    assert "function clearProductionGrid()" in LEGACY_JS
+    assert "hasValues&&!confirm(" in LEGACY_JS
+    assert "PS.cs=[];PS.zs=[];PS.grid={}" in LEGACY_JS
+    assert "تفريغ التوزيع" in LEGACY_JS
+
+
+def test_back_button_uses_return_label_without_cancel_wording() -> None:
+    assert "رجوع</span></button>" in LEGACY_JS
+    assert "رجوع / إلغاء" not in LEGACY_JS
