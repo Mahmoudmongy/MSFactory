@@ -8,7 +8,7 @@
 
 ## مهام متابعة تتطلب جلسة/قرارًا إضافيًا
 - [ ] استكمال اختبار الشاشات بعد تسجيل الدخول: العملاء والموردون والفواتير والمرتجعات وسندات القبض والصرف والمخزون والإنتاج والموظفون والتقارير، على الهاتف والكمبيوتر. المعاينة الحالية تعرض شاشة الدخول فقط في جلسة الاختبار غير المسجلة.
-- [ ] إنشاء/توفير حساب غير مدير في MSFactory-Testing لاختبار الرفض الفعلي لسجل الأخطاء والصلاحيات. المشروع يحتوي حاليًا على عضوية Owner نشطة واحدة فقط؛ لم تُنشأ حسابات أو بيانات دخول جديدة.
+- [ ] إنشاء/توفير حساب عضو غير مدير في MSFactory-Testing لاختبار دوره الفعلي. المشروع يحتوي حاليًا على عضوية Owner نشطة واحدة فقط؛ اختُبر بدلًا منه JWT لمستخدم غير عضو، ورُفضت قراءته وتسجيله للأخطاء.
 - [ ] حسم نموذج صلاحيات القراءة/الكتابة لكل شاشة. النموذج الحالي يحفظ صلاحية الكتابة كخيار عام للشاشات المختارة، بينما جداول RLS تمنح صلاحيات دقيقة حسب نوع العملية. لم يتم تغيير هذا التفسير أو توسيع صلاحيات الموظفين ضمنيًا. يلزم اعتماد ما إذا كانت المبيعات والمشتريات والمرتجعات والسندات صلاحيات منفصلة أم مجموعات مشتركة قبل ترحيل النموذج.
 - [ ] تحديد علامات/شرطات الزينة الثلاث المقصودة في أعلى الواجهة قبل حذفها؛ لا توجد لقطة أو محددات دقيقة تسمح بتحديدها بأمان.
 
@@ -24,8 +24,8 @@
 - Read-only logs from the isolated `MSFactory-Testing` Supabase project confirmed repeated `OPTIONS | 403` responses to `username-login-preview` at 11:26–11:35 UTC. The deployed function allowed only the shared Preview and Production Worker hosts, so the PR 16 preflight was rejected before password verification.
 - The fix adds the exact PR 16 Worker host and its Cloudflare version-URL form to **username-login-preview only**. The legacy `username-login` function remains restricted to the shared Preview and Production hosts; no wildcard CORS is introduced.
 - Regression coverage checks exact and versioned PR 16 origins, rejects lookalike/untrusted origins, and proves the legacy login endpoint does not gain the PR-specific origin.
-- The test database already contains `public.runtime_errors` with RLS enabled and owner/admin-only SELECT/UPDATE policies. Its active membership is `owner`; this environment has no non-admin test membership, so the non-admin denial path still needs a separate test account.
-- No business rows, accounting balances, migrations, or production resources were changed during this investigation. The Edge Function update to the isolated test project is pending post-CI verification.
+- The test database contains `public.runtime_errors` with RLS enabled and owner/admin-only SELECT/UPDATE policies. Its active membership is `owner`; no non-admin membership exists, so an authenticated non-member subject was used for the denial test.
+- No business rows or accounting balances were changed. Two migrations were applied only to MSFactory-Testing; no production migrations or resources were changed. The preview Edge Function was deployed after CI.
 
 
 ## Customer/supplier dialog save-scope defect — 2026-11-25
@@ -67,3 +67,15 @@
 - Added regression assertions for fixed positioning, scroll/resize tracking, and enhancement inside the partner dialog.
 
 - City selects are re-enhanced after the governorate change populates their options, so long city lists remain searchable in both page forms and the partner dialog.
+
+
+## Final verification — 2026-11-25
+
+- CI run 45614140161 passed: 558 tests passed, coverage 87.72% (required minimum 80%). The run includes Python regression tests, JavaScript checks, Supabase Edge Function type checks, migration validation, and Cloudflare Worker build/config validation.
+- Preview deployment run 45614131453 completed successfully and deployed the isolated PR 16 Preview Worker: https://msfactory-pr16-preview.mahmoud-mongi86.workers.dev/app/auth.html
+- Deployed username-login-preview version 2 to MSFactory-Testing with verify_jwt=false and the exact PR 16 origin allowlist. The production username-login function and production Worker were not changed.
+- Applied only these two migrations to MSFactory-Testing: 20261125140000_refresh_runtime_error_schema_cache and 20261125150000_runtime_error_least_privilege. The former verified the table, RPC, RLS, and admin-only read policy before notifying PostgREST to reload its schema; the latter revoked direct authenticated INSERT/UPDATE and retained only resolved_at/resolved_note updates.
+- Post-migration SQL probes: owner logging/read/resolve succeeded; an authenticated non-member could neither log nor read runtime errors. Temporary probes were wrapped in transactions and rolled back; residual probe rows = 0.
+- The PR 16 login tab still displays the error from its earlier pre-deployment request. The read-only browser connection cannot reload or submit the login form, and no MSFactory password was supplied; the live post-deployment preflight/login therefore remains unverified. The user can refresh the preview link to perform that final interactive check.
+- The Garment Factory reference app was inspected in its existing authenticated browser session. No form was saved and no operational data was changed.
+- PR 16 remains open as a draft and has not been merged. No production database, Worker, or Edge Function was modified.
