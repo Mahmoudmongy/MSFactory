@@ -3422,7 +3422,13 @@ enh=function(){
     const total=document.createElement("div");total.className="factory-table-total";
     summary.append(count,total);
     const wrapper=table.closest(".factory-table-scroll")||table.parentElement;
-    wrapper.insertBefore(summary,table);
+    const toolbar=root.querySelector('[data-table-toolbar-for="'+table.dataset.factorySearchId+'"]');
+    const filterControls=root.querySelector(".filter-card .filter-controls");
+    const hasScreenSearch=!!filterControls?.querySelector('[data-factory-global-search]:not([data-search-table-id])');
+    const hasScreenExport=!!root.querySelector('.factory-reference-export,button[onclick*="exportActiveTable"]');
+    if(toolbar)toolbar.append(summary);
+    else if(filterControls&&hasScreenSearch&&hasScreenExport&&!filterControls.querySelector(".factory-table-summary"))filterControls.append(summary);
+    else wrapper.insertBefore(summary,table);
     table.__factorySummaryMeta={headers,rows,count,total,summary};
     table.dataset.factorySummaryReady="1";
     factoryUpdateTableSummary(table);
@@ -3433,7 +3439,9 @@ updateColumnChooserLanguage=function(){
   factoryUpdateChooserBefore();
   document.querySelectorAll(".factory-column-chooser").forEach(chooser=>{
     const summary=chooser.querySelector("summary");
-    if(summary)summary.textContent=LANGEN?"Default templates":"قوالب افتراضية";
+    if(summary)summary.textContent=LANGEN?"Choose visible columns and save":"اختيار الأعمدة الظاهرة وحفظها";
+    const reset=chooser.querySelector("[data-columns-reset]");
+    if(reset)reset.textContent=LANGEN?"Restore default columns":"استعادة الأعمدة الافتراضية";
     chooser.dir=LANGEN?"ltr":"rtl";
     chooser.style.marginInlineStart="auto";
   });
