@@ -477,8 +477,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path=''
-AS $
-  SELECT CASE p_kind
+AS $$  SELECT CASE p_kind
     WHEN 'customer' THEN private.has_screen_access(p_company_id,'cust','write')
     WHEN 'supplier' THEN private.has_screen_access(p_company_id,'supp','write')
     WHEN 'both' THEN
@@ -486,7 +485,7 @@ AS $
       AND private.has_screen_access(p_company_id,'supp','write')
     ELSE FALSE
   END
-$;
+$$;
 REVOKE ALL ON FUNCTION private.can_manage_contact(integer,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION private.can_manage_contact(integer,text) TO authenticated;
 
