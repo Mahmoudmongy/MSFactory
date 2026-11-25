@@ -979,7 +979,7 @@ function itemForm(id){
   <button type="button" class="g item-price-suggest" onclick="$('#a4').value=Math.round(+$('#a3').value*(1+S.pct.r/100)*100)/100;$('#a5').value=Math.round(+$('#a3').value*(1+S.pct.w/100)*100)/100">اقتراح السعر</button>
  </div>
  ${variants}
- <div class="row item-opening-image-row">
+ <div class="row item-opening-image-row ${i?"item-image-only":""}">
   ${opening}
   <div class="item-image-field"><label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>IM=v)">${IM?`<img src="${IM}" alt="صورة الموديل" width="60">`:""}</div>
  </div>
