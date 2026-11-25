@@ -136,7 +136,7 @@ BEGIN
   v_access:=NEW.permissions->'screen_access';
   IF jsonb_typeof(v_access) IS DISTINCT FROM 'object' THEN
     v_has_legacy_groups :=
-      NEW.permissions ? 'invoices' OR NEW.permissions ? 'inventory'
+      NEW.permissions ? 'invoices' OR NEW.permissions ? 'payments' OR NEW.permissions ? 'inventory'
       OR NEW.permissions ? 'customers' OR NEW.permissions ? 'suppliers'
       OR NEW.permissions ? 'production' OR NEW.permissions ? 'reports'
       OR NEW.permissions ? 'settings';
@@ -406,6 +406,7 @@ DECLARE
   v_target_role text;
   v_permissions text[] := ARRAY[]::text[];
   v_invoices boolean;
+  v_payments boolean;
   v_inventory boolean;
   v_customers boolean;
   v_suppliers boolean;
@@ -440,6 +441,7 @@ BEGIN
   END IF;
 
   v_invoices:=COALESCE((p_permissions->>'invoices')::boolean,FALSE);
+  v_payments:=COALESCE((p_permissions->>'payments')::boolean,FALSE);
   v_inventory:=COALESCE((p_permissions->>'inventory')::boolean,FALSE);
   v_customers:=COALESCE((p_permissions->>'customers')::boolean,FALSE);
   v_suppliers:=COALESCE((p_permissions->>'suppliers')::boolean,FALSE);
@@ -449,8 +451,10 @@ BEGIN
   v_edit:=COALESCE((p_permissions->>'edit')::boolean,FALSE);
   v_delete:=COALESCE((p_permissions->>'delete')::boolean,FALSE);
 
-  IF v_invoices THEN v_permissions:=array_cat(v_permissions,ARRAY['invoice:view','payment:view']); END IF;
-  IF v_invoices AND v_edit THEN v_permissions:=array_cat(v_permissions,ARRAY['invoice:manage','payment:manage']); END IF;
+  IF v_invoices THEN v_permissions:=array_append(v_permissions,'invoice:view'); END IF;
+  IF v_invoices AND v_edit THEN v_permissions:=array_append(v_permissions,'invoice:manage'); END IF;
+  IF v_payments THEN v_permissions:=array_append(v_permissions,'payment:view'); END IF;
+  IF v_payments AND v_edit THEN v_permissions:=array_append(v_permissions,'payment:manage'); END IF;
   IF v_inventory THEN v_permissions:=array_cat(v_permissions,ARRAY['item:view','stock:view']); END IF;
   IF v_inventory AND v_edit THEN v_permissions:=array_cat(v_permissions,ARRAY['item:manage','stock:manage','warehouse:manage']); END IF;
   IF v_customers THEN v_permissions:=array_append(v_permissions,'customer:view'); END IF;
