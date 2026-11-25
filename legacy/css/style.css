@@ -1505,3 +1505,37 @@ dialog.ms-dialog-partner .partner-form-actions{margin-inline-start:auto;display:
  dialog.ms-dialog-partner .factory-partner-status-field{flex:1 1 100%}
  dialog.ms-dialog-partner .partner-form-actions{flex:1 1 100%;justify-content:flex-end}
 }
+
+
+/* Inventory item form: identity, classification, prices and opening balance. */
+.fpage .row.item-identity-row{grid-template-columns:minmax(96px,.7fr) minmax(0,1.8fr) minmax(0,1.2fr)}
+.fpage .row.item-classification-row{grid-template-columns:minmax(100px,.7fr) minmax(0,1.2fr) minmax(0,1.2fr);align-items:end}
+.fpage .row.item-classification-row>div{min-width:0}
+.fpage .row.item-classification-row>div>select{width:100%}
+.fpage .row.item-price-row{grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end}
+.fpage .row.item-price-row .item-price-suggest{min-width:116px;min-height:40px;white-space:nowrap}
+.fpage .row.item-opening-image-row{grid-template-columns:minmax(150px,1fr) minmax(150px,1fr);align-items:end}
+.fpage .row.item-opening-image-row.item-image-only{grid-template-columns:minmax(0,1fr)}
+.fpage .item-opening-field,.fpage .item-image-field{min-width:0}
+.fpage .item-image-field{display:flex;flex-direction:column;gap:3px}
+.fpage .item-image-field input[type="file"]{min-height:38px;height:auto;padding:5px 8px;font-size:13px!important}
+.fpage .item-image-field img{max-width:96px;max-height:72px;width:auto;object-fit:contain;border-radius:6px}
+.fpage .row.item-form-actions{justify-content:flex-end;gap:8px}
+.fpage .row.item-form-actions>button{min-width:112px;min-height:42px}
+@media(max-width:860px){
+ .fpage .row.item-identity-row{grid-template-columns:minmax(90px,.7fr) minmax(0,1.6fr) minmax(0,1fr)}
+ .fpage .row.item-price-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fpage .row.item-price-row .item-price-suggest{min-width:0}
+}
+@media(max-width:560px){
+ .fpage .row.item-identity-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .fpage .row.item-identity-row #a1{grid-column:1/-1;grid-row:1}
+ .fpage .row.item-identity-row #a2{grid-column:1;grid-row:2}
+ .fpage .row.item-identity-row #a8{grid-column:2;grid-row:2}
+ .fpage .row.item-classification-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .fpage .row.item-classification-row>input{grid-column:1/-1}
+ .fpage .row.item-price-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .fpage .row.item-opening-image-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .fpage .row.item-form-actions{display:grid;grid-template-columns:1fr 1fr}
+ .fpage .row.item-form-actions>button{width:100%;min-height:44px}
+}
