@@ -3302,13 +3302,16 @@ def main() -> None:
                        WHERE m.company_id=%s AND p.auth_user_id=%s""",
                     (company_a, user_c),
                 ).fetchone()[0]
+                actor_profile_id = conn.execute(
+                    "SELECT id FROM public.profiles WHERE auth_user_id=%s", (user_a,)
+                ).fetchone()[0]
                 conn.execute(
                     """INSERT INTO public.audit_logs(
                          action,entity_type,entity_id,summary,payload,user_id,company_id,created_at
                        ) VALUES(
                          'ci.audit.policy.probe','test',1,'Audit policy probe','{}',%s,%s,now()
                        )""",
-                    (user_a, company_a),
+                    (actor_profile_id, company_a),
                 )
                 conn.execute(
                     """INSERT INTO public.membership_permissions(
