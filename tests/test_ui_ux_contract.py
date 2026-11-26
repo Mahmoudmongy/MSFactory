@@ -588,8 +588,8 @@ def test_combobox_proxies_inherit_the_select_prompt_as_their_hint() -> None:
     Selects are replaced by a text input for type-to-filter; the proxy carried
     no placeholder, so a picker the user had not touched showed nothing at all.
     """
-    start = LEGACY_JS.index("function factoryEnhanceCombos(")
-    block = LEGACY_JS[start : start + 3000]
+    start = LEGACY_ENHANCEMENTS_JS.index("function factoryEnhanceCombos(")
+    block = LEGACY_ENHANCEMENTS_JS[start : start + 3000]
     assert "input.placeholder=(promptOption.textContent||\"\").trim()" in block
     assert 'promptOption.value===""' in block, "only an empty prompt value should become the hint"
 
