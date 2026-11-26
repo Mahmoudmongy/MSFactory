@@ -1,0 +1,28 @@
+"""Contract checks for the new MSFactory visual system and shell loading order."""
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+INDEX = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+CSS = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+SW = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+
+def test_rebuild_stylesheet_is_loaded_after_legacy_component_styles():
+    names = ['./css/fonts.css?v=1','./css/style.css?v=156','./css/preview-ui.css?v=8','./css/dashboard.css?v=2','./css/tables.css?v=4','./css/msfactory-rebuild.css?v=1']
+    positions = [INDEX.index(name) for name in names]
+    assert positions == sorted(positions)
+
+def test_rebuild_stylesheet_uses_garment_factory_visual_direction():
+    assert '--brand:#0f5c50' in CSS
+    assert '--bg:#f6f4ef' in CSS
+    assert '#sb a.on' in CSS
+    assert '#m' in CSS
+    assert 'table.l th' in CSS
+
+def test_rebuild_stylesheet_preserves_responsive_and_accessible_controls():
+    assert '@media(max-width:760px)' in CSS
+    assert ':focus-visible' in CSS
+    assert 'prefers-reduced-motion:reduce' in CSS
+    assert '#sb.open' in CSS
+
+def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
+    assert "factory-v213" in SW
+    assert "./css/msfactory-rebuild.css?v=1" in SW
