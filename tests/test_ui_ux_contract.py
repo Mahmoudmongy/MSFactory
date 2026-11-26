@@ -15,6 +15,8 @@ LEGACY_TABS_JS = (ROOT / "legacy" / "js" / "ui" / "tabs.js").read_text(encoding=
 LEGACY_SIDEBAR_JS = (ROOT / "legacy" / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
 LEGACY_HOME_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
 LEGACY_BANK_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "bank.js").read_text(encoding="utf-8")
+LEGACY_PRODUCTION_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "production.js").read_text(encoding="utf-8")
+LEGACY_STOCK_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "stock.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
@@ -81,6 +83,19 @@ def test_cash_screen_renderer_is_a_separate_ui_component() -> None:
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert index.index("./js/ui/screens/bank.js?v=1") < index.index("./js/app.js?v=195")
     assert "./js/ui/screens/bank.js?v=1" in sw
+
+
+def test_production_and_inventory_renderers_are_separate_ui_components() -> None:
+    assert "function factoryRenderProductionScreen()" in LEGACY_PRODUCTION_JS
+    assert "function vProd(){return factoryRenderProductionScreen();}" in LEGACY_JS
+    assert "function factoryRenderStockScreen()" in LEGACY_STOCK_JS
+    assert "function vStock(){return factoryRenderStockScreen();}" in LEGACY_JS
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    for asset in ("production.js", "stock.js"):
+        url = f"./js/ui/screens/{asset}?v=1"
+        assert index.index(url) < index.index("./js/app.js?v=195")
+        assert url in sw
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
