@@ -194,5 +194,6 @@ test("assistant account lookup is a native Arabic customer or supplier picker", 
   assert.match(assistantScreen, /assistant-partner-kind/);
   assert.match(assistantScreen, /assistant-partner-id/);
   assert.match(assistantScreen, /فتح كشف الحساب/);
-  assert.match(source, /function fillAssistantPartners\(\)/);\n  assert.match(source, /function openAssistantPartnerStatement\(\)/);
+  assert.match(source, /function fillAssistantPartners\(\)/);
+  assert.match(source, /function openAssistantPartnerStatement\(\)/);
 });
