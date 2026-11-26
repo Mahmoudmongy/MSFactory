@@ -1084,11 +1084,19 @@ const EMP_PERMISSION_TEMPLATES={
  viewer:["rep","tl"],
  operations:["cust","supp","sale","sret","pur","pret","stock","prod","bank","rc","py","rep","tl","edit"]
 };
+const EMPLOYEE_PERMISSION_SCREEN_IDS=[
+ "home","bank","rc","py","cust","supp","sale","sret","pur","pret",
+ "stock","prod","coa","je","tl","emp","rep","statements","ai","set"
+];
+function employeePermissionScreens(){
+ const allowed=new Set(EMPLOYEE_PERMISSION_SCREEN_IDS);
+ return T.filter(([screen])=>allowed.has(screen));
+}
 function employeeScreenAccess(e){
  const saved=e?.screenAccess;
- if(saved&&typeof saved==="object")return Object.fromEntries(T.map(([screen])=>[screen,["read","write"].includes(saved[screen])?saved[screen]:"none"]));
+ if(saved&&typeof saved==="object")return Object.fromEntries(employeePermissionScreens().map(([screen])=>[screen,["read","write"].includes(saved[screen])?saved[screen]:"none"]));
  const permissions=e?.perm||[];
- return Object.fromEntries(T.map(([screen])=>{
+ return Object.fromEntries(employeePermissionScreens().map(([screen])=>{
   const legacyScreen=screen==="statements"?"rep":screen;
   return [screen,permissions.includes(legacyScreen)?(permissions.includes("edit")?"write":"read"):"none"];
  }));
@@ -1098,7 +1106,7 @@ function setEmployeeScreenAccess(screen,mode,checked){
  boxes.forEach(box=>{box.checked=!!checked&&box.dataset.mode===mode;});
 }
 function readEmployeeScreenAccessForm(){
- return Object.fromEntries(T.map(([screen])=>{
+ return Object.fromEntries(employeePermissionScreens().map(([screen])=>{
   const selected=document.querySelector('.employee-screen-choice[data-screen="'+screen+'"]:checked');
   return [screen,selected?.dataset.mode||"none"];
  }));
@@ -1110,13 +1118,15 @@ function applyEmployeePermissionTemplate(key){
  const permissions=EMP_PERMISSION_TEMPLATES[key];if(!permissions)return;
  const screens=permissions.filter(value=>value!=="edit"&&value!=="del");
  const mode=permissions.includes("edit")?"write":"read";
- const access=Object.fromEntries(T.map(([screen])=>[screen,screens.includes(screen)||(screen==="statements"&&screens.includes("rep"))?mode:"none"]));
+ const access=Object.fromEntries(employeePermissionScreens().map(([screen])=>[screen,screens.includes(screen)||(screen==="statements"&&screens.includes("rep"))?mode:"none"]));
  renderEmployeeScreenAccess(access);
  const remove=$("#e-delete");if(remove)remove.checked=permissions.includes("del");
  const message=$("#er");if(message)message.textContent="تم تطبيق القالب. راجع صلاحية كل شاشة وصلاحية الحذف المنفصلة ثم اضغط حفظ.";
 }
 function employeeCloudPermissions(selected,screenAccess){
- const writable=Object.values(screenAccess||{}).includes("write");
+ const allowed=new Set(EMPLOYEE_PERMISSION_SCREEN_IDS);
+ const normalizedScreenAccess=Object.fromEntries(Object.entries(screenAccess||{}).filter(([screen])=>allowed.has(screen)));
+ const writable=Object.values(normalizedScreenAccess).includes("write");
  return {
   invoices:selected.some(x=>["sale","sret","pur","pret","rc","py"].includes(x)),
   inventory:selected.includes("stock"),customers:selected.includes("cust"),suppliers:selected.includes("supp"),
@@ -1124,7 +1134,7 @@ function employeeCloudPermissions(selected,screenAccess){
   settings:selected.some(x=>["set","coa","je","bank"].includes(x)),
   team:selected.includes("emp"),
   edit:writable,delete:selected.includes("del")&&writable,selected:[...selected],
-  screen_access:{...(screenAccess||{})}
+  screen_access:normalizedScreenAccess
  };
 }
 function eForm(id){
@@ -1135,7 +1145,7 @@ function eForm(id){
  h+='<div class="employee-access-level"><label>قالب جاهز للصلاحيات</label><select id="e-template" onchange="applyEmployeePermissionTemplate(this.value)"><option value="">اختر قالبًا أو خصص يدويًا</option><option value="sales">مبيعات</option><option value="purchasing">مشتريات</option><option value="warehouse">مخازن</option><option value="production">إنتاج</option><option value="accountant">محاسب</option><option value="viewer">مشاهدة فقط</option><option value="operations">إدارة تشغيل</option></select></div>';
  h+='<p class="mu employee-permission-model-note">حدد لكل شاشة مستوى واحدًا فقط: قراءة فقط أو قراءة / كتابة. صلاحية حذف الحركات منفصلة ولا تُمنح تلقائيًا مع الكتابة.</p>';
  h+='<div class="row employee-screen-heading"><b>صلاحيات الشاشات</b><button type="button" class="g" onclick="toggleAllEmployeePermissions(this)">تحديد الكل</button></div>';
- h+='<div class="employee-screen-permissions">'+U(T,t=>'<div class="employee-screen-permission"><span>'+t[2]+'</span><label><input type="checkbox" class="employee-screen-choice" data-screen="'+t[0]+'" data-mode="read" onchange="setEmployeeScreenAccess(\''+t[0]+'\',\'read\',this.checked)" '+(screenAccess[t[0]]==="read"?"checked":"")+'> قراءة فقط</label><label><input type="checkbox" class="employee-screen-choice" data-screen="'+t[0]+'" data-mode="write" onchange="setEmployeeScreenAccess(\''+t[0]+'\',\'write\',this.checked)" '+(screenAccess[t[0]]==="write"?"checked":"")+'> قراءة / كتابة</label></div>')+'</div>';
+ h+='<div class="employee-screen-permissions">'+U(employeePermissionScreens(),t=>'<div class="employee-screen-permission"><span>'+t[2]+'</span><label><input type="checkbox" class="employee-screen-choice" data-screen="'+t[0]+'" data-mode="read" onchange="setEmployeeScreenAccess(\''+t[0]+'\',\'read\',this.checked)" '+(screenAccess[t[0]]==="read"?"checked":"")+'> قراءة فقط</label><label><input type="checkbox" class="employee-screen-choice" data-screen="'+t[0]+'" data-mode="write" onchange="setEmployeeScreenAccess(\''+t[0]+'\',\'write\',this.checked)" '+(screenAccess[t[0]]==="write"?"checked":"")+'> قراءة / كتابة</label></div>')+'</div>';
  h+='<div class="row employee-global-permissions"><label><input type="checkbox" id="e-delete" '+(e&&(e.perm||[]).includes("del")?"checked":"")+'> حذف الحركات — صلاحية منفصلة</label></div>';
  h+='<p id="er" class="mu"></p><div class="row fpage-actions employee-form-actions"><button type="button" onclick="saveE('+(id||0)+')">حفظ</button>'+bk+'</div>';;sh(h);if(e)gvChg(e.city||"");
 }
@@ -1171,7 +1181,7 @@ function syncEmployeeAccess(){
 }
 function toggleEmployeeAccount(){const f=$g("#e-account-fields"),enabled=!!$g("#e-account")?.checked;if(f)f.hidden=!enabled;for(const el of [$g("#e-username"),$g("#e-password"),$g("#e-password-confirm")])if(el){el.required=enabled;el.setAttribute("aria-required",String(enabled));if(!enabled)el.value="";}}
 function toggleAllEmployeePermissions(btn){
- const screens=T.map(([screen])=>screen);
+ const screens=employeePermissionScreens().map(([screen])=>screen);
  const all=screens.length>0&&screens.every(screen=>!!document.querySelector('.employee-screen-choice[data-screen="'+screen+'"]:checked'));
  screens.forEach(screen=>setEmployeeScreenAccess(screen,"read",!all));
  if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";

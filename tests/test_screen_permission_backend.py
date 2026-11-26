@@ -1,6 +1,7 @@
 """Regression checks for backend per-screen authorization and delete separation."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -88,3 +89,23 @@ def test_audit_log_is_owner_admin_only_at_the_database_layer() -> None:
     assert "audit_logs_owner_admin_only" in MIGRATION
     assert "m.role IN ('owner','admin')" in MIGRATION
     assert "audit:view" in MIGRATION
+
+
+def test_frontend_employee_permission_keys_match_backend_allowlist() -> None:
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    frontend_match = re.search(r"const EMPLOYEE_PERMISSION_SCREEN_IDS=\[(.*?)\];", app, re.S)
+    backend_match = re.search(
+        r"WHERE a.screen NOT IN \((.*?)\) OR a.mode NOT IN",
+        MIGRATION,
+        re.S,
+    )
+    assert frontend_match and backend_match
+    frontend_keys = re.findall(r'"([a-z]+)"', frontend_match.group(1))
+    backend_keys = re.findall(r"'([a-z]+)'", backend_match.group(1))
+    assert frontend_keys == backend_keys
+    assert '"dash"' not in frontend_match.group(1)
+    assert "return T.filter(([screen])=>allowed.has(screen));" in app
+    assert "filter(([screen])=>allowed.has(screen))" in app
+    assert "U(employeePermissionScreens(),t=>" in app
+    assert "const screens=employeePermissionScreens().map(([screen])=>screen);" in app
+    assert "screen_access:normalizedScreenAccess" in app
