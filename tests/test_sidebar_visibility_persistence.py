@@ -27,3 +27,13 @@ def test_screen_visibility_changes_are_saved_through_company_settings():
 def test_sidebar_order_remains_a_separate_local_device_preference():
     assert "prefKey='ms-factory-preview-ui-v1'" in PREVIEW_UI
     assert "localStorage.setItem(prefKey,JSON.stringify(uiPrefs))" in PREVIEW_UI
+
+    
+def test_updated_bridge_module_versions_match_offline_precache():
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert "write-bridge.js?v=7" in index
+    assert "read-bridge.js?v=9" in WRITE_BRIDGE
+    assert "./js/write-bridge.js?v=7" in service_worker
+    assert "./js/read-bridge.js?v=9" in service_worker
+    assert "const VERSION = 'factory-v208';" in service_worker
