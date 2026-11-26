@@ -2660,6 +2660,8 @@ updateColumnChooserLanguage();
   };
 
   
+})();
+
 function undoView(id){const lines=(S.L||[]).filter(x=>x.src==="undo"&&String(x.rid)===String(id));if(!lines.length){toast("لم يتم العثور على تفاصيل حركة التراجع");return;}const origin=lines[0].undoOf||{},body=U(lines,l=>'<tr><td>'+factoryEsc(an(l.a))+'</td><td>'+f(l.dr)+'</td><td>'+f(l.cr)+'</td><td>'+factoryEsc(l.desc||"—")+'</td></tr>');sh('<div class="ph"><h3>تفاصيل حركة التراجع '+factoryEsc(lines[0].ref||"")+'</h3>'+bk+'</div><div class="card"><p>الحركة الأصلية: '+factoryEsc(origin.src||"—")+' · '+factoryEsc(origin.id||"—")+'</p><p>تاريخ التراجع: '+factoryEsc(dfm(lines[0].d||lday(new Date(lines[0].ts))))+'</p><table class="l"><thead><tr><th>الحساب</th><th>مدين</th><th>دائن</th><th>البيان</th></tr></thead><tbody>'+body+'</tbody></table></div>');}
 
 
