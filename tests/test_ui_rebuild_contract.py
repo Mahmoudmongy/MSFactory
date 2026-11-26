@@ -39,14 +39,14 @@ def test_manifest_uses_the_rebuilt_brand_color():
     assert '"background_color": "#0f5c50"' in MANIFEST
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
-    assert "factory-v237" in SW
+    assert "factory-v238" in SW
     assert "./css/msfactory-rebuild.css?v=1" in SW
     assert "./css/dialogs.css?v=1" in SW
     assert './css/dialogs.css?v=1' in INDEX
     assert "./js/ui/dialogs.js?v=1" in SW
     assert "./js/ui/tabs.js?v=1" in SW
     assert "./js/ui/sidebar.js?v=1" in SW
-    assert "./js/ui/screens/home.js?v=1" in SW
+    assert "./js/ui/screens/home.js?v=2" in SW
     assert "./js/ui/screens/bank.js?v=1" in SW
     assert "./js/ui/screens/production.js?v=1" in SW
     assert "./js/ui/screens/stock.js?v=1" in SW
@@ -57,18 +57,18 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert "./js/ui/screens/assistant.js?v=2" in SW
     assert "./js/ui/screens/journal.js?v=2" in SW
     assert "./js/ui/screens/timeline.js?v=1" in SW
-    assert "./js/ui/screens/documents.js?v=1" in SW
-    assert "./js/ui/screens/vouchers.js?v=1" in SW
-    assert "./js/ui/screens/statements.js?v=1" in SW
+    assert "./js/ui/screens/documents.js?v=2" in SW
+    assert "./js/ui/screens/vouchers.js?v=2" in SW
+    assert "./js/ui/screens/statements.js?v=2" in SW
     assert "./js/ui/screens/reports.js?v=1" in SW
     assert "./js/ui/screens/screen-management.js?v=1" in SW
     assert "./js/ui/enhancements.js?v=1" in SW
     assert './js/ui/enhancements.js?v=1' in INDEX
     assert './js/ui/screens/screen-management.js?v=1' in INDEX
     assert './js/ui/screens/reports.js?v=1' in INDEX
-    assert './js/ui/screens/statements.js?v=1' in INDEX
-    assert './js/ui/screens/documents.js?v=1' in INDEX
-    assert './js/ui/screens/vouchers.js?v=1' in INDEX
+    assert './js/ui/screens/statements.js?v=2' in INDEX
+    assert './js/ui/screens/documents.js?v=2' in INDEX
+    assert './js/ui/screens/vouchers.js?v=2' in INDEX
     assert './js/ui/screens/timeline.js?v=1' in INDEX
     assert './js/ui/screens/journal.js?v=2' in INDEX
     assert "./js/ui/screens/reports.js?v=1" in SW
@@ -83,7 +83,7 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert './js/ui/screens/bank.js?v=1' in INDEX
     assert "./js/ui/screens/bank.js?v=1" in SW
     assert './js/ui/screens/bank.js?v=1' in INDEX
-    assert './js/ui/screens/home.js?v=1' in INDEX
+    assert './js/ui/screens/home.js?v=2' in INDEX
     assert './js/ui/sidebar.js?v=1' in INDEX
     assert './js/ui/tabs.js?v=1' in INDEX
     assert './js/ui/dialogs.js?v=1' in INDEX
