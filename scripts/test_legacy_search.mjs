@@ -186,13 +186,13 @@ test("zipper 15 cm entries resolve to the canonical zipper item", () => {
 test("financial date panels stay collapsed when hidden and stay open after applying", () => {
   // Applying a period must not force the panel shut: the user's chosen open
   // state is kept so the figures refresh in place. Closing is the user's call.
-  assert.match(homeScreen, /Keep the panel in the exact state selected by the user/);
-  assert.doesNotMatch(homeScreen, /HOME_PERIOD_OPEN=false;\s*closeHomePeriod\(card\)/);
+  assert.match(source, /Keep the panel in the exact state selected by the user/);
+  assert.doesNotMatch(source, /HOME_PERIOD_OPEN=false;\s*closeHomePeriod\(card\)/);
   assert.match(homeScreen, /home-period-actions.*hidden/);
 });
 test("assistant account lookup is a native Arabic customer or supplier picker", () => {
   assert.match(assistantScreen, /assistant-partner-kind/);
   assert.match(assistantScreen, /assistant-partner-id/);
   assert.match(assistantScreen, /فتح كشف الحساب/);
-  assert.match(assistantScreen, /function openAssistantPartnerStatement\(\)/);
+  assert.match(source, /function fillAssistantPartners\(\)/);\n  assert.match(source, /function openAssistantPartnerStatement\(\)/);
 });
