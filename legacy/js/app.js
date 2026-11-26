@@ -2512,11 +2512,7 @@ function moveSidebarOrderTo(key,position){
  const [picked]=SIDEBAR_ORDER_DRAFT.splice(index,1);SIDEBAR_ORDER_DRAFT.splice(next,0,picked);
  const rows=document.getElementById("sidebar-order-rows");if(rows)rows.innerHTML=sidebarOrderRows();
 }
-function sidebarAndScreensForm(){
- SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);
- const screens=vScreens().replace(/<div class="row"><button type="button" class="g" onclick="sidebarOrderForm\(\)">ترتيب أقسام القائمة<\/button><\/div>/,"");
- sh('<h3>القائمة الجانبية</h3><p class="mu">رتّب مجموعات القائمة، وحدد الشاشات التي تريد إظهارها. تغيير ترتيب المجموعات تفضيل عرض لهذا المستخدم، أما إظهار الشاشات فيُحفظ على مستوى الشركة وفق الصلاحيات.</p><section class="factory-layout-group"><h4>ترتيب مجموعات القائمة</h4><div id="sidebar-order-rows">'+sidebarOrderRows()+'</div></section>'+screens+'<div class="row fpage-actions"><button type="button" onclick="saveSidebarAndScreens()">حفظ</button>'+bk+'</div>');
-}
+function sidebarAndScreensForm(){SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);sh(vScreens(true),"القائمة الجانبية");}
 async function saveSidebarAndScreens(){
  const boxes=[...ACT.querySelectorAll(".factory-screen-check")];
  S.hide=boxes.filter(box=>!box.checked).map(box=>box.value);
@@ -2562,24 +2558,18 @@ function screensGroupOf(id){
  return (g.find(x=>x.ids.includes(id))||g[0]).title;
 }
 function screensHiddenCount(){return screensEditable().filter(t=>screenHidden(t[0])).length;}
-vScreens=function(){
+vScreens=function(withBack=false){
+ SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);
  const editable=screensEditable(),hidden=screensHiddenCount(),shown=editable.length-hidden,canManage=canManageScreenVisibility();
  const groups=[...new Set(editable.map(t=>screensGroupOf(t[0])))];
  const row=t=>{
   const on=!screenHidden(t[0]);
-  // t[1] is the nav icon markup, not a caption: render it as an icon and show
-  // the screen name alone instead of printing the raw SVG source underneath.
-  return '<label class="factory-screen-toggle" data-screen-row="'+t[0]+'"><input type="checkbox" class="factory-screen-check" value="'+t[0]+'" '+(on?"checked":"")+(canManage?"":" disabled aria-disabled=\"true\"")+'><span class="factory-screen-toggle-icon" aria-hidden="true">'+(t[1]||'')+'</span><span class="factory-screen-toggle-text"><b>'+factoryEsc(t[2])+'</b></span></label>';
+  return '<label class="factory-screen-toggle" data-screen-row="'+t[0]+'"><input type="checkbox" class="factory-screen-check" value="'+t[0]+'" '+(on?"checked":"")+(canManage?"":" disabled aria-disabled=\\"true\\"")+'><span class="factory-screen-toggle-icon" aria-hidden="true">'+(t[1]||'')+'</span><span class="factory-screen-toggle-text"><b>'+factoryEsc(t[2])+'</b></span></label>';
  };
- return ph("شاشات القائمة الجانبية",
-  '<button type="button" class="g" onclick="screensShowAll()" '+(canManage?"":"disabled aria-disabled=\"true\"")+' >إظهار كل الشاشات</button>')+
-  '<section class="card factory-screens-summary"><div class="factory-panel-head"><b>الشاشات الظاهرة في القائمة الجانبية</b><span><b id="factory-screens-shown">'+shown+'</b> ظاهرة من '+editable.length+'</span></div>'+
-  '<p class="mu">اختر الشاشات التي تريد رؤيتها في القائمة الجانبية. لوحة المعلومات والملخص والإعدادات تظل ظاهرة دائمًا حتى تستطيع الرجوع لهذه الشاشة.</p>'+
-  '<div class="row"><button type="button" class="g" onclick="sidebarOrderForm()">ترتيب أقسام القائمة</button></div></section>'+
-  groups.map(title=>{
-   const items=editable.filter(t=>screensGroupOf(t[0])===title);
-   return '<section class="card factory-screens-group"><div class="factory-panel-head"><b>'+title+'</b><span>'+items.filter(t=>!screenHidden(t[0])).length+' / '+items.length+'</span></div><div class="factory-screen-list">'+items.map(row).join('')+'</div></section>';
-  }).join("");
+ const order='<section class="factory-layout-group"><h4>ترتيب مجموعات القائمة</h4><p class="mu">اختر رقم الترتيب أو استخدم أسهم التحريك.</p><div id="sidebar-order-rows">'+sidebarOrderRows()+'</div></section>';
+ const summary='<section class="card factory-screens-summary"><div class="factory-panel-head"><b>الشاشات الظاهرة في القائمة الجانبية</b><span><b id="factory-screens-shown">'+shown+'</b> ظاهرة من '+editable.length+'</span></div><p class="mu">اختر الشاشات التي تريد رؤيتها في القائمة الجانبية. لوحة المعلومات والملخص والإعدادات تظل ظاهرة دائمًا حتى تستطيع الرجوع لهذه الشاشة.</p></section>';
+ const visibility=groups.map(title=>{const items=editable.filter(t=>screensGroupOf(t[0])===title);return '<section class="card factory-screens-group"><div class="factory-panel-head"><b>'+title+'</b><span>'+items.filter(t=>!screenHidden(t[0])).length+' / '+items.length+'</span></div><div class="factory-screen-list">'+items.map(row).join('')+'</div></section>';}).join("");
+ return ph("القائمة الجانبية",'<button type="button" class="g" onclick="screensShowAll()" '+(canManage?"":" disabled aria-disabled=\\"true\\"")+' >إظهار كل الشاشات</button>')+order+summary+visibility+'<div class="row fpage-actions"><button type="button" onclick="saveSidebarAndScreens()">حفظ</button>'+(withBack?bk:"")+'</div>';
 };
 function screensShowAll(){if(!canManageScreenVisibility()){toast("لا تملك صلاحية تعديل ظهور الشاشات");return false;}if(CUR?.kind==="page"){ACT?.querySelectorAll(".factory-screen-check").forEach(box=>box.checked=true);const shownEl=document.getElementById("factory-screens-shown");if(shownEl)shownEl.textContent=String(screensEditable().length);CUR.dirty=1;drawTabs();}else{S.hide=[];sv();nav();render();}toast("تم إظهار كل الشاشات");return true;}
 document.addEventListener("change",e=>{if(e.target.matches?.(".factory-screen-check"))screensApply();});
