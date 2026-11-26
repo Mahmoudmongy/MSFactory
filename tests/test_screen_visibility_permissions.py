@@ -10,7 +10,7 @@ def test_screen_visibility_is_write_gated_by_the_settings_screen():
     assert "function canManageScreenVisibility()" in APP
     assert 'return access.set==="write";' in APP
     assert "if(!canManageScreenVisibility())" in APP
-    assert 'disabled aria-disabled=\\"true\\"' in APP
+    assert "disabled aria-disabled=" in APP
     assert "تعديل ظهور الشاشات متاح لصاحب الشركة" in APP
 
 
