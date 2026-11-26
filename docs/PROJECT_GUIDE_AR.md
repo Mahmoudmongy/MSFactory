@@ -128,7 +128,7 @@
 
 - آخر CI مسجل على Main بعد دمج PR20 كان ناجحًا.
 - عند مراجعة PR، يجب أن يطابق CI أحدث head commit حرفيًا؛ أي نتيجة من commit سابق بعد force-push أو تحديث الفرع لا تُعد قبولًا للنسخة الحالية.
-- آخر CI ناجح على فرع المراجعة قبل تحسين تحميل payload سجل 564 اختبار Python ناجحًا وتغطية 87.72%، إضافة إلى اختبارات PostgreSQL وRLS وDeno وفحوص الواجهة والبناء. يجب انتظار CI الخاص بآخر commit بعد كل تحديث.
+- آخر CI ناجح على commit 474a941 سجل 565 اختبار Python ناجحًا وتغطية 87.72%، إضافة إلى اختبارات PostgreSQL وRLS وDeno وفحوص الواجهة والبناء.
 - الاختبارات الحالية لا تعادل اختبارًا بصريًا شاملًا على متصفح حقيقي لكل الشاشات.
 - يوجد تسجيل لقياسات بدء التشغيل في console تحت [MSFactory startup]، ويشمل sessionRestoreMs وauthAndContextMs وbootstrapRpcMs وemployeeDocumentSigningMs وlegacyMappingMs وdataReadAndMappingMs.
 

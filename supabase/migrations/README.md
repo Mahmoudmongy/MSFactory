@@ -22,7 +22,7 @@ Confirmed high-impact gaps:
 - `202611240004_stock_value_by_warehouse.sql` is not reflected in either live `stock_on_hand` view; both still use item-wide value allocation.
 - `20261125150000_runtime_error_least_privilege.sql` is absent from Production; authenticated still has direct INSERT and UPDATE privileges on `runtime_errors` there.
 - `20261125003000_secure_manager_import_search_path.sql` is absent from both ledgers, but its empty-search-path effect is already present in all six targeted live functions.
-- Testing has a remote-only `invoice_reference` migration with no matching file in Main.
+- Testing has a remote-only `invoice_reference` migration from the still-open PR #16. It adds an `invoices.reference` column and changes invoice/return RPCs; the column exists in Testing but not Production or Main. No prior user request for this field was found, so it remains an unapproved test-only divergence and is not included in this audit branch.
 
 ## Recovery and archive folders
 

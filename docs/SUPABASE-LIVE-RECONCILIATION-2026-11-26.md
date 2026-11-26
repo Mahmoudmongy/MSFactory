@@ -13,7 +13,7 @@
 | Testing — MSFactory-Testing | `lwdoxnetioqtgmkloygp` | 70 |
 | Main — `supabase/migrations` | — | 73 ملف SQL |
 
-يوجد migration إضافي في سجل Testing باسم `invoice_reference` لا يقابله ملف بالاسم نفسه في Main. يجب تحديد مصدره وهل هو تغيير يدوي أو migration مفقود قبل أي تسوية للسجل.
+يوجد migration إضافي في سجل Testing باسم `invoice_reference` لا يقابله ملف بالاسم نفسه في Main. اتضح أنه قادم من PR #16 المفتوح وغير المدمج، ويضيف عمود `invoices.reference` ويعدل RPCs الفواتير والمرتجعات. العمود موجود في Testing وغير موجود في Production أو Main. لم يظهر طلب سابق من مالك المشروع لإضافة هذا الحقل؛ لذلك يُعامل كتغيير غير معتمد، ولا يُنقل إلى Main أو Production ضمن هذه المهمة.
 
 ## 2. فروق مؤكدة بين الملفات والسجل الحي
 
@@ -102,7 +102,7 @@
 - 5 جداول RLS مفعّل عليها دون policies.
 - تحذير واحد بأن Leaked Password Protection غير مفعّل.
 
-تحذير SECURITY DEFINER لا يعني وحده أن الدالة ضعيفة؛ هذه الدوال قد تكون RPC مقصودة للتطبيق. يجب مراجعة كل دالة للتأكد من auth.uid وعضوية الشركة والصلاحية وsearch_path، وعدم سحب EXECUTE جماعيًا.
+تحذير SECURITY DEFINER لا يعني وحده أن الدالة ضعيفة؛ هذه الدوال قد تكون RPC مقصودة للتطبيق. فحص pg_proc أكد أن 65 دالة SECURITY DEFINER في كل مشروع لديها search_path صريح، وأن جميع الدوال الـ53 الممنوحة لـauthenticated تحتوي على auth/permission marker مباشر. هذا فحص static وليس إثباتًا لصحة كل شرط؛ لا يزال يلزم مراجعة authorization logic لكل RPC، وعدم سحب EXECUTE جماعيًا.
 
 ### Performance
 
