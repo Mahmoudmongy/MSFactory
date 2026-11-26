@@ -620,3 +620,80 @@ def test_vendored_supabase_client_matches_locked_dependency_version():
     vendor = (ROOT / "legacy" / "vendor" / "supabase-js.mjs").read_text(encoding="utf-8")
 
     assert f'var Li="{version}"' in vendor
+
+
+def test_internal_pages_open_as_floating_dialogs_with_outside_and_escape_close() -> None:
+    start = LEGACY_JS.index("function sh(h,ti)")
+    end = LEGACY_JS.index("function closeTab(", start)
+    modal = LEGACY_JS[start:end]
+    assert 'class="factory-modal-page"' in modal
+    assert 'class="factory-modal-backdrop"' in modal
+    assert 'class="factory-modal-panel" role="dialog" aria-modal="true"' in modal
+    assert 'class="factory-modal-close"' in modal
+    assert "event.target===backdrop" in modal
+    assert 'event.key==="Escape"' in modal
+    assert "function partyView(id)" in LEGACY_JS
+    party_view = LEGACY_JS[LEGACY_JS.index("function partyView(id)"):LEGACY_JS.index("function pForm(", LEGACY_JS.index("function partyView(id)"))]
+    assert "sh(" in party_view
+    assert 'newTab("page"' not in party_view
+    assert "body.factory-modal-active #tabs" in LEGACY_TABLES_CSS
+
+
+def test_new_entry_dialogs_clear_non_date_defaults_and_add_field_hints() -> None:
+    start = LEGACY_JS.index("function factoryPrepareModalFields")
+    end = LEGACY_JS.index("function closeFactoryModal", start)
+    prepare = LEGACY_JS[start:end]
+    assert 'input:not([type="date"])' in prepare
+    assert 'el.removeAttribute("value")' in prepare
+    assert 'select.value=""' in prepare
+    assert 'setAttribute("placeholder",hintFor(el))' in prepare
+    assert 'input[type="date"]' not in prepare.split("root.querySelectorAll", 1)[0]
+
+
+def test_shared_filter_actions_follow_requested_order_and_export_filtered_rows() -> None:
+    start = LEGACY_JS.index("function factoryFbar(k,cfg)")
+    end = LEGACY_JS.index("function filterAdvancedToggle", start)
+    filters = LEGACY_JS[start:end]
+    assert filters.index('["d","اليوم"]') < filters.index('["w","هذا الأسبوع"]') < filters.index('["m","هذا الشهر"]')
+    assert filters.index("const periods=") < filters.index("const actions=")
+    assert filters.index("تحديد الفترة") < filters.index("مسح الفلاتر") < filters.index("تصدير Excel")
+    assert "factoryExportCurrentScreenExcel()" in filters
+    assert 'class="g filter-quick-period ' in filters
+    assert 'aria-pressed="' in filters
+
+
+def test_dashboard_charts_use_the_selected_period_and_shared_filter_order() -> None:
+    start = LEGACY_DASHBOARD_JS.index("function monthBuckets(count)")
+    end = LEGACY_DASHBOARD_JS.index("const docs", start)
+    buckets = LEGACY_DASHBOARD_JS[start:end]
+    assert "fromValue=periodStart()" in buckets
+    assert "bucketFrom" in buckets and "bucketTo" in buckets
+    period_start = LEGACY_DASHBOARD_JS.index("function periodBar()")
+    period_end = LEGACY_DASHBOARD_JS.index("function wirePeriodBar()", period_start)
+    controls = LEGACY_DASHBOARD_JS[period_start:period_end]
+    assert '["today","week","month"]' in controls
+    assert "data-period-toggle" in controls
+    assert "data-period-reset" in controls
+    assert "data-period-export" in controls
+    assert 'L("مسح الفلاتر","Clear filters")' in controls
+    assert "DASH_PERIOD_OVERRIDE=null" in LEGACY_DASHBOARD_JS
+
+
+def test_settings_combine_sidebar_visibility_and_order_under_appearance() -> None:
+    start = LEGACY_JS.index("function vSet()")
+    end = LEGACY_JS.index("let managerImportState", start)
+    settings = LEGACY_JS[start:end]
+    assert '{title:"الأدوات والمظهر"' in settings
+    assert '["sidebar","القائمة الجانبية","sidebarAndScreensForm()"]' in settings
+    assert '["layout","ترتيب العرض","layoutForm()"]' in settings
+    assert "function sidebarAndScreensForm()" in LEGACY_JS
+    assert "moveSidebarOrderTo" in LEGACY_JS
+    assert "factory-screen-check" in LEGACY_JS
+
+
+def test_tables_are_centered_and_modal_headers_are_neutral_with_smaller_actions() -> None:
+    assert "#m table th,#m table td{text-align:center!important" in LEGACY_TABLES_CSS
+    assert ".factory-modal-panel table.l thead th{background:var(--pr2)!important;color:var(--tx)!important}" in LEGACY_TABLES_CSS
+    assert "#m .factory-icon-action svg,#m .factory-row-action svg" in LEGACY_TABLES_CSS
+    assert "width:75%!important;height:75%!important" in LEGACY_TABLES_CSS
+    assert "@media(max-width:760px)" in LEGACY_TABLES_CSS
