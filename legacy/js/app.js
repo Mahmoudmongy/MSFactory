@@ -1472,10 +1472,14 @@ function go(t,np,forceNew){
 function goNew(t){ go(t,0,true); }
 function render(){if(!CUR||CUR.kind!="screen")return;RENDER_GEN++;ACT.innerHTML=SCR[CUR.sid]();enh()}
 function factoryPrepareModalFields(root,title){
- const create=/(?:جديد|جديدة|إضافة|إنشاء|new|create)/i.test(String(title||""))&&!/(?:تعديل|عرض|تفاصيل|كشف|معاينة|طباعة|edit|view|details|preview)/i.test(String(title||""));
- const hintFor=el=>{const label=el.labels?.[0]?.textContent?.trim()||el.closest("label")?.textContent?.trim()||el.getAttribute("aria-label")||el.name||"";if(label)return label.replace(/[：:]/g,"").trim();if(el.type==="number")return "أدخل الرقم";if(el.type==="email")return "أدخل البريد الإلكتروني";if(el.type==="tel")return "أدخل رقم الموبايل";if(el.type==="search")return "ابحث هنا";return "اكتب هنا";};
+ const titleText=String(title||"");
+ const explicitNew=/(?:جديد|جديدة|إضافة|إنشاء|new|create)/i.test(titleText);
+ const hasSaveAction=/(?:onclick|onsubmit)=[\"'][^\"']*(?:save|add|create|confirm|post|issue|commit|submit)/i.test(root.innerHTML);
+ const excluded=/(?:تعديل|عرض|تفاصيل|كشف|معاينة|طباعة|ترتيب|تخصيص|إعدادات|بيانات الشركة|الفترات المحاسبية|قوالب|استيراد|تقرير|edit|view|details|preview|settings|import)/i.test(titleText);
+ const create=(explicitNew||hasSaveAction)&&!excluded;
+ const hintFor=el=>{const previous=el.previousElementSibling?.textContent?.trim()||el.parentElement?.previousElementSibling?.textContent?.trim()||"";const label=el.labels?.[0]?.textContent?.trim()||el.closest("label")?.textContent?.trim()||el.getAttribute("aria-label")||previous||el.name||"";if(label)return label.replace(/[：:]/g,"").trim();if(el.type==="number")return "أدخل الرقم";if(el.type==="email")return "أدخل البريد الإلكتروني";if(el.type==="tel")return "أدخل رقم الموبايل";if(el.type==="search")return "ابحث هنا";return "اكتب هنا";};
  root.querySelectorAll('input:not([type="date"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]),textarea').forEach(el=>{if(create){el.removeAttribute("value");el.value="";if(el.tagName==="TEXTAREA")el.textContent="";}if(!el.hasAttribute("placeholder"))el.setAttribute("placeholder",hintFor(el));});
- if(create)root.querySelectorAll("select:not([multiple])").forEach(select=>{if(![...select.options].some(option=>option.value==="")){const option=document.createElement("option");option.value="";option.disabled=true;option.selected=true;option.hidden=true;option.textContent="اختر "+(select.getAttribute("aria-label")||"القيمة");select.insertBefore(option,select.firstChild);}select.value="";});
+ if(create)root.querySelectorAll("select:not([multiple])").forEach(select=>{if(![...select.options].some(option=>option.value==="")){const option=document.createElement("option");option.value="";option.disabled=true;option.selected=true;option.hidden=true;option.textContent="اختر "+hintFor(select);select.insertBefore(option,select.firstChild);}select.value="";});
 }
 function closeFactoryModal(id){const target=TB.find(x=>x.id===Number(id))||CUR;if(target&&target.kind==="page")closeTab(target);}
 function sh(h,ti){
