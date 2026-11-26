@@ -87,4 +87,4 @@ def test_the_stylesheet_is_versioned_so_phones_get_the_new_rules():
     """Without a version bump a cached stylesheet hides the fix forever."""
     html = INDEX.read_text(encoding="utf-8")
     assert 'css/style.css?v=' in html
-    assert 'css/dashboard.css?v=' in html, "dashboard.css was served unversioned"
+    assert 'css/screens/dashboard.css?v=' in html, "dashboard.css was served unversioned"
