@@ -2579,17 +2579,16 @@ vScreens=function(){
    return '<section class="card factory-screens-group"><div class="factory-panel-head"><b>'+title+'</b><span>'+items.filter(t=>!screenHidden(t[0])).length+' / '+items.length+'</span></div><div class="factory-screen-list">'+items.map(row).join('')+'</div></section>';
   }).join("");
 };
-function screensShowAll(){if(!canManageScreenVisibility()){toast("لا تملك صلاحية تعديل ظهور الشاشات");return false;}S.hide=[];sv();nav();if(CUR?.kind==="page"){ACT?.querySelectorAll(".factory-screen-check").forEach(box=>box.checked=true);const shownEl=document.getElementById("factory-screens-shown");if(shownEl)shownEl.textContent=String(screensEditable().length);}else render();toast("تم إظهار كل الشاشات");return true;}
+function screensShowAll(){if(!canManageScreenVisibility()){toast("لا تملك صلاحية تعديل ظهور الشاشات");return false;}S.hide=[];if(CUR?.kind==="page"){ACT?.querySelectorAll(".factory-screen-check").forEach(box=>box.checked=true);const shownEl=document.getElementById("factory-screens-shown");if(shownEl)shownEl.textContent=String(screensEditable().length);CUR.dirty=1;drawTabs();}else{sv();nav();render();}toast("تم إظهار كل الشاشات");return true;}
 document.addEventListener("change",e=>{if(e.target.matches?.(".factory-screen-check"))screensApply();});
 function screensApply(){
  if(!canManageScreenVisibility()){toast("لا تملك صلاحية تعديل ظهور الشاشات");return false;}
  const boxes=[...ACT.querySelectorAll(".factory-screen-check")];
  S.hide=boxes.filter(b=>!b.checked).map(b=>b.value);
- sv();nav();
  const shownEl=document.getElementById("factory-screens-shown");
  if(shownEl)shownEl.textContent=String(screensEditable().length-screensHiddenCount());
- toast("تم حفظ الشاشات الظاهرة");
- return true;
+ if(CUR?.kind==="page"){CUR.dirty=1;drawTabs();toast("تم تحديث الاختيار — اضغط حفظ لتطبيقه");return true;}
+ sv();nav();toast("تم حفظ الشاشات الظاهرة");return true;
 }
 
 
