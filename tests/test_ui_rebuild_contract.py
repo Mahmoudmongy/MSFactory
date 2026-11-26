@@ -14,9 +14,9 @@ def test_rebuild_stylesheet_is_loaded_after_legacy_component_styles():
     positions = [INDEX.index(name) for name in names]
     assert positions == sorted(positions)
 
-def test_rebuild_stylesheet_uses_garment_factory_visual_direction():
-    assert '--brand:#0f5c50' in CSS
-    assert '--bg:#f6f4ef' in CSS
+def test_rebuild_stylesheet_preserves_ms_factory_brand_direction():
+    assert '--brand:#1877f2' in CSS
+    assert '--bg:#f4f6f8' in CSS
     assert '#sb a.on' in CSS
     assert '#m' in CSS
     assert 'table.l th' in CSS
@@ -31,10 +31,10 @@ def test_rebuild_stylesheet_preserves_responsive_and_accessible_controls():
 def test_rebuild_stylesheet_is_app_only_and_authentication_pages_keep_their_own_theme():
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     assert './css/msfactory-rebuild.css?v=4' in index
-    assert './css/msfactory-rebuild.css?v=4' not in AUTH
-    assert './css/msfactory-rebuild.css?v=4' not in CHANGE
-    assert 'content="#0f5c50"' in AUTH
-    assert 'content="#0f5c50"' in CHANGE
+    assert './css/msfactory-rebuild.css' not in AUTH
+    assert './css/msfactory-rebuild.css' not in CHANGE
+    assert 'content="#1877f2"' in AUTH
+    assert 'content="#1877f2" in CHANGE
 
 def test_manifest_uses_the_rebuilt_brand_color():
     assert '"theme_color": "#0f5c50"' in MANIFEST
