@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LEGACY_JS = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
 LEGACY_TABS_JS = (ROOT / "legacy" / "js" / "ui" / "tabs.js").read_text(encoding="utf-8")
 LEGACY_SIDEBAR_JS = (ROOT / "legacy" / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
+LEGACY_HOME_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
@@ -61,6 +62,15 @@ def test_sidebar_renderer_isolated_from_business_application() -> None:
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert index.index("./js/ui/sidebar.js?v=1") < index.index("./js/app.js?v=193")
     assert "./js/ui/sidebar.js?v=1" in sw
+
+
+def test_home_screen_renderer_is_a_separate_ui_component() -> None:
+    assert "function factoryRenderHomeScreen()" in LEGACY_HOME_JS
+    assert "function vHome(){return factoryRenderHomeScreen();}" in LEGACY_JS
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert index.index("./js/ui/screens/home.js?v=1") < index.index("./js/app.js?v=193")
+    assert "./js/ui/screens/home.js?v=1" in sw
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
