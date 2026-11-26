@@ -343,10 +343,10 @@ def test_selects_are_typed_into_in_place_not_a_second_box_above_them() -> None:
 
 def test_combobox_keeps_the_native_select_for_existing_callers() -> None:
     """Callers read and assign select.value; the enhancement must not break that."""
-    assert "function factoryEnhanceCombos(root)" in LEGACY_JS
+    assert "function factoryEnhanceCombos(root)" in LEGACY_ENHANCEMENTS_JS
     assert 'select.classList.add("fc-native")' in LEGACY_JS
     assert ".fc>.fc-native{" in LEGACY_CSS
-    assert "factoryEnhanceCombos(root);" in LEGACY_JS
+    assert "factoryEnhanceCombos(root);" in LEGACY_ENHANCEMENTS_JS
 
 
 def test_form_controls_cannot_overflow_their_cell() -> None:
