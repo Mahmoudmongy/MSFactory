@@ -331,3 +331,80 @@ function factoryEnhanceNameSelects(root){
   sel.addEventListener("change",()=>{input.value=selected();input.dataset.lastValue=sel.value});sel.insertAdjacentElement("beforebegin",wrapper);wrapper.append(input,list);wrapper.append(sel);sel.style.display="none";
  });
 }
+
+const DATE_BOX_DISPLAY='data-factory-date-display';
+function factoryDateBoxValue(el){
+ return /^\d{4}-\d{2}-\d{2}$/.test(el?.value||"")?el.value:"";
+}
+function factoryPaintDateBox(el){
+ if(!el||el.type!=="date"||el.dataset.factoryDateBox!=="1")return;
+ const wrap=el.closest(".factory-date-box");
+ const layer=wrap&&wrap.querySelector("["+DATE_BOX_DISPLAY+"]");
+ if(!layer)return;
+ const v=factoryDateBoxValue(el);
+ layer.textContent=v?dfm(v):"";
+ layer.classList.toggle("is-empty",!v);
+ wrap.classList.toggle("factory-date-filled",!!v);
+}
+function factorySyncDateBoxes(root){
+ (root||document).querySelectorAll('input[type="date"]').forEach(el=>{
+  if(el.dataset.factoryDateBox==="1"){factoryPaintDateBox(el);return;}
+  const host=el.parentElement;
+  if(!host)return;
+  el.dataset.factoryDateBox="1";
+  // The layer must wrap the input alone: the surrounding label also holds the
+  // caption, and stretching over it printed the date on top of that caption.
+  const box=document.createElement("span");
+  box.className="factory-date-box";
+  const layer=document.createElement("span");
+  layer.className="factory-date-display";
+  layer.setAttribute(DATE_BOX_DISPLAY,"1");
+  layer.setAttribute("aria-hidden","true");
+  host.insertBefore(box,el);
+  box.appendChild(layer);
+  box.appendChild(el);
+  el.classList.add("factory-date-native");
+  ["input","change"].forEach(ev=>el.addEventListener(ev,()=>{
+   // A deliberate pick stops the end-date rollover from moving this box.
+   delete el.dataset[FACTORY_TODAY_MARK];
+   factoryPaintDateBox(el);
+  }));
+  factoryPaintDateBox(el);
+ });
+}
+/* End dates follow the calendar. A phone left open overnight would otherwise
+   keep reporting yesterday as "today". Only a box that is still following today
+   advances: once the value is anything else, the user (or a saved period) owns
+   it and the rollover leaves it alone. */
+const FACTORY_TODAY_MARK='factoryFollowsToday';
+function factoryIsEndDateBox(el){
+ return el.dataset.homePeriodField==="to"||el.dataset.periodTo!==undefined
+  ||el.id==="partner-statement-to"||el.id==="stmt-to"||/(^|-)to$/.test(el.id||"");
+}
+function factoryRefreshEndDates(){
+ const t=td();
+ (ACT||document).querySelectorAll('input[type="date"]').forEach(el=>{
+  if(!factoryIsEndDateBox(el))return;
+  const marker=el.dataset[FACTORY_TODAY_MARK];
+  if(!el.value){el.value=t;el.dataset[FACTORY_TODAY_MARK]=t;factoryPaintDateBox(el);return;}
+  // First sighting of a box already showing today: let it keep following.
+  if(marker===undefined){
+   if(el.value===t)el.dataset[FACTORY_TODAY_MARK]=t;
+   return;
+  }
+  if(el.value!==marker)return;
+  if(el.value===t)return;
+  el.value=t;el.dataset[FACTORY_TODAY_MARK]=t;factoryPaintDateBox(el);
+ });
+}
+function factoryStartDayRollover(){
+ if(window.__factoryDayRollover)return;
+ // Checks the clock periodically so a long-lived tab notices midnight.
+ window.__factoryDayRollover=setInterval(()=>{
+  const t=td();
+  if(t===window.__factoryDay)return;
+  window.__factoryDay=t;
+  factoryRefreshEndDates();
+  if(typeof render==="function"&&CUR&&CUR.kind==="screen")render();
+ },60000);
+}
