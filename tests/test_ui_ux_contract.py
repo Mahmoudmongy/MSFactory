@@ -222,6 +222,9 @@ def test_shared_dom_enhancements_are_separate_from_business_core() -> None:
     assert "function factoryEnhanceCombos(root)" in LEGACY_ENHANCEMENTS_JS
     assert "function factoryEnhanceNameSelects(root)" in LEGACY_ENHANCEMENTS_JS
     assert "function factoryEnhanceNameSelects(root)" not in LEGACY_JS
+    assert "const DATE_BOX_DISPLAY=" in LEGACY_ENHANCEMENTS_JS
+    assert "function factoryRefreshEndDates()" in LEGACY_ENHANCEMENTS_JS
+    assert "function factoryStartDayRollover()" in LEGACY_ENHANCEMENTS_JS
     assert "function enh(){return factoryEnh();}" in LEGACY_JS
     assert "enh=factoryEnh" not in LEGACY_JS
     assert "factorySelectObserver.observe(document.body" in LEGACY_JS
@@ -321,7 +324,7 @@ def test_date_boxes_show_one_day_first_date_and_no_duplicate_text() -> None:
     stretched the layer over the whole label and printed the date twice, on top
     of the caption; these assertions are what that regression broke.
     """
-    assert "function factorySyncDateBoxes(" in LEGACY_JS
+    assert "function factorySyncDateBoxes(" in LEGACY_ENHANCEMENTS_JS
     assert "factory-date-display" in LEGACY_JS
     # The native text must be invisible, otherwise two dates are drawn.
     assert ".factory-date-native{" in LEGACY_CSS
@@ -331,7 +334,7 @@ def test_date_boxes_show_one_day_first_date_and_no_duplicate_text() -> None:
     layer = LEGACY_CSS.split(".factory-date-display{")[1].split("}")[0]
     assert "pointer-events:none" in layer
     # And it must be inserted around the input, never around the whole label.
-    sync = LEGACY_JS.split("function factorySyncDateBoxes(")[1].split("\n}")[0]
+    sync = LEGACY_ENHANCEMENTS_JS.split("function factorySyncDateBoxes(")[1].split("\n}")[0]
     assert 'document.createElement("span")' in sync
     assert "box.appendChild(el)" in sync
 
