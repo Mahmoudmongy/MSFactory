@@ -11,7 +11,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "legacy" / "js" / "app.js"
-PREVIEW = ROOT / "legacy" / "js" / "preview-ui.js"
 TABLES_CSS = ROOT / "legacy" / "css" / "tables.css"
 
 
@@ -42,10 +41,8 @@ def test_search_uses_row_search_text_attribute():
     assert "dataset.factorySearchText" in body
 
 
-def test_reference_override_delegates_instead_of_hiding_itself():
-    source = PREVIEW.read_text(encoding="utf-8")
-    body = source[source.index("const referenceBaseSearchApply="):]
-    body = body[: body.index("function referenceVoucherSearchText")]
-    assert "referenceBaseSearchApply(input);" in body
-    # The old duplicate implementation hid rows with a plain inline display.
-    assert 'row.style.display=factorySearchMatch' not in body
+def test_search_is_owned_by_the_main_runtime_without_preview_override():
+    source = APP.read_text(encoding="utf-8")
+    assert "function factorySearchApply(input){" in source
+    assert "referenceBaseSearchApply" not in source
+    assert not (ROOT / "legacy" / "js" / "preview-ui.js").exists()

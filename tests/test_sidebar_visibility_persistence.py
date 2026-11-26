@@ -1,10 +1,11 @@
-"""Regression coverage for company-level sidebar visibility persistence."""
+"""Regression coverage for company-level visibility and local sidebar-order persistence."""
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parent.parent
 READ_BRIDGE = (ROOT / "legacy" / "js" / "read-bridge.js").read_text(encoding="utf-8")
 WRITE_BRIDGE = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
-PREVIEW_UI = (ROOT / "legacy" / "js" / "preview-ui.js").read_text(encoding="utf-8")
+SIDEBAR = (ROOT / "legacy" / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
 
 
 def test_hidden_screens_are_restored_from_company_settings():
@@ -25,8 +26,10 @@ def test_screen_visibility_changes_are_saved_through_company_settings():
 
 
 def test_sidebar_order_remains_a_separate_local_device_preference():
-    assert "prefKey='ms-factory-preview-ui-v1'" in PREVIEW_UI
-    assert "localStorage.setItem(prefKey,JSON.stringify(uiPrefs))" in PREVIEW_UI
+    assert 'FACTORY_SIDEBAR_ORDER_KEY="ms-factory-sidebar-order-v2"' in SIDEBAR
+    assert "localStorage.getItem(FACTORY_SIDEBAR_ORDER_KEY)" in SIDEBAR
+    assert "localStorage.setItem(FACTORY_SIDEBAR_ORDER_KEY" in SIDEBAR
+    assert "window.factorySetSidebarOrder=factorySetSidebarOrder" in SIDEBAR
 
 
 def test_updated_bridge_module_versions_match_offline_precache():
@@ -45,20 +48,16 @@ def test_updated_bridge_module_versions_match_offline_precache():
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
     assert "read-bridge.js?v=9" in app
     assert "read-bridge.js?v=9" in lifecycle
-    assert "app.js?v=215" in index
+    assert "app.js?v=216" in index
     assert "lifecycle.js?v=2" in index
-    assert "./js/app.js?v=215" in service_worker
+    assert "./js/app.js?v=216" in service_worker
     assert "./js/lifecycle.js?v=2" in service_worker
-    assert "const VERSION = 'factory-v244';" in service_worker
+    assert "const VERSION = 'factory-v245';" in service_worker
 
 
-def test_sidebar_order_editor_and_renderer_use_the_same_group_keys():
-    import re
-
+def test_sidebar_order_editor_and_renderer_use_the_same_flat_screen_ids():
     app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
-    sidebar_titles = re.search(r"const SIDEBAR_GROUP_TITLES=\{([^}]+)\};", app)
-    reference_groups = re.search(r"const referenceGroups=\[(.*?)\];", PREVIEW_UI, re.S)
-    assert sidebar_titles and reference_groups
-    editor_keys = re.findall(r"([a-z]+):", sidebar_titles.group(1))
-    renderer_keys = re.findall(r"\{key:'([^']+)'", reference_groups.group(1))
-    assert editor_keys == renderer_keys
+    screen_management = (ROOT / "legacy" / "js" / "ui" / "screens" / "screen-management.js").read_text(encoding="utf-8")
+    assert "SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||T.map(t=>t[0])" in app
+    assert "window.factorySidebarOrder?.()||T.map(t=>t[0])" in screen_management
+    assert "referenceGroups" not in SIDEBAR

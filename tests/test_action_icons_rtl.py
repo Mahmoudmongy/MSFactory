@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "legacy" / "js" / "app.js"
-PREVIEW_CSS = ROOT / "legacy" / "css" / "preview-ui.css"
+REBUILD_CSS = ROOT / "legacy" / "css" / "msfactory-rebuild.css"
 TABLES_CSS = ROOT / "legacy" / "css" / "tables.css"
 
 
@@ -39,7 +39,7 @@ def _assert_no_ltr(css, selector):
 
 def test_action_group_keeps_page_direction():
     _assert_no_ltr(
-        PREVIEW_CSS.read_text(encoding="utf-8"),
+        TABLES_CSS.read_text(encoding="utf-8"),
         "td.factory-action-column .factory-row-actions",
     )
 

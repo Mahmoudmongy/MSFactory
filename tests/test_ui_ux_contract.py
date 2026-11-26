@@ -34,7 +34,6 @@ LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_JS = (ROOT / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
-LEGACY_PREVIEW_JS = (ROOT / "legacy" / "js" / "preview-ui.js").read_text(encoding="utf-8")
 
 
 def test_legacy_workspace_tabs_are_keyboard_operable() -> None:
@@ -512,11 +511,13 @@ def test_financial_statements_keep_zero_balance_accounts_with_actual_activity() 
     balance = LEGACY_JS[LEGACY_JS.index("function bsHtml("):LEGACY_JS.index("function vStatements(")]
     assert "factoryStatementAccountVisible(a,B(a),fr,to)" in income
     assert 'factoryStatementAccountVisible(a,B(a),"",to)' in balance
-    activity = LEGACY_PREVIEW_JS[LEGACY_PREVIEW_JS.index("let statementActivityScope"):LEGACY_PREVIEW_JS.index("function statementNode(")]
+    activity_start = LEGACY_JS.index("function factoryHasAccountMovement(")
+    activity_end = LEGACY_JS.index("function factoryStatementAccountVisible(", activity_start)
+    activity = LEGACY_JS[activity_start:activity_end]
     assert "Math.abs(Number(line.dr)||0)>1e-8" in activity
     assert "Math.abs(Number(line.cr)||0)>1e-8" in activity
-    assert "statementVisible(account,from,to)" in activity
-
+    assert "(!from||l.d>=from)" in activity
+    assert "(!to||l.d<=to)" in activity
 
 def test_filter_date_fields_have_a_single_non_overlapping_responsive_layout() -> None:
     assert ".filter-date-panel .filter-date-field" in LEGACY_CSS
@@ -537,11 +538,10 @@ def test_warehouse_tree_uses_nested_rows_without_repeating_parent_names() -> Non
 
 def test_filter_controls_share_available_horizontal_space_before_wrapping() -> None:
     assert "grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important" in LEGACY_CSS
-    assert "body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-search" in LEGACY_CSS
+    assert ".filter-card>.filter-controls>.factory-global-search" in LEGACY_CSS
     assert "grid-column:auto!important" in LEGACY_CSS
     assert ".filter-card>.filter-controls>.filter-actions" in LEGACY_CSS
     assert "@media(max-width:420px)" in LEGACY_CSS
-
 
 def test_boot_branding_is_not_overwritten_by_the_seed_before_hydration() -> None:
     """The loading screen kept showing the placeholder logo and "MS Factory".
@@ -684,15 +684,17 @@ def test_noto_naskh_arabic_is_bundled_locally_with_its_ofl_license() -> None:
 def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> None:
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert "./js/dashboard.js?v=8" in index_html
-    database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=215" in index_html
+    assert "./js/dashboard.js?v=9" in index_html
+    assert "./js/app.js?v=216" in index_html
     assert "./js/database-first.js?v=11" in index_html
+    database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v244';" in service_worker
-    assert "./js/preview-ui.js?v=8" in index_html
+    assert "const VERSION = 'factory-v245';" in service_worker
+    assert "preview-ui.js" not in index_html
+    assert "preview-ui.css" not in index_html
+    assert "preview-ui" not in service_worker
     write_bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
     assert "./read-bridge.js?v=9" in write_bridge
@@ -807,15 +809,25 @@ def test_screen_modules_keep_business_mutations_in_the_application_layer() -> No
     assert "function assistantQuickProductionCost(" in LEGACY_ASSISTANT_JS
 
 
-def test_preview_ui_uses_screen_components_as_the_only_screen_entry_points() -> None:
-    assert "window.factoryPreviewRenderers={" not in LEGACY_PREVIEW_JS
-    assert "window.factoryPreviewRenderers?.home" not in LEGACY_HOME_JS
-    assert "window.factoryPreviewRenderers?.statements" not in LEGACY_STATEMENTS_JS
-    assert "window.factoryPreviewRenderers?.invoice" not in LEGACY_DOCUMENTS_JS
-    assert "window.factoryPreviewRenderers?.voucher" not in LEGACY_VOUCHERS_JS
+def test_retired_preview_shell_is_removed_and_main_screen_modules_are_direct() -> None:
+    index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert "preview-ui.js" not in index_html
+    assert "preview-ui.css" not in index_html
+    assert "preview-ui" not in service_worker
+    assert not (ROOT / "legacy" / "js" / "preview-ui.js").exists()
+    assert not (ROOT / "legacy" / "css" / "preview-ui.css").exists()
+    assert not (ROOT / "preview.html").exists()
+    assert "window.factoryPreviewRenderers" not in LEGACY_HOME_JS
+    assert "window.factoryPreviewRenderers" not in LEGACY_STATEMENTS_JS
+    assert "window.factoryPreviewRenderers" not in LEGACY_DOCUMENTS_JS
+    assert "window.factoryPreviewRenderers" not in LEGACY_VOUCHERS_JS
     assert "function factoryRenderHomeScreen()" in LEGACY_HOME_JS
     assert "function factoryRenderStatementsScreen()" in LEGACY_STATEMENTS_JS
     assert "function factoryRenderDocumentsScreen(t)" in LEGACY_DOCUMENTS_JS
     assert "function factoryRenderVouchersScreen(dir)" in LEGACY_VOUCHERS_JS
-    assert "originalScreens[id]=SCR[id]" in LEGACY_PREVIEW_JS
+    assert "function factoryRenderSidebar()" in LEGACY_SIDEBAR_JS
+    assert "window.factorySidebarOrder=factorySidebarOrder" in LEGACY_SIDEBAR_JS
+    assert "referenceGroups" not in LEGACY_SIDEBAR_JS
+    assert "function factoryAppearance()" in LEGACY_SETTINGS_JS
 
