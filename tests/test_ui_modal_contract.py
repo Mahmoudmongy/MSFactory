@@ -23,7 +23,7 @@ def test_internal_pages_use_one_floating_dialog_entry_point():
     app_position = INDEX.index('./js/app.js?v=193')
     dialog_position = INDEX.index('./js/ui/dialogs.js?v=1')
     preview_position = INDEX.index('./js/preview-ui.js?v=6')
-    assert app_position < dialog_position < preview_position
+    assert dialog_position < app_position < preview_position
 
 
 def test_dialog_closes_from_backdrop_and_escape_without_bypassing_dirty_guard():
