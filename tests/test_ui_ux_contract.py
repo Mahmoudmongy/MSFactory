@@ -19,6 +19,7 @@ LEGACY_PRODUCTION_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "production.
 LEGACY_STOCK_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "stock.js").read_text(encoding="utf-8")
 LEGACY_EMPLOYEES_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "employees.js").read_text(encoding="utf-8")
 LEGACY_SETTINGS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js").read_text(encoding="utf-8")
+LEGACY_PARTIES_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "parties.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
@@ -116,6 +117,15 @@ def test_settings_screen_renderer_is_a_separate_ui_component() -> None:
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert index.index("./js/ui/screens/settings.js?v=1") < index.index("./js/app.js?v=198")
     assert "./js/ui/screens/settings.js?v=1" in sw
+
+
+def test_customer_and_supplier_screen_renderer_is_separate() -> None:
+    assert "function factoryRenderPartyScreen(isCustomer)" in LEGACY_PARTIES_JS
+    assert "function vParty(c){return factoryRenderPartyScreen(c);}" in LEGACY_JS
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert index.index("./js/ui/screens/parties.js?v=1") < index.index("./js/app.js?v=198")
+    assert "./js/ui/screens/parties.js?v=1" in sw
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
