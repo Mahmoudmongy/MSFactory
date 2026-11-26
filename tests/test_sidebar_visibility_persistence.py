@@ -28,7 +28,7 @@ def test_sidebar_order_remains_a_separate_local_device_preference():
     assert "prefKey='ms-factory-preview-ui-v1'" in PREVIEW_UI
     assert "localStorage.setItem(prefKey,JSON.stringify(uiPrefs))" in PREVIEW_UI
 
-    
+
 def test_updated_bridge_module_versions_match_offline_precache():
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
