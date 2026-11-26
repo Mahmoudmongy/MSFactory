@@ -539,7 +539,7 @@ def test_preview_deploy_fails_when_cloudflare_token_is_missing():
 
     marker = 'if [ -z "$CLOUDFLARE_API_TOKEN" ]; then'
     start = source.index(marker)
-    end = source.index("\\n          fi", start)
+    end = source.index("          fi", start)
     token_check = source[start:end]
     assert 'echo "::error::CLOUDFLARE_API_TOKEN is not configured' in token_check
     assert "exit 1" in token_check
