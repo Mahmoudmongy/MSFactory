@@ -428,9 +428,9 @@ def test_sidebar_order_controls_are_clickable_and_keep_the_draft() -> None:
     """
     rows = LEGACY_JS[LEGACY_JS.index("function sidebarOrderRows(") : LEGACY_JS.index("function sidebarOrderForm(")]
     assert "JSON.stringify(key)" not in rows, "a JSON literal breaks the attribute"
-    assert rows.count("factoryAttr(key)") == 2, "both arrows must use the attribute-safe helper"
+    assert rows.count("factoryAttr(key)") == 3, "the position selector and both arrows must use the attribute-safe helper"
 
-    move = LEGACY_JS[LEGACY_JS.index("function moveSidebarOrder(") : LEGACY_JS.index("function saveSidebarOrder()")]
+    move = LEGACY_JS[LEGACY_JS.index("function moveSidebarOrder(") : LEGACY_JS.index("function moveSidebarOrderTo", LEGACY_JS.index("function moveSidebarOrder("))]
     assert "sidebarOrderForm(" not in move, "re-rendering through sh() would open a second tab"
     assert 'getElementById("sidebar-order-rows")' in move, "the list must redraw in place"
 
@@ -716,7 +716,7 @@ def test_dashboard_receivables_aging_chart_respects_the_selected_date_range() ->
 
 
 def test_modal_back_action_uses_a_curved_return_icon_and_left_aligned_actions() -> None:
-    assert 'back:\'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-2"/\'' in LEGACY_PREVIEW_JS
+    assert 'return:\'<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2"/>\'' in LEGACY_JS
     assert 'class="g doc-back factory-modal-back"' in LEGACY_JS
     assert "factory-modal-panel .row:has(.factory-modal-back)" in LEGACY_TABLES_CSS
     assert "justify-content:flex-start" in LEGACY_TABLES_CSS
