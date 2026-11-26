@@ -236,8 +236,8 @@ def test_shared_dom_enhancements_are_separate_from_business_core() -> None:
     assert "factorySelectObserver.observe(document.body" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/enhancements.js?v=3") < index.index("./js/app.js?v=220")
-    assert "./js/ui/enhancements.js?v=3" in sw
+    assert index.index("./js/ui/enhancements.js?v=4") < index.index("./js/app.js?v=220")
+    assert "./js/ui/enhancements.js?v=4" in sw
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
@@ -693,7 +693,7 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v252';" in service_worker
+    assert "const VERSION = 'factory-v253';" in service_worker
     assert "preview-ui.js" not in index_html
     assert "preview-ui.css" not in index_html
     assert "preview-ui" not in service_worker
