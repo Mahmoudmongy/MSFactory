@@ -45,9 +45,9 @@ def test_updated_bridge_module_versions_match_offline_precache():
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
     assert "read-bridge.js?v=9" in app
     assert "read-bridge.js?v=9" in lifecycle
-    assert "app.js?v=209" in index
+    assert "app.js?v=210" in index
     assert "lifecycle.js?v=2" in index
-    assert "./js/app.js?v=209" in service_worker
+    assert "./js/app.js?v=210" in service_worker
     assert "./js/lifecycle.js?v=2" in service_worker
     assert "const VERSION = 'factory-v238';" in service_worker
 
