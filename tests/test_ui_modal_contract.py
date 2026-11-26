@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
 DIALOGS = (ROOT / "legacy" / "js" / "ui" / "dialogs.js").read_text(encoding="utf-8")
 INDEX = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
-TABLES = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
+DIALOG_CSS = (ROOT / "legacy" / "css" / "dialogs.css").read_text(encoding="utf-8")
 
 
 def _function(source: str, name: str, next_name: str) -> str:
@@ -51,8 +51,8 @@ def test_customer_details_are_opened_in_the_same_dialog_system():
 
 
 def test_dialog_styles_are_loaded_and_responsive():
-    assert "./css/tables.css?v=9" in INDEX
-    assert ".factory-modal-backdrop" in TABLES
-    assert ".factory-modal-panel" in TABLES
-    assert ".factory-modal-close" in TABLES
-    assert "@media(max-width:760px)" in TABLES
+    assert "./css/dialogs.css?v=1" in INDEX
+    assert ".factory-modal-backdrop" in DIALOG_CSS
+    assert ".factory-modal-panel" in DIALOG_CSS
+    assert ".factory-modal-close" in DIALOG_CSS
+    assert "@media(max-width:760px)" in DIALOG_CSS
