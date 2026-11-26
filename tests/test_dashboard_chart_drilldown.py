@@ -12,8 +12,8 @@ breaks when the chart is refactored.
 import re
 from pathlib import Path
 
-DASHBOARD_JS = Path(__file__).resolve().parents[1] / "legacy" / "js" / "dashboard.js"
-DASHBOARD_CSS = Path(__file__).resolve().parents[1] / "legacy" / "css" / "dashboard.css"
+DASHBOARD_JS = Path(__file__).resolve().parents[1] / "legacy" / "js" / "ui" / "screens" / "dashboard.js"
+DASHBOARD_CSS = Path(__file__).resolve().parents[1] / "legacy" / "css" / "screens" / "dashboard.css"
 
 
 def _source() -> str:
