@@ -409,7 +409,7 @@ function commitHomePeriod(card){
  if(window.factorySetFinancialPeriod){if(!window.factorySetFinancialPeriod(from,to))return;}else{S.per={...(S.per||{}),from,to};}
  HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;
  // Keep the panel in the exact state selected by the user while figures refresh.
- if(!window.factorySummaryRefresh||!window.factorySummaryRefresh())render();
+ render();
 }
 document.addEventListener("input",event=>{const el=event.target;if(el instanceof HTMLInputElement&&el.hasAttribute("data-home-period-field"))stageHomePeriod(el);});
 document.addEventListener("change",event=>{const el=event.target;if(el instanceof HTMLInputElement&&el.hasAttribute("data-home-period-field"))stageHomePeriod(el);});

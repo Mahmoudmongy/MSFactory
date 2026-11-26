@@ -154,7 +154,7 @@ def test_assistant_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vAi(){return factoryRenderAssistantScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/assistant.js?v=2") < index.index("./js/app.js?v=214")
+    assert index.index("./js/ui/screens/assistant.js?v=3") < index.index("./js/app.js?v=214")
     assert "./js/ui/screens/assistant.js?v=3" in sw
 
 
