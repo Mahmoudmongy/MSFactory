@@ -12,7 +12,7 @@ def test_reports_presentation_is_owned_by_its_screen_component():
     assert "function factoryRenderReportsScreen()" in REPORTS
     assert "REP[R.rep]()" in REPORTS
     assert "function vRep(){return factoryRenderReportsScreen();}" in APP
-    assert "function vRep(){\\n if(!R.rep)" not in APP
+    assert APP.count("function vRep(") == 1
 
 
 def test_reports_screen_loads_before_app_and_is_cached_for_offline_use():
