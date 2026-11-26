@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LEGACY_JS = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+LEGACY_TABS_JS = (ROOT / "legacy" / "js" / "ui" / "tabs.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
@@ -19,9 +20,9 @@ LEGACY_PREVIEW_JS = (ROOT / "legacy" / "js" / "preview-ui.js").read_text(encodin
 
 
 def test_legacy_workspace_tabs_are_keyboard_operable() -> None:
-    assert 'class="tb ${active?"on":""}" aria-pressed="${active}"' in LEGACY_JS
-    assert 'class="tb-close" aria-label="إغلاق تبويب' in LEGACY_JS
-    assert 'class="tb-group"' in LEGACY_JS
+    assert 'class="tb ${active?"on":""}" aria-pressed="${active}"' in LEGACY_TABS_JS
+    assert 'class="tb-close" aria-label="إغلاق تبويب' in LEGACY_TABS_JS
+    assert 'class="tb-group"' in LEGACY_TABS_JS
     assert "#tabs .tb-group" in LEGACY_CSS
     assert "#tabs .tb:focus-visible" in LEGACY_CSS
 
@@ -60,12 +61,14 @@ def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
 
 
 def test_legacy_tab_renderer_does_not_join_the_joined_html_string() -> None:
-    draw_tabs_start = LEGACY_JS.index("function drawTabs()")
-    draw_tabs_end = LEGACY_JS.index("function bkw(", draw_tabs_start)
-    draw_tabs = LEGACY_JS[draw_tabs_start:draw_tabs_end]
+    draw_tabs = LEGACY_TABS_JS
     assert '$g("#tabs").innerHTML=TB.map(t=>{' in draw_tabs
     assert '}).join("")' in draw_tabs
     assert 'U(TB,t=>' not in draw_tabs
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert index.index("./js/ui/tabs.js?v=1") < index.index("./js/app.js?v=193")
+    assert "./js/ui/tabs.js?v=1" in sw
 
 
 def test_table_headers_use_the_program_brand_color() -> None:
