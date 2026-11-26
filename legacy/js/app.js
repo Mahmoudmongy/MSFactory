@@ -1487,15 +1487,6 @@ function askClose(t){
  d.querySelector("#cf1").onclick=()=>finish(true);d.querySelector("#cf2").onclick=()=>finish(false);
  d.querySelector("#cf2").focus({preventScroll:true});
 }
-function drawTabs(){
- $g("#tabs").innerHTML=TB.map(t=>{
-  const title=String(t.title||"").replace(/^\s*\d{2,}\s*[-–—ـ:|]+\s*/,""),active=t===CUR,safeTitle=title.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-  return `<div class="tb-group">
-   <button type="button" class="tb ${active?"on":""}" aria-pressed="${active}" title="${safeTitle}" onclick="actTab(TB.find(x=>x.id==${t.id}))"><span class="tb-label">${t.dirty?"● ":""}${safeTitle}</span></button>
-   <button type="button" class="tb-close" aria-label="إغلاق تبويب ${safeTitle}" title="إغلاق التبويب" onclick="closeTab(TB.find(x=>x.id==${t.id}))">✕</button>
-  </div>`;
- }).join("");
-}
 function bkw(d){let n=hi+d;while(n>=0&&n<hs.length&&!TB.some(x=>x.id===hs[n]))n+=d;if(n<0||n>=hs.length)return;hi=n;actTab(TB.find(x=>x.id===hs[n]),1)}
 // Mirror only the public company identity so the logged-out login screen can show it.
 // The company logo is the single brand mark: sidebar, boot screen, login page
