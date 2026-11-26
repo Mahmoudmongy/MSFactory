@@ -2514,7 +2514,6 @@ vScreens=function(){
   '<button type="button" class="g" onclick="screensShowAll()" '+(canManage?"":"disabled aria-disabled=\"true\"")+ '>إظهار كل الشاشات</button>')+
   '<section class="card factory-screens-summary"><div class="factory-panel-head"><b>الشاشات الظاهرة في القائمة الجانبية</b><span><b id="factory-screens-shown">'+shown+'</b> ظاهرة من '+editable.length+'</span></div>'+
   '<p class="mu">اختر الشاشات التي تريد رؤيتها في القائمة الجانبية. لوحة المعلومات والملخص والإعدادات تظل ظاهرة دائمًا حتى تستطيع الرجوع لهذه الشاشة.</p>'+
-  (canManage?"":'<p class="mu">يمكنك مشاهدة الإعدادات فقط؛ تعديل ظهور الشاشات متاح لصاحب الشركة أو لمن لديه صلاحية الكتابة على الإعدادات.</p>')+
   '<div class="row"><button type="button" class="g" onclick="sidebarOrderForm()">ترتيب أقسام القائمة</button></div></section>'+
   groups.map(title=>{
    const items=editable.filter(t=>screensGroupOf(t[0])===title);
