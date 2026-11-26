@@ -2811,6 +2811,8 @@ function factoryAddWh(){const n=$("#wn").value.trim(),parent=$("#wnparent")?.val
 addWh=factoryAddWh;
 
 /* Reversal is append-only: original ledger and stock movements remain, and compensating rows are posted. */
+delRef=factoryDelRef;
+
 async function undoRef(src,id){
  const lockKey="undo:"+String(src)+":"+String(id);if(!lockFactorySave(lockKey))return;
  try{
