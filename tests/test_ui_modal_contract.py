@@ -3,37 +3,39 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+DIALOGS = (ROOT / "legacy" / "js" / "ui" / "dialogs.js").read_text(encoding="utf-8")
 INDEX = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
 TABLES = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 
 
-def _function(name: str, next_name: str) -> str:
-    start = APP.index(f"function {name}(")
-    end = APP.index(f"function {next_name}(", start)
-    return APP[start:end]
+def _function(source: str, name: str, next_name: str) -> str:
+    start = source.index(f"function {name}(")
+    end = source.index(f"function {next_name}(", start)
+    return source[start:end]
 
 
 def test_internal_pages_use_one_floating_dialog_entry_point():
-    assert APP.count('newTab("page"') == 1
-    assert 't.el.className="factory-modal-page"' in APP
-    assert 'class="factory-modal-backdrop"' in APP
-    assert 'class="factory-modal-panel" role="dialog" aria-modal="true"' in APP
-    assert 'class="factory-modal-close"' in APP
+    assert DIALOGS.count('newTab("page"') == 1
+    assert 't.el.className="factory-modal-page"' in DIALOGS
+    assert 'class="factory-modal-backdrop"' in DIALOGS
+    assert 'class="factory-modal-panel" role="dialog" aria-modal="true"' in DIALOGS
+    assert 'class="factory-modal-close"' in DIALOGS
+    assert '<script src="./js/ui/dialogs.js?v=1"></script>' in INDEX
 
 
 def test_dialog_closes_from_backdrop_and_escape_without_bypassing_dirty_guard():
-    modal = _function("sh", "closeTab")
+    modal = _function(DIALOGS, "sh", "closeFactoryModal")
     assert "backdrop.addEventListener(\"click\"" in modal
     assert "event.target===backdrop" in modal
     assert 'event.key==="Escape"' in modal
-    close = _function("closeTab", "tryClose")
+    close = _function(APP, "closeTab", "tryClose")
     assert "if(!force&&t.dirty){askClose(t);return}" in close
 
 
 def test_modal_state_hides_tabs_and_restores_workspace_after_close():
-    act = _function("actTab", "go")
+    act = _function(APP, "actTab", "go")
     assert 'document.body.classList.toggle("factory-modal-active",t.kind==="page")' in act
-    close = _function("closeTab", "tryClose")
+    close = _function(APP, "closeTab", "tryClose")
     assert "if(wasCur)" in close
     assert "actTab(n,1)" in close
 
