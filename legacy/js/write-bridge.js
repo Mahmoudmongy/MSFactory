@@ -978,7 +978,7 @@ function scheduleScreenVisibilitySave() {
 }
 
 function wrapScreenVisibilitySave() {
-  for (const name of ['screensApply', 'screensShowAll']) {
+  for (const name of ['screensApply', 'screensShowAll', 'saveCust']) {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) continue;
     const wrapped = function (...args) {
