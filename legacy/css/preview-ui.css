@@ -2,7 +2,7 @@
 /* Preview.html-inspired MS Factory application shell and connected screens */
 :root{--factory-sidebar:var(--side)}
 
-#sb .br{;;;;;}
+
 #sb .br img{;;;;display:block;;;;;flex:none}
 #sb .br:not(:has(img)){min-height:54px}
 #top{display:grid!important;;;;align-items:center;;;;overflow:visible}
@@ -60,10 +60,10 @@
 .factory-summary-empty{;;;font-size:13px}
 .factory-hide-numbers .factory-summary-amount{visibility:hidden}
 .factory-fin-filters{display:flex;align-items:end;flex-wrap:wrap;gap:9px;padding:11px;margin-bottom:11px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
-.factory-fin-filters label{;;;;}
-.factory-fin-filters input{;}
+
+
 .factory-fin-filters button{min-height:35px;padding:6px 12px}
-.factory-auto-period-note{;;}
+
 .factory-fin-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px}
 .factory-fin-tabs button{min-height:35px;padding:6px 13px;background:var(--pr2);color:var(--pr);font-size:13px}
 .factory-fin-tabs button.active{background:var(--pr);color:#fff}
@@ -157,12 +157,12 @@ body.factory-preview-viewport .factory-fin-result,body.factory-preview-viewport 
 .ph{gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:13px}
 .ph h2{font-size:19px;line-height:1.35;font-weight:750}
 .ph .mu{font-size:12px}
-.filter-card{;;;}
-.filter-controls{;}
-.filter-value-field label,.filter-date-field label{;}
+
+
+
 .filter-value-field input,.filter-value-field select,.filter-date-field input{min-height:34px;padding:6px 9px;border-radius:8px;font-size:12px}
 
-.filter-actions button,.filter-controls button{;;}
+
 
 
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
@@ -170,8 +170,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .tiles,.grid,.cards{gap:10px}
 .tile,.setting-tile{border-radius:11px;box-shadow:0 1px 5px #1126320b}
 table.l{border-collapse:separate;border-spacing:0;width:100%;max-width:100%;table-layout:fixed}
-table.l th{;;}
-table.l td{;}
+
+
 table.l td,table.l th{overflow-wrap:anywhere;word-break:normal}
 
 .factory-summary-period .home-period-fields[hidden]{display:none!important}
@@ -261,7 +261,7 @@ table.l tbody tr:hover{background:color-mix(in srgb,var(--pr2) 42%,var(--card))}
 .factory-table-count,.factory-table-total{padding:7px 10px;color:var(--mu);font-size:12px;background:var(--card)}
 .factory-table-tools{display:flex;gap:7px;align-items:center;padding:9px 10px;background:var(--card);border:1px solid var(--bd);border-bottom:0;border-radius:11px 11px 0 0}
 .factory-table-tools input{;;;font-size:12px}
-.factory-table-tools button{;;}
+
 .factory-column-chooser{padding:8px 10px;border:1px solid var(--bd);border-top:0;background:var(--card);border-radius:0 0 10px 10px;font-size:12px}
 .factory-column-chooser summary{cursor:pointer;color:var(--pr);font-weight:700}
 .factory-column-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:7px;margin-top:9px}
@@ -279,7 +279,7 @@ table.l tbody tr:hover{background:color-mix(in srgb,var(--pr2) 42%,var(--card))}
 .factory-reference-screen-body>.ph{display:none}
 .factory-reference-screen-body>.card:first-child{margin-top:0}
 .factory-reference-empty{padding:28px;text-align:center;color:var(--mu)}
-.factory-summary-panels{;}
+
 .factory-summary-balances,.factory-summary-recent{overflow:hidden}
 .factory-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 10px;margin-bottom:5px;border-bottom:1px solid var(--bd)}
 .factory-panel-head b{font-size:16px}
@@ -421,13 +421,13 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .factory-reference-data-table .factory-reference-amount small{font-size:12px;font-weight:500;color:var(--mu)}
 .factory-reference-data-table .factory-reference-count{font-variant-numeric:tabular-nums;text-align:center}
 .factory-reference-empty-cell{text-align:center!important;padding:24px!important;color:var(--mu)}
-.factory-row-actions{;;;;}
+
 .factory-row-action{display:inline-flex!important;align-items:center;justify-content:center;width:30px;min-width:30px;height:30px;min-height:30px!important;padding:4px!important;border-radius:8px!important}
 .factory-row-icon{display:block;width:16px;height:16px;flex:none}
 .factory-reference-status{display:inline-flex;align-items:center;justify-content:center;max-width:100%;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;border:1px solid var(--bd);background:var(--pr2);color:var(--tx)}
-.factory-reference-status.paid,.factory-reference-status.posted{;;}
-.factory-reference-status.unpaid,.factory-reference-status.unposted{;;}
-.factory-reference-status.partial{;;}
+
+
+
 .factory-original-invoice{min-height:28px;padding:3px 6px;font-weight:700}
 :root[data-theme="dark"] .factory-reference-table-head{color:var(--tx)}
 :root[data-theme="dark"] .factory-reference-table-head span,
@@ -474,8 +474,8 @@ body.factory-preview-viewport .factory-settings-group .tile-ico{width:24px!impor
 body.factory-preview-viewport .factory-settings-group .tile:after{font-size:14px;line-height:1}
 body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-width:0;overflow-wrap:anywhere}
 @media(max-width:420px){
- .factory-fin-filters{;;}
- .factory-fin-filters label,.factory-fin-filters input,.factory-fin-filters select{;;;}
+ 
+ 
  
 }
 @media(max-width:380px){}
@@ -499,7 +499,7 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
 .factory-status-chip.is-paid{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 42%,var(--bd));background:color-mix(in srgb,var(--ok) 11%,var(--card))}
 .factory-status-chip.is-partial{color:#a16207;border-color:#e5c46b;background:color-mix(in srgb,#eab308 12%,var(--card))}
 .factory-status-chip.is-unpaid{color:var(--rd);border-color:color-mix(in srgb,var(--rd) 45%,var(--bd));background:color-mix(in srgb,var(--rd) 9%,var(--card))}
-.factory-row-actions{;}
+
 @media(max-width:860px){.factory-status-chip{font-size:12px}}
 :root[data-theme="dark"] .factory-status-chip{color:var(--tx)}
 :root[data-theme="dark"] .factory-status-chip.is-paid{color:var(--ok)}
@@ -585,7 +585,7 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
    group holds a single tile. With auto-fill that tile kept a half-width track
    and left an empty hole beside it, which read as misaligned boxes. */
 .factory-settings-group .tiles{grid-template-columns:repeat(auto-fit,minmax(168px,1fr))!important;align-items:start}
-.factory-settings-group .tile{;;}
+
 .factory-settings-group .tile:after{margin-inline-start:auto}
 @media(min-width:1100px){
  .factory-settings-groups{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
@@ -686,7 +686,7 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
 }
 .factory-table-scroll table.l,.factory-universal-table-scroll table.l{;;;;margin:0;
  box-sizing:border-box;;}
-.factory-table-scroll thead th,.factory-universal-table-scroll thead th{;;;;}
+
 .factory-table-scroll th:first-child,.factory-table-scroll td:first-child,
 .factory-universal-table-scroll th:first-child,.factory-universal-table-scroll td:first-child{padding-inline-start:12px}
 .factory-table-scroll th:last-child,.factory-table-scroll td:last-child,
@@ -704,7 +704,7 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
 .factory-print-document tr{break-inside:avoid;page-break-inside:avoid}
 .factory-print-document img{max-width:100%;height:auto;object-fit:contain}
 .factory-print-document h3{margin:12px 0;font-size:18px}
-@media(max-width:700px){.factory-table-scroll,.factory-universal-table-scroll{;}}
+@media(max-width:700px){}
 @media print{
  .factory-print-document{width:100%!important;max-width:100%!important;min-width:0!important;padding:8mm!important}
  .factory-print-document table{width:100%!important;max-width:100%!important;table-layout:fixed!important}
@@ -719,8 +719,7 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-padding-block-start:42px;
   padding:8px 12px 12px;isolation:isolate;
 }
-.factory-table-scroll table.l,.factory-universal-table-scroll table.l{;;;;;
-}
+
 .factory-table-scroll thead th,.factory-universal-table-scroll thead th{
   position:sticky;top:0;z-index:8;background:var(--pr2,var(--card));box-shadow:0 1px 0 var(--bd);
 }
@@ -779,7 +778,7 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
 .factory-save-pdf-action,.factory-share-pdf-action{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;white-space:nowrap;min-height:36px}
 .factory-action-icon{display:inline-block!important;width:18px!important;height:18px!important;min-width:18px!important;flex:none!important;stroke:currentColor}
 @media(max-width:700px){
- .factory-table-scroll,.factory-universal-table-scroll{;}
+ 
  .factory-fin-period-settings{display:grid;grid-template-columns:1fr 1fr}
  .factory-fin-period-settings button{grid-column:1/-1}
  /* `mobile` and `logout` are display:none on phones; reserving tracks for them
@@ -860,11 +859,11 @@ body.factory-preview-viewport .factory-settings-group .tile>span:last-child{min-
 /* A4 is 210mm; at 96dpi a 190mm document is ~718px, so the raster is enlarged
    ~1.16x. Rendering at a higher scale keeps the Arabic glyph edges clean. */
 #pr table td.factory-pdf-number,#pr table th.factory-pdf-number{white-space:nowrap!important;overflow-wrap:normal!important;word-break:keep-all!important;direction:ltr!important;text-align:center!important;font-variant-numeric:tabular-nums}
-.factory-settings-groups{;}
+
 .factory-settings-group{min-width:0;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--card)}
-.factory-settings-group>h3{;}
+
 .factory-settings-group-content{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
-.factory-settings-group .tiles{;;}
+
 .factory-settings-group .tile{;;;font-size:13px}
 .factory-settings-group .tile-ico{width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;padding:3px!important;font-size:15px!important}
 .factory-settings-group .tile-ico{overflow:hidden}
@@ -988,7 +987,7 @@ table.l thead th.factory-col-name:first-child{z-index:5;background:var(--pr2)}
 .factory-universal-table-scroll table.l th.factory-col-text,.factory-universal-table-scroll table.l td.factory-col-text{white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;hyphens:manual;}
 .factory-table-scroll table.l th.factory-action-column,.factory-table-scroll table.l td.factory-action-column,
 .factory-universal-table-scroll table.l th.factory-action-column,.factory-universal-table-scroll table.l td.factory-action-column{min-width:max-content!important;white-space:nowrap!important;overflow:visible!important;overflow-wrap:normal!important;word-break:keep-all!important;}
-.factory-table-scroll table.l td.factory-action-column .factory-row-actions,.factory-universal-table-scroll table.l td.factory-action-column .factory-row-actions{;;;;;;}
+
 @media(max-width:700px){
  .factory-table-scroll,.factory-universal-table-scroll{max-width:100%;width:100%;min-width:0;overflow-x:auto;}
  .factory-table-scroll table.l,.factory-universal-table-scroll table.l{min-width:0;max-width:none;}
