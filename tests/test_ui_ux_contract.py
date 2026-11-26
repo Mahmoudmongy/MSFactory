@@ -869,5 +869,4 @@ def test_business_mutations_stay_out_of_ui_enhancements() -> None:
     assert "addWh=factoryAddWh;" in LEGACY_JS
     assert "function factoryDelRef(" in LEGACY_ENHANCEMENTS_JS
     assert "delRef=factoryDelRef;" in LEGACY_JS
-    assert "function factoryDelRef(" in LEGACY_ENHANCEMENTS_JS
     assert "delRef=factoryDelRef;" not in LEGACY_ENHANCEMENTS_JS
