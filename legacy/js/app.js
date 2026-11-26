@@ -562,22 +562,7 @@ document.addEventListener("keydown",event=>{
  if(event.key!=="Enter")return;const el=event.target;
  if(el instanceof HTMLInputElement&&el.hasAttribute("data-home-period-field")){event.preventDefault();commitHomePeriod(el.closest(".home-period-card"));}
 });
-function vHome(){
- const p=HOME_PERIOD_OVERRIDE||S.per,open=HOME_PERIOD_OPEN;
- const from=dfm(p.from),to=dfm(p.to),panelId="home-period-fields-"+(CUR?.id||"main"),fromId=panelId+"-from",toId=panelId+"-to";
- return ph("الملخص")+
-  '<section class="card home-period-card filter-card'+(open?' is-open':'')+'">'+
-   '<div class="home-period-heading"><span class="mu">الفترة الحالية: '+from+' إلى '+to+'</span>'+
-    '<button type="button" class="g home-period-toggle" aria-expanded="'+open+'" aria-controls="'+panelId+'" onclick="toggleHomePeriod(this)">'+(open?"إخفاء الفترة":"تحديد الفترة")+'</button>'+
-   '</div>'+
-   '<div id="'+panelId+'" class="home-period-fields" '+(open?'':'hidden')+'>'+
-    '<div><label for="'+fromId+'">من تاريخ</label><input id="'+fromId+'" type="date" value="'+p.from+'" data-home-period-field="from"></div>'+
-    '<div><label for="'+toId+'">إلى تاريخ</label><input id="'+toId+'" type="date" value="'+p.to+'" data-home-period-field="to"></div>'+
-   '</div>'+
-   '<div class="home-period-actions"'+(open?'':' hidden')+'><button type="button" class="g home-period-apply" onclick="commitHomePeriod(this.closest(\'.home-period-card\'))">تطبيق الفترة</button></div>'+
-  '</section>'+
-  '<div class="g2"><div>'+bsHtml(p.to)+'</div><div>'+isHtml(p.from,p.to)+'</div></div>';
-}
+function vHome(){return factoryRenderHomeScreen();}
 /* ledger drill-down with view / edit per row */
 const rb=l=>l.rid?`<button class="g" onclick="openRef('${l.src}',${l.rid})">عرض</button> ${can("edit")&&l.src!="wo"?`<button class="g" onclick="editRef('${l.src}',${l.rid})">تعديل</button>`:""}`:"";
 const srtDate=x=>String(x.d||(x.ts?lday(new Date(x.ts)):"")),srtTs=x=>Number(x.ts||0);
