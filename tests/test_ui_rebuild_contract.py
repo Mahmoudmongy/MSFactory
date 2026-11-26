@@ -83,3 +83,17 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert './js/ui/sidebar.js?v=1' in INDEX
     assert './js/ui/tabs.js?v=1' in INDEX
     assert './js/ui/dialogs.js?v=1' in INDEX
+
+
+def test_each_screen_component_is_loaded_and_precached_exactly_once():
+    screen_scripts = [
+        line.split('src="', 1)[1].split('"', 1)[0]
+        for line in INDEX.splitlines()
+        if '<script src="./js/ui/screens/' in line
+    ]
+    cache_entries = [
+        entry for entry in SW.split("const CORE = [", 1)[1].split("];", 1)[0].split(",")
+        if "./js/ui/screens/" in entry
+    ]
+    assert len(screen_scripts) == len(set(screen_scripts)), "duplicate screen script in index.html"
+    assert len(cache_entries) == len(set(cache_entries)), "duplicate screen asset in Service Worker CORE"
