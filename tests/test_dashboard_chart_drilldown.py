@@ -71,3 +71,14 @@ def test_chart_columns_get_a_real_touch_target_on_phones():
     assert ".dash-svg-bars .dash-bar" in css
     assert "pointer:coarse" in css
     assert "44px" in css
+
+
+
+def test_dashboard_registration_refreshes_the_sidebar_after_adding_the_screen():
+    src = _source()
+    start = src.index("function install()")
+    end = src.index("document.addEventListener('click'", start)
+    install = src[start:end]
+    register = install.index("T.unshift(['dash'")
+    refresh = install.index("if (typeof nav === 'function') nav();")
+    assert refresh > register
