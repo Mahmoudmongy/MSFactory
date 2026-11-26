@@ -34,8 +34,8 @@ LEGACY_SCREEN_MANAGEMENT_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "scre
 LEGACY_ENHANCEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
-LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
-LEGACY_DASHBOARD_JS = (ROOT / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
+LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
+LEGACY_DASHBOARD_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
 
 
 def test_legacy_workspace_tabs_are_keyboard_operable() -> None:
