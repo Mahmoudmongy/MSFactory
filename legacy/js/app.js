@@ -2482,7 +2482,7 @@ function canManageScreenVisibility(){
   return cloudCan("settings")===true&&cloudCan("edit")===true;
  }
  const employee=S.emp.find(e=>String(e.id)===String(who));
- if(!employee)return true;
+ if(!employee)return String(who)==="0";
  const access=employee.screenAccess;
  if(access&&typeof access==="object")return access.set==="write";
  const permissions=employee.perm||[];
