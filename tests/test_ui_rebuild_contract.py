@@ -39,11 +39,13 @@ def test_manifest_uses_the_rebuilt_brand_color():
     assert '"background_color": "#0f5c50"' in MANIFEST
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
-    assert "factory-v217" in SW
+    assert "factory-v218" in SW
     assert "./css/msfactory-rebuild.css?v=1" in SW
     assert "./css/dialogs.css?v=1" in SW
     assert './css/dialogs.css?v=1' in INDEX
     assert "./js/ui/dialogs.js?v=1" in SW
     assert "./js/ui/tabs.js?v=1" in SW
+    assert "./js/ui/sidebar.js?v=1" in SW
+    assert './js/ui/sidebar.js?v=1' in INDEX
     assert './js/ui/tabs.js?v=1' in INDEX
     assert './js/ui/dialogs.js?v=1' in INDEX
