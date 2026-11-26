@@ -1740,3 +1740,7 @@ body.factory-modal-active #tabs{display:none!important}
 .factory-modal-panel .row:has(.factory-modal-back){display:flex;direction:ltr;justify-content:flex-start;align-items:center;gap:8px}
 .factory-modal-panel .row:has(.factory-modal-back)>button{direction:rtl}
 #toast{z-index:100300!important}
+
+#m .filter-date-toggle[aria-expanded="true"],#m .dash-period-actions [aria-expanded="true"]{background:var(--info,#1877f2)!important;color:#fff!important;border-color:var(--info,#1877f2)!important}
+#top button{box-sizing:border-box;min-height:34px;height:34px}
+@media(max-width:760px){#top button{min-height:32px;height:32px}}
