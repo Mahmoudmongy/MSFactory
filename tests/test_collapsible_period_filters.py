@@ -55,5 +55,5 @@ def test_the_other_period_selectors_already_start_collapsed():
     """Home, statements, dashboard and list filters all default to closed."""
     src = APP_JS.read_text(encoding="utf-8")
     assert "let HOME_PERIOD_OPEN=false" in src
-    dashboard = (APP_JS.parent / "dashboard.js").read_text(encoding="utf-8")
+    dashboard = (Path(__file__).resolve().parents[1] / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
     assert "data-period-apply" in dashboard
