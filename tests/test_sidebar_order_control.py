@@ -52,15 +52,16 @@ def test_draft_and_sidebar_agree_on_the_group_list():
 
 def test_control_is_reachable_from_the_menu():
     source = _app()
-    assert source.count("sidebarOrderForm") >= 2, "the dialog has no menu entry"
-    assert "ترتيب القائمة الجانبية" in source
+    assert '["sidebar","القائمة الجانبية","sidebarAndScreensForm()"]' in source
+    assert "function sidebarOrderForm(){sidebarAndScreensForm();}" in source
+    assert "ترتيب مجموعات القائمة" in source
 
 
 def test_moving_a_group_keeps_one_dialog_open():
     """Redrawing the rows must not reopen the form as a second tab."""
     source = _app()
     start = source.index("function moveSidebarOrder(")
-    body = source[start : source.index("\nfunction saveSidebarOrder", start)]
+    body = source[start : source.index("\nfunction moveSidebarOrderTo", start)]
     assert 'rows.innerHTML=sidebarOrderRows()' in body
     assert "sh(" not in body
 
