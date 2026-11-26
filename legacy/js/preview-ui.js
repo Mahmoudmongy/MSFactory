@@ -9,7 +9,7 @@
   const money=v=>Number(v||0).toLocaleString('en-US',{maximumFractionDigits:2});
   const prefKey='ms-factory-preview-ui-v1';
   const colors={
-    teal:{label:'أزرق فيسبوك',color:'#1877f2',side:'#132a45'},
+    teal:{label:'أخضر MSFactory',color:'#0f5c50',side:'#17352f'},
     blue:{label:'أزرق هادئ',color:'#315b8a',side:'#1d2b3f'},
     green:{label:'أخضر',color:'#19764b',side:'#20362c'},
     purple:{label:'بنفسجي',color:'#7650a1',side:'#30253b'},
@@ -630,7 +630,6 @@
     if(!document.getElementById('factory-theme-open')){const b=document.createElement('button');b.id='factory-theme-open';b.type='button';b.textContent='🎨';b.title='ألوان البرنامج';b.setAttribute('aria-label','اختيار ألوان البرنامج');document.getElementById('thb')?.insertAdjacentElement('beforebegin',b);}
   }
   function boot(){
-    window.factoryPreviewRenderers={home:renderHome,statements:renderFinancialStatements,invoice:renderInvoiceTable,voucher:renderVoucherTable};
     addStatementNavigation();installReferenceScreens();extendSettings();installHeaderControls();installThemePopover();
     applyAccent(uiPrefs.accent||'teal',uiPrefs.customColor||colors[uiPrefs.accent||'teal']?.color,false);
     const oldApplyPref=applyPref;applyPref=function(){oldApplyPref();applyAccent(uiPrefs.accent||'teal',uiPrefs.customColor||colors[uiPrefs.accent||'teal']?.color,false);};

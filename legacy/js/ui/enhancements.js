@@ -311,7 +311,7 @@ function factoryEnh(){const root=ACT||document;root.querySelectorAll("td:not([da
    k="factory-summary-open:"+((CUR&&CUR.sid)||tab)+":"+title;
   d.dataset.factoryDetailKey=k;
   try{d.open=localStorage.getItem(k)==="1"}catch(_){}
- });root.querySelectorAll("[data-factory-global-search]").forEach(factorySearchApply);}
+ });root.querySelectorAll("[data-factory-global-search]").forEach(factorySearchApply);if(typeof compactFormFields==="function")compactFormFields(root);factorySyncDateBoxes(root);factoryRefreshEndDates();factoryStartDayRollover();}
 
 function factoryEnhanceNameSelects(root){
  const ids=["pt","vp","wi","it","materialItem","materialWarehouse","a0","pwh","ty","ww","rw"];
