@@ -1,7 +1,7 @@
 import { supabase, getCurrentContext } from "./supabase.js";
 
 const $ = (selector, root=document) => root.querySelector(selector);
-let context=null, jobs=[], activeJob=null, stagedRows=[], stagedRowsById=new Map(), searchText="", mounted=false;
+let context=null, jobs=[], activeJob=null, stagedRows=[], stagedRowsById=new Map(), searchText="", mounted=false, payloadSearchLoadPromise=null;
 const rowSearchCache = new WeakMap();
 
 function esc(value){
@@ -23,14 +23,45 @@ async function readJobs(){
 async function readStaged(jobId){
  const all=[];const pageSize=1000;
  for(let from=0;;from+=pageSize){
-  const {data,error}=await supabase.from("manager_import_staging").select("id,entity,external_key,label,payload")
+  const {data,error}=await supabase.from("manager_import_staging").select("id,entity,external_key,label")
    .eq("company_id",context.company.id).eq("job_id",jobId).order("id",{ascending:true}).range(from,from+pageSize-1);
   if(error)throw error;
   all.push(...(data||[]));
   if(!data||data.length<pageSize)break;
  }
- stagedRows=all;
- stagedRowsById=new Map(all.map(row=>[String(row.id),row]));
+ stagedRows=all.map(row=>({...row,jobId}));
+ stagedRowsById=new Map(stagedRows.map(row=>[String(row.id),row]));
+ payloadSearchLoadPromise=null;
+}
+async function loadPayload(row,jobId=row.jobId){
+ if(Object.prototype.hasOwnProperty.call(row,"payload"))return row.payload;
+ const {data,error}=await supabase.from("manager_import_staging").select("payload")
+  .eq("company_id",context.company.id).eq("job_id",jobId).eq("id",row.id).maybeSingle();
+ if(error)throw error;
+ row.payload=data?.payload??{};
+ rowSearchCache.delete(row);
+ return row.payload;
+}
+async function loadPayloadsForSearch(jobId){
+ if(stagedRows.every(row=>Object.prototype.hasOwnProperty.call(row,"payload")))return;
+ if(payloadSearchLoadPromise)return payloadSearchLoadPromise;
+ const task=(async()=>{
+  const payloads=new Map();const pageSize=1000;
+  for(let from=0;;from+=pageSize){
+   const {data,error}=await supabase.from("manager_import_staging").select("id,payload")
+    .eq("company_id",context.company.id).eq("job_id",jobId).order("id",{ascending:true}).range(from,from+pageSize-1);
+   if(error)throw error;
+   for(const item of data||[])payloads.set(String(item.id),item.payload);
+   if(!data||data.length<pageSize)break;
+  }
+  if(Number(activeJob?.id)!==Number(jobId))return;
+  for(const row of stagedRows){
+   row.payload=payloads.get(String(row.id))??{};
+   rowSearchCache.delete(row);
+  }
+ })();
+ payloadSearchLoadPromise=task;
+ try{await task;}finally{if(payloadSearchLoadPromise===task)payloadSearchLoadPromise=null;}
 }
 function ensurePanel(){
  if($("#manager-history-panel"))return;
@@ -43,13 +74,23 @@ function ensurePanel(){
   const summary=event.target.closest("details.manager-history-details > summary");
   if(!summary)return;
   const details=summary.parentElement;
-  setTimeout(()=>{
-   if(!details.open||details.dataset.rendered==="1")return;
+  setTimeout(async()=>{
+   if(!details.open||details.dataset.rendered==="1"||details.dataset.loading==="1")return;
    const row=stagedRowsById.get(details.dataset.rowId);
    const target=details.querySelector(".manager-history-payload-placeholder");
    if(!row||!target)return;
-   target.innerHTML=renderPayload(row.payload,row.entity);
-   details.dataset.rendered="1";
+   details.dataset.loading="1";
+   target.textContent="جارٍ تحميل التفاصيل...";
+   try{
+    const payload=await loadPayload(row,row.jobId);
+    if(!details.open)return;
+    target.innerHTML=renderPayload(payload,row.entity);
+    details.dataset.rendered="1";
+   }catch(error){
+    target.textContent=window.arError(error,"تعذر تحميل التفاصيل");
+   }finally{
+    delete details.dataset.loading;
+   }
   },0);
  });
  $("#manager-history-close",panel).addEventListener("click",closePanel);
@@ -134,7 +175,16 @@ function renderRows(){
  }
  root.innerHTML='<section class="card"><h3>العملية #'+activeJob.id+' — '+esc(activeJob.business_name||activeJob.business_key)+'</h3><div class="manager-history-summary">'+jobReport(activeJob)+'</div><p>إجمالي السجلات المحفوظة: <b>'+stagedRows.length.toLocaleString("en-US")+'</b> — المعروض بعد البحث: <b>'+rows.length.toLocaleString("en-US")+'</b></p><input id="manager-history-search" type="search" placeholder="بحث في البيانات التاريخية..." value="'+esc(searchText)+'"></section>'+
  [...grouped.entries()].map(([entity,entityRows])=>'<section class="card manager-history-group"><h3>'+esc(entity)+' ('+entityRows.length+')</h3><div style="overflow:auto"><table class="l"><thead><tr><th>المعرف الخارجي</th><th>الاسم / المرجع</th><th>التفاصيل</th></tr></thead><tbody>'+entityRows.slice(0,500).map(row=>'<tr><td dir="ltr">'+esc(row.external_key)+'</td><td>'+esc(row.label)+'</td><td><details class="manager-history-details" data-row-id="'+esc(row.id)+'"><summary>عرض التفاصيل</summary><div class="manager-history-payload-placeholder"></div></details></td></tr>').join("")+'</tbody></table></div></section>').join("");
- $("#manager-history-search")?.addEventListener("input",event=>{searchText=event.target.value;renderRows();const input=$("#manager-history-search");if(input){input.focus();input.setSelectionRange(searchText.length,searchText.length);}});
+ $("#manager-history-search")?.addEventListener("input",async event=>{
+  searchText=event.target.value;
+  if(searchText.trim()){
+   try{await loadPayloadsForSearch(activeJob.id);}
+   catch(error){const input=$("#manager-history-search");if(input)input.title=window.arError(error,"تعذر تحميل بيانات البحث");return;}
+  }
+  renderRows();
+  const input=$("#manager-history-search");
+  if(input){input.focus();input.setSelectionRange(searchText.length,searchText.length);}
+ });
 }
 async function selectJob(id){
  activeJob=jobs.find(job=>Number(job.id)===id)||null;searchText="";

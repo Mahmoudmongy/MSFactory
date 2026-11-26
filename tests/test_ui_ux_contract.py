@@ -560,15 +560,19 @@ def test_manager_import_iso_date_regex_matches_digit_groups():
     assert r"/^\\d{4}-\\d{2}-\\d{2}(?:T|$)/" not in source
 
 
-def test_manager_history_defers_payload_html_until_a_row_is_opened():
+def test_manager_history_defers_payload_transfer_and_html_until_needed():
     source = (LEGACY / "js" / "manager-history.js").read_text(encoding="utf-8")
 
-    assert "manager-history-payload-placeholder" in source
+    assert 'select("id,entity,external_key,label")' in source
+    assert 'select("payload")' in source
+    assert 'select("id,payload")' in source
+    assert "loadPayload(row,row.jobId)" in source
+    assert "loadPayloadsForSearch(activeJob.id)" in source
     assert "stagedRowsById.get(details.dataset.rowId)" in source
-    assert "target.innerHTML=renderPayload(row.payload,row.entity)" in source
-    assert source.count("renderPayload(row.payload,row.entity)") == 1
+    assert "target.innerHTML=renderPayload(payload,row.entity)" in source
     assert "rowSearchCache.get(row)" in source
-    assert 'select("id,entity,external_key,label,payload")' in source
+    assert "rowSearchCache.delete(row)" in source
+    assert 'select("id,entity,external_key,label,payload")' not in source
 
 
 WORKFLOWS = ROOT / ".github" / "workflows"
