@@ -961,6 +961,7 @@ async function saveX(id){
 /* ===== employees ===== */
 function vEmp(){return factoryRenderEmployeeScreen();}
 
+const EMPLOYEE_PERMISSION_SCREEN_IDS=["home","bank","rc","py","cust","supp","sale","sret","pur","pret","stock","prod","coa","je","tl","emp","rep","statements","ai","set"];
 function employeePermissionScreens(){
  const allowed=new Set(EMPLOYEE_PERMISSION_SCREEN_IDS);
  return T.filter(([screen])=>allowed.has(screen));
