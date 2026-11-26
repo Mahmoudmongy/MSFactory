@@ -29,6 +29,7 @@ LEGACY_VOUCHERS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "vouchers.js")
 LEGACY_STATEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js").read_text(encoding="utf-8")
 LEGACY_REPORTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js").read_text(encoding="utf-8")
 LEGACY_SCREEN_MANAGEMENT_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "screen-management.js").read_text(encoding="utf-8")
+LEGACY_ENHANCEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
@@ -214,6 +215,16 @@ def test_sidebar_screen_management_renderer_is_separate() -> None:
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert index.index("./js/ui/screens/screen-management.js?v=1") < index.index("./js/app.js?v=207")
     assert "./js/ui/screens/screen-management.js?v=1" in sw
+
+
+def test_shared_dom_enhancements_are_separate_from_business_core() -> None:
+    assert "function factoryEnh()" in LEGACY_ENHANCEMENTS_JS
+    assert "function enh(){return factoryEnh();}" in LEGACY_JS
+    assert "enh=factoryEnh" not in LEGACY_JS
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert index.index("./js/ui/enhancements.js?v=1") < index.index("./js/app.js?v=207")
+    assert "./js/ui/enhancements.js?v=1" in sw
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
