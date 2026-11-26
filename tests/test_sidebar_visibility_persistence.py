@@ -41,4 +41,12 @@ def test_updated_bridge_module_versions_match_offline_precache():
     assert "./js/database-first.js?v=11" in service_worker
     assert "./js/write-bridge.js?v=7" in service_worker
     assert "./js/read-bridge.js?v=9" in service_worker
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
+    assert "read-bridge.js?v=9" in app
+    assert "read-bridge.js?v=9" in lifecycle
+    assert "app.js?v=183" in index
+    assert "lifecycle.js?v=2" in index
+    assert "./js/app.js?v=183" in service_worker
+    assert "./js/lifecycle.js?v=2" in service_worker
     assert "const VERSION = 'factory-v208';" in service_worker
