@@ -21,6 +21,7 @@ LEGACY_EMPLOYEES_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "employees.js
 LEGACY_SETTINGS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js").read_text(encoding="utf-8")
 LEGACY_PARTIES_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "parties.js").read_text(encoding="utf-8")
 LEGACY_COA_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "chart-of-accounts.js").read_text(encoding="utf-8")
+LEGACY_ASSISTANT_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "assistant.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
@@ -138,6 +139,15 @@ def test_chart_of_accounts_screen_renderer_is_separate() -> None:
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert index.index("./js/ui/screens/chart-of-accounts.js?v=1") < index.index("./js/app.js?v=200")
     assert "./js/ui/screens/chart-of-accounts.js?v=1" in sw
+
+
+def test_assistant_screen_renderer_is_a_separate_ui_component() -> None:
+    assert "function factoryRenderAssistantScreen()" in LEGACY_ASSISTANT_JS
+    assert "function vAi(){return factoryRenderAssistantScreen();}" in LEGACY_JS
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert index.index("./js/ui/screens/assistant.js?v=1") < index.index("./js/app.js?v=200")
+    assert "./js/ui/screens/assistant.js?v=1" in sw
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
