@@ -155,13 +155,13 @@ def test_classic_scripts_share_one_valid_global_lexical_scope():
             relative = src.split("?", 1)[0].removeprefix("./")
             path = ROOT / "legacy" / relative
             assert path.is_file(), f"classic script asset is missing: {src}"
-            sources.append(f"\\n/* {src} */\\n" + path.read_text(encoding="utf-8"))
+            sources.append(f"\n/* {src} */\n" + path.read_text(encoding="utf-8"))
         elif inline_source.strip():
             sources.append(inline_source)
 
     result = subprocess.run(
         [node, "--check", "-"],
-        input="\\n;\\n".join(sources),
+        input="\n;\n".join(sources),
         text=True,
         capture_output=True,
         check=False,
