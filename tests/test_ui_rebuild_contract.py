@@ -1,8 +1,8 @@
 """Contract checks for the new MSFactory visual system and shell loading order."""
-from html.parser import HTMLParser
-from pathlib import Path
 import shutil
 import subprocess
+from html.parser import HTMLParser
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
