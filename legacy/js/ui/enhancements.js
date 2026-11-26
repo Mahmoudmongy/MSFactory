@@ -391,3 +391,17 @@ function markGridTables(scope){
   if(inputs>0&&rows>0)t.dataset.tableMode="grid";
  });
 }
+
+
+/* UI confirmation for safe reversal; mutation is implemented in app.js. */
+function factoryDelRef(src,id){
+ if(!can("del"))return;
+ if(!["doc","vch","po","je","wo"].includes(src)){toast("لا يمكن حذف هذا النوع من السجلات من هنا");return}
+ const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>String(x.id)===String(id));
+ if(!row)return;
+ if(row.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن تعديلها أو عكسها");return}
+ const cp=cloudProfile(),perm=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];
+ if(cp&&!cp.is_admin&&(cp.permissions?.inventory!==true||cp.permissions?.[perm]!==true)){toast("التراجع يتطلب صلاحية المخزون وصلاحية القسم المرتبط بالحركة");return}
+ const html='<h3>تراجع آمن عن الحركة</h3><div class="card"><b>'+factoryEsc(row.no||row.ref||"الحركة")+'</b><p>سيتم إنشاء قيود عكسية للمحاسبة والمخزون مع الاحتفاظ بالحركة الأصلية وسجلها التدقيقي. لن يتم مسح القيود التاريخية.</p></div><div class="row"><button class="rd" onclick="undoRef('+jsArg(src)+','+jsArg(String(id))+')">تأكيد التراجع الآمن</button>'+bk+'</div>';
+ sh(html);
+}
