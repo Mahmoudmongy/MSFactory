@@ -216,7 +216,7 @@ loadBootstrap يطلب Signed URL لكل صورة مستند موظف للإدا
 - القائمة الجانبية النشطة أصبحت renderer واحدًا في legacy/js/ui/sidebar.js؛ ترتيب الشاشات يُحفظ محليًا بمفتاح ms-factory-sidebar-order-v2، بينما صلاحيات إظهار الشاشات تظل محفوظة على مستوى الشركة.
 - وحدات الشاشات موجودة في legacy/js/ui/screens/، بما فيها لوحة المعلومات التي نُقلت من legacy/js/dashboard.js إلى legacy/js/ui/screens/dashboard.js. تنسيقها في legacy/css/screens/dashboard.css.
 - ترتيب CSS الحالي: fonts.css → style.css → css/screens/dashboard.css → tables.css → msfactory-rebuild.css → dialogs.css.
-- حجم مصادر CSS المحملة حاليًا نحو 198,277 حرفًا، مقابل نحو 284 KB في قياس baseline؛ أي انخفاض تقريبي 30%. هذا قياس مصدر قبل ضغط النقل، وليس قياس Lighthouse.
+- حجم مصادر CSS المحملة حاليًا نحو 198,297 حرفًا، مقابل نحو 284 KB في قياس baseline؛ أي انخفاض تقريبي 30%. هذا قياس مصدر قبل ضغط النقل، وليس قياس Lighthouse.
 - ملف msfactory-rebuild.css يحتوي قواعد المكونات النشطة والطباعة التي نُقلت من stylesheet المعاينة، ولا يعيد تحميل واجهة المعاينة القديمة.
 - إصدار PWA الحالي في الفرع: factory-v246.
 - آخر CI كامل قبل نقل dashboard module اجتاز الاختبارات وتغطية Python بلغت 87.72%. يلزم تشغيل CI مرة أخرى على commit النقل.
