@@ -41,7 +41,7 @@ def test_manifest_uses_the_rebuilt_brand_color():
     assert '"background_color": "#1877f2"' in MANIFEST
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
-    assert "factory-v247" in SW
+    assert "factory-v250" in SW
     assert "./css/msfactory-rebuild.css?v=5" in SW
     assert "./css/dialogs.css?v=1" in SW
     assert './css/dialogs.css?v=1' in INDEX
@@ -50,7 +50,7 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert "./js/ui/sidebar.js?v=2" in SW
     assert "./js/ui/screens/home.js?v=4" in SW
     assert "./js/ui/screens/dashboard.js?v=1" in SW
-    assert "./js/app.js?v=216" in SW
+    assert "./js/app.js?v=219" in SW
     assert "preview-ui" not in SW
     assert "./js/ui/screens/bank.js?v=1" in SW
     assert "./js/ui/screens/production.js?v=1" in SW
@@ -90,7 +90,7 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert './js/ui/screens/bank.js?v=1' in INDEX
     assert './js/ui/screens/home.js?v=4' in INDEX
     assert './js/ui/screens/dashboard.js?v=1' in INDEX
-    assert './js/app.js?v=216' in INDEX
+    assert './js/app.js?v=219' in INDEX
     assert 'preview-ui' not in INDEX
     assert './js/ui/sidebar.js?v=2' in INDEX
     assert './js/ui/tabs.js?v=1' in INDEX
