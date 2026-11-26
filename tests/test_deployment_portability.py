@@ -482,3 +482,42 @@ def test_live_screen_definitions_keep_their_entry_points():
     assert "function cashTransferForm()" in source
     assert "function saveCashTransfer()" in source
     assert 'post(date,reference||no,desc,lines,"je",id,ts)' in source
+
+def test_preview_deploy_rejects_refs_that_do_not_contain_main():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
+
+    assert "git fetch origin main --no-tags" in source
+    assert "git merge-base --is-ancestor origin/main HEAD" in source
+    assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
+    assert 'grep -Fq "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt' in source
+    assert "Set the repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
+    assert "d6d9e923e57e3b039156162fc231617e" not in source
+    assert "b104119c82a95a362525a2c1467cf7e0" not in source
+
+
+def test_production_deploy_requires_current_main_and_live_supabase_target():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
+
+    assert "confirm_production_deploy == 'YES'" in source
+    assert "git merge-base --is-ancestor origin/main HEAD" in source
+    assert "lwdoxnetioqtgmkloygp.supabase.co" in source
+    assert "wgdldjvmjrvpzqivauii.supabase.co" in source
+    assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
+    assert 'grep -Fq "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt' in source
+    assert "Set the repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
+    assert "d6d9e923e57e3b039156162fc231617e" not in source
+    assert "b104119c82a95a362525a2c1467cf7e0" not in source
+
+
+def test_vendored_supabase_client_matches_locked_dependency_version():
+    import json
+
+    root = Path(__file__).resolve().parents[1]
+    lock = json.loads((root / "cloudflare" / "package-lock.json").read_text(encoding="utf-8"))
+    version = lock["packages"]["node_modules/@supabase/supabase-js"]["version"]
+    vendor = (root / "legacy" / "vendor" / "supabase-js.mjs").read_text(encoding="utf-8")
+
+    assert f'var Li="{version}"' in vendor
+
