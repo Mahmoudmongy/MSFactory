@@ -51,7 +51,7 @@ def test_updated_bridge_module_versions_match_offline_precache():
     assert "lifecycle.js?v=2" in index
     assert "./js/app.js?v=216" in service_worker
     assert "./js/lifecycle.js?v=2" in service_worker
-    assert "const VERSION = 'factory-v246';" in service_worker
+    assert "const VERSION = 'factory-v247';" in service_worker
     assert "./js/ui/screens/dashboard.js?v=1" in index
     assert "./js/ui/screens/dashboard.js?v=1" in service_worker
     assert not (ROOT / "legacy" / "js" / "dashboard.js").exists()
