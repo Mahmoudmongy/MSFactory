@@ -11,3 +11,29 @@ function factoryRenderPartyScreen(isCustomer){
  });
  return ph(isCustomer?"العملاء":"الموردون",(can("edit")?'<button type="button" class="new" onclick="pForm('+(isCustomer?1:0)+')">+ '+(isCustomer?"عميل جديد":"مورد جديد")+'</button>':'')+'<button type="button" class="g" onclick="exportPartnerTable()">تصدير Excel</button>')+fbar(key,[["q","text","الاسم / الموبايل / المحافظة / المدينة"],["b","sel","الرصيد",[["","الكل"],["lo","مستحق للشركة"],["er","مستحق للطرف"],["z","متزن"]]],["gov","sel","المحافظة",[["","كل المحافظات"],...govList.map(g=>[g,g])],false,1],["tp","sel","نوع التعامل",[["","الكل"],["r","قطاعي"],["w","جملة"]],false,1],["act","sel","الحالة",[["","الكل"],["on","نشط"],["off","موقوف"]],false,1]])+unlinkedPartyReview()+'<div class="factory-table-scroll"><table id="factory-partner-table" class="l factory-custom-filtered factory-summary-partners" data-summary-kind="partners"><thead><tr><th>الاسم</th><th>الموبايل</th><th>نوع التعامل</th><th>الرصيد</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="mu">لا توجد بيانات مطابقة</td></tr>')+'</tbody></table></div>';
 }
+
+/* Party detail and editor views; mutations remain in app.js. */
+function pForm(c,id){if(id&&!can("edit"))return;const p=id?S.partners.find(x=>x.id==id):null;if(id&&!p)return;sh(`<h3>${p?"تعديل بيانات":c?"عميل جديد":"مورد جديد"}</h3><input id="b1" placeholder="الاسم: محلات الأمل" value="${p?p.name:""}"><input id="b2" type="tel" dir="ltr" placeholder="الموبايل: 01012345678" value="${p?p.phone||"":""}">${addrF(p||{})}<div class="row"><label><input type="checkbox" id="b3" ${p?(p.c?"checked":""):c?"checked":""}> عميل</label><label><input type="checkbox" id="b4" ${p?(p.s?"checked":""):c?"":"checked"}> مورد</label></div><select id="b5"><option value="r" ${p&&p.type=="r"?"selected":""}>قطاعي</option><option value="w" ${p&&p.type=="w"?"selected":""}>جملة</option></select>${p?`<label class="factory-partner-status-field"><span>حالة الطرف</span><select id="b6"><option value="active"${partyIsActive(p)?" selected":""}>نشط</option><option value="inactive"${partyIsActive(p)?"":" selected"}>موقوف</option></select></label>`:""}<div class="row fpage-actions"><button onclick="saveP(${id||0})">حفظ</button>${bk}</div>`);if(p)gvChg(p.city||"")}
+
+function partyView(id,isCustomer){
+ const p=S.partners.find(x=>String(x.id)===String(id));if(!p)return;
+ const customerView=isCustomer===undefined?!!p.c:!!Number(isCustomer);
+ const kind=customerView?"customer":"supplier";
+ const docs=S.docs.filter(d=>String(d.pid)===String(id)).sort((a,b)=>(b.ts||0)-(a.ts||0));
+ const balance=supplierShownBalance(p,!customerView);
+ const status=partyIsActive(p)?"نشط":"موقوف";
+ const summary='<div class="card"><div class="party-summary">'+
+  '<span><b>الموبايل:</b> '+factoryEsc(partyPhone(p)||"—")+'</span>'+
+  '<span><b>الصفة:</b> '+(p.c&&p.s?"عميل ومورد":p.c?"عميل":"مورد")+'</span>'+
+  '<span><b>المحافظة / المدينة:</b> '+factoryEsc([p.gov,p.city].filter(Boolean).join(" / ")||"—")+'</span>'+
+  '<span><b>العنوان:</b> '+factoryEsc(p.adr||"—")+'</span>'+
+  '<span><b>التعامل:</b> '+(p.type==="w"?"جملة":"قطاعي")+'</span>'+
+  '<span><b>الحالة:</b> '+status+'</span>'+
+  '<span><b>الرصيد:</b> '+lk(btxt(balance),'drillPartner('+Number(id)+',\''+kind+'\')')+'</span>'+
+  '</div></div>';
+ const rows=U(docs.slice(0,30),d=>'<tr><td>'+factoryEsc(sd(d))+'</td><td>'+lk(factoryEsc(d.no||"—"),'inv('+Number(d.id)+')')+'</td><td>'+factoryEsc(TN[d.t]||d.t||"—")+'</td><td>'+f(d.total)+' ج.م</td></tr>');
+ sh('<div class="ph"><h3>بيانات الطرف: '+factoryEsc(p.name||"")+'</h3></div>'+summary+
+  '<div class="row fpage-actions"><button onclick="drillPartner('+Number(id)+',\''+kind+'\')">كشف الحساب</button>'+(can("edit")?'<button class="g" onclick="pForm('+(customerView?1:0)+','+Number(id)+')">تعديل البيانات</button>':'')+'</div>'+
+  '<h4>آخر المستندات</h4><div class="factory-table-scroll"><table class="l"><thead><tr><th>التاريخ</th><th>رقم المستند</th><th>النوع</th><th>الإجمالي</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4" class="mu">لا توجد مستندات مسجلة</td></tr>')+'</tbody></table></div>',
+  p.name||"بيانات الطرف");
+}
