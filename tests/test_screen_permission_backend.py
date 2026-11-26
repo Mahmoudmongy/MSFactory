@@ -106,3 +106,6 @@ def test_frontend_employee_permission_keys_match_backend_allowlist() -> None:
     assert '"dash"' not in frontend_match.group(1)
     assert "return T.filter(([screen])=>allowed.has(screen));" in app
     assert "filter(([screen])=>allowed.has(screen))" in app
+    assert "U(employeePermissionScreens(),t=>" in app
+    assert "const screens=employeePermissionScreens().map(([screen])=>screen);" in app
+    assert "screen_access:normalizedScreenAccess" in app
