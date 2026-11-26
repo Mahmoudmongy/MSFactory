@@ -697,3 +697,17 @@ def test_tables_are_centered_and_modal_headers_are_neutral_with_smaller_actions(
     assert "#m .factory-icon-action svg,#m .factory-row-action svg" in LEGACY_TABLES_CSS
     assert "width:75%!important;height:75%!important" in LEGACY_TABLES_CSS
     assert "@media(max-width:760px)" in LEGACY_TABLES_CSS
+
+
+def test_empty_select_prompt_is_not_a_selectable_business_value() -> None:
+    assert 'option.value="";option.disabled=true;option.selected=true;option.hidden=true' in LEGACY_JS
+    assert '.filter(entry=>entry.opt.value!==""&&!entry.opt.disabled' in LEGACY_JS
+
+
+def test_dashboard_receivables_aging_chart_respects_the_selected_date_range() -> None:
+    start = LEGACY_DASHBOARD_JS.index("function agingPanel()")
+    end = LEGACY_DASHBOARD_JS.index("function fact(", start)
+    aging = LEGACY_DASHBOARD_JS[start:end]
+    assert "const from = periodStart(), to = periodEnd()" in aging
+    assert "d.date >= from" in aging and "d.date <= to" in aging
+    assert "new Date(to + 'T12:00:00')" in aging
