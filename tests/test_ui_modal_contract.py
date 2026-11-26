@@ -20,6 +20,10 @@ def test_internal_pages_use_one_floating_dialog_entry_point():
     assert 'class="factory-modal-backdrop"' in DIALOGS
     assert 'class="factory-modal-panel" role="dialog" aria-modal="true"' in DIALOGS
     assert 'class="factory-modal-close"' in DIALOGS
+    assert 'event.key!=="Tab"||CUR!==t' in DIALOGS
+    assert 'document.activeElement===first' in DIALOGS
+    assert 'document.activeElement===last' in DIALOGS
+    assert 'requestAnimationFrame(()=>document.querySelector' in DIALOGS
     app_position = INDEX.index('./js/app.js?v=203')
     dialog_position = INDEX.index('./js/ui/dialogs.js?v=1')
     preview_position = INDEX.index('./js/preview-ui.js?v=6')
