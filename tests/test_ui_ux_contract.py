@@ -750,3 +750,10 @@ def test_sidebar_order_and_screen_visibility_have_no_separate_legacy_entry_point
 def test_sidebar_visibility_markup_uses_valid_html_attribute_escaping() -> None:
     assert 'aria-disabled=\\"true\\"' in LEGACY_JS
     assert 'aria-disabled=\\\\\\"true\\\\\\"' not in LEGACY_JS
+
+
+def test_sidebar_move_buttons_mark_the_combined_modal_as_unsaved() -> None:
+    start = LEGACY_JS.index("function moveSidebarOrder(key,direction)")
+    end = LEGACY_JS.index("function moveSidebarOrderTo", start)
+    move_buttons = LEGACY_JS[start:end]
+    assert 'if(CUR?.kind==="page"){CUR.dirty=1;drawTabs();}' in move_buttons
