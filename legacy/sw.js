@@ -1,8 +1,8 @@
 /* Service Worker v210 - refreshed application shell.
  * Business data stays in Supabase. Authenticated API responses are never cached.
  */
-const VERSION = 'factory-v210';
-const CORE = ['./','./index.html','./auth.html','./change-password.html','./css/fonts.css?v=1','./css/style.css?v=156','./css/preview-ui.css?v=8','./manifest.json','./assets/icon-192.png','./assets/icon-512.png','./assets/icon.svg','./js/app.js?v=182','./vendor/supabase-js.mjs','./js/supabase.js','./js/account-storage.js','./js/auth-bootstrap.js','./js/auth.js','./js/config.js','./js/error-log-panel.js?v=1','./js/lifecycle.js','./js/preview-ui.js?v=5','./js/dashboard.js?v=6','./css/dashboard.css?v=2','./css/tables.css?v=4','./js/manager-history.js?v=7','./js/database-first.js?v=10','./js/read-bridge.js?v=8','./js/write-bridge.js?v=6','./js/write-bridge-queue.mjs','./js/manager-local-import.js?v=10','./js/audit-trail.js?v=3','./js/error-tracker.js?v=2','./js/error-redaction.mjs','./js/change-password.js'];
+const VERSION = 'factory-v211';
+const CORE = ['./','./index.html','./auth.html','./change-password.html','./css/fonts.css?v=1','./css/style.css?v=156','./css/preview-ui.css?v=8','./manifest.json','./assets/icon-192.png','./assets/icon-512.png','./assets/icon.svg','./js/app.js?v=182','./vendor/supabase-js.mjs','./js/supabase.js','./js/account-storage.js','./js/auth-bootstrap.js','./js/auth.js','./js/config.js','./js/error-log-panel.js?v=1','./js/lifecycle.js','./js/preview-ui.js?v=5','./js/dashboard.js?v=6','./css/dashboard.css?v=2','./css/tables.css?v=4','./js/manager-history.js?v=8','./js/database-first.js?v=10','./js/read-bridge.js?v=8','./js/write-bridge.js?v=6','./js/write-bridge-queue.mjs','./js/manager-local-import.js?v=10','./js/audit-trail.js?v=3','./js/error-tracker.js?v=2','./js/error-redaction.mjs','./js/change-password.js'];
 const PAGES = ['./index.html','./auth.html','./change-password.html'];
 const inFlight = new Map();
 

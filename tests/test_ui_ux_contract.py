@@ -521,7 +521,7 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./read-bridge.js?v=8" in database_first
     assert "./write-bridge.js?v=6" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v210';" in service_worker
+    assert "const VERSION = 'factory-v211';" in service_worker
     assert "./js/preview-ui.js?v=5" in index_html
     write_bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
@@ -559,6 +559,16 @@ def test_manager_import_iso_date_regex_matches_digit_groups():
     assert r"/^\d{4}-\d{2}-\d{2}(?:T|$)/" in source
     assert r"/^\\d{4}-\\d{2}-\\d{2}(?:T|$)/" not in source
 
+
+
+def test_manager_history_script_version_matches_page_and_service_worker():
+    index_html = (LEGACY / "index.html").read_text(encoding="utf-8")
+    service_worker = (LEGACY / "sw.js").read_text(encoding="utf-8")
+
+    assert "./js/manager-history.js?v=8" in index_html
+    assert "'./js/manager-history.js?v=8'" in service_worker
+    assert "manager-history.js?v=7" not in index_html
+    assert "manager-history.js?v=7" not in service_worker
 
 def test_manager_history_defers_payload_transfer_and_html_until_needed():
     source = (LEGACY / "js" / "manager-history.js").read_text(encoding="utf-8")
