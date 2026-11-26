@@ -1126,6 +1126,30 @@ const inR=d=>(!R.from||d>=R.from)&&(!R.to||d<=R.to),fdoc=t=>S.docs.filter(d=>d.t
 function rpr(k){[R.from,R.to]=rng(k);render()}
 function vRep(){return factoryRenderReportsScreen();}
 
+async function loadSqlReport(key){
+ const routes={tb:"trial-balance",is:"profit-loss",bs:"balance-sheet",sv:"stock-valuation"};
+ const route=routes[key];if(!route)return;
+ const query=new URLSearchParams();
+ if(key==="tb"||key==="is"){if(R.from)query.set("start",R.from);if(R.to)query.set("end",R.to||td());}
+ if(key==="bs")query.set("as_of",R.to||td());
+ if(key==="sv"&&R.wh)query.set("warehouse_id",String(R.wh));
+ try{
+  const {apiJson}=await import("./supabase.js");
+  const {data,error}=await apiJson("/reports/"+route+"?"+query.toString());
+  if(error)throw error;
+  const labels={tb:"ميزان المراجعة — قاعدة البيانات",is:"قائمة الدخل — قاعدة البيانات",bs:"المركز المالي — قاعدة البيانات",sv:"تقييم المخزون — قاعدة البيانات"};
+  const rows=Array.isArray(data?.rows)?data.rows:[];
+  const keys=rows.length?Object.keys(rows[0]):[];
+  const table=keys.length?tb2(keys,rows.map(row=>keys.map(k=>typeof row[k]==="object"?factoryEsc(JSON.stringify(row[k])):factoryEsc(row[k]??"")))):'<div class="card mu">لا توجد بيانات في الفترة المحددة.</div>';
+  let totals="";
+  if(key==="tb")totals='<div class="row"><b>إجمالي المدين: '+f(data.total_debit)+'</b><b>إجمالي الدائن: '+f(data.total_credit)+'</b><b>الفرق: '+f(data.difference)+'</b></div>';
+  if(key==="is")totals='<div class="row"><b>الإيرادات: '+f(data.income)+'</b><b>المصروفات: '+f(data.expenses)+'</b><b>صافي الربح: '+f(data.net_profit)+'</b></div>';
+  if(key==="bs")totals='<div class="row"><b>الأصول: '+f(data.assets)+'</b><b>الالتزامات: '+f(data.liabilities)+'</b><b>حقوق الملكية: '+f(data.equity_accounts)+'</b><b>الأرباح الحالية: '+f(data.current_earnings)+'</b><b>فرق التوازن: '+f(data.difference)+'</b></div>';
+  if(key==="sv")totals='<div class="row"><b>إجمالي الكمية: '+qf(data.total_quantity)+'</b><b>قيمة المخزون: '+f(data.total_value)+' ج.م</b></div>';
+  sh('<h3>'+labels[key]+'</h3><p class="mu">نتائج محسوبة داخل PostgreSQL مع تطبيق صلاحيات Supabase وRLS.</p>'+totals+table+bk);
+ }catch(error){toast(arError(error, "تعذر تحميل التقرير من قاعدة البيانات"));}
+}
+
 function toggleCustomField(name,checked){R.fields=Array.isArray(R.fields)?R.fields:[];if(checked&&!R.fields.includes(name))R.fields.push(name);if(!checked)R.fields=R.fields.filter(x=>x!==name);render();const d=document.querySelector("#m details");if(d)d.open=true;}
 
 const REP={
