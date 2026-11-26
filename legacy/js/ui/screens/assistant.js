@@ -13,3 +13,5 @@ function factoryRenderAssistantScreen(){return ph(N.ai)+'<div class="card ai-car
 '<button type="button" class="ai-submit" onclick="ask()">اسأل</button>'+
 '</div>'+
 '<div id="aa" class="ai-answer" role="status" aria-live="polite"></div></div>';}
+function assistantQuickPartnerBalance(){const name=prompt("اكتب اسم العميل أو المورد");if(name&&name.trim())askPreset("رصيد "+name.trim());}
+function assistantQuickProductionCost(){const order=prompt("اكتب رقم أمر الإنتاج أو اسم الصنف");if(order&&order.trim())askPreset("تكلفة أمر إنتاج "+order.trim());}
