@@ -45,11 +45,11 @@ def test_updated_bridge_module_versions_match_offline_precache():
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
     assert "read-bridge.js?v=9" in app
     assert "read-bridge.js?v=9" in lifecycle
-    assert "app.js?v=202" in index
+    assert "app.js?v=203" in index
     assert "lifecycle.js?v=2" in index
-    assert "./js/app.js?v=202" in service_worker
+    assert "./js/app.js?v=203" in service_worker
     assert "./js/lifecycle.js?v=2" in service_worker
-    assert "const VERSION = 'factory-v229';" in service_worker
+    assert "const VERSION = 'factory-v230';" in service_worker
 
 
 def test_sidebar_order_editor_and_renderer_use_the_same_group_keys():
