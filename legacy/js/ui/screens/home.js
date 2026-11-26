@@ -1,5 +1,7 @@
 /* MSFactory UI — home dashboard screen renderer. */
 function factoryRenderHomeScreen(){
+ const activeRenderer=window.factoryPreviewRenderers?.home;
+ if(typeof activeRenderer==="function")return activeRenderer();
 
  const p=HOME_PERIOD_OVERRIDE||S.per,open=HOME_PERIOD_OPEN;
  const from=dfm(p.from),to=dfm(p.to),panelId="home-period-fields-"+(CUR?.id||"main"),fromId=panelId+"-from",toId=panelId+"-to";
