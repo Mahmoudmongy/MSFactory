@@ -499,14 +499,6 @@
       "<section class=\"card factory-reference-table-card\"><div class=\"factory-reference-table-head\"><b>"+title+"</b><span>"+(isReturn?(type==="sret"?"المرجع بالفاتورة الأصلية":"مرتبطة بفاتورة الشراء الأصلية"):"آخر فاتورة أولاً")+"</span></div>"+
       "<div class=\"factory-table-scroll\"><table class=\"l factory-reference-data-table\"><thead><tr>"+headers+"</tr></thead><tbody>"+data+"</tbody></table></div></section>";
   }
-  function installLiveReferenceScreens(){
-    originalScreens.rc=()=>renderVoucherTable('in');
-    originalScreens.py=()=>renderVoucherTable('out');
-    originalScreens.sale=()=>renderInvoiceTable('sale');
-    originalScreens.sret=()=>renderInvoiceTable('sret');
-    originalScreens.pur=()=>renderInvoiceTable('pur');
-    originalScreens.pret=()=>renderInvoiceTable('pret');
-  }
   document.addEventListener('click',event=>{
     const button=event.target.closest('[data-reference-export]');
     if(!button)return;
@@ -628,7 +620,6 @@
     if(!T.some(x=>x[0]==='statements'))T.push(['statements',ico('report'),'القوائم المالية']);
     N.statements='القوائم المالية';
     CLOUD_SCREEN_PERMISSIONS.statements='reports';
-    SCR.statements=renderFinancialStatements;
     const originalNav=nav;
     nav=function(){originalNav();renderReferenceSidebar();if(LANGEN)trTree(document.getElementById('sb'));const brand=document.querySelector('#sb .br');if(brand){brand.title=S.name||'MS Factory';brand.setAttribute('aria-label',S.name||'MS Factory');}const company=String(S.name||'MS Factory');document.title=company;document.querySelectorAll('meta[name="application-name"],meta[name="apple-mobile-web-app-title"]').forEach(m=>m.setAttribute('content',company)); };
   }
@@ -638,7 +629,8 @@
     if(!document.getElementById('factory-theme-open')){const b=document.createElement('button');b.id='factory-theme-open';b.type='button';b.textContent='🎨';b.title='ألوان البرنامج';b.setAttribute('aria-label','اختيار ألوان البرنامج');document.getElementById('thb')?.insertAdjacentElement('beforebegin',b);}
   }
   function boot(){
-    SCR.home=renderHome;addStatementNavigation();installReferenceScreens();installLiveReferenceScreens();extendSettings();installHeaderControls();installThemePopover();
+    window.factoryPreviewRenderers={home:renderHome,statements:renderFinancialStatements,invoice:renderInvoiceTable,voucher:renderVoucherTable};
+    addStatementNavigation();installReferenceScreens();extendSettings();installHeaderControls();installThemePopover();
     applyAccent(uiPrefs.accent||'teal',uiPrefs.customColor||colors[uiPrefs.accent||'teal']?.color,false);
     const oldApplyPref=applyPref;applyPref=function(){oldApplyPref();applyAccent(uiPrefs.accent||'teal',uiPrefs.customColor||colors[uiPrefs.accent||'teal']?.color,false);};
     const oldTogTheme=togTheme;togTheme=function(){oldTogTheme();};
