@@ -2193,20 +2193,8 @@ function importGo(){if(WZ.t==="all"){prepareFullImport();return;}const ok=WZ.out
  else ok.forEach(x=>{const o=x.o,r=String(o.role||""),both=r.includes("كلاهما"),c=WZ.t==="customers"||both||r.includes("عميل")||(WZ.t!=="suppliers"&&!r),s=WZ.t==="suppliers"||both||r.includes("مورد");S.partners.push({id:uid(),name:String(o.name),phone:String(o.phone||""),c:c?1:0,s:s?1:0,type:String(o.kind).includes("جملة")?"w":"r",gov:String(o.gov||""),city:String(o.city||""),adr:String(o.adr||"")});n++});
  sv();toast("تم استيراد "+n+" صف من شيت "+WZ.sheet);WZ.out=[];impMap()}
 /* ---- settings ---- */
-function vSet(){
- const groups=[
-  {title:"إعدادات الشركة",items:[["company","بيانات الشركة","bizForm()"],["language","اللغة: عربي / English","togLang()"]]},
-  {title:"إدارة الحسابات والموارد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"]]},
-  {title:"الأدوات والمظهر",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"],["margin","هامش الربح المقترح","pctForm()"],["sidebar","القائمة الجانبية","sidebarAndScreensForm()"],["layout","ترتيب العرض","layoutForm()"]]}
- ];
- if(can("settings"))groups[1].items.push(["period","الفترات المحاسبية","periodForm()"]);
- if(can("settings"))groups[2].items.push(["manager","استيراد Manager.io","managerImportForm()"]);
- if(canInstall()&&!isStandalone())groups[2].items.push(["install","تثبيت التطبيق","promptInstall()"]);
- const tile=t=>'<button type="button" class="tile" onclick="'+t[2]+'"><span class="tile-ico" style="--icon-color:'+icoColor(t[0])+'">'+ico(t[0])+'</span><span>'+t[1]+'</span></button>';
- return ph(N.set)+'<div class="factory-settings-groups">'+groups.map(group=>'<section class="factory-settings-group"><h3>'+group.title+'</h3><div class="tiles">'+U(group.items,tile)+'</div></section>').join('')+'</div>';
-}
+function vSet(){return factoryRenderSettingsScreen();}
 
-let managerImportState={businesses:[],selected:null,lastResult:null};
 function managerImportForm(){
  if(!canManageManagerImport())return;
  sh(`<h3>استيراد بيانات Manager.io</h3><p class="mu">يمكنك مراجعة النسخة المحلية وملف الحركات، واعتماد البيانات التعريفية، ثم متابعة ترحيل المستندات والحركات إلى شاشات البرنامج. إذا سبق رفع الملفات فافتح لوحة الاستيراد لمراجعة آخر عملية وروابط الحركات المرحّلة.</p>
@@ -3695,19 +3683,6 @@ async function stockScanCamera(){
 }
 function stockMovementChooser(){sh('<h3>عرض حركة صنف</h3><label>اختر الصنف</label><select id="stock-movement-item">'+U(S.items||[],item=>'<option value="'+factoryEsc(item.id)+'">'+factoryEsc(item.name+' — '+(item.sku||''))+'</option>')+'</select><div class="row"><button type="button" onclick="openStockMovement()">عرض الحركة</button>'+bk+'</div>');}
 function openStockMovement(){const id=Number($("#stock-movement-item")?.value);if(!id){toast("اختر صنفًا أولًا");return;}drillItem(id);}
-vSet=function(){
- const groups=[
-  {title:"إعدادات الشركة",items:[["company","بيانات الشركة","bizForm()"]]},
-  {title:"إدارة الحسابات والموارد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"],["customize","شاشات القائمة الجانبية","go('screens')"],["sidebar","ترتيب القائمة الجانبية","sidebarOrderForm()"],["layout","ترتيب العرض","layoutForm()"]]},
-  {title:"الأدوات والمظهر",items:[["appearance","الألوان والمظهر","factoryAppearance()"]]},
-  {title:"الأدوات والملفات",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"]]},
-  {title:"التسعير",items:[["margin","هامش الربح المقترح","pctForm()"]]}
- ];
- if(canManageManagerImport())groups[3].items.push(["manager","استيراد Manager.io","managerImportForm()"]);
- if(canInstall()&&!isStandalone())groups[3].items.push(["install","تثبيت التطبيق","promptInstall()"]);
- const tile=t=>'<button type="button" class="tile" onclick="'+t[2]+'"><span class="tile-ico" style="--icon-color:'+icoColor(t[0])+'">'+ico(t[0])+'</span><span>'+t[1]+'</span></button>';
- return ph(N.set)+'<div class="factory-settings-groups">'+groups.map(group=>'<section class="factory-settings-group"><h3>'+group.title+'</h3><div class="tiles">'+U(group.items,tile)+'</div></section>').join('')+'</div>';
-};
 vParty=function(isCustomer){
  const key=isCustomer?"cust":"supp",query=fv(key,"q"),balanceFilter=fv(key,"b");
  const govFilter=fv(key,"gov"),typeFilter=fv(key,"tp"),stateFilter=fv(key,"act");
