@@ -716,7 +716,7 @@ def test_dashboard_receivables_aging_chart_respects_the_selected_date_range() ->
 
 
 def test_modal_back_action_uses_a_curved_return_icon_and_left_aligned_actions() -> None:
-    assert 'return:\'<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2"/>\'' in LEGACY_JS
+    assert "back:'<path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10a6 6 0 0 1 0 12h-2\"/>" in LEGACY_JS
     assert 'class="g doc-back factory-modal-back"' in LEGACY_JS
     assert "factory-modal-panel .row:has(.factory-modal-back)" in LEGACY_TABLES_CSS
     assert "justify-content:flex-start" in LEGACY_TABLES_CSS
