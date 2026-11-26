@@ -982,8 +982,12 @@ function wrapScreenVisibilitySave() {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) continue;
     const wrapped = function (...args) {
+      const beforeState = window.__factoryGetState?.() || {};
+      const beforeHidden = JSON.stringify(Array.isArray(beforeState.hide) ? beforeState.hide : []);
       const result = original.apply(this, args);
-      scheduleScreenVisibilitySave();
+      const afterState = window.__factoryGetState?.() || {};
+      const afterHidden = JSON.stringify(Array.isArray(afterState.hide) ? afterState.hide : []);
+      if (beforeHidden !== afterHidden) scheduleScreenVisibilitySave();
       return result;
     };
     wrapped.__factoryWrapped = true;
