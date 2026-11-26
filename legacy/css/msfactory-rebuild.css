@@ -140,3 +140,14 @@ table.l tr:last-child td{border-bottom:0}
  .factory-table-scroll table.l{min-width:610px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme="light"]){
+  --bg:#151b1d;--card:#1e2929;--tx:#edf3ef;--mu:#a5b3ad;
+  --accent:#65b5a1;--pr:#65b5a1;--pr2:#263d38;--bd:#344541;
+  --brand:#65b5a1;--brand-soft:#263d38;--side:#192321;--side-base:#192321;
+  --side-tx:#c5d2cc;--side-active:#fff;--info:#65b5a1;--info-bg:#263d38;
+  --ok:#6ed69a;--ok-bg:#193827;--ok-bd:#2e6244;
+  --warn:#f4c56b;--warn-bg:#3b301b;--warn-bd:#66512a;
+  --err:#ffaaa0;--err-bg:#3d2422;--err-bd:#68403b;--overlay:rgba(0,0,0,.62)
+ }
+}

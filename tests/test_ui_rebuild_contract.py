@@ -2,6 +2,9 @@
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+AUTH = (ROOT / "legacy" / "auth.html").read_text(encoding="utf-8")
+CHANGE = (ROOT / "legacy" / "change-password.html").read_text(encoding="utf-8")
+MANIFEST = (ROOT / "legacy" / "manifest.json").read_text(encoding="utf-8")
 CSS = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
 SW = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
 
@@ -22,6 +25,17 @@ def test_rebuild_stylesheet_preserves_responsive_and_accessible_controls():
     assert ':focus-visible' in CSS
     assert 'prefers-reduced-motion:reduce' in CSS
     assert '#sb.open' in CSS
+    assert 'prefers-color-scheme:dark' in CSS
+
+def test_rebuild_stylesheet_is_loaded_on_authentication_pages():
+    assert './css/msfactory-rebuild.css?v=1' in AUTH
+    assert './css/msfactory-rebuild.css?v=1' in CHANGE
+    assert 'content="#0f5c50"' in AUTH
+    assert 'content="#0f5c50"' in CHANGE
+
+def test_manifest_uses_the_rebuilt_brand_color():
+    assert '"theme_color": "#0f5c50"' in MANIFEST
+    assert '"background_color": "#0f5c50"' in MANIFEST
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert "factory-v213" in SW
