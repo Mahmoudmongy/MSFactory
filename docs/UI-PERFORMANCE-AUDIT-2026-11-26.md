@@ -218,7 +218,7 @@ loadBootstrap يطلب Signed URL لكل صورة مستند موظف للإدا
 - ترتيب CSS الحالي: fonts.css → style.css → css/screens/dashboard.css → tables.css → msfactory-rebuild.css → dialogs.css.
 - حجم مصادر CSS المحملة حاليًا نحو 198,297 حرفًا، مقابل نحو 284 KB في قياس baseline؛ أي انخفاض تقريبي 30%. هذا قياس مصدر قبل ضغط النقل، وليس قياس Lighthouse.
 - ملف msfactory-rebuild.css يحتوي قواعد المكونات النشطة والطباعة التي نُقلت من stylesheet المعاينة، ولا يعيد تحميل واجهة المعاينة القديمة.
-- إصدار PWA الحالي في الفرع: factory-v250.
+- إصدار PWA الحالي في الفرع: factory-v251.
 - آخر CI كامل قبل نقل dashboard module اجتاز الاختبارات وتغطية Python بلغت 87.72%. يلزم تشغيل CI مرة أخرى على commit النقل.
 - لم يُنفذ نشر إلى Cloudflare أو تغيير في Supabase، ولم يُدمج PR31. Main الإنتاجي يظل كما هو حتى مراجعة واعتماد الدمج.
 - لا تزال app.js وملفا style.css وtables.css يحملان منطقًا وقواعد مشتركة قديمة؛ لم يُدّعَ استبدالها بالكامل. استكمال تفكيك runtime والتنظيف البصري يتطلب اختبارات مقارنة للشاشات على Desktop وMobile.
