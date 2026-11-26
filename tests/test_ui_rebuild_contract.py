@@ -1,5 +1,6 @@
 """Contract checks for the new MSFactory visual system and shell loading order."""
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
 AUTH = (ROOT / "legacy" / "auth.html").read_text(encoding="utf-8")
