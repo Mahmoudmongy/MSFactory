@@ -2815,4 +2815,4 @@ function openStockMovement(){const id=Number($("#stock-movement-item")?.value);i
 
 
 /* Shared table export action used by extracted screen modules. */
-function exportActiveTable(selector){const table=(ACT||document).querySelector(selector||"table.l");if(!table){toast("لا يوجد جدول لتصديره");return;}
+function exportActiveTable(selector){const table=(ACT||document).querySelector(selector||"table.l");if(!table){toast("لا يوجد جدول لتصديره");return;}xl(table,[...table.querySelectorAll("tr")].filter(row=>row.querySelector("td")));}
