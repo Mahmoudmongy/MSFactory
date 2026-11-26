@@ -1520,45 +1520,7 @@ function cachePublicFactoryBranding(){
  try{if(localStorage.getItem("factory-branding")!==value)localStorage.setItem("factory-branding",value);}
  catch(error){try{localStorage.setItem("factory-branding",JSON.stringify({name,logo:""}));}catch(_){}}
 }
-function nav(){
- document.title=S.name;
- cachePublicFactoryBranding();
- syncBrandIcons();
- const cp=cloudProfile();
- if(cp&&!cp.is_admin){$g("#who").innerHTML='<option value="0">حساب الموظف</option>';$g("#who").disabled=true;}
- else{$g("#who").disabled=false;$g("#who").innerHTML=`<option value="0">الأدمن / Admin</option>`+U(S.emp,e=>`<option value="${e.id}" ${who==e.id?"selected":""}>${e.name}</option>`);}
- const items=allowed();
- // The highlight follows the open screen. SB_LAST only exists to keep the menu
- // pinned while a drill-down tab (which has no sidebar entry) is open, so it must
- // never win over a screen that is actually open: doing that marked one entry in
- // the sidebar and a different screen in the tab strip.
- const openSid=CUR&&CUR.kind=="screen"?CUR.sid:null;
- if(openSid&&items.some(t=>t[0]===openSid)){SB_LAST=openSid;try{localStorage.setItem("factory-sidebar-last",SB_LAST)}catch(e){}}
- const cs=openSid&&items.some(t=>t[0]===openSid)?openSid:(items.some(t=>t[0]===SB_LAST)?SB_LAST:tab);
- const renderLink=t=>`<a href="#" class="${t[0]==cs?"on":""}" ${t[0]==cs?'aria-current="page"':""}
-  onclick="handleNavClick(event, '${t[0]}')"
-  ondblclick="event.preventDefault(); go('${t[0]}',0,true);"
-  onauxclick="if(event.button==1){event.preventDefault(); go('${t[0]}',0,true);}"
-  onmousedown="if(event.button==1) event.preventDefault()"
->${t[1]} ${t[2]}</a>`;
- // Rebuilding the menu throws away the scroll position, which snapped the list
- // back to the top every time an icon was chosen. Keep the offset and only
- // bring the active link into view when it is actually out of sight.
- const prevScroll=$g("#sb .sb-nav-scroll")?.scrollTop||0;
- $g("#sb").innerHTML=`<span class="br"><img src="${brandLogo()}" alt="">${S.name}</span><div class="sb-nav-scroll">`+U(items,renderLink)+`</div><div class="sb-footer"><button type="button" class="sb-logout" onclick="signOutNow()" aria-label="${LANGEN?"Sign out":"خروج"}" title="${LANGEN?"Sign out":"خروج"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span>${LANGEN?"Sign out":"خروج"}</span></button></div>`;
- const scroller=$g("#sb .sb-nav-scroll");
- if(scroller){
-  scroller.scrollTop=prevScroll;
-  const active=scroller.querySelector("a.on");
-  if(active){
-   // offsetTop is measured against the offset parent, which is not the
-   // scroller, so measure the real gap with rects instead.
-   const gap=active.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
-   if(gap<0) scroller.scrollTop+=gap;
-   else if(gap+active.offsetHeight>scroller.clientHeight) scroller.scrollTop+=gap+active.offsetHeight-scroller.clientHeight;
-  }
- }
-}
+function nav(){return factoryRenderSidebar();}
 window.setFactoryAuthProfile=function(profile){window.__factoryAuthProfile=profile||null;if(profile&&!profile.is_admin){who="0";const tabs=allowed();if(!tabs.some(t=>t[0]===tab))tab=tabs[0]?.[0]||"home";}nav();render();};
 function repairImportedWarehouseMap(){if(S.warehouseModelVersion===1)return;const raw=S.wh.find(w=>/مواد خام/.test(w.raw?.name||w.name||"")||w._cloudRecordId==="4143faac-cf13-4f8d-b5c2-5da6b11140ab"),finished=S.wh.find(w=>/منتجات نهائية/.test(w.raw?.name||w.name||"")||w._cloudRecordId==="4cffecfb-39d3-47ae-9c7a-97431887f26c"),sup=S.wh.find(w=>/مستلزمات/.test(w.raw?.name||w.name||""));if(!raw||!finished||!sup)return;raw.id=1;raw.name="المخزن الرئيسي مواد خام";finished.id=2;finished.name="المخزن الرئيسي للمنتجات النهائية";const strings=x=>{const out=[];const walk=v=>{if(typeof v==="string")out.push(v);else if(v&&typeof v==="object")Object.values(v).forEach(walk)};walk(x.raw||{});return out.join(" ").toLowerCase()};S.items.forEach(i=>{const text=strings(i);if(/قماش|fabric|textile/.test(text))i.wh=raw.id;else if(/مستلزمات|suppl(y|ies)|accessor/.test(text))i.wh=sup.id;else if(i.wh==1||i.wh==2)i.wh=finished.id});S.warehouseModelVersion=1;sv();render()}
 addEventListener("factory-database-ready",repairImportedWarehouseMap,{once:true});
