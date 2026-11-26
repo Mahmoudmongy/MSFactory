@@ -720,3 +720,9 @@ def test_modal_back_action_uses_a_curved_return_icon_and_left_aligned_actions() 
     assert 'class="g doc-back factory-modal-back"' in LEGACY_JS
     assert "factory-modal-panel .row:has(.factory-modal-back)" in LEGACY_TABLES_CSS
     assert "justify-content:flex-start" in LEGACY_TABLES_CSS
+
+
+def test_modal_cancel_buttons_are_normalized_to_back_when_they_close_the_dialog() -> None:
+    assert "t.el.querySelectorAll('button[onclick]')" in LEGACY_JS
+    assert 'button.classList.add("factory-modal-back")' in LEGACY_JS
+    assert 'button.innerHTML=ico("back")+\'<span>رجوع</span>\'' in LEGACY_JS
