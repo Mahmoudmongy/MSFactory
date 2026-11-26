@@ -738,3 +738,10 @@ def test_combined_sidebar_modal_keeps_visibility_changes_draft_until_save() -> N
     save_end = LEGACY_JS.index("function saveSidebarOrder()", save_start)
     save = LEGACY_JS[save_start:save_end]
     assert 'S.hide=boxes.filter(box=>!box.checked).map(box=>box.value)' in save
+
+
+def test_sidebar_order_and_screen_visibility_have_no_separate_legacy_entry_point() -> None:
+    assert "vScreens=function(withBack=false)" in LEGACY_JS
+    assert 'const order=\'<section class="factory-layout-group"><h4>ترتيب مجموعات القائمة</h4>' in LEGACY_JS
+    assert 'sh(vScreens(true),"القائمة الجانبية")' in LEGACY_JS
+    assert "function sidebarOrderForm(){sidebarAndScreensForm();}" in LEGACY_JS
