@@ -484,7 +484,7 @@ function enh(){tableSync(ACT||document);
  (ACT||document).querySelectorAll("table.l").forEach((t,ti)=>{if(t.dataset.e)return;t.dataset.e=1;const all=[...t.querySelectorAll("tr")],rows=all.filter(r=>r.querySelector("td")),hd=all[0];if(rows.length&&!t.closest(".factory-table-scroll")&&!t.closest("#pr")){const wrap=document.createElement("div");wrap.className="factory-table-scroll factory-universal-table-scroll";t.parentNode.insertBefore(wrap,t);wrap.appendChild(t);}if(!rows.length)return;
  const sig=(N[tab]||tab)+"|"+[...hd.children].map(x=>x.textContent.trim()).join("|")+"|"+ti,storeKey="factory-table:"+sig;let saved={};try{saved=JSON.parse(localStorage.getItem(storeKey)||"{}")}catch{}
  if(!t.dataset.factorySearchId)t.dataset.factorySearchId="factory-table-"+(ti+1)+"-"+Math.random().toString(36).slice(2,8);
- const bar=document.createElement("div");bar.className="row factory-table-tools";bar.style.margin="4px 0";bar.innerHTML='<input data-factory-global-search="1" data-search-scope="table-'+t.dataset.factorySearchId+'" data-search-table-id="'+t.dataset.factorySearchId+'" oninput="factorySearchApply(this)" onsearch="factorySearchApply(this)" placeholder="🔎 بحث (يحتوي على...)" style="max-width:260px;margin:0"><button class="g">⬇️ تصدير Excel</button>';t.before(bar);
+ const bar=document.createElement("div");bar.className="row factory-table-tools";bar.style.margin="4px 0";bar.innerHTML='<input data-factory-global-search="1" data-search-scope="table-'+t.dataset.factorySearchId+'" data-search-table-id="'+t.dataset.factorySearchId+'" oninput="factorySearchApply(this)" onsearch="factorySearchApply(this)" placeholder="🔎 بحث (يحتوي على...)" style="max-width:260px;margin:0"><button class="g">⬇️ تصدير Excel</button>';t.before(bar);if((ACT||document).querySelector(".filter-card"))bar.hidden=true;
  const inp=bar.querySelector("input");inp.value=saved.q||"";const filter=()=>{factorySearchApply(inp);saved.q=inp.value.trim();try{localStorage.setItem(storeKey,JSON.stringify(saved))}catch{}};["input","search","change","keyup","compositionend"].forEach(type=>inp.addEventListener(type,filter));filter();bar.querySelector("button").onclick=()=>xl(t,rows);
  const applySort=(ci,dir,save=true)=>{const body=rows[0].parentNode,foot=all.filter(r=>r!==hd&&!r.querySelector("td"));[...rows].sort((a,b)=>factorySortValues(key(a.children[ci]||a),key(b.children[ci]||b),dir)).forEach(r=>body.appendChild(r));foot.forEach(r=>body.appendChild(r));[...hd.children].forEach((th,i)=>{th.dataset.d=i===ci?(dir===-1?"-1":"1"):""});if(save){saved.sort={ci,dir};try{localStorage.setItem(storeKey,JSON.stringify(saved))}catch{}}};
  [...hd.children].forEach((th,ci)=>{if(th.colSpan>1||!th.textContent.trim())return;th.style.cursor="pointer";th.title="اضغط للترتيب";th.onclick=()=>applySort(ci,th.dataset.d==="1"?-1:1)});
@@ -505,6 +505,12 @@ async function xl(t,rows){
  const data=visible.map(r=>headers.flatMap((_,i)=>{const x=exportCurrencyCell(r.children[i]?.textContent);return split[i]?[x.value,x.currency]:[x.value]}));
  const ce=v=>'"'+String(v??"").replace(/"/g,'""')+'"',csv=[outHead,...data].map(row=>row.map(ce).join(",")).join("\n");
  try{await saveFile((N[tab]||"export")+".csv","\uFEFF"+csv);toast("تم التصدير — المبلغ والعملة في خليتين منفصلتين")}catch(e){toast("تم إلغاء التصدير")}
+}
+async function factoryExportCurrentScreenExcel(){
+ const root=ACT||document,table=[...root.querySelectorAll("table.l")].find(node=>!node.closest("#pr"));
+ if(!table){toast("لا يوجد جدول لتصديره");return;}
+ const bodyRows=[...table.querySelectorAll("tbody tr")],rows=bodyRows.length?bodyRows:[...table.querySelectorAll("tr")].slice(1);
+ if(!rows.length){toast("لا توجد صفوف لتصديرها");return;}await xl(table,rows);
 }
 /* ===== barcode ===== */
 const PT="212222,222122,222221,121223,121322,131222,122213,122312,132212,221213,221312,231212,112232,122132,122231,113222,123122,123221,223211,221132,221231,213212,223112,312131,311222,321122,321221,312212,322112,322211,212123,212321,232121,111323,131123,131321,112313,132113,132311,211313,231113,231311,112133,112331,132131,113123,113321,133121,313121,211331,231131,213113,213311,213131,311123,311321,331121,312113,312311,332111,314111,221411,431111,111224,111422,121124,121421,141122,141221,112214,112412,122114,122411,142112,142211,241211,221114,413111,241112,134111,111242,121142,121241,114212,124112,124211,411212,421112,421211,212141,214121,412121,111143,111341,131141,114113,114311,411113,411311,113141,114131,311141,411131,211412,211214,211232,2331112".split(",");
@@ -1360,7 +1366,7 @@ try{PRF=Object.assign(PRF,JSON.parse(localStorage.getItem("mgr6pref")||"{}"));if
 function persistFilterDateUi(){/* deliberately not persisted; see above */}
 const guard=()=>{if(SAVING)return false;SAVING=1;setTimeout(()=>SAVING=0,700);return true};
 const toast=m=>{const e=$g("#toast");e.textContent=m;e.style.display="block";if(LANGEN)e.textContent=trs(m);clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2800)};
-const bk=`<button class="g doc-back" onclick="tryClose()">${ico("back")}<span>رجوع / إلغاء</span></button>`;
+const bk=`<button type="button" class="g doc-back factory-modal-back" onclick="tryClose()">${ico("back")}<span>رجوع</span></button>`;
 const SCR={home:()=>vHome(),bank:()=>vBank(),rc:()=>vVch("in"),py:()=>vVch("out"),cust:()=>vParty(1),supp:()=>vParty(0),sale:()=>vDocs("sale"),sret:()=>vDocs("sret"),pur:()=>vDocs("pur"),pret:()=>vDocs("pret"),stock:()=>vStock(),prod:()=>vProd(),coa:()=>vCoa(),je:()=>vJe(),tl:()=>vTl(),emp:()=>vEmp(),rep:()=>vRep(),statements:()=>vStatements(),ai:()=>vAi(),set:()=>vSet(),screens:()=>vScreens()};
 /* ---- preferences: theme + language ---- */
 function savePref(){try{localStorage.setItem("mgr6pref",JSON.stringify(PRF))}catch(e){}}
@@ -1434,7 +1440,7 @@ function syncPage(){
 /* ---- tabbed workspace ---- */
 function newTab(kind,sid,title){const el=document.createElement("div");el.style.display="none";$g("#m").appendChild(el);const t={id:uid(),kind,sid,title,el,dirty:0,form:0,st:null};const mark=()=>{if(t.form&&!t.dirty){t.dirty=1;drawTabs()}};el.addEventListener("input",mark);el.addEventListener("change",mark);TB.push(t);return t}
 const gst=()=>({D,PS,V,J,IM,idImg,LB,WZ}),sst=o=>{({D,PS,V,J,IM,idImg,LB,WZ}=o)};
-function actTab(t,np){if(CUR&&CUR!==t)CUR.st=gst();if(t.kind==="screen")resetPeriodFiltersForScreen(t.sid);CUR=t;ACT=t.el;TB.forEach(x=>x.el.style.display=x===t?"":"none");if(t.st)sst(t.st);if(t.kind=="screen")tab=t.sid;if(!np){hs=hs.slice(0,hi+1);if(hs[hs.length-1]!==t.id)hs.push(t.id);hi=hs.length-1}$g("#ttl").textContent=t.kind=="screen"?N[t.sid]:t.title;nav();drawTabs();if(t.kind=="screen")render()}
+function actTab(t,np){if(CUR&&CUR!==t)CUR.st=gst();if(t.kind==="screen")resetPeriodFiltersForScreen(t.sid);CUR=t;ACT=t.el;document.body.classList.toggle("factory-modal-active",t.kind==="page");TB.forEach(x=>x.el.style.display=x===t?"":"none");if(t.st)sst(t.st);if(t.kind=="screen")tab=t.sid;if(!np){hs=hs.slice(0,hi+1);if(hs[hs.length-1]!==t.id)hs.push(t.id);hi=hs.length-1}$g("#ttl").textContent=t.kind=="screen"?N[t.sid]:t.title;nav();drawTabs();if(t.kind=="screen")render()}
 function go(t,np,forceNew){
   // forceNew = true when middle-click
   if(!forceNew){
@@ -1465,8 +1471,25 @@ function go(t,np,forceNew){
 }
 function goNew(t){ go(t,0,true); }
 function render(){if(!CUR||CUR.kind!="screen")return;RENDER_GEN++;ACT.innerHTML=SCR[CUR.sid]();enh()}
-function sh(h,ti){const m=h.match(/<h3[^>]*>([\s\S]*?)<\/h3>/),t=newTab("page",0,ti||(m?m[1].replace(/<[^>]+>/g,"").trim():"صفحة"));t.form=/onclick="(save|conf|apply|addWh|importGo|tplSave|curAdd)/.test(h);t.el.innerHTML=`<div class="fpage">${h}</div>`;actTab(t);enh();scrollTo(0,0)}
-function closeTab(t,force){if(!t)return;if(!force&&t.dirty){askClose(t);return}const wasCur=CUR===t;t.el.remove();TB.splice(TB.indexOf(t),1);hs=hs.filter(x=>x!==t.id);hi=Math.min(hi,hs.length-1);if(wasCur){CUR=null;ACT=null;const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x)),n=TB.find(y=>y.id===id)||TB.find(y=>y.kind=="screen");if(n)actTab(n,1);else go("home")}else drawTabs()}
+function factoryPrepareModalFields(root,title){
+ const create=/(?:جديد|جديدة|إضافة|إنشاء|new|create)/i.test(String(title||""))&&!/(?:تعديل|عرض|تفاصيل|كشف|معاينة|طباعة|edit|view|details|preview)/i.test(String(title||""));
+ const hintFor=el=>{const label=el.labels?.[0]?.textContent?.trim()||el.closest("label")?.textContent?.trim()||el.getAttribute("aria-label")||el.name||"";if(label)return label.replace(/[：:]/g,"").trim();if(el.type==="number")return "أدخل الرقم";if(el.type==="email")return "أدخل البريد الإلكتروني";if(el.type==="tel")return "أدخل رقم الموبايل";if(el.type==="search")return "ابحث هنا";return "اكتب هنا";};
+ root.querySelectorAll('input:not([type="date"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]),textarea').forEach(el=>{if(create){el.removeAttribute("value");el.value="";if(el.tagName==="TEXTAREA")el.textContent="";}if(!el.hasAttribute("placeholder"))el.setAttribute("placeholder",hintFor(el));});
+ if(create)root.querySelectorAll("select:not([multiple])").forEach(select=>{if(![...select.options].some(option=>option.value==="")){const option=document.createElement("option");option.value="";option.disabled=true;option.selected=true;option.hidden=true;option.textContent="اختر "+(select.getAttribute("aria-label")||"القيمة");select.insertBefore(option,select.firstChild);}select.value="";});
+}
+function closeFactoryModal(id){const target=TB.find(x=>x.id===Number(id))||CUR;if(target&&target.kind==="page")closeTab(target);}
+function sh(h,ti){
+ const match=h.match(/<h3[^>]*>([\s\S]*?)<\/h3>/),title=ti||(match?match[1].replace(/<[^>]+>/g,"").trim():"صفحة");
+ const safeTitle=String(title).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ const t=newTab("page",0,title);t.form=/<(?:input|select|textarea)\b/i.test(h);t.el.className="factory-modal-page";
+ t.el.innerHTML=`<div class="factory-modal-backdrop"><section class="factory-modal-panel" role="dialog" aria-modal="true" aria-label="${safeTitle}" tabindex="-1"><button type="button" class="factory-modal-close" aria-label="إغلاق" title="إغلاق" onclick="closeFactoryModal(${t.id})">×</button><div class="fpage">${h}</div></section></div>`;
+ const backdrop=t.el.querySelector(".factory-modal-backdrop");backdrop.addEventListener("click",event=>{if(event.target===backdrop)closeFactoryModal(t.id);});
+ const onKey=event=>{if(event.key==="Escape"&&CUR===t){event.preventDefault();closeFactoryModal(t.id);}};
+ document.addEventListener("keydown",onKey,true);t.modalCleanup=()=>document.removeEventListener("keydown",onKey,true);
+ factoryPrepareModalFields(t.el,title);actTab(t);enh();scrollTo(0,0);requestAnimationFrame(()=>t.el.querySelector(".factory-modal-close")?.focus({preventScroll:true}));
+}
+
+function closeTab(t,force){if(!t)return;if(!force&&t.dirty){askClose(t);return}t.modalCleanup?.();const wasCur=CUR===t;t.el.remove();TB.splice(TB.indexOf(t),1);hs=hs.filter(x=>x!==t.id);hi=Math.min(hi,hs.length-1);if(wasCur){CUR=null;ACT=null;const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x)),n=TB.find(y=>y.id===id)||TB.find(y=>y.kind=="screen");if(n)actTab(n,1);else go("home")}else drawTabs()}
 function tryClose(){closeTab(CUR)}
 const cl=()=>{if(CUR&&CUR.kind=="page")closeTab(CUR,1);else render()};
 function askClose(t){
@@ -1815,7 +1838,11 @@ const reviewInlineArg=value=>JSON.stringify(String(value)).replace(/&/g,"&amp;")
 const jsArg=reviewInlineArg;
 function unlinkedPartyReview(){const rows=unlinkedPartyRows();if(!rows.length)return"";const total=rows.reduce((sum,row)=>sum+row.amount,0);return `<details class="card unlinked-party-review"><summary>مراجعة الحركات التاريخية غير المرتبطة بطرف (${rows.length}) — ${f(total)} ج.م</summary><p class="mu">هذه الحركات لا تدخل في أرصدة العملاء أو الموردين حتى ربطها بالطرف الصحيح. راجع بياناتها قبل التعديل؛ لم يتم ربطها تلقائياً.</p><div class="table-wrap"><table class="l"><thead><tr><th>التاريخ</th><th>النوع</th><th>المرجع</th><th>الطرف المسجل</th><th>المبلغ</th><th>الإجراء</th></tr></thead><tbody>${U(rows,row=>`<tr><td>${reviewHtmlEscape(dfm(row.date||""))}</td><td>${reviewHtmlEscape(row.title)}</td><td>${reviewHtmlEscape(row.ref||"—")}</td><td>${reviewHtmlEscape(row.party)}</td><td>${f(row.amount)}</td><td>${can("edit")?`<button class="g" onclick="${row.kind==="doc"?`editDoc(${reviewInlineArg(row.id)})`:`editV(${reviewInlineArg(row.id)})`}">فتح لربط الطرف</button>`:"—"}</td></tr>`)}</tbody><tfoot><tr><th colspan="4">إجمالي الحركات غير المرتبطة</th><th>${f(total)}</th><th></th></tr></tfoot></table></div></details>`}
 function vParty(c){const k=c?"cust":"supp",bf=fv(k,"b"),displayBalance=p=>c?pbal(p.id):-pbal(p.id);return ph(c?"العملاء":"الموردون",`<button class="new" onclick="pForm(${c})">+ ${c?"عميل":"مورد"} جديد</button>`)+fbar(k,[["q","text","الاسم / الموبايل / المحافظة / المدينة"],["b","sel","الرصيد",[["","الكل"],["lo","عليه لنا (مستحق للشركة)"],["er","له عندنا (مستحق للطرف)"],["z","متزن"]]]])+unlinkedPartyReview()+`<div class="factory-table-scroll"><table class="l factory-party-table"><thead><tr><th>الاسم</th><th>الموبايل</th><th>المحافظة</th><th>المدينة</th><th>العنوان</th><th>الصفة</th><th>التعامل</th><th>الرصيد (مدمج)</th></tr></thead><tbody>${U(S.partners.filter(p=>(c?p.c:p.s)&&(ci(p.name,fv(k,"q"))||ci(partyPhone(p),fv(k,"q"))||ci(p.gov,fv(k,"q"))||ci(p.city,fv(k,"q")))&&(!bf||(bf=="lo"?displayBalance(p)>.005:bf=="er"?displayBalance(p)<-.005:Math.abs(pbal(p.id))<=.005))).sort((a,b)=>a.name.localeCompare(b.name,"ar")),p=>`<tr><td>${lk(p.name,`partyView(${p.id})`)}</td><td>${partyPhone(p)}</td><td>${p.gov||""}</td><td>${p.city||""}</td><td>${p.adr||""}</td><td>${p.c&&p.s?"عميل ومورد":c?"عميل":"مورد"}</td><td>${p.type=="w"?"جملة":"قطاعي"}</td><td>${lk(btxt(displayBalance(p)),`drillPartner(${p.id})`)}</td></tr>`)||'<tr><td colspan="8" class="mu">لا توجد بيانات</td></tr>'}</tbody></table></div>`}
-function partyView(id){const p=S.partners.find(x=>x.id==id);if(!p)return;const docs=S.docs.filter(d=>d.pid==id).sort((a,b)=>(b.ts||0)-(a.ts||0));let t=TB.find(x=>x.kind=="page"&&x.sid==id&&x.title==p.name);if(!t)t=newTab("page",id,p.name);t.title=p.name;t.el.innerHTML=`<div class="ph"><h3>${p.name}</h3>${bk}</div><div class="card"><div class="party-summary"><span><b>الموبايل:</b> ${partyPhone(p)||"—"}</span><span><b>الصفة:</b> ${p.c&&p.s?"عميل ومورد":p.c?"عميل":"مورد"}</span><span><b>المحافظة / المدينة:</b> ${[p.gov,p.city].filter(Boolean).join(" / ")||"—"}</span><span><b>العنوان:</b> ${p.adr||"—"}</span><span><b>التعامل:</b> ${p.type=="w"?"جملة":"قطاعي"}</span><span><b>الرصيد:</b> ${lk(btxt(tab==="supp"?-pbal(id):pbal(id)),`drillPartner(${id})`)}</span></div></div><div class="row"><button onclick="drillPartner(${id})">كشف الحساب</button>${can("edit")?`<button class="g" onclick="pForm(${p.c?1:0},${id})">تعديل البيانات</button>`:""}${bk}</div><h4>آخر المستندات</h4><table class="l"><tr><th>التاريخ</th><th>رقم المستند</th><th>النوع</th><th>الإجمالي</th></tr>${U(docs.slice(0,30),d=>`<tr><td>${sd(d)}</td><td>${lk(d.no,`inv(${d.id})`)}</td><td>${TN[d.t]||d.t}</td><td>${lk(f(d.total)+" ج.م",`inv(${d.id})`)}</td></tr>`)||'<tr><td colspan="4" class="mu">لا توجد مستندات مسجلة</td></tr>'}</table>`;actTab(t);enh()}
+function partyView(id){
+ const p=S.partners.find(x=>x.id==id);if(!p)return;const docs=S.docs.filter(d=>d.pid==id).sort((a,b)=>(b.ts||0)-(a.ts||0));
+ sh(`<div class="ph"><h3>${p.name}</h3>${bk}</div><div class="card"><div class="party-summary"><span><b>الموبايل:</b> ${partyPhone(p)||"—"}</span><span><b>الصفة:</b> ${p.c&&p.s?"عميل ومورد":p.c?"عميل":"مورد"}</span><span><b>المحافظة / المدينة:</b> ${[p.gov,p.city].filter(Boolean).join(" / ")||"—"}</span><span><b>العنوان:</b> ${p.adr||"—"}</span><span><b>التعامل:</b> ${p.type=="w"?"جملة":"قطاعي"}</span><span><b>الرصيد:</b> ${lk(btxt(tab=="supp"?-pbal(id):pbal(id)),`drillPartner(${id})`)}</span></div></div><div class="row"><button onclick="drillPartner(${id})">كشف الحساب</button>${can("edit")?`<button class="g" onclick="pForm(${p.c?1:0},${id})">تعديل البيانات</button>`:""}${bk}</div><h4>آخر المستندات</h4><table class="l"><tr><th>التاريخ</th><th>رقم المستند</th><th>النوع</th><th>الإجمالي</th></tr>${U(docs.slice(0,30),d=>`<tr><td>${sd(d)}</td><td>${lk(d.no,`inv(${d.id})`)}</td><td>${TN[d.t]||d.t}</td><td>${lk(f(d.total)+" ج.م",`inv(${d.id})`)}</td></tr>`)||'<tr><td colspan="4" class="mu">لا توجد مستندات مسجلة</td></tr>'}</table>`,p.name);
+}
+
 function pForm(c,id){if(id&&!can("edit"))return;const p=id?S.partners.find(x=>x.id==id):null;if(id&&!p)return;sh(`<h3>${p?"تعديل بيانات":c?"عميل جديد":"مورد جديد"}</h3><input id="b1" placeholder="الاسم: محلات الأمل" value="${p?p.name:""}"><input id="b2" type="tel" dir="ltr" placeholder="الموبايل: 01012345678" value="${p?p.phone||"":""}">${addrF(p||{})}<div class="row"><label><input type="checkbox" id="b3" ${p?(p.c?"checked":""):c?"checked":""}> عميل</label><label><input type="checkbox" id="b4" ${p?(p.s?"checked":""):c?"":"checked"}> مورد</label></div><select id="b5"><option value="r" ${p&&p.type=="r"?"selected":""}>قطاعي</option><option value="w" ${p&&p.type=="w"?"selected":""}>جملة</option></select>${p?`<label class="factory-partner-status-field"><span>حالة الطرف</span><select id="b6"><option value="active"${partyIsActive(p)?" selected":""}>نشط</option><option value="inactive"${partyIsActive(p)?"":" selected"}>موقوف</option></select></label>`:""}<div class="row fpage-actions"><button onclick="saveP(${id||0})">حفظ</button>${bk}</div>`);if(p)gvChg(p.city||"")}
 /* Suspending a partner is a deliberate, rare action, so it lives in the edit
    form instead of one stray click away on every row of the list. */
@@ -2266,8 +2293,8 @@ function importGo(){if(WZ.t==="all"){prepareFullImport();return;}const ok=WZ.out
 function vSet(){
  const groups=[
   {title:"إعدادات الشركة",items:[["company","بيانات الشركة","bizForm()"],["language","اللغة: عربي / English","togLang()"]]},
-  {title:"إدارة الحسابات والموارد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"],["customize","شاشات القائمة الجانبية","go('screens')"],["sidebar","ترتيب القائمة الجانبية","sidebarOrderForm()"],["layout","ترتيب العرض","layoutForm()"]]},
-  {title:"الأدوات والتشغيل",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"],["margin","هامش الربح المقترح","pctForm()"]]}
+  {title:"إدارة الحسابات والموارد",items:[["coa","شجرة الحسابات","go('coa')"],["warehouse","مخازن فرعية","wForm()"],["employee","الموظفون والصلاحيات","go('emp')"]]},
+  {title:"الأدوات والمظهر",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"],["margin","هامش الربح المقترح","pctForm()"],["sidebar","القائمة الجانبية","sidebarAndScreensForm()"],["layout","ترتيب العرض","layoutForm()"]]}
  ];
  if(can("settings"))groups[1].items.push(["period","الفترات المحاسبية","periodForm()"]);
  if(can("settings"))groups[2].items.push(["manager","استيراد Manager.io","managerImportForm()"]);
@@ -2275,6 +2302,7 @@ function vSet(){
  const tile=t=>'<button type="button" class="tile" onclick="'+t[2]+'"><span class="tile-ico" style="--icon-color:'+icoColor(t[0])+'">'+ico(t[0])+'</span><span>'+t[1]+'</span></button>';
  return ph(N.set)+'<div class="factory-settings-groups">'+groups.map(group=>'<section class="factory-settings-group"><h3>'+group.title+'</h3><div class="tiles">'+U(group.items,tile)+'</div></section>').join('')+'</div>';
 }
+
 let managerImportState={businesses:[],selected:null,lastResult:null};
 function managerImportForm(){
  if(!canManageManagerImport())return;
@@ -2459,8 +2487,9 @@ function layoutForm(){
 let SIDEBAR_ORDER_DRAFT=[];
 const SIDEBAR_GROUP_TITLES={dash:"لوحة المعلومات",home:"الملخص",invoices:"الفواتير والمرتجعات",vouchers:"المقبوضات والمدفوعات",partners:"العملاء والموردون",bank:"الحسابات النقدية والبنوك",inventory:"الأصناف والمخازن",production:"أوامر الإنتاج",reports:"التقارير",statements:"القوائم المالية",journal:"قيود اليومية",employees:"الموظفون والصلاحيات",timeline:"السجل الزمني",assistant:"مساعد العمل",settings:"الإعدادات"};
 function sidebarOrderRows(){
- return SIDEBAR_ORDER_DRAFT.map((key,index)=>'<div class="factory-layout-row"><span class="factory-layout-name">'+factoryEsc(SIDEBAR_GROUP_TITLES[key]||key)+'</span><span class="factory-layout-actions"><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',-1)" '+(index===0?'disabled':'')+'>▲</button><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',1)" '+(index===SIDEBAR_ORDER_DRAFT.length-1?'disabled':'')+'>▼</button></span></div>').join('');
+ return SIDEBAR_ORDER_DRAFT.map((key,index)=>'<div class="factory-layout-row"><span class="factory-layout-name">'+factoryEsc(SIDEBAR_GROUP_TITLES[key]||key)+'</span><span class="factory-layout-actions"><label class="factory-layout-position">الترتيب <select aria-label="ترتيب '+factoryEsc(SIDEBAR_GROUP_TITLES[key]||key)+'" onchange="moveSidebarOrderTo('+factoryAttr(key)+',this.value)">'+SIDEBAR_ORDER_DRAFT.map((_,position)=>'<option value="'+position+'" '+(position===index?'selected':'')+'>'+(position+1)+'</option>').join('')+'</select></label><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',-1)" '+(index===0?'disabled':'')+'>▲</button><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',1)" '+(index===SIDEBAR_ORDER_DRAFT.length-1?'disabled':'')+'>▼</button></span></div>').join('');
 }
+
 function sidebarOrderForm(){
  SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);
  sh('<h3>ترتيب القائمة الجانبية</h3><p class="mu">حرّك أقسام القائمة لأعلى أو لأسفل. الترتيب محفوظ كتفضيل عرض لهذا المستخدم ولا يغيّر صلاحيات الشاشات أو بياناتها.</p><section class="factory-layout-group" id="sidebar-order-rows">'+sidebarOrderRows()+'</section><div class="row"><button type="button" onclick="saveSidebarOrder()">حفظ الترتيب</button><button type="button" class="g" onclick="cl()">إلغاء</button></div>');
@@ -2472,6 +2501,21 @@ function moveSidebarOrder(key,direction){
  // Redraw the list in place: opening the form again would add a second tab.
  const rows=document.getElementById("sidebar-order-rows");
  if(rows)rows.innerHTML=sidebarOrderRows();
+}
+function moveSidebarOrderTo(key,position){
+ const index=SIDEBAR_ORDER_DRAFT.indexOf(key),next=Number(position);if(index<0||!Number.isInteger(next)||next<0||next>=SIDEBAR_ORDER_DRAFT.length)return;
+ const [picked]=SIDEBAR_ORDER_DRAFT.splice(index,1);SIDEBAR_ORDER_DRAFT.splice(next,0,picked);
+ const rows=document.getElementById("sidebar-order-rows");if(rows)rows.innerHTML=sidebarOrderRows();
+}
+function sidebarAndScreensForm(){
+ SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);
+ const screens=vScreens().replace(/<div class="row"><button type="button" class="g" onclick="sidebarOrderForm\(\)">ترتيب أقسام القائمة<\/button><\/div>/,"");
+ sh('<h3>القائمة الجانبية</h3><p class="mu">رتّب مجموعات القائمة، وحدد الشاشات التي تريد إظهارها. تغيير ترتيب المجموعات تفضيل عرض لهذا المستخدم، أما إظهار الشاشات فيُحفظ على مستوى الشركة وفق الصلاحيات.</p><section class="factory-layout-group"><h4>ترتيب مجموعات القائمة</h4><div id="sidebar-order-rows">'+sidebarOrderRows()+'</div></section>'+screens+'<div class="row fpage-actions"><button type="button" onclick="saveSidebarAndScreens()">حفظ</button>'+bk+'</div>');
+}
+async function saveSidebarAndScreens(){
+ if(!window.factorySetSidebarOrder?.(SIDEBAR_ORDER_DRAFT)){toast("تعذر حفظ ترتيب القائمة");return false;}
+ if(await sv()!==true){toast("تعذر حفظ إعدادات القائمة");return false;}
+ nav();toast("تم حفظ إعدادات القائمة الجانبية");cl();return true;
 }
 function saveSidebarOrder(){
  if(!window.factorySetSidebarOrder?.(SIDEBAR_ORDER_DRAFT)){toast("تعذر حفظ ترتيب القائمة");return;}
@@ -2530,7 +2574,7 @@ vScreens=function(){
    return '<section class="card factory-screens-group"><div class="factory-panel-head"><b>'+title+'</b><span>'+items.filter(t=>!screenHidden(t[0])).length+' / '+items.length+'</span></div><div class="factory-screen-list">'+items.map(row).join('')+'</div></section>';
   }).join("");
 };
-function screensShowAll(){if(!canManageScreenVisibility()){toast("لا تملك صلاحية تعديل ظهور الشاشات");return false;}S.hide=[];sv();nav();render();toast("تم إظهار كل الشاشات");return true;}
+function screensShowAll(){if(!canManageScreenVisibility()){toast("لا تملك صلاحية تعديل ظهور الشاشات");return false;}S.hide=[];sv();nav();if(CUR?.kind==="page"){ACT?.querySelectorAll(".factory-screen-check").forEach(box=>box.checked=true);const shownEl=document.getElementById("factory-screens-shown");if(shownEl)shownEl.textContent=String(screensEditable().length);}else render();toast("تم إظهار كل الشاشات");return true;}
 document.addEventListener("change",e=>{if(e.target.matches?.(".factory-screen-check"))screensApply();});
 function screensApply(){
  if(!canManageScreenVisibility()){toast("لا تملك صلاحية تعديل ظهور الشاشات");return false;}
@@ -2841,9 +2885,6 @@ function clearFactoryFilters(k){
  render();
 }
 function factoryFbar(k,cfg){
- // A sixth element marks a secondary filter: it lives behind the collapsed
- // "additional filters" panel so the everyday bar stays short on a phone.
- // Screens that define none render no panel at all.
  FL[k]=FL[k]||{};
  const isAdv=c=>!!c[5],advCfg=cfg.filter(isAdv),mainCfg=cfg.filter(c=>!isAdv(c));
  const hasD=mainCfg.some(c=>c[0]==="from"),dateOpen=!!FL[k]._dateOpen,advOpen=!!FL[k]._advOpen;
@@ -2859,11 +2900,12 @@ function factoryFbar(k,cfg){
  const search=textFields.length?'<div class="filter-value-field factory-global-search"><input type="search" data-factory-global-search="1" data-search-scope="'+k+'" data-filter-key="'+k+'" data-filter-id="'+textFields[0][0]+'" oninput="factorySearchApply(this)" onsearch="factorySearchApply(this)" onkeyup="factorySearchApply(this)" onfocusout="factorySearchApply(this)" placeholder="بحث (يحتوي على...) — AND / OR / > / <" value="'+esc(q)+'"></div>':"";
  const fields=mainCfg.filter(c=>c[1]==="sel").map(field).join("");
  const dateFields=mainCfg.filter(c=>c[1]==="date").map(field).join("");
- const periods=hasD?[["d","اليوم"],["w","هذا الأسبوع"],["m","هذا الشهر"]].map(x=>'<button type="button" class="g filter-quick-period" onclick="fpr(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>').join(""):"";
- const actions=(hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"⌃ إخفاء الفترة":"⌄ تحديد الفترة")+'</button>':"")+periods+'<button type="button" class="g filter-clear" onclick="clearFactoryFilters(\''+k+'\')">مسح الفلاتر</button>';
+ const periods=hasD?[["d","اليوم"],["w","هذا الأسبوع"],["m","هذا الشهر"]].map(x=>'<button type="button" class="g filter-quick-period '+(FL[k]._quickPeriod===x[0]?"on":"")+'" aria-pressed="'+(FL[k]._quickPeriod===x[0]?"true":"false")+'" onclick="fpr(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>').join(""):"";
+ const actions=periods+(hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"⌃ إخفاء الفترة":"⌄ تحديد الفترة")+'</button>':"")+'<button type="button" class="g filter-clear" onclick="clearFactoryFilters(\''+k+'\')">مسح الفلاتر</button><button type="button" class="g filter-export" onclick="factoryExportCurrentScreenExcel()">تصدير Excel</button>';
  const advPanel=advCfg.length?'<details class="filter-advanced" '+(advOpen?"open":"")+' ontoggle="filterAdvancedToggle(this)"><summary>'+(LANGEN?"Additional filters":"فلاتر إضافية")+'</summary><div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]!=="date").map(field).join("")+'</div>'+(advCfg.some(c=>c[1]==="date")?'<div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]==="date").map(field).join("")+'</div>':"")+'</details>':"";
  return '<div class="card filter-card '+(dateOpen?"date-range-open":"")+'" data-filter-group="'+k+'"><div class="row filter-controls">'+search+fields+'<div class="filter-actions">'+actions+'</div></div><div class="filter-date-panel" '+(dateOpen?'':'hidden')+' aria-hidden="'+(!dateOpen)+'">'+dateFields+'</div>'+advPanel+'</div>';
 }
+
 function filterAdvancedToggle(d){const card=d?.closest?.(".filter-card[data-filter-group]")||d?.parentElement?.closest?.(".filter-card[data-filter-group]");const key=card?.dataset?.filterGroup;if(!key)return;FL[key]=FL[key]||{};FL[key]._advOpen=!!d.open;}
 // Capture events so mobile WebViews and native search-field clear buttons use
 // the same filtering path as desktop browsers.
