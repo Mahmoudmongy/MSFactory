@@ -25,7 +25,7 @@ def test_internal_pages_use_one_floating_dialog_entry_point():
     assert 'document.activeElement===first' in DIALOGS
     assert 'document.activeElement===last' in DIALOGS
     assert 'requestAnimationFrame(()=>document.querySelector' in DIALOGS
-    app_position = INDEX.index('./js/app.js?v=216')
+    app_position = INDEX.index('./js/app.js?v=219')
     dialog_position = INDEX.index('./js/ui/dialogs.js?v=1')
     dashboard_position = INDEX.index('./js/ui/screens/dashboard.js?v=1')
     assert dialog_position < app_position < dashboard_position
