@@ -225,6 +225,11 @@ def test_shared_dom_enhancements_are_separate_from_business_core() -> None:
     assert "const DATE_BOX_DISPLAY=" in LEGACY_ENHANCEMENTS_JS
     assert "function factoryRefreshEndDates()" in LEGACY_ENHANCEMENTS_JS
     assert "function factoryStartDayRollover()" in LEGACY_ENHANCEMENTS_JS
+    assert "function tableSync(root)" in LEGACY_ENHANCEMENTS_JS
+    assert "function normalizeTable(t)" in LEGACY_ENHANCEMENTS_JS
+    assert "function tableLabels(t)" in LEGACY_ENHANCEMENTS_JS
+    assert "const tableSyncObserver=new MutationObserver" in LEGACY_ENHANCEMENTS_JS
+    assert "function tableSync(root)" not in LEGACY_JS
     assert "function enh(){return factoryEnh();}" in LEGACY_JS
     assert "enh=factoryEnh" not in LEGACY_JS
     assert "factorySelectObserver.observe(document.body" in LEGACY_JS
