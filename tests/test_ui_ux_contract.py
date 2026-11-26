@@ -745,3 +745,8 @@ def test_sidebar_order_and_screen_visibility_have_no_separate_legacy_entry_point
     assert 'const order=\'<section class="factory-layout-group"><h4>ترتيب مجموعات القائمة</h4>' in LEGACY_JS
     assert 'sh(vScreens(true),"القائمة الجانبية")' in LEGACY_JS
     assert "function sidebarOrderForm(){sidebarAndScreensForm();}" in LEGACY_JS
+
+
+def test_sidebar_visibility_markup_uses_valid_html_attribute_escaping() -> None:
+    assert 'aria-disabled=\\"true\\"' in LEGACY_JS
+    assert 'aria-disabled=\\\\\\"true\\\\\\"' not in LEGACY_JS
