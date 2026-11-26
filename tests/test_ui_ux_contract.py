@@ -516,17 +516,17 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert "./js/dashboard.js?v=6" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=182" in index_html
-    assert "./js/database-first.js?v=10" in index_html
-    assert "./read-bridge.js?v=8" in database_first
-    assert "./write-bridge.js?v=6" in database_first
+    assert "./js/app.js?v=183" in index_html
+    assert "./js/database-first.js?v=11" in index_html
+    assert "./read-bridge.js?v=9" in database_first
+    assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v211';" in service_worker
+    assert "const VERSION = 'factory-v212';" in service_worker
     assert "./js/preview-ui.js?v=5" in index_html
     write_bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
-    assert "./read-bridge.js?v=8" in write_bridge
-    assert "./read-bridge.js?v=8" in lifecycle
+    assert "./read-bridge.js?v=9" in write_bridge
+    assert "./read-bridge.js?v=9" in lifecycle
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_employee_screen_access_maps_to_legacy_capability_groups() -> None:

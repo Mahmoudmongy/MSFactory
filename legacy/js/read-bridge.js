@@ -430,7 +430,19 @@ function mapSettings(settings) {
       w: settings.profit_margin_wholesale == null ? 20 : num(settings.profit_margin_wholesale),
       r: settings.profit_margin_retail == null ? 40 : num(settings.profit_margin_retail),
     },
-    hide: [],
+    hide: (() => {
+      const value = settings.sidebar_hidden_screens;
+      if (Array.isArray(value)) return [...new Set(value.filter((id) => typeof id === 'string' && id.length <= 32))];
+      if (typeof value !== 'string' || !value.trim()) return [];
+      try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed)
+          ? [...new Set(parsed.filter((id) => typeof id === 'string' && id.length <= 32))]
+          : [];
+      } catch (_) {
+        return [];
+      }
+    })(),
     biz: {
       tax_no: txt(settings.tax_number || ''),
       phone: txt(settings.phone || ''),
