@@ -26,6 +26,7 @@ LEGACY_JOURNAL_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "journal.js").r
 LEGACY_TIMELINE_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "timeline.js").read_text(encoding="utf-8")
 LEGACY_DOCUMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "documents.js").read_text(encoding="utf-8")
 LEGACY_VOUCHERS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "vouchers.js").read_text(encoding="utf-8")
+LEGACY_STATEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
@@ -184,6 +185,15 @@ def test_invoice_and_return_screens_are_separate_ui_components() -> None:
         url = f"./js/ui/screens/{asset}?v=1"
         assert index.index(url) < index.index("./js/app.js?v=204")
         assert url in sw
+
+
+def test_financial_statements_renderer_is_a_separate_ui_component() -> None:
+    assert "function factoryRenderStatementsScreen()" in LEGACY_STATEMENTS_JS
+    assert "function vStatements(){return factoryRenderStatementsScreen();}" in LEGACY_JS
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert index.index("./js/ui/screens/statements.js?v=1") < index.index("./js/app.js?v=204")
+    assert "./js/ui/screens/statements.js?v=1" in sw
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
@@ -402,7 +412,7 @@ def test_quick_periods_remain_visible_outside_collapsible_date_fields() -> None:
 
 
 def test_statement_and_timeline_date_ranges_use_the_shared_collapsible_panel() -> None:
-    statements = LEGACY_JS[LEGACY_JS.index("function vStatements()"):LEGACY_JS.index("function updateStatements()")]
+    statements = LEGACY_STATEMENTS_JS
     timeline = LEGACY_TIMELINE_JS
     for screen in (statements, timeline):
         assert 'class="filter-date-panel"' in screen
