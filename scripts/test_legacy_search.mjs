@@ -188,7 +188,9 @@ test("financial date panels stay collapsed when hidden and stay open after apply
   // state is kept so the figures refresh in place. Closing is the user's call.
   assert.match(source, /Keep the panel in the exact state selected by the user/);
   assert.doesNotMatch(source, /HOME_PERIOD_OPEN=false;\s*closeHomePeriod\(card\)/);
-  assert.match(homeScreen, /home-period-actions.*hidden/);
+  assert.match(homeScreen, /class="home-period-fields"[^>]*hidden/);
+  assert.match(homeScreen, /class="home-period-actions"/);
+  assert.doesNotMatch(homeScreen, /class="home-period-actions"[^>]*hidden/);
 });
 test("assistant account lookup is a native Arabic customer or supplier picker", () => {
   assert.match(assistantScreen, /assistant-partner-kind/);
