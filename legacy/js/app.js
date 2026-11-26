@@ -930,7 +930,7 @@ async function saveManualStockMove(){
  if(errorNode)errorNode.textContent="جارٍ ترحيل الحركة والتحقق من الرصيد...";
  try{
   const {apiJson}=await import("./supabase.js");
-  const {hydrateLegacyState}=await import("./read-bridge.js?v=8");
+  const {hydrateLegacyState}=await import("./read-bridge.js?v=9");
   const payload={kind,item_id:Number(item.cloudId||item.id),variant_id:variantId,warehouse_id:warehouseId,
    to_warehouse_id:kind==="transfer"?toWarehouseId:null,quantity:kind==="count"?null:quantity,
    counted_quantity:kind==="count"?counted:null,unit_cost:kind==="receipt"?unitCost:null,
@@ -954,7 +954,7 @@ async function inventoryMastersForm(){
  sh('<h3>مجموعات الأصناف ووحدات القياس</h3><div class="card"><b>إضافة مجموعة أصناف</b><input id="ig-name" placeholder="اسم المجموعة"><select id="ig-parent"><option value="">مجموعة رئيسية</option>'+U(S.itemGroups||[],g=>'<option value="'+g.id+'">'+factoryEsc(g.name)+'</option>')+'</select><button onclick="saveInventoryGroup()">إضافة المجموعة</button>'+groups+'</div><div class="card"><b>إضافة وحدة قياس</b><div class="row"><input id="iu-code" dir="ltr" placeholder="الكود مثل PCS"><input id="iu-name" placeholder="الاسم بالعربية"></div><input id="iu-en" placeholder="الاسم بالإنجليزية (اختياري)"><button onclick="saveInventoryUnit()">إضافة الوحدة</button>'+units+'</div>'+bk);
 }
 async function refreshInventoryMasters(){
- const {hydrateLegacyState}=await import("./read-bridge.js?v=8");await hydrateLegacyState({fresh:true});
+ const {hydrateLegacyState}=await import("./read-bridge.js?v=9");await hydrateLegacyState({fresh:true});
 }
 async function saveInventoryGroup(){
  const name=$("#ig-name")?.value.trim();if(!name)return toast("اكتب اسم المجموعة");
@@ -2478,11 +2478,26 @@ function saveSidebarOrder(){
  toast("تم حفظ ترتيب القائمة الجانبية");cl();
 }
 function cust(){sh(`<h3>تخصيص التبويبات</h3><p class="mu">اختر الشاشات التي تظهر في قائمة البرنامج، ويمكنك أيضًا ترتيب مؤشرات الملخص.</p><button type="button" id="factory-summary-customize-open" class="g">تخصيص مؤشرات الملخص</button><div class="factory-tab-customize-list">${U(T.filter(t=>t[0]!="home"&&t[0]!="set"),t=>`<label><input type="checkbox" class="cz" value="${t[0]}" ${S.hide.includes(t[0])?"":"checked"}> <span>${t[1]}</span> <small>${t[2]}</small></label>`)}</div><div class="row fpage-actions"><button onclick="saveCust()">حفظ</button>${bk}</div>`)}
-function saveCust(){S.hide=[...ACT.querySelectorAll(".cz:not(:checked)")].map(x=>x.value);sv();nav();cl()}
+function saveCust(){if(!canManageScreenVisibility()){toast("لا تملك صلاحية تعديل ظهور الشاشات");return false;}S.hide=[...ACT.querySelectorAll(".cz:not(:checked)")].map(x=>x.value);sv();nav();cl();return true;}
 /* Sidebar visibility is a saved per-company preference: S.hide lists the screen
    ids the user chose to hide. Dashboard, summary and settings always stay, so a
    user can never lock themselves out of the screen that turns the others back on. */
 const SCREEN_ALWAYS_ON=["dash","home","set"];
+function canManageScreenVisibility(){
+ const cp=cloudProfile();
+ if(cp){
+  if(cp.is_admin===true)return true;
+  const access=cp.permissions?.screen_access;
+  if(access&&typeof access==="object")return access.set==="write";
+  return cloudCan("settings")===true&&cloudCan("edit")===true;
+ }
+ const employee=S.emp.find(e=>String(e.id)===String(who));
+ if(!employee)return String(who)==="0";
+ const access=employee.screenAccess;
+ if(access&&typeof access==="object")return access.set==="write";
+ const permissions=employee.perm||[];
+ return permissions.includes("edit")&&(permissions.includes("settings")||permissions.includes("set"));
+}
 function screensEditable(){return T.filter(t=>!SCREEN_ALWAYS_ON.includes(t[0]));}
 function screenHidden(id){return (S.hide||[]).includes(id);}
 function screensGroupOf(id){
@@ -2497,16 +2512,16 @@ function screensGroupOf(id){
 }
 function screensHiddenCount(){return screensEditable().filter(t=>screenHidden(t[0])).length;}
 vScreens=function(){
- const editable=screensEditable(),hidden=screensHiddenCount(),shown=editable.length-hidden;
+ const editable=screensEditable(),hidden=screensHiddenCount(),shown=editable.length-hidden,canManage=canManageScreenVisibility();
  const groups=[...new Set(editable.map(t=>screensGroupOf(t[0])))];
  const row=t=>{
   const on=!screenHidden(t[0]);
   // t[1] is the nav icon markup, not a caption: render it as an icon and show
   // the screen name alone instead of printing the raw SVG source underneath.
-  return '<label class="factory-screen-toggle" data-screen-row="'+t[0]+'"><input type="checkbox" class="factory-screen-check" value="'+t[0]+'" '+(on?"checked":"")+'><span class="factory-screen-toggle-icon" aria-hidden="true">'+(t[1]||'')+'</span><span class="factory-screen-toggle-text"><b>'+factoryEsc(t[2])+'</b></span></label>';
+  return '<label class="factory-screen-toggle" data-screen-row="'+t[0]+'"><input type="checkbox" class="factory-screen-check" value="'+t[0]+'" '+(on?"checked":"")+(canManage?"":" disabled aria-disabled=\"true\"")+'><span class="factory-screen-toggle-icon" aria-hidden="true">'+(t[1]||'')+'</span><span class="factory-screen-toggle-text"><b>'+factoryEsc(t[2])+'</b></span></label>';
  };
  return ph("شاشات القائمة الجانبية",
-  '<button type="button" class="g" onclick="screensShowAll()">إظهار كل الشاشات</button>')+
+  '<button type="button" class="g" onclick="screensShowAll()" '+(canManage?"":"disabled aria-disabled=\"true\"")+' >إظهار كل الشاشات</button>')+
   '<section class="card factory-screens-summary"><div class="factory-panel-head"><b>الشاشات الظاهرة في القائمة الجانبية</b><span><b id="factory-screens-shown">'+shown+'</b> ظاهرة من '+editable.length+'</span></div>'+
   '<p class="mu">اختر الشاشات التي تريد رؤيتها في القائمة الجانبية. لوحة المعلومات والملخص والإعدادات تظل ظاهرة دائمًا حتى تستطيع الرجوع لهذه الشاشة.</p>'+
   '<div class="row"><button type="button" class="g" onclick="sidebarOrderForm()">ترتيب أقسام القائمة</button></div></section>'+
@@ -2515,15 +2530,17 @@ vScreens=function(){
    return '<section class="card factory-screens-group"><div class="factory-panel-head"><b>'+title+'</b><span>'+items.filter(t=>!screenHidden(t[0])).length+' / '+items.length+'</span></div><div class="factory-screen-list">'+items.map(row).join('')+'</div></section>';
   }).join("");
 };
-function screensShowAll(){S.hide=[];sv();nav();render();toast("تم إظهار كل الشاشات");}
+function screensShowAll(){if(!canManageScreenVisibility()){toast("لا تملك صلاحية تعديل ظهور الشاشات");return false;}S.hide=[];sv();nav();render();toast("تم إظهار كل الشاشات");return true;}
 document.addEventListener("change",e=>{if(e.target.matches?.(".factory-screen-check"))screensApply();});
 function screensApply(){
+ if(!canManageScreenVisibility()){toast("لا تملك صلاحية تعديل ظهور الشاشات");return false;}
  const boxes=[...ACT.querySelectorAll(".factory-screen-check")];
  S.hide=boxes.filter(b=>!b.checked).map(b=>b.value);
  sv();nav();
  const shownEl=document.getElementById("factory-screens-shown");
  if(shownEl)shownEl.textContent=String(screensEditable().length-screensHiddenCount());
  toast("تم حفظ الشاشات الظاهرة");
+ return true;
 }
 
 
@@ -2759,7 +2776,7 @@ try{migrate();applyPref();netUp();go("home");}catch(err){console.error("Startup 
 
 
 /* ===== MS Factory UX, hierarchy and persistent view preferences ===== */
-function factoryAttr(v){return "'"+String(v??"").replace(/[\\'"&<>]/g,c=>({"\\":"\\\\","'":"\\'",'"':"&quot;","&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+"'";}
+function factoryAttr(v){return "'"+String(v??"").replace(/[\\'"&<>]/g,c=>({"\\":"\\","'":"\\'",'"':"&quot;","&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+"'";}
 function factoryEsc(v){return String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 function factorySearchNormalize(value){
  return String(value??"").normalize("NFKD")

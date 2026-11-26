@@ -16,7 +16,7 @@
  * created a moment ago.
  */
 import { apiJson } from './supabase.js';
-import { hydrateLegacyState } from './read-bridge.js?v=8';
+import { hydrateLegacyState } from './read-bridge.js?v=9';
 import { createWriteQueue } from './write-bridge-queue.mjs';
 
 /** The database id behind a legacy row (local ids live in ``cloudId``). */
@@ -951,8 +951,53 @@ export function installWriteBridge() {
     },
   });
 
+/**
+ * Screen visibility is a company preference, unlike sidebar ordering which is
+ * intentionally stored per user/device in preview-ui.js. Persist the hidden
+ * screen ids through the existing company_settings API so they survive reloads
+ * and are consistent between Main and Preview.
+ */
+let screenVisibilitySaveTimer = null;
+function scheduleScreenVisibilitySave() {
+  if (screenVisibilitySaveTimer) clearTimeout(screenVisibilitySaveTimer);
+  screenVisibilitySaveTimer = setTimeout(() => {
+    screenVisibilitySaveTimer = null;
+    const state = window.__factoryGetState?.() || {};
+    const hidden = [...new Set((Array.isArray(state.hide) ? state.hide : [])
+      .filter((id) => typeof id === 'string' && id.length <= 32))];
+    const work = [{
+      entity: null,
+      request: () => json('/settings', 'PATCH', {
+        settings: { sidebar_hidden_screens: JSON.stringify(hidden) },
+      }),
+    }];
+    void writeQueue.enqueue('saveScreenVisibility', work, runWork).catch((error) => {
+      notify('تعذر حفظ الشاشات الظاهرة: ' + (error?.message || 'تحقق من الاتصال والصلاحيات.'));
+    });
+  }, 180);
+}
+
+function wrapScreenVisibilitySave() {
+  for (const name of ['screensApply', 'screensShowAll', 'saveCust']) {
+    const original = window[name];
+    if (typeof original !== 'function' || original.__factoryWrapped) continue;
+    const wrapped = function (...args) {
+      const beforeState = window.__factoryGetState?.() || {};
+      const beforeHidden = JSON.stringify(Array.isArray(beforeState.hide) ? beforeState.hide : []);
+      const result = original.apply(this, args);
+      const afterState = window.__factoryGetState?.() || {};
+      const afterHidden = JSON.stringify(Array.isArray(afterState.hide) ? afterState.hide : []);
+      if (beforeHidden !== afterHidden) scheduleScreenVisibilitySave();
+      return result;
+    };
+    wrapped.__factoryWrapped = true;
+    window[name] = wrapped;
+  }
+}
+
   wrapBizSave();
   wrapProfitMarginSave();
+  wrapScreenVisibilitySave();
   wrapDocumentDelete();
   wrapStatementsPeriod();
   window.__factoryPersistReportingPeriod=persistReportingPeriod;
