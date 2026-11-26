@@ -1736,3 +1736,7 @@ body.factory-modal-active #tabs{display:none!important}
 @media(max-width:900px){.factory-settings-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.factory-settings-groups{grid-template-columns:minmax(0,1fr)}.factory-settings-group .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.factory-modal-panel .factory-screen-list{grid-template-columns:minmax(0,1fr)}.factory-settings-group .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-settings-group .tile{min-height:58px;padding:7px}}
+
+.factory-modal-panel .row:has(.factory-modal-back){display:flex;direction:ltr;justify-content:flex-start;align-items:center;gap:8px}
+.factory-modal-panel .row:has(.factory-modal-back)>button{direction:rtl}
+#toast{z-index:100300!important}
