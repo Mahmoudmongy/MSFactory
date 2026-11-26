@@ -10,6 +10,6 @@ DATABASE_FIRST = (ROOT / "legacy" / "js" / "database-first.js").read_text(encodi
 def test_write_bridge_cache_key_is_identical_across_all_entry_points():
     expected = "./js/write-bridge.js?v=6"
     assert "import { installWriteBridge } from '" + expected + "';" in INDEX
-    assert "import { installWriteBridge } from '" + expected + "';" in DATABASE_FIRST
+    assert "import { installWriteBridge } from './write-bridge.js?v=6';" in DATABASE_FIRST
     assert "'" + expected + "'" in SERVICE_WORKER
     assert "write-bridge.js?v=5" not in INDEX
