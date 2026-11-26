@@ -49,7 +49,7 @@ def test_updated_bridge_module_versions_match_offline_precache():
     assert "lifecycle.js?v=2" in index
     assert "./js/app.js?v=193" in service_worker
     assert "./js/lifecycle.js?v=2" in service_worker
-    assert "const VERSION = 'factory-v217';" in service_worker
+    assert "const VERSION = 'factory-v218';" in service_worker
 
 
 def test_sidebar_order_editor_and_renderer_use_the_same_group_keys():
