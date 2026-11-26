@@ -87,8 +87,8 @@ def test_home_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vHome(){return factoryRenderHomeScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/home.js?v=1") < index.index("./js/app.js?v=209")
-    assert "./js/ui/screens/home.js?v=1" in sw
+    assert index.index("./js/ui/screens/home.js?v=2") < index.index("./js/app.js?v=209")
+    assert "./js/ui/screens/home.js?v=2" in sw
 
 
 def test_cash_screen_renderer_is_a_separate_ui_component() -> None:
@@ -195,8 +195,8 @@ def test_financial_statements_renderer_is_a_separate_ui_component() -> None:
     assert "function vStatements(){return factoryRenderStatementsScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/statements.js?v=1") < index.index("./js/app.js?v=209")
-    assert "./js/ui/screens/statements.js?v=1" in sw
+    assert index.index("./js/ui/screens/statements.js?v=2") < index.index("./js/app.js?v=209")
+    assert "./js/ui/screens/statements.js?v=2" in sw
 
 
 def test_reports_screen_renderer_is_a_separate_ui_component() -> None:
@@ -702,8 +702,8 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v237';" in service_worker
-    assert "./js/preview-ui.js?v=6" in index_html
+    assert "const VERSION = 'factory-v238';" in service_worker
+    assert "./js/preview-ui.js?v=7" in index_html
     write_bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
     assert "./read-bridge.js?v=9" in write_bridge
@@ -816,3 +816,16 @@ def test_screen_modules_keep_business_mutations_in_the_application_layer() -> No
     assert "function employeeView(" in LEGACY_EMPLOYEES_JS
     assert "function assistantQuickPartnerBalance(" in LEGACY_ASSISTANT_JS
     assert "function assistantQuickProductionCost(" in LEGACY_ASSISTANT_JS
+
+
+def test_preview_ui_uses_screen_components_as_the_only_screen_entry_points() -> None:
+    assert "SCR.home=renderHome" not in LEGACY_PREVIEW_JS
+    assert "SCR.statements=renderFinancialStatements" not in LEGACY_PREVIEW_JS
+    assert "installLiveReferenceScreens" not in LEGACY_PREVIEW_JS
+    assert "window.factoryPreviewRenderers={home:renderHome,statements:renderFinancialStatements,invoice:renderInvoiceTable,voucher:renderVoucherTable}" in LEGACY_PREVIEW_JS
+    assert "SCR.statements=()=>factoryRenderStatementsScreen();" in LEGACY_PREVIEW_JS
+    assert "window.factoryPreviewRenderers?.home" in LEGACY_HOME_JS
+    assert "window.factoryPreviewRenderers?.statements" in LEGACY_STATEMENTS_JS
+    assert "window.factoryPreviewRenderers?.invoice" in LEGACY_DOCUMENTS_JS
+    assert "window.factoryPreviewRenderers?.voucher" in LEGACY_VOUCHERS_JS
+    assert "originalScreens[id]=SCR[id]" in LEGACY_PREVIEW_JS
