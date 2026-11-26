@@ -428,7 +428,7 @@ def test_sidebar_order_controls_are_clickable_and_keep_the_draft() -> None:
     """
     rows = LEGACY_JS[LEGACY_JS.index("function sidebarOrderRows(") : LEGACY_JS.index("function sidebarOrderForm(")]
     assert "JSON.stringify(key)" not in rows, "a JSON literal breaks the attribute"
-    assert rows.count("factoryAttr(key)") == 2, "both arrows must use the attribute-safe helper"
+    assert rows.count("factoryAttr(key)") == 3, "the selector and both arrows must use the attribute-safe helper"
 
     move = LEGACY_JS[LEGACY_JS.index("function moveSidebarOrder(") : LEGACY_JS.index("function saveSidebarOrder()")]
     assert "sidebarOrderForm(" not in move, "re-rendering through sh() would open a second tab"
