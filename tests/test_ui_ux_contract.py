@@ -514,15 +514,15 @@ def test_noto_naskh_arabic_is_bundled_locally_with_its_ofl_license() -> None:
 def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> None:
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert "./js/dashboard.js?v=6" in index_html
+    assert "./js/dashboard.js?v=8" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=183" in index_html
+    assert "./js/app.js?v=193" in index_html
     assert "./js/database-first.js?v=11" in index_html
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v212';" in service_worker
-    assert "./js/preview-ui.js?v=5" in index_html
+    assert "const VERSION = 'factory-v213';" in service_worker
+    assert "./js/preview-ui.js?v=6" in index_html
     write_bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
     assert "./read-bridge.js?v=9" in write_bridge
@@ -626,7 +626,7 @@ def test_internal_pages_open_as_floating_dialogs_with_outside_and_escape_close()
     start = LEGACY_JS.index("function sh(h,ti)")
     end = LEGACY_JS.index("function closeTab(", start)
     modal = LEGACY_JS[start:end]
-    assert 'class="factory-modal-page"' in modal
+    assert 't.el.className="factory-modal-page"' in modal
     assert 'class="factory-modal-backdrop"' in modal
     assert 'class="factory-modal-panel" role="dialog" aria-modal="true"' in modal
     assert 'class="factory-modal-close"' in modal
@@ -716,7 +716,7 @@ def test_dashboard_receivables_aging_chart_respects_the_selected_date_range() ->
 
 
 def test_modal_back_action_uses_a_curved_return_icon_and_left_aligned_actions() -> None:
-    assert 'back:\'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-2"/\'' in LEGACY_JS
+    assert 'back:\'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-2"/\'' in LEGACY_PREVIEW_JS
     assert 'class="g doc-back factory-modal-back"' in LEGACY_JS
     assert "factory-modal-panel .row:has(.factory-modal-back)" in LEGACY_TABLES_CSS
     assert "justify-content:flex-start" in LEGACY_TABLES_CSS
