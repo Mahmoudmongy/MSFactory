@@ -37,7 +37,7 @@ def test_the_opening_row_is_not_placed_in_a_tfoot():
 
 
 def test_the_opening_row_is_excluded_from_record_counts():
-    src = APP_JS.read_text(encoding="utf-8") + ENHANCEMENTS_JS.read_text(encoding="utf-8")
+    src = APP_JS.read_text(encoding="utf-8") + ENHANCEMENTS_JS.read_text(encoding="utf-8") + (ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js").read_text(encoding="utf-8")
     assert 'classList?.contains("factory-statement-opening")' in src
 
 

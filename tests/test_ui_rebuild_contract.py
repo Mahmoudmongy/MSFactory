@@ -28,9 +28,11 @@ def test_rebuild_stylesheet_preserves_responsive_and_accessible_controls():
     assert '#sb.open' in CSS
     assert 'prefers-color-scheme:dark' in CSS
 
-def test_rebuild_stylesheet_is_loaded_on_authentication_pages():
-    assert './css/msfactory-rebuild.css?v=3' in AUTH
-    assert './css/msfactory-rebuild.css?v=3' in CHANGE
+def test_rebuild_stylesheet_is_app_only_and_authentication_pages_keep_their_own_theme():
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    assert './css/msfactory-rebuild.css?v=3' in index
+    assert './css/msfactory-rebuild.css?v=3' not in AUTH
+    assert './css/msfactory-rebuild.css?v=3' not in CHANGE
     assert 'content="#0f5c50"' in AUTH
     assert 'content="#0f5c50"' in CHANGE
 

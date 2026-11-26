@@ -108,7 +108,7 @@ def test_production_and_inventory_renderers_are_separate_ui_components() -> None
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     for asset in ("production.js", "stock.js"):
-        url = f"./js/ui/screens/{asset}?v=1"
+        url = f"./js/ui/screens/{asset}?v=4"
         assert index.index(url) < index.index("./js/app.js?v=215")
         assert url in sw
 
