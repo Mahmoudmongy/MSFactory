@@ -9,7 +9,7 @@
 تم العثور على أسباب تقنية قابلة للقياس يمكن أن تساهم في البطء:
 
 1. RPC بدء التشغيل factory_load_bootstrap يجمع مجموعات الشركة في JSON واحد دون pagination لكل مجموعة.
-2. سجل pg_stat_statements على مشروع MSFactory الإنتاجي أظهر 286 استدعاءً لـfactory_load_bootstrap، بمتوسط يقارب 1.09 ثانية وحد أقصى يقارب 2.37 ثانية لزمن قاعدة البيانات.
+2. سجل pg_stat_statements على مشروع MSFactory الإنتاجي أظهر، منذ 21 نوفمبر 2026 22:05:41 UTC، عدد 286 استدعاءً لـfactory_load_bootstrap بمتوسط 1,090.74 ms وحد أقصى 2,369.73 ms. في الاختبار: 40 استدعاءً بمتوسط 133.39 ms وحد أقصى 299.65 ms.
 3. حزمة JavaScript الأولية تقارب 1.16 MB من ملفات المصدر غير المضغوطة، وملفات CSS المحملة تقارب 284 KB.
 4. CSS cascade معقد: نحو 1,198 استخدامًا لـ!important، ونحو 96 selector تستخدم :has()، ورصد الفحص الثابت 146 حالة تضارب على مستوى selector/property بين ملفات CSS.
 5. Service Worker كان يطلب الملفات المشتركة أكثر من مرة أثناء التثبيت بسبب تداخل CORE مع فحص مراجع الصفحات، واستخدام cache: reload.
@@ -71,7 +71,7 @@ fonts.css → style.css → preview-ui.css → dashboard.css → tables.css
 
 هذا يقلل عدد round trips لكنه يجعل حجم الاستجابة ووقت تجميعها يزدادان مع نمو تاريخ الشركة. لا يجوز حل المشكلة بوضع LIMIT عشوائي على الفواتير أو القيود؛ ذلك قد يفسد أرصدة التقارير وكشوف الحساب.
 
-كما أظهر pg_stat_statements أن استعلام manager_import_staging سُجل له 46 استدعاءً بمتوسط يقارب 430 ms وحد أقصى يقارب 967 ms. شاشة Manager History كانت تجلب سجلات staging في صفحات 1,000 متتابعة وتجهز تفاصيل كل الصفوف داخل DOM. هذا الفرع يقلل الأعمدة المقروءة، ويخزن نص البحث بعد أول استخدام، ويؤجل بناء payload HTML حتى فتح التفاصيل. لكنه لا يحول الشاشة بعد إلى pagination تفاعلية؛ ما زال تحميل كل صفوف العملية قائمًا.
+كما أظهر pg_stat_statements أن استعلام manager_import_staging سُجل له 46 استدعاءً بمتوسط 429.86 ms وحد أقصى 966.55 ms. الشاشة كانت تجلب payload JSON لكل السجلات حتى عندما لا يفتح المستخدم التفاصيل. في أحدث تحديث لفرع المراجعة أصبح التحميل الأولي يقرأ metadata فقط؛ payload يُقرأ عند فتح التفاصيل، أو عند البحث النصي الذي يحتاج فحص payload كاملًا. يظل تحميل metadata لجميع صفوف العملية قائمًا في صفحات 1,000؛ pagination تفاعلية مستقلة ما زالت خطوة لاحقة.
 
 ### القياس المطلوب قبل إعادة تصميم القراءة
 
@@ -87,11 +87,13 @@ loadBootstrap يطلب Signed URL لكل صورة مستند موظف للإدا
 
 ## 5. Supabase Performance Advisor
 
-أظهر Advisor على مشروع MSFactory:
+أظهر Advisor على المشروعين:
 - 61 foreign key غير مغطى بفهرس وفق قواعد Advisor.
 - 2 تحذير RLS initplan.
 - 12 مجموعة سياسات permissive متعددة على الجداول.
-- 33 فهرسًا مصنفًا غير مستخدم في فترة الرصد.
+- 33 فهرسًا مصنفًا غير مستخدم في Production و36 في Testing.
+- 5 جداول عليها RLS دون policies، و53 دالة SECURITY DEFINER قابلة للاستدعاء من authenticated، وتحذير واحد لتعطيل Leaked Password Protection.
+هذه التحذيرات لا تعني تلقائيًا وجود ثغرة: بعض الجداول داخلية، وبعض الدوال RPC مصممة لاستدعاء authenticated مع فحص هوية الشركة والصلاحيات. يجب مراجعة كل دالة وسياسة على حدة، وعدم إلغاء EXECUTE أو حذف فهارس جماعيًا.
 
 لا تحذف الفهارس غير المستخدمة بناءً على هذا التقرير وحده؛ قد تكون مهمة لتقارير دورية أو بيانات قليلة الاستخدام. يجب مراجعة الأعمدة الأكثر استخدامًا في joins والقيود وقراءة EXPLAIN قبل إضافة/حذف الفهارس. كما يجب عدم دمج سياسات RLS دون إثبات تكافؤ شروط السماح والمنع.
 
@@ -138,7 +140,7 @@ loadBootstrap يطلب Signed URL لكل صورة مستند موظف للإدا
 - renderer التفاصيل كان يستدعي activeJob.window.arError(report, ...)؛ activeJob.window وreport غير معرفين في هذا السياق.
 - إصلاح الفرع يستعمل jobReport(activeJob).
 - قراءة import_jobs أصبحت مقتصرة على سياق owner/admin، وبأعمدة محددة بدل select("*").
-- تفاصيل كل سجل أصبحت lazy-render عند فتح عنصر details، مع cache لنص البحث وتجميع الصفوف في مرور واحد؛ هذا يقلل DOM/HTML المبدئي على الشاشات التي تحتوي آلاف السجلات.
+- تفاصيل كل سجل أصبحت lazy-fetch من Supabase وlazy-render عند فتح عنصر details؛ البحث النصي يحمل payload عند الحاجة فقط، مع cache لنص البحث وتجميع الصفوف في مرور واحد.
 
 ### Manager Import
 - regex التاريخ كان يحتوي double escaping، فلا يطابق ISO date كما هو مقصود.
@@ -153,7 +155,11 @@ loadBootstrap يطلب Signed URL لكل صورة مستند موظف للإدا
 - تم التحقق من وجود مشروع MSFactory الإنتاجي wgdldjvmjrvpzqivauii ومشروع MSFactory-Testing lwdoxnetioqtgmkloygp.
 - legacy/api-config.js في Main وفرع preview يشير إلى مشروع الاختبار.
 - فرع preview متأخر عن Main بـ41 commit، وWorkflow الإنتاج يقبل هذا الفرع فقط.
-- migrations المحلية 73، الإنتاجية 66، الاختبارية 69. Migration PR20 الخاصة بصلاحيات الشاشة غير موجودة في سجل أي من المشروعين وقت المراجعة.
+- migrations المحلية 73، الإنتاجية 66، الاختبارية 70. Migration صلاحيات الشاشة غير موجودة في أي سجل، كما أن الدالة الخاصة بها غير موجودة في live schema.
+- Migration إصلاح أرباح الميزانية موجودة في Testing فقط؛ Production ما زال يحسب المصروفات بعكس الإشارة الصحيحة.
+- تعريف stock_on_hand الحي في المشروعين لا يستخدم تقييم المخزون حسب المخزن؛ migration المحلية الخاصة بذلك غير موجودة في السجل.
+- Migration أقل صلاحية لجدول runtime_errors مطبقة في Testing فقط؛ Production ما زال يمنح authenticated صلاحية INSERT وUPDATE على الجدول.
+- تفاصيل المطابقة مثبتة في docs/SUPABASE-LIVE-RECONCILIATION-2026-11-26.md.
 
 أضيفت في فرع المراجعة حواجز في Workflows لمنع نشر فرع لا يحتوي أحدث Main، ومنع نشر إعداد مشروع الاختبار إلى Worker الإنتاج. لم يتم تشغيل أي Workflow نشر.
 
@@ -161,7 +167,7 @@ loadBootstrap يطلب Signed URL لكل صورة مستند موظف للإدا
 
 - إزالة تكرار تنزيل الملفات أثناء تثبيت Service Worker، وتوحيد query versions وإكمال module dependencies المخزنة دون اتصال.
 - إصلاح renderer شاشة Manager History.
-- منع استعلام سجل Manager History للمستخدمين غير الإداريين، وتقليل الأعمدة المقروءة، وتأجيل بناء HTML لتفاصيل السجلات حتى فتحها.
+- منع استعلام سجل Manager History للمستخدمين غير الإداريين، وقراءة metadata فقط أولًا، وتحميل payload عند فتح التفاصيل أو استخدام البحث التفصيلي.
 - إصلاح regex تاريخ Manager.io.
 - إضافة اختبارات regression لأحجام المصدر وترتيب CSS وService Worker وعيوب Manager.
 - إضافة حواجز أمان لنشر Preview/Production.

@@ -99,11 +99,15 @@
 
 ### حالة migrations عند المراجعة
 
-- مجلد supabase/migrations في المستودع يحتوي 73 ملف SQL.
-- مشروع MSFactory الإنتاجي يعرض 66 migration مطبقة.
-- مشروع MSFactory-Testing يعرض 69 migration مطبقة.
-- migration رقم 20261125233000_backend_screen_permissions موجودة في Main، لكنها غير موجودة في سجل migrations لأي من المشروعين عند المراجعة.
-- يوجد اختلاف بين سجل المشروعين وبين الملفات المحلية؛ لا تستخدم db push ولا تطبق migration يدويًا قبل إعداد تقرير reconciliation ومراجعته.
+- مجلد supabase/migrations في Main يحتوي 73 ملف SQL.
+- سجل MSFactory Production يحتوي 66 migration.
+- سجل MSFactory-Testing يحتوي 70 migration.
+- توجد فروق مهمة موثقة في [تقرير مطابقة Supabase الفعلي](SUPABASE-LIVE-RECONCILIATION-2026-11-26.md).
+- migration صلاحيات الشاشة 20261125233000_backend_screen_permissions غير مطبقة على المشروعين؛ الدالة private.has_screen_access غير موجودة ولا توجد سياسات تستخدمها.
+- Production لا يحتوي migration إصلاح أرباح الميزانية 20261125080000، وتعريف الدالة الحي ما زال يستخدم صيغة خاطئة لإشارة المصروفات مقارنة ببيئة الاختبار.
+- تعريف view stock_on_hand في المشروعين لا يستخدم حتى الآن تقييم FIFO الموزع حسب المخزن كما في migration المحلية 202611240004.
+- بعض آثار migrations غير المسجلة موجودة فعليًا؛ مثال: search_path لدوال استيراد Manager.io فارغ في المشروعين رغم غياب migration 20261125003000 من السجل.
+- لا تستخدم db push ولا تطبق أي migration يدويًا قبل مطابقة schema والوظائف والسياسات والأرصدة، والحصول على موافقة صريحة للبيئة المستهدفة.
 
 ## 6. Cloudflare والنشر
 
@@ -124,7 +128,7 @@
 
 - آخر CI مسجل على Main بعد دمج PR20 كان ناجحًا.
 - عند مراجعة PR، يجب أن يطابق CI أحدث head commit حرفيًا؛ أي نتيجة من commit سابق بعد force-push أو تحديث الفرع لا تُعد قبولًا للنسخة الحالية.
-- CI الخاص بـPR20 سجل 548 اختبار Python ناجحًا وتغطية 87.72%، إضافة إلى اختبارات PostgreSQL وRLS وDeno وفحوص الواجهة والبناء.
+- آخر CI ناجح على فرع المراجعة قبل تحسين تحميل payload سجل 564 اختبار Python ناجحًا وتغطية 87.72%، إضافة إلى اختبارات PostgreSQL وRLS وDeno وفحوص الواجهة والبناء. يجب انتظار CI الخاص بآخر commit بعد كل تحديث.
 - الاختبارات الحالية لا تعادل اختبارًا بصريًا شاملًا على متصفح حقيقي لكل الشاشات.
 - يوجد تسجيل لقياسات بدء التشغيل في console تحت [MSFactory startup]، ويشمل sessionRestoreMs وauthAndContextMs وbootstrapRpcMs وemployeeDocumentSigningMs وlegacyMappingMs وdataReadAndMappingMs.
 
@@ -141,6 +145,7 @@
 ## 9. المراجع الحالية
 
 - [تقرير تدقيق الأداء والواجهة](UI-PERFORMANCE-AUDIT-2026-11-26.md)
+- [تقرير مطابقة Supabase الفعلي](SUPABASE-LIVE-RECONCILIATION-2026-11-26.md)
 - [Cloudflare README](../cloudflare/README.md)
 - [دليل migrations النشطة](../supabase/migrations/README.md)
 - [مصفوفة الترحيل التاريخية](FEATURE-MIGRATION-MATRIX.md)
