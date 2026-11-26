@@ -54,7 +54,7 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert "./js/ui/screens/settings.js?v=1" in SW
     assert "./js/ui/screens/parties.js?v=1" in SW
     assert "./js/ui/screens/chart-of-accounts.js?v=1" in SW
-    assert "./js/ui/screens/assistant.js?v=2" in SW
+    assert "./js/ui/screens/assistant.js?v=3" in SW
     assert "./js/ui/screens/journal.js?v=2" in SW
     assert "./js/ui/screens/timeline.js?v=1" in SW
     assert "./js/ui/screens/documents.js?v=2" in SW
@@ -72,7 +72,7 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert './js/ui/screens/timeline.js?v=1' in INDEX
     assert './js/ui/screens/journal.js?v=2' in INDEX
     assert "./js/ui/screens/reports.js?v=1" in SW
-    assert './js/ui/screens/assistant.js?v=2' in INDEX
+    assert './js/ui/screens/assistant.js?v=3' in INDEX
     assert './js/ui/screens/reports.js?v=1' in INDEX
     assert './js/ui/screens/chart-of-accounts.js?v=1' in INDEX
     assert './js/ui/screens/parties.js?v=1' in INDEX
