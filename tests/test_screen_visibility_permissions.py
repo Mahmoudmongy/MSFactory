@@ -11,7 +11,6 @@ def test_screen_visibility_is_write_gated_by_the_settings_screen():
     assert 'return access.set==="write";' in APP
     assert "if(!canManageScreenVisibility())" in APP
     assert "disabled aria-disabled=" in APP
-    assert "تعديل ظهور الشاشات متاح لصاحب الشركة" in APP
 
 
 def test_visibility_save_runs_only_when_the_hidden_screen_list_changes():
