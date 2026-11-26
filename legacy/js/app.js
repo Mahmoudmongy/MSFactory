@@ -2495,10 +2495,7 @@ function sidebarOrderRows(){
  return SIDEBAR_ORDER_DRAFT.map((key,index)=>'<div class="factory-layout-row"><span class="factory-layout-name">'+factoryEsc(SIDEBAR_GROUP_TITLES[key]||key)+'</span><span class="factory-layout-actions"><label class="factory-layout-position">الترتيب <select aria-label="ترتيب '+factoryEsc(SIDEBAR_GROUP_TITLES[key]||key)+'" onchange="moveSidebarOrderTo('+factoryAttr(key)+',this.value)">'+SIDEBAR_ORDER_DRAFT.map((_,position)=>'<option value="'+position+'" '+(position===index?'selected':'')+'>'+(position+1)+'</option>').join('')+'</select></label><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',-1)" '+(index===0?'disabled':'')+'>▲</button><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',1)" '+(index===SIDEBAR_ORDER_DRAFT.length-1?'disabled':'')+'>▼</button></span></div>').join('');
 }
 
-function sidebarOrderForm(){
- SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);
- sh('<h3>ترتيب القائمة الجانبية</h3><p class="mu">حرّك أقسام القائمة لأعلى أو لأسفل. الترتيب محفوظ كتفضيل عرض لهذا المستخدم ولا يغيّر صلاحيات الشاشات أو بياناتها.</p><section class="factory-layout-group" id="sidebar-order-rows">'+sidebarOrderRows()+'</section><div class="row"><button type="button" onclick="saveSidebarOrder()">حفظ الترتيب</button><button type="button" class="g" onclick="cl()">إلغاء</button></div>');
-}
+function sidebarOrderForm(){sidebarAndScreensForm();}
 function moveSidebarOrder(key,direction){
  const index=SIDEBAR_ORDER_DRAFT.indexOf(key),next=index+Number(direction);
  if(index<0||next<0||next>=SIDEBAR_ORDER_DRAFT.length)return;
