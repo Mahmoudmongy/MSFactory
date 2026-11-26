@@ -7,6 +7,7 @@ on:
       - preview/msfactory-mainline-2026-11-23
       - fix/msfactory-final-ux-accounting-security-20261124
       - audit/stability-performance-20261126
+      - feature/ui-experience-refresh-20261126
 
 permissions:
   contents: read
