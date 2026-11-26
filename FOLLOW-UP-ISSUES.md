@@ -1,5 +1,8 @@
 # FOLLOW-UP-ISSUES.md
 
+> **سجل تاريخي — لا يمثل الحالة الحالية للمشروع.** قد تكون حالات التنفيذ والفروع ونتائج CI وحالة Supabase الواردة أدناه قديمة. المرجع الحالي هو [دليل المشروع](docs/PROJECT_GUIDE_AR.md) و[تقرير الأداء](docs/UI-PERFORMANCE-AUDIT-2026-11-26.md).
+
+
 Issues found during the Supabase Auth / Cloudflare Workers Static Assets migration. This log is not a reason to stop the migration; each item is revisited after the current migration slice is complete.
 
 ## FU-001 — Historical Manager.io panel targets a different schema

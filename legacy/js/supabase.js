@@ -177,6 +177,9 @@ export async function getCurrentContext({ fresh = false } = {}) {
   return contextPromise;
 }
 
+// This page size applies to direct table reads below. The factory_load_bootstrap
+// RPC is a separate full-company JSON read and currently has no per-collection
+// pagination; see docs/UI-PERFORMANCE-AUDIT-2026-11-26.md.
 const BOOTSTRAP_PAGE_SIZE = 1000;
 async function rows(table, companyId, select = '*', orderBy = 'id') {
   const all = [];
@@ -203,7 +206,9 @@ async function rows(table, companyId, select = '*', orderBy = 'id') {
 }
 
 /**
- * One startup read, now directly from the new relational schema.
+ * One full-company bootstrap read per app session, now directly from the
+ * relational schema. Explicit sync and failed-write reconciliation can force
+ * another full read. The SQL RPC currently returns unpaginated collections.
  * RLS remains the security boundary; the company filter is only query scoping.
  */
 export function loadBootstrap({ fresh = false } = {}) {

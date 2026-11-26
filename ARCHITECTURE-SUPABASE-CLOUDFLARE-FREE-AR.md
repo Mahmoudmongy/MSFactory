@@ -1,3 +1,7 @@
+**تنبيه حالة محدث — 26 نوفمبر 2026:** هذا المستند يجمع قرارات معمارية من مراحل سابقة، وقد يصف بعض المقترحات القديمة. المسار الحالي الفعلي موثق في [دليل المشروع](docs/PROJECT_GUIDE_AR.md) و[دليل Cloudflare](cloudflare/README.md). احتفظنا بالنص الأصلي كاملًا كمرجع تاريخي؛ لا تنفذ خطواته دون مراجعة المعمارية الحالية.
+
+---
+
 # إعادة الهيكلة المعتمدة — Supabase Auth + Cloudflare Workers Static Assets
 
 ## الهدف
@@ -49,7 +53,7 @@ Supabase Postgres + PostgREST
 - فرع التنفيذ: `refactor/supabase-auth-cloudflare-free`.
 - Pull Request: `#5` مقابل `main`.
 - Supabase project: `MSFactory` — ref `wgdldjvmjrvpzqivauii`.
-- Cloudflare account المستهدف للنشر: `d6d9e923e57e3b039156162fc231617e`.
+- رقم حساب Cloudflare المستهدف غير مؤكد حتى الآن. الرقم المذكور في النسخة التاريخية من هذا المستند لا يُعتمد؛ اتصال Cloudflare المتاح حاليًا يعرض Workers الخاصة بـGarment Factory فقط. يجب تأكيد حساب MSFactory من لوحة Cloudflare قبل إعداد متغير `MSFACTORY_CLOUDFLARE_ACCOUNT_ID`.
 - حساب Cloudflare أعلاه هو الحساب الذي أكدته جلسة الاتصال الحالية. لا تستخدم أي Account ID قديم وارد في تقارير سابقة.
 - Workers subdomain الذي أعادته واجهة الحساب: `msfactory`. أسماء Workers الموجودة وقت المراجعة: `garment-factory-system` و`ms-factory` و`ms-factory-pr-107-preview`. لم يُنشر MSFactory من هذا الفرع بعد، ولا يُفترض أن أي Worker من هذه القائمة هو النسخة الجديدة دون فحص محتواه.
 
@@ -72,7 +76,7 @@ Supabase Postgres + PostgREST
 
 ## مانع نشر Preview الحالي
 
-GitHub Actions secret `CLOUDFLARE_API_TOKEN` يتصل بالحساب القديم `b104119c82a95a362525a2c1467cf7e0`، بينما الحساب المعتمد هو `d6d9e923e57e3b039156162fc231617e`. أُضيف فحص مسبق يوقف النشر قبل رفع أي ملفات عند عدم تطابق الحساب. يجب استبدال السر بتوكن منشأ/مقيد بالحساب المعتمد قبل تشغيل Workflow اليدوي.
+قيم الحسابات المذكورة في النسخة التاريخية (b104... وd6d9...) لم يتم التحقق من أي منها كحساب MSFactory. فرع المراجعة الحالي لا يثبت رقم حساب داخل ملفات Workflow؛ بل يطلب متغير GitHub Repository Variable باسم `MSFACTORY_CLOUDFLARE_ACCOUNT_ID` ويقارن قيمته بنتيجة `wrangler whoami`. لا تضبط هذا المتغير ولا تشغّل النشر قبل التأكد من رقم حساب MSFactory الصحيح.
 
 ## إعدادات البناء والنشر
 

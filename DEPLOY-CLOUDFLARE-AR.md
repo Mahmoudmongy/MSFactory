@@ -1,3 +1,7 @@
+**تنبيه حالة محدث — 26 نوفمبر 2026:** الوصف الأصلي أدناه يخص تصميمًا سابقًا يعتمد Cloudflare Containers وFastAPI، ولم يعد هو مسار النشر الحالي. المسار الحالي Workers Static Assets. راجع [دليل Cloudflare الحالي](cloudflare/README.md) و[دليل المشروع](docs/PROJECT_GUIDE_AR.md). احتفظنا بالمحتوى القديم كمرجع تاريخي ولم نحذفه حتى لا تضيع خطوات أو قرارات سابقة.
+
+---
+
 # النشر على Cloudflare + Supabase
 
 دليل عملي لنشر MS-Factory أونلاين: الكود على GitHub، قاعدة البيانات على Supabase، والتشغيل على Cloudflare Containers. النتيجة رابط واحد يفتح من الموبايل.

@@ -1,30 +1,34 @@
-# Cloudflare deployment target
+# Cloudflare deployment for MSFactory
 
-MSFactory is built for **Cloudflare Workers Static Assets** (not Cloudflare Pages Functions and not Containers).
+The active deployment target is **Cloudflare Workers Static Assets**. The application is built from the Supabase-backed PWA in legacy/ and copied to dist/app.
 
-- Wrangler configuration: `cloudflare/wrangler.jsonc`
-- Build command: `npm run build`
-- Static output directory: `dist`
-- The Wrangler assets directory is resolved relative to the config file.
-- No Pages Functions, Worker API, Container, Durable Object, Hyperdrive, KV, or paid binding is required for serving the static frontend.
-- Do not use the former Container deployment configuration. The FastAPI/Container runtime is not part of the target static hosting path.
+## Workers and account
 
-## Account selection
+- The MSFactory Cloudflare account ID has **not been verified**. The Cloudflare connection currently available in this session lists Garment Factory Workers only and does not show an MSFactory Worker. Do not use that account for MSFactory deployment.
+- Configured Preview Worker name: msfactory-static-preview
+- Configured Production Worker name: msfactory
 
-The intended Cloudflare account is the connected non-primary account explicitly selected for MSFactory:
+These names are deployment targets from Wrangler configuration, not evidence that MSFactory has been deployed. The deployment workflows now require the GitHub repository variable `MSFACTORY_CLOUDFLARE_ACCOUNT_ID` and compare it with `wrangler whoami`; set it only after confirming the correct account in the Cloudflare dashboard.
+- Preview config: wrangler.jsonc
+- Production config: wrangler.production.jsonc
 
-`b104119c82a95a362525a2c1467cf7e0`
+The old FastAPI/container runtime, including cloudflare/worker.js and Dockerfile-based assets, is not part of the current Static Assets deployment. Its source remains in the repository for tests and migration reference; do not treat Dockerfile, docker-compose, render.yaml or the old worker runtime as the active deployment path.
 
-Its Workers subdomain was reported as `msfactory`. The account currently contains other Worker scripts, so Preview and Production must use explicitly chosen script names and must not overwrite an existing service by assumption. The old account ID in earlier reports is obsolete and must not be used.
+## Build and deploy
 
-The GitHub deployment workflow must obtain its Cloudflare API token from GitHub Actions secrets. Never commit the token or any other credential.
+From the repository root:
 
-## Supabase connection
+1. npm run build
+2. npm ci --prefix cloudflare
+3. Deploy Preview with the GitHub Actions workflow or Wrangler using the Preview config.
+4. Production is a separate manual workflow and requires the explicit YES confirmation.
 
-The frontend talks directly to Supabase through the public publishable key. Authorization is enforced by Supabase RLS and PostgreSQL functions, never by a Cloudflare secret or a browser-supplied company ID.
+## Release safety state — 26 November 2026
 
-A successful local/disposable PostgreSQL CI migration test does not mean migrations have been applied to the remote Supabase project. Preview acceptance must use the actual target Supabase project and separate test users/companies with different permissions.
+- Main is the only source-of-truth branch.
+- preview/msfactory-mainline-2026-11-23 was 41 commits behind Main at the last comparison.
+- legacy/api-config.js currently points to the Supabase testing project MSFactory-Testing (lwdoxnetioqtgmkloygp), not the production project MSFactory (wgdldjvmjrvpzqivauii).
+- Do not deploy Production until the selected branch contains current Main and the built API config points to the verified production project.
+- The audit branch audit/stability-performance-20261126 adds workflow guards for stale branches, the Preview/Production Supabase project split, and Cloudflare account verification. No Cloudflare account ID is hardcoded or currently confirmed for MSFactory. Set the GitHub repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID only after verifying the account in the MSFactory Cloudflare dashboard; the workflow blocks deployment if the token resolves to a different account. These changes become active only after that PR is reviewed and merged.
 
-## GitHub Preview deployment credential
-
-The Preview workflow uses the repository Actions secret `CLOUDFLARE_API_TOKEN` and explicitly targets account `b104119c82a95a362525a2c1467cf7e0`. The Preview and Production workflows explicitly verify account `b104119c82a95a362525a2c1467cf7e0` before deploying. The Preview Worker is `msfactory-static-preview`; the Production Worker is `msfactory`. Never paste the token into a commit or chat.
+No deployment was performed as part of the 26 November audit. See docs/PROJECT_GUIDE_AR.md and ../DEPLOY-AR.md for the current release checklist.

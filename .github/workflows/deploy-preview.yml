@@ -6,6 +6,7 @@ on:
     branches:
       - preview/msfactory-mainline-2026-11-23
       - fix/msfactory-final-ux-accounting-security-20261124
+      - audit/stability-performance-20261126
 
 permissions:
   contents: read
@@ -14,8 +15,29 @@ jobs:
   deploy-preview:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout current PR branch
+      - name: Checkout selected deployment ref with history
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require the selected preview ref to contain current Main
+        run: |
+          git fetch origin main --no-tags
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "::error::This preview ref is behind or diverged from Main. Update it from the latest Main, then rerun the preview workflow."
+            exit 1
+          fi
+
+      - name: Require the isolated Preview Supabase project
+        run: |
+          if grep -Fq "wgdldjvmjrvpzqivauii.supabase.co" legacy/api-config.js; then
+            echo "::error::Preview is configured for the Production Supabase project. Use MSFactory-Testing instead."
+            exit 1
+          fi
+          if ! grep -Fq "lwdoxnetioqtgmkloygp.supabase.co" legacy/api-config.js; then
+            echo "::error::Preview must target the verified MSFactory-Testing Supabase project."
+            exit 1
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -36,15 +58,19 @@ jobs:
       - name: Deploy isolated Preview Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: b104119c82a95a362525a2c1467cf7e0
+          MSFACTORY_CLOUDFLARE_ACCOUNT_ID: ${{ vars.MSFACTORY_CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::warning::CLOUDFLARE_API_TOKEN is not configured; Preview deployment was skipped."
-            exit 0
+            echo "::error::CLOUDFLARE_API_TOKEN is not configured; Preview deployment cannot be verified."
+            exit 1
+          fi
+          if [ -z "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set the repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID to the verified MSFactory Cloudflare account ID before deploying."
+            exit 1
           fi
           npx --prefix cloudflare wrangler whoami | tee /tmp/cloudflare-whoami.txt
-          if ! grep -Fq "$CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt; then
-            echo "::error::The GitHub CLOUDFLARE_API_TOKEN resolves to a different Cloudflare account. Create a token in account $CLOUDFLARE_ACCOUNT_ID and replace the repository secret before deploying."
+          if ! grep -Fq "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt; then
+            echo "::error::The GitHub Cloudflare token does not resolve to the configured MSFactory account. Preview deployment is blocked."
             exit 1
           fi
           npx --prefix cloudflare wrangler deploy --config cloudflare/wrangler.jsonc
