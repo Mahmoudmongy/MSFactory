@@ -1,17 +1,5 @@
 
-/* MS Factory — one authoritative table system for every screen.
- *
- * Loaded last so it wins over the older per-screen table rules without
- * needing !important on every line. Three behaviours, chosen by available
- * width rather than by device name:
- *
- *   >= 760px  comfortable density, sticky header, hover row highlight
- *   480-760px tighter density, horizontal scroll
- *   < 480px   stacked cards — one record per card, header shown as a label
- *
- * The stacked mode needs the column names, so it reads them from the real
- * <thead>. Tables built without a <thead> keep the scroll behaviour.
- */
+
 
 :root {
   --tbl-pad-y: 6px;
@@ -25,7 +13,7 @@
   --tbl-hover: color-mix(in srgb, var(--pr, var(--pr)) 8%, transparent);
 }
 
-/* ---------- scroll container ---------- */
+
 
 .factory-table-scroll,
 .factory-universal-table-scroll {
@@ -56,7 +44,7 @@
   background: transparent;
 }
 
-/* ---------- table ---------- */
+
 
 .factory-table-scroll table.l,
 .factory-universal-table-scroll table.l,
@@ -107,7 +95,7 @@ table.l th {
   letter-spacing: 0.1px;
   white-space: nowrap;
   border-bottom: 1px solid var(--tbl-bd);
-  /* A sticky header is only useful while it stays legible. */
+  
   line-height: 1.35;
   height: 38px;
   padding-top: 9px;
@@ -129,7 +117,7 @@ table.l th {
   background: var(--tbl-hover);
 }
 
-/* Numbers and money line up in columns and never wrap mid-figure. */
+
 .factory-table-scroll table.l td[dir="ltr"],
 .factory-universal-table-scroll table.l td[dir="ltr"],
 .factory-table-scroll table.l .factory-summary-amount,
@@ -152,7 +140,7 @@ table.l th {
   line-height: 1.4;
 }
 
-/* Action cells stay narrow and never wrap their buttons. */
+
 .factory-table-scroll table.l td:has(> .factory-icon-action),
 .factory-table-scroll table.l td:has(> .factory-row-actions),
 .factory-universal-table-scroll table.l td:has(> .factory-icon-action),
@@ -175,7 +163,7 @@ table.l th {
   border-radius: 8px;
 }
 
-/* Totals row stays visible while scrolling a long list. */
+
 .factory-table-scroll table.l tfoot td,
 .factory-universal-table-scroll table.l tfoot td {
   position: sticky;
@@ -185,7 +173,7 @@ table.l th {
   box-shadow: 0 -1px 0 var(--tbl-bd);
 }
 
-/* ---------- tablet: scroll instead of squeeze ---------- */
+
 
 @media (max-width: 760px) {
   :root {
@@ -205,7 +193,7 @@ table.l th {
   }
 }
 
-/* ---------- phone: one record per card ---------- */
+
 
 @media (max-width: 480px) {
   .factory-table-scroll:has(> table.l > thead),
@@ -268,8 +256,7 @@ table.l th {
     text-align: end;
     font-size: 12.5px;
     max-width: none;
-    /* Per-column widths from the wide-table rules would squeeze each card
-       cell down to a sliver, so the card owns its own width. */
+    
     width: auto !important;
     min-width: 0 !important;
     table-layout: auto;
@@ -280,7 +267,7 @@ table.l th {
     border-bottom: 0;
   }
 
-  /* The column name becomes the row label. */
+  
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td::before,
   .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td::before {
     content: attr(data-label);
@@ -293,10 +280,7 @@ table.l th {
     overflow-wrap: anywhere;
   }
 
-  /* A cell holding only buttons should not claim a label line. The buttons are
-     sometimes wrapped in .factory-row-actions, so match that shape too;
-     otherwise the cell keeps the label/value grid and the icons land in the
-     value track, which sits on the left in RTL. */
+  
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-icon-action):not(:has(*:not(.factory-icon-action))),
   .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-icon-action):not(:has(*:not(.factory-icon-action))),
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-row-actions),
@@ -312,7 +296,7 @@ table.l th {
     display: none;
   }
 
-  /* An empty placeholder row (e.g. "no transactions") spans the card. */
+  
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td[colspan],
   .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td[colspan] {
     grid-template-columns: minmax(0, 1fr);
@@ -332,7 +316,7 @@ table.l th {
     justify-self: end;
   }
 
-  /* Inline editors inside a stacked card need the full width. */
+  
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td > input,
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td > select,
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td > textarea,
@@ -344,7 +328,7 @@ table.l th {
     margin: 0;
   }
 
-  /* Tables without a header keep scrolling: a card with no labels is useless. */
+  
   .factory-table-scroll > table.l:not(:has(> thead)),
   .factory-universal-table-scroll > table.l:not(:has(> thead)) {
     display: block;
@@ -352,7 +336,7 @@ table.l th {
     min-width: 0;
   }
 
-  /* Line-item editors are data-entry grids, not records: keep them tabular. */
+  
   .factory-table-scroll > table.l[data-table-mode="grid"],
   .factory-universal-table-scroll > table.l[data-table-mode="grid"] {
     display: table !important;
@@ -391,7 +375,7 @@ table.l th {
     display: none;
   }
 
-  /* The compact toolbar above each table must not overflow the screen. */
+  
   .factory-table-tools {
     gap: 6px;
     margin: 4px 0 8px;
@@ -419,7 +403,7 @@ table.l th {
   }
 }
 
-/* Very small phones: give the label a little more room. */
+
 @media (max-width: 360px) {
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td,
   .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td {
@@ -429,7 +413,7 @@ table.l th {
   }
 }
 
-/* Landscape phones have height to spare but little width: stay in scroll mode. */
+
 @media (max-width: 760px) and (orientation: landscape) {
   .factory-table-scroll > table.l:has(> thead),
   .factory-universal-table-scroll > table.l:has(> thead) {
@@ -480,7 +464,7 @@ table.l th {
   }
 }
 
-/* ---------- voucher amount split ---------- */
+
 
 .factory-voucher-split {
   width: 100%;
@@ -569,11 +553,9 @@ table.l th {
   }
 }
 
-/* ---------- table owns its own scroll ---------- */
 
-/* The filter/search card, the row count and the table live in one screen, but
-   only the rows scroll. Pinning the toolbar keeps it still while the user
-   scrolls a long list, so the search box never drifts away. */
+
+
 .factory-reference-filter-row {
   position: sticky;
   top: 0;
@@ -592,14 +574,14 @@ table.l th {
 
 @media (max-width: 860px) {
   .factory-reference-filter-row {
-    /* Small screens scroll the whole page; pinning would eat the viewport. */
+    
     position: static;
   }
 }
 
-/* ---------- buttons ---------- */
 
-/* One place for button shape, so toolbar, row actions and dialogs agree. */
+
+
 :root {
   --btn-radius: 8px;
   --btn-fs: 12.5px;
@@ -645,7 +627,7 @@ main a.g[aria-disabled="true"] {
   transform: none;
 }
 
-/* Secondary buttons read as outlines, not as filled blobs. */
+
 main button.g,
 main a.g {
   border: 1px solid color-mix(in srgb, var(--pr, var(--pr)) 22%, transparent);
@@ -656,7 +638,7 @@ main a.g:hover {
   background: color-mix(in srgb, var(--pr, var(--pr)) 12%, var(--card, #fff));
 }
 
-/* Destructive action: clearly red, but not shouting until hovered. */
+
 main button.d {
   color: var(--rd, var(--err));
   border: 1px solid color-mix(in srgb, var(--rd, var(--err)) 24%, transparent);
@@ -667,7 +649,7 @@ main button.d:hover {
   background: color-mix(in srgb, var(--rd, var(--err)) 12%, var(--card, #fff));
 }
 
-/* Compact icon-only buttons in table rows keep a real tap target. */
+
 main table.l td button,
 main table.l td .factory-row-action {
   width: 32px;
@@ -687,7 +669,7 @@ main table.l td .factory-row-actions {
 
 @media (max-width: 860px) {
   :root {
-    /* 44px is the smallest reliable touch target; anything less misses taps. */
+    
     --btn-h: 44px;
     --btn-fs: 13.5px;
     --btn-pad-x: 14px;
@@ -702,11 +684,9 @@ main table.l td .factory-row-actions {
   }
 }
 
-/* ---------- cell alignment follows the reading direction ---------- */
 
-/* Numeric/date columns are forced to direction:ltr so digits read correctly,
-   but that also makes `text-align:start` resolve to the LEFT edge. Alignment
-   must follow the page direction instead, so use physical edges here. */
+
+
 :root[dir="rtl"] {
   --tbl-align: right;
   --tbl-align-edge: left;
@@ -748,7 +728,7 @@ table.l td {
   text-align: var(--tbl-align, right);
 }
 
-/* Buttons in the actions column stay centred regardless of direction. */
+
 .factory-table-scroll table.l th.factory-col-actions,
 .factory-table-scroll table.l td.factory-col-actions,
 .factory-table-scroll table.l th.factory-action-column,
@@ -760,7 +740,7 @@ table.l td {
   text-align: center;
 }
 
-/* Right-aligned numeric columns keep tabular figures and no odd spacing. */
+
 .factory-table-scroll table.l td.factory-col-number,
 .factory-table-scroll table.l td.factory-col-date,
 .factory-table-scroll table.l td.factory-col-time,
@@ -772,10 +752,9 @@ table.l td {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- narrow columns, wrapped text ---------- */
 
-/* Columns are sized to their content and kept tight; any text that does not
-   fit wraps instead of widening the table or being clipped. */
+
+
 .factory-table-scroll table.l th,
 .factory-table-scroll table.l td,
 .factory-universal-table-scroll table.l th,
@@ -807,8 +786,7 @@ table.l td {
   line-height: 1.45;
 }
 
-/* Numeric, date and code columns stay on one line: wrapping them hurts
-   scanning far more than a little extra width. */
+
 .factory-table-scroll table.l td.factory-col-number,
 .factory-table-scroll table.l th.factory-col-number,
 .factory-table-scroll table.l td.factory-col-date,
@@ -834,10 +812,7 @@ table.l td {
   }
 }
 
-/* Row-action buttons must fit inside the actions column they live in.
-   preview-ui.css forces min-width:max-content on these cells, which makes the
-   column ignore the width computed for it and pushes the table wider than its
-   scroll viewport. The computed width already fits the buttons, so drop it. */
+
 .factory-table-scroll table.l th.factory-action-column,
 .factory-table-scroll table.l td.factory-action-column,
 .factory-universal-table-scroll table.l th.factory-action-column,
@@ -856,9 +831,9 @@ table.l td {
   flex-wrap: nowrap;
 }
 
-/* ---------- status and actions live in separate columns ---------- */
 
-/* Status is its own narrow column: one chip, vertically centred, no wrapping. */
+
+
 .factory-table-scroll table.l td.factory-reference-status-cell,
 .factory-table-scroll table.l th:has(+ th.factory-reference-actions-cell) {
   white-space: nowrap;
@@ -880,7 +855,7 @@ table.l td {
   border: 1px solid transparent;
 }
 
-/* Actions column holds only icon buttons, so it can stay compact and centred. */
+
 .factory-table-scroll table.l td.factory-reference-actions-cell {
   white-space: nowrap;
   text-align: center;
@@ -897,10 +872,9 @@ table.l td {
   flex-wrap: nowrap;
 }
 
-/* ---------- readable type in both themes ---------- */
 
-/* Table body text must stay comfortably legible on the light and the dark
-   surface, so use the theme text token rather than a fixed grey. */
+
+
 .factory-table-scroll table.l tbody td,
 .factory-universal-table-scroll table.l tbody td {
   color: var(--tx, var(--tx));
@@ -917,7 +891,7 @@ table.l td {
   line-height: 1.45;
 }
 
-/* Secondary lines inside a cell must not fall below a readable contrast. */
+
 .factory-table-scroll table.l tbody td small,
 .factory-universal-table-scroll table.l tbody td small {
   color: var(--mu, var(--mu));
@@ -947,10 +921,7 @@ table.l td {
   }
 }
 
-/* Some screens put the `factory-row-actions` class on the <td> itself. Its
-   display:flex then turns the cell into a flex box, which collapses the cell to
-   the width of the icons and leaves the header column far wider. Keep it a real
-   table cell and centre the icons inside it. */
+
 .factory-table-scroll table.l td.factory-row-actions,
 .factory-universal-table-scroll table.l td.factory-row-actions,
 .factory-table-scroll table.l th.factory-row-actions,
@@ -962,9 +933,7 @@ table.l td {
   min-width: 0;
 }
 
-/* The cash-movement table pins itself to a 1120px fixed width, which is right
-   on a wide screen but forces a 800px horizontal scroll on a phone. Let the
-   stacked card layout take over below the desktop breakpoint. */
+
 @media (max-width: 1024px) {
   .factory-cash-movements .factory-summary-cash-movements {
     width: 100% !important;
@@ -982,10 +951,9 @@ table.l td {
   }
 }
 
-/* ---------- sidebar: a little narrower, easier to open on a phone ---------- */
 
-/* 240px was more room than the labels need; trimming it gives the content
-   column back some width without truncating any nav label. */
+
+
 #sb {
   width: 216px;
 }
@@ -994,11 +962,9 @@ table.l td {
   font-size: 14px;
 }
 
-/* The drawer width on a phone is already capped by the 66vw rule in
-   style.css, which leaves a tappable backdrop, so only the menu button
-   needs work here: a real 44x44 target that sits above the backdrop. */
+
 @media (max-width: 860px) {
-  /* Keep the menu button a real 44x44 touch target and above the backdrop. */
+  
   #top #bg {
     position: relative;
     z-index: 31;
@@ -1012,7 +978,7 @@ table.l td {
   }
 }
 
-/* ---------- dashboard period selector ---------- */
+
 
 .dash-period-bar {
   display: flex;
@@ -1101,11 +1067,9 @@ table.l td {
   }
 }
 
-/* ---------- production orders table ---------- */
 
-/* The quantity header is long ("الكمية المطلوبة / المستلمة") while the column
-   only holds a short number, so let the header wrap instead of being clipped.
-   table.l th sets white-space:nowrap in preview-ui.css, hence the !important. */
+
+
 .factory-table-scroll table.l thead th.factory-col-quantity,
 .factory-universal-table-scroll table.l thead th.factory-col-quantity {
   white-space: normal !important;
@@ -1113,10 +1077,7 @@ table.l td {
   line-height: 1.25;
 }
 
-/* Mixing plain .g buttons with icon buttons made one cell show two different
-   sizes (28px and 32px). Normalise every action icon in a row to one square.
-   .factory-icon-action is pinned to 28px with !important in style.css, so the
-   selector has to be at least as specific and win on importance too. */
+
 .factory-table-scroll table.l td.factory-action-column button,
 .factory-table-scroll table.l td.factory-row-actions button,
 .factory-universal-table-scroll table.l td.factory-action-column button,
@@ -1141,9 +1102,7 @@ table.l td {
   font-size: 14px;
 }
 
-/* Row heights followed whatever the tallest button was, so rows with a
-   primary action were 7px taller than the rest. The first row also carries a
-   12px top padding from preview-ui.css, which made it the tallest of all. */
+
 .factory-table-scroll table.l tbody td.factory-action-column,
 .factory-universal-table-scroll table.l tbody td.factory-action-column,
 .factory-table-scroll table.l tbody td.factory-row-actions,
@@ -1156,14 +1115,11 @@ table.l td {
   vertical-align: middle;
 }
 
-/* ---------- cell clarity ---------- */
 
-/* Cell edges were only implied by row stripes, so long rows were hard to scan
-   across. A light vertical grid plus a stronger row divider makes each value
-   sit in an obvious box without turning the table into a spreadsheet. */
+
+
 @media (min-width: 861px) {
-  /* Mixing the border colour with the text colour is what makes the grid
-     actually visible: the plain border token sits at only 1.3:1 on white. */
+  
   .factory-table-scroll table.l > thead > tr > th,
   .factory-universal-table-scroll table.l > thead > tr > th,
   .factory-table-scroll table.l > tbody > tr > td,
@@ -1178,7 +1134,7 @@ table.l td {
     border-inline-end: 0;
   }
 
-  /* The header needs to read as a band, not as one more body row. */
+  
   .factory-table-scroll table.l > thead > tr > th,
   .factory-universal-table-scroll table.l > thead > tr > th {
     background: color-mix(in srgb, var(--tbl-head) 88%, var(--tx, var(--tx)) 5%);
@@ -1191,13 +1147,13 @@ table.l td {
   }
 
 
-  /* Slightly more breathing room so values do not touch the grid lines. */
+  
   .factory-table-scroll table.l > tbody > tr > td,
   .factory-universal-table-scroll table.l > tbody > tr > td {
     padding-inline: 10px;
   }
 
-  /* A touch more stripe contrast: the previous 3% was nearly invisible. */
+  
   .factory-table-scroll table.l > tbody > tr:nth-child(even),
   .factory-universal-table-scroll table.l > tbody > tr:nth-child(even) {
     background: color-mix(in srgb, var(--pr, var(--pr)) 5%, transparent);
@@ -1209,11 +1165,9 @@ table.l td {
   }
 }
 
-/* Native date fields render their own value; no overlay label is added. */
 
-/* ---------- mobile touch targets ----------
-   Loaded last so it wins over the stacked per-screen overrides above.
-   44px is the minimum comfortable tap area on a phone. */
+
+
 @media (max-width: 860px) {
   main button,
   main .g,
@@ -1239,7 +1193,7 @@ table.l td {
     font-size: 13.5px !important;
   }
 
-  /* Icon-only actions stay square so they are easy to hit without growing wide. */
+  
   main .factory-row-action,
   main .factory-icon-action,
   main .factory-bank-edit,
@@ -1252,9 +1206,8 @@ table.l td {
     min-height: 44px !important;
   }
 
-  /* A 13px box is below the comfortable tap size; the box grows and the
-     label row keeps its height so rows do not collapse. */
-  /* Statement tabs and icon-only actions are taps too. */
+  
+  
   .factory-fin-tabs button,
   .factory-fin-filters button,
   .preview-report-intro button,
@@ -1264,9 +1217,7 @@ table.l td {
     min-height: 44px !important;
     font-size: 13px !important;
   }
-  /* 44px of tappable area without 44px of visible box: the icon keeps a
-     30px footprint and ::after expands the touch target to 44px, so rows stay
-     compact while the control is still comfortable to hit. */
+  
   main .factory-icon-action,
   main .factory-bank-edit,
   main .factory-bank-tree-toggle {
@@ -1286,9 +1237,7 @@ table.l td {
     inset: -7px;
   }
 
-  /* Row action icons are pinned to 30px for desktop density above, including a
-     `button.factory-icon-action` variant that outranks the plain `button` form.
-     These selectors repeat that extra class so the 44px target actually wins. */
+  
   .factory-table-scroll table.l td.factory-action-column button,
   .factory-table-scroll table.l td.factory-row-actions button,
   .factory-universal-table-scroll table.l td.factory-action-column button,
@@ -1320,12 +1269,7 @@ table.l td {
   }
 }
 
-/* ---------- compact density (desktop / tablet) ----------
- * Row actions were wrapping onto a second line because cells carried 9px of
- * vertical padding plus full-height buttons. Tighter cells and smaller
- * in-row controls keep every action on the row's own line, which also cuts
- * the height of each section. Touch targets stay >= 40px below 760px.
- */
+
 @media (min-width: 761px) {
   table.l td,
   table.l th {
@@ -1335,7 +1279,7 @@ table.l td {
   table.l tbody tr {
     min-height: var(--tbl-row-min);
   }
-  /* In-row controls: icon buttons and inline actions never stretch a row. */
+  
   table.l td button,
   table.l td .g,
   table.l td .d,
@@ -1359,7 +1303,7 @@ table.l td {
     width: 1%;
     white-space: nowrap;
   }
-  /* Numeric cells stay on one line so they cannot force extra height. */
+  
   table.l td.factory-ledger-number,
   table.l td[dir="ltr"] {
     white-space: nowrap;
@@ -1367,7 +1311,7 @@ table.l td {
 }
 
 
-/* ---------- MS Factory branded table headers and selected filters ---------- */
+
 .factory-table-scroll table.l thead th,
 .factory-universal-table-scroll table.l thead th,
 table.l thead th,
@@ -1402,11 +1346,7 @@ main button.home-period-apply {
 }
 
 
-/* ---------- definitive brand + date focus overrides ----------
- * These rules intentionally come last: preview-ui.css contains sticky first
- * column headers with their own !important background, and Chromium paints
- * focused native date segments independently of the input's outer shadow.
- */
+
 .factory-table-scroll table.l > thead > tr > th:first-child,
 .factory-universal-table-scroll table.l > thead > tr > th:first-child,
 table.l > thead > tr > th:first-child,
@@ -1421,7 +1361,7 @@ table.l > thead > tr > th.factory-col-name:first-child,
   color: #fff !important;
 }
 
-/* Every filter choice has a persistent selected state, not only a hover state. */
+
 main .filter-card button.filter-quick-period.on,
 main .filter-card button.filter-quick-period[aria-pressed="true"],
 main .filter-card button.filter-date-toggle[aria-expanded="true"],
@@ -1435,15 +1375,13 @@ main .dash-period-bar button[aria-pressed="true"] {
   color: #fff !important;
 }
 
-/* Keep native date text visible and remove only the outer focus glow. */
+
 main input[type="date"]:focus,
 main input[type="date"]:focus-visible{
  outline:none!important;box-shadow:none!important;
 }
  
-/* First-column header: override both the generic static reset and the
-   higher-specificity LTR reset in preview-ui.css. Keep the same measured top
-   offset as the other headers so the summary bar cannot cover this cell. */
+
 .factory-table-scroll table.l > thead > tr > th:first-child,
 .factory-universal-table-scroll table.l > thead > tr > th:first-child,
 .factory-table-scroll table.l > tbody > tr:first-child > th:first-child,
@@ -1463,10 +1401,7 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
   box-shadow: 1px 1px 0 var(--bd, #ddd);
 }
 
-/* ---------- Column separators on wide screens ----------
- * Only row separators existed, so neighbouring columns ran together — most
- * visibly between the item name and the description on an invoice. A hairline
- * between columns makes the grid readable without drawing a full grid. */
+
 @media (min-width: 481px) {
   .factory-table-scroll table.l > thead > tr > th + th,
   .factory-table-scroll table.l > tbody > tr > td + td,
@@ -1478,13 +1413,8 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
   }
 }
 
-/* ---------- Document line editor ----------
- * The invoice line table is a real editable grid, not a record list, so the
- * stacked-card mode would be wrong for it. It keeps the table shape on every
- * screen and scrolls sideways instead of squeezing seven columns into a phone
- * and breaking each word onto its own line. */
-/* overflow-x needs !important: the stacked rule above targets
-   `.factory-table-scroll:has(> table.l > thead)` and outranks this selector. */
+
+
 .factory-table-scroll.factory-doc-lines{overflow-x:auto!important;overflow-y:visible!important}
 .factory-table-scroll.factory-doc-lines table.l{min-width:760px;table-layout:auto}
 .factory-table-scroll.factory-doc-lines td{white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
@@ -1503,7 +1433,7 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
   .factory-table-scroll.factory-doc-lines > table.l > tfoot > tr > th + th{
     border-inline-start:1px solid var(--tbl-bd);
   }
-  /* The record-list tables switch to cards here; the line editor must not. */
+  
   .factory-table-scroll.factory-doc-lines > table.l,
   .factory-table-scroll.factory-doc-lines > table.l > tbody,
   .factory-table-scroll.factory-doc-lines > table.l > tbody > tr,
@@ -1522,8 +1452,7 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
   .factory-table-scroll.factory-doc-lines > table.l > tbody > tr > td::before{content:none!important}
 }
 
-/* Screen-reader-only text: the delete column of the line editor needs a
-   header for assistive tech but must not paint a word above the ✕ buttons. */
+
 .sr-only{
   position:absolute!important;width:1px!important;height:1px!important;
   padding:0!important;margin:-1px!important;overflow:hidden!important;
@@ -1531,7 +1460,7 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
 }
 
 
-/* ---------- Workspace density and phone-preview parity ---------- */
+
 #cn main {
   width: 100%;
   max-width: none;
@@ -1557,8 +1486,7 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
 #cn main .factory-table-scroll { max-height: none; }
 #cn main .factory-table-scroll > table.l { margin-block-end: 0; }
 
-/* The built-in phone simulator is a 390px viewport inside a desktop window,
-   so its CSS media queries do not fire. Mirror the real-phone record cards. */
+
 body.factory-preview-viewport #cn main .factory-table-scroll:not(.factory-doc-lines):has(> table.l > thead),
 body.factory-preview-viewport #cn main .factory-universal-table-scroll:not(.factory-doc-lines):has(> table.l > thead) {
   overflow: visible !important;
@@ -1670,7 +1598,7 @@ body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines >
 }
 
 
-/* MSFactory UX refresh — floating internal screens, consistent controls and tables. */
+
 body.factory-modal-active{overflow:hidden!important}
 body.factory-modal-active #tabs{display:none!important}
 .factory-modal-page{position:fixed!important;inset:0!important;z-index:100000!important;display:flex;min-width:0;min-height:0}
@@ -1721,7 +1649,7 @@ body.factory-modal-active #tabs{display:none!important}
 }
 
 
-/* Compact, balanced settings groups and a fuller desktop work area. */
+
 #cn main{width:100%;max-width:1480px;margin-inline:auto;padding:14px clamp(10px,1.25vw,22px)}
 .factory-settings-groups{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:100%;margin-top:10px;align-items:start}
 .factory-settings-group{padding:13px}
