@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "legacy" / "js" / "app.js"
 CSS = ROOT / "legacy" / "css" / "style.css"
+ENHANCEMENTS = ROOT / "legacy" / "js" / "ui" / "enhancements.js"
 
 
 def _source() -> str:
@@ -21,13 +22,11 @@ def _source() -> str:
 
 
 def _live_enh() -> str:
-    """Text of the enh() definition that actually runs (the last one)."""
-    source = _source()
-    starts = [m.end() for m in re.finditer(r"^enh\s*=\s*function|^function\s+enh\s*\(", source, re.M)]
-    assert starts, "enh is not defined"
-    following = re.search(r"^(?:enh\s*=\s*function|function\s+\w+\s*\()", source[starts[-1]:], re.M)
-    end = starts[-1] + following.start() if following else len(source)
-    return source[starts[-1]:end]
+    """The active shared enhancement pass is owned by the UI component."""
+    source = ENHANCEMENTS.read_text(encoding="utf-8")
+    start = source.index("function factoryEnh(){")
+    end = source.index("\nfunction factoryEnhanceNameSelects", start)
+    return source[start:end]
 
 
 def test_compaction_runs_from_the_live_enh_definition():

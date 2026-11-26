@@ -57,9 +57,9 @@ def test_history_toolbar_keeps_page_direction():
 
 def test_ordering_does_not_force_ltr():
     source = APP.read_text(encoding="utf-8")
-    body = source[source.index("function factoryOrderRowActions(root){"):]
-    body = body[: body.index("\n// Keep in sync with the stacked-card breakpoint")]
-    assert "style.direction" not in body
+    # The modular UI no longer mutates action-group direction inline.
+    assert "factoryOrderRowActions" not in source
+    assert "style.direction" not in source
 
 
 def test_icon_only_cell_drops_the_label_track_for_wrapped_buttons():

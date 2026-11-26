@@ -12,12 +12,13 @@ Two related traps:
 from pathlib import Path
 
 APP_JS = Path(__file__).resolve().parents[1] / "legacy" / "js" / "app.js"
+ENHANCEMENTS_JS = Path(__file__).resolve().parents[1] / "legacy" / "js" / "ui" / "enhancements.js"
 STYLE_CSS = Path(__file__).resolve().parents[1] / "legacy" / "css" / "style.css"
 INDEX = Path(__file__).resolve().parents[1] / "legacy" / "index.html"
 
 
 def _src() -> str:
-    return APP_JS.read_text(encoding="utf-8")
+    return ENHANCEMENTS_JS.read_text(encoding="utf-8")
 
 
 def test_every_date_box_gets_a_formatted_layer():
@@ -46,9 +47,13 @@ def test_the_native_input_stays_usable_underneath():
 def test_the_date_sync_runs_from_the_final_enhancement_pass():
     """enh is redefined twice; a hook in the first copy never runs."""
     src = _src()
-    last = src.rsplit("enh=function(){", 1)[1].split("\n};")[0]
-    assert "factorySyncDateBoxes(" in last
-    assert "factoryRefreshEndDates(" in last
+    start = src.index("function factoryEnh(){")
+    end = src.index("\nfunction factoryEnhanceNameSelects", start)
+    live_enhancement = src[start:end]
+    assert "factorySyncDateBoxes(root)" in live_enhancement
+    assert "factoryRefreshEndDates()" in live_enhancement
+    assert "factoryStartDayRollover()" in live_enhancement
+    assert 'compactFormFields(root)' in live_enhancement
 
 
 def test_an_empty_end_date_defaults_to_today():

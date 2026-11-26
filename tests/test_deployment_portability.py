@@ -465,18 +465,23 @@ def test_live_screen_definitions_keep_their_entry_points():
         return source[starts[-1]:end]
 
     stock = live_definition("vStock")
-    assert "manualStockMoveForm()" in stock
-    assert "itemForm(" in stock
+    assert "factoryRenderStockScreen" in stock
+    stock_screen = (root / "legacy" / "js" / "ui" / "screens" / "stock.js").read_text()
+    assert "manualStockMoveForm()" in stock_screen
+    assert "itemForm(" in stock_screen or "itemForm(" in source
 
     bank = live_definition("vBank")
-    assert "cashTransferForm()" in bank
-    assert "bForm()" in bank
+    assert "factoryRenderBankScreen" in bank
+    bank_screen = (root / "legacy" / "js" / "ui" / "screens" / "bank.js").read_text()
+    assert "cashTransferForm()" in bank_screen
+    assert "bForm()" in bank_screen
 
-    # vSet is also defined twice; the live one dropped the reorder tile, so the
-    # dialog existed but no settings tile opened it.
+    # Settings entry points belong to the extracted settings screen component.
     settings = live_definition("vSet")
-    assert "sidebarOrderForm()" in settings
-    assert "go('screens')" in settings
+    assert "factoryRenderSettingsScreen" in settings
+    settings_screen = (root / "legacy" / "js" / "ui" / "screens" / "settings.js").read_text()
+    assert "sidebarOrderForm()" in settings_screen
+    assert "go('screens')" in settings_screen
 
     # the transfer forms themselves must exist and post through the shared ledger
     assert "function cashTransferForm()" in source

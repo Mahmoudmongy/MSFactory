@@ -11,10 +11,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "legacy" / "js" / "app.js"
+STATEMENTS = ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js"
 
 
 def _app_source():
-    return APP.read_text(encoding="utf-8")
+    return APP.read_text(encoding="utf-8") + STATEMENTS.read_text(encoding="utf-8")
 
 
 def test_no_stray_quote_after_hidden_attribute():

@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LEGACY_JS = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
+LEGACY_DOCUMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "documents.js").read_text(encoding="utf-8")
 
 
 def _doc_form() -> str:
@@ -112,9 +113,10 @@ def test_both_action_buttons_carry_an_icon() -> None:
     assert '${ico("back")}' in LEGACY_JS
 
 
-def test_the_enhancer_does_not_add_a_second_icon() -> None:
-    body = LEGACY_JS.split("function factoryIconizeActions(")[1].split("function factoryOrderRowActions(")[0]
-    assert 'if(button.querySelector(".nav-ico")){button.dataset.factoryIconized=\'1\';return}' in body
+def test_screen_actions_are_accessible_without_a_legacy_iconizer() -> None:
+    assert "factoryIconizeActions" not in LEGACY_JS
+    assert 'title="عرض وطباعة PDF" aria-label="عرض وطباعة PDF"' in LEGACY_DOCUMENTS_JS
+    assert 'class="factory-row-actions"' in LEGACY_DOCUMENTS_JS
 
 
 def test_model_image_and_discount_share_one_row() -> None:

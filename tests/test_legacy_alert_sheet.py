@@ -14,6 +14,7 @@ LEGACY = Path(__file__).resolve().parent.parent / "legacy"
 DASHBOARD_JS = LEGACY / "js" / "dashboard.js"
 DASHBOARD_CSS = LEGACY / "css" / "dashboard.css"
 APP_JS = LEGACY / "js" / "app.js"
+ASSISTANT_JS = LEGACY / "js" / "ui" / "screens" / "assistant.js"
 STYLE_CSS = LEGACY / "css" / "style.css"
 
 
@@ -76,7 +77,7 @@ def test_phone_touch_targets_are_at_least_44px() -> None:
 
 
 def test_assistant_prompts_are_a_grid_not_bare_inline_buttons() -> None:
-    html = APP_JS.read_text(encoding="utf-8")
+    html = ASSISTANT_JS.read_text(encoding="utf-8")
     assert 'class="ai-prompts" role="group"' in html
     # Each prompt is its own card so they wrap evenly instead of ragged.
     assert html.count('class="g ai-prompt"') == 4

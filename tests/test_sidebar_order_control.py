@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "legacy" / "js" / "app.js"
 PREVIEW = ROOT / "legacy" / "js" / "preview-ui.js"
 CSS = ROOT / "legacy" / "css" / "preview-ui.css"
+SETTINGS = ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js"
+SCREEN_MANAGEMENT = ROOT / "legacy" / "js" / "ui" / "screens" / "screen-management.js"
 
 
 def _app() -> str:
@@ -52,9 +54,12 @@ def test_draft_and_sidebar_agree_on_the_group_list():
 
 def test_control_is_reachable_from_the_menu():
     source = _app()
-    assert '["sidebar","القائمة الجانبية","sidebarAndScreensForm()"]' in source
+    settings = SETTINGS.read_text(encoding="utf-8")
+    screen_management = SCREEN_MANAGEMENT.read_text(encoding="utf-8")
     assert "function sidebarOrderForm(){sidebarAndScreensForm();}" in source
-    assert "ترتيب مجموعات القائمة" in source
+    assert '"ترتيب القائمة الجانبية"' in settings
+    assert "sidebarOrderForm()" in settings
+    assert "ترتيب مجموعات القائمة" in screen_management
 
 
 def test_moving_a_group_keeps_one_dialog_open():

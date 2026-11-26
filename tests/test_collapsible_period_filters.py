@@ -9,10 +9,11 @@ the panel shut again, which would hide the fields the user just typed into.
 from pathlib import Path
 
 APP_JS = Path(__file__).resolve().parents[1] / "legacy" / "js" / "app.js"
+ENHANCEMENTS_JS = Path(__file__).resolve().parents[1] / "legacy" / "js" / "ui" / "enhancements.js"
 
 
 def _src() -> str:
-    return APP_JS.read_text(encoding="utf-8")
+    return ENHANCEMENTS_JS.read_text(encoding="utf-8")
 
 
 def _fn(name: str) -> str:
@@ -52,7 +53,7 @@ def test_the_filter_state_is_not_persisted_across_reloads():
 
 def test_the_other_period_selectors_already_start_collapsed():
     """Home, statements, dashboard and list filters all default to closed."""
-    src = _src()
+    src = APP_JS.read_text(encoding="utf-8")
     assert "let HOME_PERIOD_OPEN=false" in src
     dashboard = (APP_JS.parent / "dashboard.js").read_text(encoding="utf-8")
     assert "data-period-apply" in dashboard

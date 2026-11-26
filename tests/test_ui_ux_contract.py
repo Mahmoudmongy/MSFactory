@@ -87,8 +87,8 @@ def test_home_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vHome(){return factoryRenderHomeScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/home.js?v=2") < index.index("./js/app.js?v=213")
-    assert "./js/ui/screens/home.js?v=2" in sw
+    assert index.index("./js/ui/screens/home.js?v=3") < index.index("./js/app.js?v=213")
+    assert "./js/ui/screens/home.js?v=3" in sw
 
 
 def test_cash_screen_renderer_is_a_separate_ui_component() -> None:
@@ -154,8 +154,8 @@ def test_assistant_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vAi(){return factoryRenderAssistantScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/assistant.js?v=2") < index.index("./js/app.js?v=213")
-    assert "./js/ui/screens/assistant.js?v=2" in sw
+    assert index.index("./js/ui/screens/assistant.js?v=3") < index.index("./js/app.js?v=213")
+    assert "./js/ui/screens/assistant.js?v=3" in sw
 
 
 def test_journal_screen_renderer_is_a_separate_ui_component() -> None:
@@ -195,8 +195,8 @@ def test_financial_statements_renderer_is_a_separate_ui_component() -> None:
     assert "function vStatements(){return factoryRenderStatementsScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/statements.js?v=2") < index.index("./js/app.js?v=213")
-    assert "./js/ui/screens/statements.js?v=2" in sw
+    assert index.index("./js/ui/screens/statements.js?v=3") < index.index("./js/app.js?v=213")
+    assert "./js/ui/screens/statements.js?v=3" in sw
 
 
 def test_reports_screen_renderer_is_a_separate_ui_component() -> None:
@@ -235,8 +235,8 @@ def test_shared_dom_enhancements_are_separate_from_business_core() -> None:
     assert "factorySelectObserver.observe(document.body" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/enhancements.js?v=1") < index.index("./js/app.js?v=213")
-    assert "./js/ui/enhancements.js?v=1" in sw
+    assert index.index("./js/ui/enhancements.js?v=2") < index.index("./js/app.js?v=213")
+    assert "./js/ui/enhancements.js?v=2" in sw
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
@@ -270,7 +270,7 @@ def test_selected_filter_controls_use_the_program_brand_color() -> None:
 
 def test_date_inputs_do_not_use_blue_focus_glow_and_home_period_requires_apply() -> None:
     assert 'box-shadow:none!important' in LEGACY_CSS
-    assert 'home-period-apply' in LEGACY_JS
+    assert 'home-period-apply' in LEGACY_HOME_JS
     assert 'el.hasAttribute("data-home-period-field")' not in LEGACY_JS[LEGACY_JS.index('document.addEventListener("focusout",event=>'):LEGACY_JS.index('function vHome()')]
 
 
@@ -330,7 +330,7 @@ def test_date_boxes_show_one_day_first_date_and_no_duplicate_text() -> None:
     of the caption; these assertions are what that regression broke.
     """
     assert "function factorySyncDateBoxes(" in LEGACY_ENHANCEMENTS_JS
-    assert "factory-date-display" in LEGACY_JS
+    assert "factory-date-display" in LEGACY_ENHANCEMENTS_JS
     # The native text must be invisible, otherwise two dates are drawn.
     assert ".factory-date-native{" in LEGACY_CSS
     native = LEGACY_CSS.split(".factory-date-native{")[1].split("}")[0]
@@ -356,7 +356,7 @@ def test_selects_are_typed_into_in_place_not_a_second_box_above_them() -> None:
 def test_combobox_keeps_the_native_select_for_existing_callers() -> None:
     """Callers read and assign select.value; the enhancement must not break that."""
     assert "function factoryEnhanceCombos(root)" in LEGACY_ENHANCEMENTS_JS
-    assert 'select.classList.add("fc-native")' in LEGACY_JS
+    assert 'select.classList.add("fc-native")' in LEGACY_ENHANCEMENTS_JS
     assert ".fc>.fc-native{" in LEGACY_CSS
     assert "factoryEnhanceCombos(root);" in LEGACY_ENHANCEMENTS_JS
 
@@ -457,12 +457,11 @@ def test_quick_periods_remain_visible_outside_collapsible_date_fields() -> None:
 def test_statement_and_timeline_date_ranges_use_the_shared_collapsible_panel() -> None:
     statements = LEGACY_STATEMENTS_JS
     timeline = LEGACY_TIMELINE_JS
-    for screen in (statements, timeline):
-        assert 'class="filter-date-panel"' in screen
-        # The toggle also carries the shared button class, so match the token.
-        assert 'filter-date-toggle"' in screen
-        assert 'data-filter-group=' in screen
-
+    assert 'class="filter-date-panel"' in statements
+    assert 'filter-date-toggle' in statements
+    assert 'data-filter-group=' in statements
+    assert 'fbar(key,' in timeline
+    assert 'function factoryFbar(k,cfg)' in LEGACY_JS
 
 def test_period_panels_start_collapsed_and_are_not_restored_from_storage() -> None:
     """The user opens the period panel; a reload must not reopen it for them."""
@@ -495,24 +494,18 @@ def test_balance_sheet_keeps_cash_and_retained_earnings_when_they_have_activity(
 
 
 def test_summary_detail_keys_use_the_card_heading_not_its_position() -> None:
-    """A hidden zero-balance card shifts indices and reopened the wrong card."""
-    start = LEGACY_JS.index('root.querySelectorAll(".summary-details")')
-    end = LEGACY_JS.index("root.querySelectorAll(\"[data-factory-global-search]\")", start)
-    block = LEGACY_JS[start:end]
+    source = LEGACY_ENHANCEMENTS_JS
+    start = source.index('root.querySelectorAll(".summary-details")')
+    end = source.index('root.querySelectorAll("[data-factory-global-search]")', start)
+    block = source[start:end]
     assert 'd.closest(".sc")' in block
     assert 'cardEl?.querySelector(".sh b")' in block
     assert 'k="factory-summary-open:"+((CUR&&CUR.sid)||tab)+":"+title;' in block
-    # The positional index must not take part in the key any more.
     assert '":"+i+":"' not in block
 
-
 def test_startup_render_cannot_block_listener_registration() -> None:
-    """go("home") used to throw and skip every listener defined later in the file."""
     assert 'try{migrate();applyPref();netUp();go("home");}catch(err)' in LEGACY_JS
-    listener = LEGACY_JS.index('document.addEventListener("toggle"')
-    bootstrap = LEGACY_JS.index('try{migrate();applyPref();netUp();go("home");}')
-    assert bootstrap < listener
-
+    assert 'document.addEventListener("toggle"' in LEGACY_ENHANCEMENTS_JS
 
 def test_financial_statements_keep_zero_balance_accounts_with_actual_activity() -> None:
     income = LEGACY_JS[LEGACY_JS.index("function isHtml("):LEGACY_JS.index("let HOME_PERIOD_OVERRIDE")]
@@ -533,14 +526,14 @@ def test_filter_date_fields_have_a_single_non_overlapping_responsive_layout() ->
 
 
 def test_warehouse_tree_uses_nested_rows_without_repeating_parent_names() -> None:
-    start = LEGACY_JS.index("function warehouseTreeHtml(parent,level)")
-    end = LEGACY_JS.index("function warehouseParentOptions", start)
-    renderer = LEGACY_JS[start:end]
+    source = LEGACY_ENHANCEMENTS_JS
+    start = source.index("function warehouseTreeHtml(parent,level)")
+    end = source.index("function warehouseParentOptions", start)
+    renderer = source[start:end]
     assert 'factoryEsc(w.name||"")' in renderer
     assert "whPath(w.id)" not in renderer
     assert "warehouseTreeHtml(w.id,level+1)" in renderer
     assert 'data-warehouse-level=' in renderer
-
 
 def test_filter_controls_share_available_horizontal_space_before_wrapping() -> None:
     assert "grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important" in LEGACY_CSS
@@ -569,30 +562,20 @@ def test_boot_branding_is_not_overwritten_by_the_seed_before_hydration() -> None
 
 
 def test_new_document_and_production_forms_do_not_preselect_choices() -> None:
-    """Both screens opened with values already chosen the user never picked.
-
-    A free invoice line defaulted to the first revenue/expense account, and the
-    production material picker defaulted to the first item of the warehouse, so
-    a line could be posted to an account nobody selected.
-    """
     doc_start = LEGACY_JS.index("function docForm(")
     doc_block = LEGACY_JS[doc_start : LEGACY_JS.index("function fillIt()", doc_start)]
     assert '<select id="fa"><option value="">— اختر حساب البند —</option>' in doc_block
-
     add_f = LEGACY_JS[LEGACY_JS.index("function addF()") : LEGACY_JS.index("async function scanCam()")]
-    assert 'if(!a){toast("اختر حساب البند أولًا");return}' in add_f, "a line with no account must be refused"
-
-    fill = LEGACY_JS[LEGACY_JS.index("function fillProductionMaterialItems()") : LEGACY_JS.index("function addProductionMaterial()")]
-    assert "'<option value=\"\">— اختر المادة —</option>'" in fill, "the material picker must start empty"
-
+    assert 'if(!a){toast("اختر حساب البند أولًا");return}' in add_f
+    fill = LEGACY_ENHANCEMENTS_JS[LEGACY_ENHANCEMENTS_JS.index("function fillProductionMaterialItems()") : LEGACY_ENHANCEMENTS_JS.index("function addProductionMaterial()")]
+    assert "'<option value=\"\">— اختر المادة —</option>'" in fill
     po_start = LEGACY_JS.index("function poForm(")
     po_block = LEGACY_JS[po_start : LEGACY_JS.index("function applyG()", po_start)]
     assert '<select id="xa"><option value="">— اختر حساب التكلفة —</option>' in po_block
     add_x = LEGACY_JS[LEGACY_JS.index("function addX()") : LEGACY_JS.index("function drawP()")]
     assert 'if(!a){toast("اختر حساب التكلفة أولًا");return}' in add_x
     save_x = LEGACY_JS[LEGACY_JS.index("async function saveX(") : LEGACY_JS.index("async function saveX(")+900]
-    assert 'if(!a){toast("اختر حساب التكلفة أولًا");return}' in save_x, "saving must not post to account 0"
-
+    assert 'if(!a){toast("اختر حساب التكلفة أولًا");return}' in save_x
 
 def test_combobox_proxies_inherit_the_select_prompt_as_their_hint() -> None:
     """The visible field of every picker was a bare empty box.
@@ -683,9 +666,7 @@ def test_date_cells_sort_by_day_not_only_by_year() -> None:
 
 
 def test_tables_default_to_newest_first_without_a_saved_choice() -> None:
-    """Opening a list must already show the newest row on top."""
-    assert "else if(dateCol>=0)sort(dateCol,-1,false)" in LEGACY_JS, "the date column must sort descending by default"
-
+    assert "else if(dateCol>=0)sort(dateCol,-1,false)" in LEGACY_ENHANCEMENTS_JS
 
 def test_noto_naskh_arabic_is_bundled_locally_with_its_ofl_license() -> None:
     root = Path(__file__).resolve().parents[1]

@@ -176,4 +176,5 @@ def test_index_stylesheet_order_remains_explicit_and_stable():
         "dashboard.css",
         "tables.css",
         "msfactory-rebuild.css",
+        "dialogs.css",
     ]

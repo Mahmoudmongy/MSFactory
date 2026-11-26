@@ -1,24 +1,19 @@
-"""The opening balance belongs at the bottom of a partner movements table.
-
-A statement reads newest-first, so the opening balance is the starting point of
-the balance column and belongs under the movements, next to the closing balance.
-It must also survive the table tools, which move footer rows back into tbody
-when a column is sorted.
-"""
-
+"""The opening balance belongs at the bottom of a partner movements table."""
 from pathlib import Path
 
-APP_JS = Path(__file__).resolve().parents[1] / "legacy" / "js" / "app.js"
+ROOT = Path(__file__).resolve().parents[1]
+APP_JS = ROOT / "legacy" / "js" / "app.js"
+ENHANCEMENTS_JS = ROOT / "legacy" / "js" / "ui" / "enhancements.js"
 
 
 def _fn(name: str) -> str:
-    src = APP_JS.read_text(encoding="utf-8")
+    source_path = ENHANCEMENTS_JS if name == "factoryDrillPartner" else APP_JS
+    src = source_path.read_text(encoding="utf-8")
     assert f"function {name}(" in src, f"{name} is missing"
-    return src.split(f"function {name}(")[1].split("\n}")[0]
+    return src.split(f"function {name}(", 1)[1].split("\n}", 1)[0]
 
 
 def _table_markup(name: str) -> str:
-    """The table template only, so ordering is read from what is rendered."""
     body = _fn(name)
     start = body.index("const table=")
     return body[start:body.index("</table>", start)]
@@ -27,7 +22,7 @@ def _table_markup(name: str) -> str:
 def test_the_screen_table_places_the_opening_row_after_the_movements():
     markup = _table_markup("factoryDrillPartner")
     movements = markup.index("(body||")
-    assert movements < markup.index("openingRow"), "opening row must follow the rows"
+    assert movements < markup.index("openingRow")
 
 
 def test_the_closing_balance_stays_last():
@@ -36,15 +31,13 @@ def test_the_closing_balance_stays_last():
 
 
 def test_the_opening_row_is_not_placed_in_a_tfoot():
-    """Table sorting moves footer rows into tbody and would empty the tfoot."""
     markup = _table_markup("factoryDrillPartner")
     assert "openingRow+closingRow+'</tbody>" in markup
     assert "</tbody><tfoot>" not in markup
 
 
 def test_the_opening_row_is_excluded_from_record_counts():
-    """It is a balance, not a movement, so it must not be counted or summed."""
-    src = APP_JS.read_text(encoding="utf-8")
+    src = APP_JS.read_text(encoding="utf-8") + ENHANCEMENTS_JS.read_text(encoding="utf-8")
     assert 'classList?.contains("factory-statement-opening")' in src
 
 
