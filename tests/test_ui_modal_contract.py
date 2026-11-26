@@ -3,6 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+PARTIES = (ROOT / "legacy" / "js" / "ui" / "screens" / "parties.js").read_text(encoding="utf-8")
 DIALOGS = (ROOT / "legacy" / "js" / "ui" / "dialogs.js").read_text(encoding="utf-8")
 INDEX = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
 DIALOG_CSS = (ROOT / "legacy" / "css" / "dialogs.css").read_text(encoding="utf-8")
@@ -49,20 +50,20 @@ def test_modal_state_hides_tabs_and_restores_workspace_after_close():
 
 
 def test_customer_details_are_opened_in_the_same_dialog_system():
-    start = APP.index("function partyView(")
-    end = APP.index("\n}", start)
-    assert "sh(" in APP[start:end]
+    start = PARTIES.index("function partyView(")
+    end = PARTIES.index("\n}", start)
+    assert "sh(" in PARTIES[start:end]
     assert "newTab(" not in APP[start:end]
 
 def test_customer_and_supplier_forms_keep_their_handlers_and_review_helpers():
-    assert "function pForm(" in APP
+    assert "function pForm(" in PARTIES
     assert "function saveP(" in APP
     assert "function partyPhone(" in APP
     assert "function unlinkedPartyRows(" in APP
     assert "function unlinkedPartyReview(" in APP
-    form_start = APP.index("function pForm(")
-    form_end = APP.index("\n}", form_start)
-    assert "sh(" in APP[form_start:form_end]
+    form_start = PARTIES.index("function pForm(")
+    form_end = PARTIES.index("\n}", form_start)
+    assert "sh(" in PARTIES[form_start:form_end]
 
 
 def test_dialog_styles_are_loaded_and_responsive():
