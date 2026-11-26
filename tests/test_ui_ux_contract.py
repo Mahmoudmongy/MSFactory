@@ -514,15 +514,15 @@ def test_noto_naskh_arabic_is_bundled_locally_with_its_ofl_license() -> None:
 def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> None:
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert "./js/dashboard.js?v=6" in index_html
+    assert "./js/dashboard.js?v=8" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./js/app.js?v=183" in index_html
+    assert "./js/app.js?v=193" in index_html
     assert "./js/database-first.js?v=11" in index_html
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v213';" in service_worker
-    assert "./js/preview-ui.js?v=5" in index_html
+    assert "const VERSION = 'factory-v214';" in service_worker
+    assert "./js/preview-ui.js?v=6" in index_html
     write_bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
     assert "./read-bridge.js?v=9" in write_bridge
