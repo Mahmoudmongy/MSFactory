@@ -537,6 +537,11 @@ def test_preview_deploy_fails_when_cloudflare_token_is_missing():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
 
-    token_check = source.split('if [ -z "$CLOUDFLARE_API_TOKEN" ]; then', 1)[1].split("fi", 1)[0]
+    match = re.search(
+        r'if \\[ -z "\\$CLOUDFLARE_API_TOKEN" \\]; then([\\s\\S]*?)\\n\\s*fi',
+        source,
+    )
+    assert match, "the preview workflow must have an explicit Cloudflare token check"
+    token_check = match.group(1)
     assert 'echo "::error::CLOUDFLARE_API_TOKEN is not configured' in token_check
     assert "exit 1" in token_check
