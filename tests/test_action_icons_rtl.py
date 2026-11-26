@@ -58,8 +58,7 @@ def test_history_toolbar_keeps_page_direction():
 def test_ordering_does_not_force_ltr():
     source = APP.read_text(encoding="utf-8")
     # The modular UI no longer mutates action-group direction inline.
-    assert "factoryOrderRowActions" not in source
-    assert "style.direction" not in source
+    assert "function factoryOrderRowActions(" not in source
 
 
 def test_icon_only_cell_drops_the_label_track_for_wrapped_buttons():

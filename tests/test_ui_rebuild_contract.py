@@ -29,8 +29,8 @@ def test_rebuild_stylesheet_preserves_responsive_and_accessible_controls():
     assert 'prefers-color-scheme:dark' in CSS
 
 def test_rebuild_stylesheet_is_loaded_on_authentication_pages():
-    assert './css/msfactory-rebuild.css?v=1' in AUTH
-    assert './css/msfactory-rebuild.css?v=1' in CHANGE
+    assert './css/msfactory-rebuild.css?v=2' in AUTH
+    assert './css/msfactory-rebuild.css?v=2' in CHANGE
     assert 'content="#0f5c50"' in AUTH
     assert 'content="#0f5c50"' in CHANGE
 
@@ -40,7 +40,7 @@ def test_manifest_uses_the_rebuilt_brand_color():
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert "factory-v243" in SW
-    assert "./css/msfactory-rebuild.css?v=1" in SW
+    assert "./css/msfactory-rebuild.css?v=2" in SW
     assert "./css/dialogs.css?v=1" in SW
     assert './css/dialogs.css?v=1' in INDEX
     assert "./js/ui/dialogs.js?v=1" in SW
@@ -63,12 +63,12 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert "./js/ui/screens/reports.js?v=1" in SW
     assert "./js/ui/screens/screen-management.js?v=1" in SW
     assert "./js/ui/enhancements.js?v=2" in SW
-    assert './js/ui/enhancements.js?v=1' in INDEX
+    assert './js/ui/enhancements.js?v=2' in INDEX
     assert './js/ui/screens/screen-management.js?v=1' in INDEX
     assert './js/ui/screens/reports.js?v=1' in INDEX
-    assert './js/ui/screens/statements.js?v=2' in INDEX
-    assert './js/ui/screens/documents.js?v=2' in INDEX
-    assert './js/ui/screens/vouchers.js?v=2' in INDEX
+    assert './js/ui/screens/statements.js?v=3' in INDEX
+    assert './js/ui/screens/documents.js?v=4' in INDEX
+    assert './js/ui/screens/vouchers.js?v=4' in INDEX
     assert './js/ui/screens/timeline.js?v=1' in INDEX
     assert './js/ui/screens/journal.js?v=2' in INDEX
     assert "./js/ui/screens/reports.js?v=1" in SW
@@ -83,7 +83,7 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert './js/ui/screens/bank.js?v=1' in INDEX
     assert "./js/ui/screens/bank.js?v=1" in SW
     assert './js/ui/screens/bank.js?v=1' in INDEX
-    assert './js/ui/screens/home.js?v=2' in INDEX
+    assert './js/ui/screens/home.js?v=3' in INDEX
     assert './js/ui/sidebar.js?v=1' in INDEX
     assert './js/ui/tabs.js?v=1' in INDEX
     assert './js/ui/dialogs.js?v=1' in INDEX
