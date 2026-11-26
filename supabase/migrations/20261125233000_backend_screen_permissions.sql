@@ -455,7 +455,7 @@ BEGIN
   IF v_suppliers AND v_edit THEN v_permissions:=array_append(v_permissions,'supplier:manage'); END IF;
   IF v_production THEN v_permissions:=array_append(v_permissions,'production:view'); END IF;
   IF v_production AND v_edit THEN v_permissions:=array_append(v_permissions,'production:manage'); END IF;
-  IF v_reports THEN v_permissions:=array_cat(v_permissions,ARRAY['report:view','audit:view']); END IF;
+  IF v_reports THEN v_permissions:=array_append(v_permissions,'report:view'); END IF;
   IF v_settings AND v_edit THEN v_permissions:=array_cat(v_permissions,ARRAY['account:manage','settings:manage','journal:manage','period:manage']); END IF;
   IF v_delete AND v_edit THEN v_permissions:=array_append(v_permissions,'document:delete'); END IF;
 

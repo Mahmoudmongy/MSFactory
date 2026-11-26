@@ -3265,6 +3265,76 @@ def main() -> None:
                     "SELECT count(*) FROM public.contacts WHERE company_id=%s AND kind='supplier'",(company_a,)
                 ).fetchone()[0] == 0, "Customer-only reader saw supplier contacts"
 
+            # A report reader must never receive audit-log access. The audit
+            # table is restricted to owner/admin even if a legacy permission row
+            # explicitly contains audit:view.
+            report_permissions = {
+                **read_only_permissions,
+                "reports": True,
+                "selected": ["sale", "cust", "rep"],
+                "screen_access": {"sale": "read", "cust": "read", "rep": "read"},
+            }
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                conn.execute(
+                    "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                    (company_a, user_c, json.dumps(report_permissions)),
+                )
+
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+                assert conn.execute(
+                    "SELECT private.has_screen_access(%s,'rep','read')", (company_a,)
+                ).fetchone()[0]
+                assert conn.execute(
+                    "SELECT private.has_permission(%s,'report:view')", (company_a,)
+                ).fetchone()[0]
+                assert not conn.execute(
+                    "SELECT private.has_permission(%s,'audit:view')", (company_a,)
+                ).fetchone()[0], "Report access must not grant audit-log access"
+
+            with conn.transaction():
+                conn.execute("RESET ROLE")
+                membership_id = conn.execute(
+                    """SELECT m.id FROM public.memberships m
+                       JOIN public.profiles p ON p.id=m.user_id
+                       WHERE m.company_id=%s AND p.auth_user_id=%s""",
+                    (company_a, user_c),
+                ).fetchone()[0]
+                conn.execute(
+                    """INSERT INTO public.audit_logs(
+                         action,entity_type,entity_id,summary,payload,user_id,company_id,created_at
+                       ) VALUES(
+                         'ci.audit.policy.probe','test',1,'Audit policy probe','{}',%s,%s,now()
+                       )""",
+                    (profile_a, company_a),
+                )
+                conn.execute(
+                    """INSERT INTO public.membership_permissions(
+                         membership_id,company_id,permission,is_allowed
+                       ) VALUES(%s,%s,'audit:view',TRUE)
+                       ON CONFLICT(membership_id,permission)
+                       DO UPDATE SET is_allowed=TRUE""",
+                    (membership_id, company_a),
+                )
+
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+                assert conn.execute(
+                    "SELECT private.has_permission(%s,'audit:view')", (company_a,)
+                ).fetchone()[0], "The policy probe requires a legacy audit:view grant"
+                visible_audit_rows = conn.execute(
+                    """SELECT count(*) FROM public.audit_logs
+                       WHERE company_id=%s AND action='ci.audit.policy.probe'""",
+                    (company_a,),
+                ).fetchone()[0]
+                assert visible_audit_rows == 0, (
+                    "A non-admin report reader saw an audit row despite the restrictive policy"
+                )
+
                 read_only_invoice = dict(viewer_invoice_payload)
                 read_only_invoice["idempotency_key"] = "screen-read-only-invoice-0001"
                 try:
