@@ -54,6 +54,16 @@ def test_customer_details_are_opened_in_the_same_dialog_system():
     assert "sh(" in APP[start:end]
     assert "newTab(" not in APP[start:end]
 
+def test_customer_and_supplier_forms_keep_their_handlers_and_review_helpers():
+    assert "function pForm(" in APP
+    assert "function saveP(" in APP
+    assert "function partyPhone(" in APP
+    assert "function unlinkedPartyRows(" in APP
+    assert "function unlinkedPartyReview(" in APP
+    form_start = APP.index("function pForm(")
+    form_end = APP.index("\n}", form_start)
+    assert "sh(" in APP[form_start:form_end]
+
 
 def test_dialog_styles_are_loaded_and_responsive():
     assert "./css/dialogs.css?v=1" in INDEX
