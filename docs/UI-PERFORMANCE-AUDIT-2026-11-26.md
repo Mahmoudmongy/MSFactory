@@ -154,7 +154,7 @@ loadBootstrap يطلب Signed URL لكل صورة مستند موظف للإدا
 
 ### تكرار تعريفات بعض الشاشات
 
-ملف `legacy/js/app.js` يحتوي على 19 اسم دالة/إسناد له أكثر من تعريف. عشرة منها screen builders مكررة: `vStock` و`vBank` و`vSet` و`vProd` و`vTl` و`vJe` و`vEmp` و`vAi` و`vCoa` و`vParty`. كما توجد سلاسل wrappers متعمدة مثل `enh` و`applyPref` و`nav` و`addL` و`addF` و`drawL` و`localAssistantAnswer` و`updateColumnChooserLanguage`؛ هذه لا يجوز حذف تعريفاتها السابقة دون فهم سلسلة الاستدعاء. التعريف الأخير هو الذي يعمل فعليًا، وبالتالي تعديل التعريف الأول قد لا يغيّر الشاشة الظاهرة. يوجد اختبار `test_live_screen_definitions_keep_their_entry_points` يثبت بعض نقاط الدخول في التعريف الفعّال، لكنه لا يغطي كل الشاشات العشر بعد. لم أدمج أو أحذف التعريفات في هذا الفرع؛ لأن الدمج دون مقارنة سلوكية قد يسقط أزرارًا أو إجراءات حالية. يعالج ذلك في PR مستقل بعد تثبيت baseline بصري واختبارات تفاعل للهاتف والكمبيوتر.
+في لقطة Main التاريخية عند commit `55899008`، رصد التدقيق 19 اسم دالة/إسناد متعدد التعريف، بينها عشرة screen builders مكررة: `vStock` و`vBank` و`vSet` و`vProd` و`vTl` و`vJe` و`vEmp` و`vAi` و`vCoa` و`vParty`. **معالجة PR31 الحالية:** نُقلت عارضات هذه الشاشات إلى وحدات `legacy/js/ui/screens/`، وأصبحت نقاط الدخول في `app.js` wrappers قصيرة تستدعي العارضات الجديدة؛ ويثبت `test_live_screen_definitions_keep_their_entry_points` وجود هذه المداخل. ما زالت سلاسل wrappers أخرى مثل `enh` و`applyPref` و`nav` و`addL` و`addF` و`drawL` و`localAssistantAnswer` و`updateColumnChooserLanguage` تحتاج مراجعة منفصلة قبل حذف أي تعريفات متتابعة. هذه نتيجة فحص مصدر وليست بديلًا عن اختبارات التفاعل والاختبار البصري على الهاتف والكمبيوتر.
 
 ### Manager History
 - renderer التفاصيل كان يستدعي activeJob.window.arError(report, ...)؛ activeJob.window وreport غير معرفين في هذا السياق.
@@ -218,7 +218,7 @@ loadBootstrap يطلب Signed URL لكل صورة مستند موظف للإدا
 - ترتيب CSS الحالي: fonts.css → style.css → css/screens/dashboard.css → tables.css → msfactory-rebuild.css → dialogs.css.
 - حجم مصادر CSS المحملة حاليًا نحو 198,297 حرفًا، مقابل نحو 284 KB في قياس baseline؛ أي انخفاض تقريبي 30%. هذا قياس مصدر قبل ضغط النقل، وليس قياس Lighthouse.
 - ملف msfactory-rebuild.css يحتوي قواعد المكونات النشطة والطباعة التي نُقلت من stylesheet المعاينة، ولا يعيد تحميل واجهة المعاينة القديمة.
-- إصدار PWA الحالي في الفرع: factory-v246.
+- إصدار PWA الحالي في الفرع: factory-v250.
 - آخر CI كامل قبل نقل dashboard module اجتاز الاختبارات وتغطية Python بلغت 87.72%. يلزم تشغيل CI مرة أخرى على commit النقل.
 - لم يُنفذ نشر إلى Cloudflare أو تغيير في Supabase، ولم يُدمج PR31. Main الإنتاجي يظل كما هو حتى مراجعة واعتماد الدمج.
 - لا تزال app.js وملفا style.css وtables.css يحملان منطقًا وقواعد مشتركة قديمة؛ لم يُدّعَ استبدالها بالكامل. استكمال تفكيك runtime والتنظيف البصري يتطلب اختبارات مقارنة للشاشات على Desktop وMobile.
