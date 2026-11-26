@@ -9,8 +9,8 @@ STATEMENTS = (ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js").read_
 def test_income_statement_keeps_accounts_with_actual_activity_even_if_net_balance_is_zero():
     helper = APP[APP.index("function factoryHasAccountMovement("):APP.index("function factoryStatementAccountVisible(")]
     assert "(!from||l.d>=from)&&(!to||l.d<=to)" in helper
-    assert "Math.abs(Number(line.dr)||0)>1e-9" in helper
-    assert "Math.abs(Number(line.cr)||0)>1e-9" in helper
+    assert "Math.abs(Number(l.dr)||0)>1e-9" in helper
+    assert "Math.abs(Number(l.cr)||0)>1e-9" in helper
     income = APP[APP.index("function isHtml("):APP.index("let HOME_PERIOD_OVERRIDE")]
     assert "factoryStatementAccountVisible(a,B(a),fr,to)" in income
 

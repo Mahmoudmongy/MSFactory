@@ -516,8 +516,8 @@ def test_financial_statements_keep_zero_balance_accounts_with_actual_activity() 
     activity_start = LEGACY_JS.index("function factoryHasAccountMovement(")
     activity_end = LEGACY_JS.index("function factoryStatementAccountVisible(", activity_start)
     activity = LEGACY_JS[activity_start:activity_end]
-    assert "Math.abs(Number(line.dr)||0)>1e-9" in activity
-    assert "Math.abs(Number(line.cr)||0)>1e-9" in activity
+    assert "Math.abs(Number(l.dr)||0)>1e-9" in activity
+    assert "Math.abs(Number(l.cr)||0)>1e-9" in activity
     assert "(!from||l.d>=from)" in activity
     assert "(!to||l.d<=to)" in activity
 
