@@ -53,7 +53,7 @@ def test_customer_details_are_opened_in_the_same_dialog_system():
     start = PARTIES.index("function partyView(")
     end = PARTIES.index("\n}", start)
     assert "sh(" in PARTIES[start:end]
-    assert "newTab(" not in APP[start:end]
+    assert "newTab(" not in PARTIES[start:end]
 
 def test_customer_and_supplier_forms_keep_their_handlers_and_review_helpers():
     assert "function pForm(" in PARTIES
