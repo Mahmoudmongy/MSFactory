@@ -57,6 +57,10 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert "./js/ui/screens/assistant.js?v=1" in SW
     assert "./js/ui/screens/journal.js?v=1" in SW
     assert "./js/ui/screens/timeline.js?v=1" in SW
+    assert "./js/ui/screens/documents.js?v=1" in SW
+    assert "./js/ui/screens/vouchers.js?v=1" in SW
+    assert './js/ui/screens/documents.js?v=1' in INDEX
+    assert './js/ui/screens/vouchers.js?v=1' in INDEX
     assert './js/ui/screens/timeline.js?v=1' in INDEX
     assert './js/ui/screens/journal.js?v=1' in INDEX
     assert "./js/ui/screens/reports.js?v=1" in SW
