@@ -46,13 +46,13 @@ def test_action_group_keeps_page_direction():
 
 def test_summary_voucher_actions_keep_page_direction():
     _assert_no_ltr(
-        PREVIEW_CSS.read_text(encoding="utf-8"),
+        TABLES_CSS.read_text(encoding="utf-8"),
         "td.factory-col-actions .factory-row-actions",
     )
 
 
 def test_history_toolbar_keeps_page_direction():
-    _assert_no_ltr(PREVIEW_CSS.read_text(encoding="utf-8"), ".factory-history-toolbar")
+    _assert_no_ltr(REBUILD_CSS.read_text(encoding="utf-8"), ".factory-history-toolbar")
 
 
 def test_ordering_does_not_force_ltr():

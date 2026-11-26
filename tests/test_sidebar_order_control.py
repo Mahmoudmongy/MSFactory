@@ -1,4 +1,5 @@
 """The flat Main sidebar order must remain reachable, valid and thumb-sized."""
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

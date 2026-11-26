@@ -1,6 +1,5 @@
 """Regression coverage for company-level visibility and local sidebar-order persistence."""
 from pathlib import Path
-import re
 
 ROOT = Path(__file__).resolve().parent.parent
 READ_BRIDGE = (ROOT / "legacy" / "js" / "read-bridge.js").read_text(encoding="utf-8")
