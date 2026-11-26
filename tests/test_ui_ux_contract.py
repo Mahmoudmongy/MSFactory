@@ -867,3 +867,5 @@ def test_business_mutations_stay_out_of_ui_enhancements() -> None:
     assert "saveAccName=factorySaveAccName;" in LEGACY_JS
     assert "saveWh=factorySaveWh;" in LEGACY_JS
     assert "addWh=factoryAddWh;" in LEGACY_JS
+    assert "function factoryDelRef(" in LEGACY_ENHANCEMENTS_JS
+    assert "delRef=factoryDelRef;" in LEGACY_ENHANCEMENTS_JS
