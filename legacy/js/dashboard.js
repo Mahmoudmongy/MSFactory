@@ -1285,10 +1285,10 @@
     const spCaption =
       salesTotal || purchaseTotal || mfgTotal
         ? L(
-            `آخر 6 أشهر: مبيعات ${mf(salesTotal)} ج.م، مشتريات ${mf(purchaseTotal)} ج.م، تصنيع ${mf(mfgTotal)} ج.م. أعلى شهر مبيعات: ${bestMonth.label} ${bestMonth.year}.`,
+            `الفترة المحددة: مبيعات ${mf(salesTotal)} ج.م، مشتريات ${mf(purchaseTotal)} ج.م، تصنيع ${mf(mfgTotal)} ج.م. أعلى شهر مبيعات: ${bestMonth.label} ${bestMonth.year}.`,
             `Last 6 months: sales ${mf(salesTotal)} EGP, purchases ${mf(purchaseTotal)} EGP, manufacturing ${mf(mfgTotal)} EGP. Best sales month: ${bestMonth.label} ${bestMonth.year}.`,
           )
-        : L('لا توجد فواتير أو أوامر إنتاج في آخر 6 أشهر.', 'No invoices or work orders in the last 6 months.');
+        : L('لا توجد فواتير أو أوامر إنتاج في الفترة المحددة.', 'No invoices or work orders in the last 6 months.');
 
     const cashNow = cash.values[cash.values.length - 1] || 0;
     const cashBefore = cash.values[0] || 0;
@@ -1357,7 +1357,7 @@
     return {
       sales: panel(
         L('المبيعات والمشتريات والتصنيع', 'Sales, purchases and manufacturing'),
-        L('آخر 6 أشهر · الأقدم على اليسار', 'Last 6 months · oldest on the left'),
+        L('الفترة المحددة · الأقدم على اليسار', 'Last 6 months · oldest on the left'),
         legend(sp.series) +
           columnsChart(sp.buckets, sp.series, L('أعمدة المبيعات والمشتريات والتصنيع', 'Sales, purchases and manufacturing columns')) +
           `<p class="dash-insight">${esc(spCaption)}</p>`,
