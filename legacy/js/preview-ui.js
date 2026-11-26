@@ -379,7 +379,7 @@
     return m?m[3]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0'):raw;
   }
   function refExportButton(){return '<button type="button" class="g factory-reference-export" data-reference-export="1">تصدير Excel</button>';}
-  function refFilterRow(key,fields){const bar=fbar(key,fields).replace('</div></div><div class="filter-date-panel"',''+refExportButton()+'</div></div><div class="filter-date-panel"');return '<div class="factory-reference-filter-row">'+bar+'</div>';}
+  function refFilterRow(key,fields){return '<div class="factory-reference-filter-row">'+fbar(key,fields)+'</div>';}
   function referenceSavedSearch(key){
     try{return sessionStorage.getItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+key)||"";}catch(_){return "";}
   }
