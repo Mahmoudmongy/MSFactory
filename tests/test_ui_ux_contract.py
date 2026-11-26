@@ -23,6 +23,7 @@ LEGACY_PARTIES_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "parties.js").r
 LEGACY_COA_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "chart-of-accounts.js").read_text(encoding="utf-8")
 LEGACY_ASSISTANT_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "assistant.js").read_text(encoding="utf-8")
 LEGACY_JOURNAL_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "journal.js").read_text(encoding="utf-8")
+LEGACY_TIMELINE_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "timeline.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
@@ -158,6 +159,15 @@ def test_journal_screen_renderer_is_a_separate_ui_component() -> None:
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert index.index("./js/ui/screens/journal.js?v=1") < index.index("./js/app.js?v=202")
     assert "./js/ui/screens/journal.js?v=1" in sw
+
+
+def test_timeline_screen_renderer_is_a_separate_ui_component() -> None:
+    assert "function factoryRenderTimelineScreen()" in LEGACY_TIMELINE_JS
+    assert "function vTl(){return factoryRenderTimelineScreen();}" in LEGACY_JS
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert index.index("./js/ui/screens/timeline.js?v=1") < index.index("./js/app.js?v=202")
+    assert "./js/ui/screens/timeline.js?v=1" in sw
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
@@ -377,7 +387,7 @@ def test_quick_periods_remain_visible_outside_collapsible_date_fields() -> None:
 
 def test_statement_and_timeline_date_ranges_use_the_shared_collapsible_panel() -> None:
     statements = LEGACY_JS[LEGACY_JS.index("function vStatements()"):LEGACY_JS.index("function updateStatements()")]
-    timeline = LEGACY_JS[LEGACY_JS.index("function vTl()"):LEGACY_JS.index("function vJe()")]
+    timeline = LEGACY_TIMELINE_JS
     for screen in (statements, timeline):
         assert 'class="filter-date-panel"' in screen
         # The toggle also carries the shared button class, so match the token.
