@@ -28,6 +28,7 @@ LEGACY_DOCUMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "documents.js
 LEGACY_VOUCHERS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "vouchers.js").read_text(encoding="utf-8")
 LEGACY_STATEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js").read_text(encoding="utf-8")
 LEGACY_REPORTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js").read_text(encoding="utf-8")
+LEGACY_SCREEN_MANAGEMENT_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "screen-management.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
@@ -204,6 +205,15 @@ def test_reports_screen_renderer_is_a_separate_ui_component() -> None:
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert index.index("./js/ui/screens/reports.js?v=1") < index.index("./js/app.js?v=206")
     assert "./js/ui/screens/reports.js?v=1" in sw
+
+
+def test_sidebar_screen_management_renderer_is_separate() -> None:
+    assert "function factoryRenderScreenManagementScreen(withBack=false)" in LEGACY_SCREEN_MANAGEMENT_JS
+    assert "function vScreens(withBack=false){return factoryRenderScreenManagementScreen(withBack);}" in LEGACY_JS
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert index.index("./js/ui/screens/screen-management.js?v=1") < index.index("./js/app.js?v=206")
+    assert "./js/ui/screens/screen-management.js?v=1" in sw
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
