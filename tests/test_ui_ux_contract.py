@@ -219,8 +219,12 @@ def test_sidebar_screen_management_renderer_is_separate() -> None:
 
 def test_shared_dom_enhancements_are_separate_from_business_core() -> None:
     assert "function factoryEnh()" in LEGACY_ENHANCEMENTS_JS
+    assert "function factoryEnhanceCombos(root)" in LEGACY_ENHANCEMENTS_JS
+    assert "function factoryEnhanceNameSelects(root)" in LEGACY_ENHANCEMENTS_JS
+    assert "function factoryEnhanceNameSelects(root)" not in LEGACY_JS
     assert "function enh(){return factoryEnh();}" in LEGACY_JS
     assert "enh=factoryEnh" not in LEGACY_JS
+    assert "factorySelectObserver.observe(document.body" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert index.index("./js/ui/enhancements.js?v=1") < index.index("./js/app.js?v=209")
