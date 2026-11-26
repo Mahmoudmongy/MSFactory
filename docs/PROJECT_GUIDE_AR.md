@@ -66,7 +66,7 @@
 - **write-bridge.js**: ربط دوال الحفظ القديمة بعمليات Supabase.
 - **write-bridge-queue.mjs**: ترتيب عمليات الكتابة في طابور داخل الذاكرة؛ ليس طابورًا دائمًا يعمل دون اتصال.
 - **legacy/vendor/supabase-js.mjs**: نسخة مجمعة محلية من Supabase JS، والإصدار المقفل في cloudflare/package-lock.json هو 2.119.2؛ يُعاد توليدها عبر scripts/vendor_supabase.sh عند تحديث الحزمة.
-- **manager-history.js** و**manager-local-import.js**: شاشة استيراد Manager.io وسجلها؛ تفاصيل payload تُرسم عند فتحها فقط بدل إنشاء HTML لكل السجلات مقدمًا.
+- **manager-history.js** و**manager-local-import.js**: شاشة استيراد Manager.io وسجلها؛ التحميل الأولي يقرأ metadata فقط، ويجلب payload عند فتح التفاصيل أو عند البحث النصي، ثم يرسم HTML عند الحاجة.
 - **audit-trail.js** و**error-tracker.js** و**error-log-panel.js** و**lifecycle.js**: سجل التدقيق، تتبع الأخطاء، لوحة الأخطاء، ودورة حياة التطبيق.
 
 ### بقية المستودع
