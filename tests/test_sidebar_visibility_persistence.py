@@ -8,12 +8,13 @@ PREVIEW_UI = (ROOT / "legacy" / "js" / "preview-ui.js").read_text(encoding="utf-
 
 
 def test_hidden_screens_are_restored_from_company_settings():
-    assert "function parseHiddenScreens(value)" in READ_BRIDGE
     settings = READ_BRIDGE[
         READ_BRIDGE.index("function mapSettings("):
         READ_BRIDGE.index("/**", READ_BRIDGE.index("function mapSettings(") + 10)
     ]
-    assert "hide: parseHiddenScreens(settings.sidebar_hidden_screens)" in settings
+    assert "const value = settings.sidebar_hidden_screens" in settings
+    assert "JSON.parse(value)" in settings
+    assert "hide: (() => {" in settings
 
 
 def test_screen_visibility_changes_are_saved_through_company_settings():
