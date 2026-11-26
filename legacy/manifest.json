@@ -3,8 +3,8 @@
   "short_name": "MS Factory",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0f5c50",
-  "theme_color": "#0f5c50",
+  "background_color": "#1877f2",
+  "theme_color": "#1877f2",
   "dir": "rtl",
   "lang": "ar",
   "icons": [
