@@ -172,7 +172,7 @@ def test_index_stylesheet_order_remains_explicit_and_stable():
     assert styles == [
         "fonts.css",
         "style.css",
-        "dashboard.css",
+        "screens/dashboard.css",
         "tables.css",
         "msfactory-rebuild.css",
         "dialogs.css",

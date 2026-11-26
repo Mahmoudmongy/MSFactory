@@ -206,3 +206,20 @@ loadBootstrap يطلب Signed URL لكل صورة مستند موظف للإدا
 5. مراجعة 61 foreign key index وفق EXPLAIN وبيانات الاستخدام.
 6. تجهيز إعداد إنتاج منفصل لـSupabase ومصالحة migrations قبل أي نشر.
 7. تنفيذ CSS cleanup في PR مستقل بعد تثبيت visual baseline.
+
+
+## 12. متابعة PR31 — 26 نوفمبر 2026
+
+هذه الإضافة تفصل قياسات baseline التاريخية أعلاه عن حالة فرع إعادة بناء الواجهة الحالي.
+
+- أزيلت الأصول preview.html وlegacy/js/preview-ui.js وlegacy/css/preview-ui.css من فرع PR31، وحُذفت مراجعها من index.html وService Worker.
+- القائمة الجانبية النشطة أصبحت renderer واحدًا في legacy/js/ui/sidebar.js؛ ترتيب الشاشات يُحفظ محليًا بمفتاح ms-factory-sidebar-order-v2، بينما صلاحيات إظهار الشاشات تظل محفوظة على مستوى الشركة.
+- وحدات الشاشات موجودة في legacy/js/ui/screens/، بما فيها لوحة المعلومات التي نُقلت من legacy/js/dashboard.js إلى legacy/js/ui/screens/dashboard.js. تنسيقها في legacy/css/screens/dashboard.css.
+- ترتيب CSS الحالي: fonts.css → style.css → css/screens/dashboard.css → tables.css → msfactory-rebuild.css → dialogs.css.
+- حجم مصادر CSS المحملة حاليًا نحو 198,277 حرفًا، مقابل نحو 284 KB في قياس baseline؛ أي انخفاض تقريبي 30%. هذا قياس مصدر قبل ضغط النقل، وليس قياس Lighthouse.
+- ملف msfactory-rebuild.css يحتوي قواعد المكونات النشطة والطباعة التي نُقلت من stylesheet المعاينة، ولا يعيد تحميل واجهة المعاينة القديمة.
+- إصدار PWA الحالي في الفرع: factory-v246.
+- آخر CI كامل قبل نقل dashboard module اجتاز الاختبارات وتغطية Python بلغت 87.72%. يلزم تشغيل CI مرة أخرى على commit النقل.
+- لم يُنفذ نشر إلى Cloudflare أو تغيير في Supabase، ولم يُدمج PR31. Main الإنتاجي يظل كما هو حتى مراجعة واعتماد الدمج.
+- لا تزال app.js وملفا style.css وtables.css يحملان منطقًا وقواعد مشتركة قديمة؛ لم يُدّعَ استبدالها بالكامل. استكمال تفكيك runtime والتنظيف البصري يتطلب اختبارات مقارنة للشاشات على Desktop وMobile.
+- المفتاح القديم ms-factory-preview-ui-v1 باقٍ فقط لعملية ترحيل تفضيلات لوحة المعلومات المحفوظة محليًا؛ لا توجد أي إشارة تحميل إلى ملفات preview-ui.

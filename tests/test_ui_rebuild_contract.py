@@ -10,7 +10,7 @@ CSS = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="ut
 SW = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
 
 def test_rebuild_stylesheet_is_loaded_after_legacy_component_styles():
-    names = ['./css/fonts.css?v=1','./css/style.css?v=156','./css/dashboard.css?v=3','./css/tables.css?v=9','./css/msfactory-rebuild.css?v=4','./css/dialogs.css?v=1']
+    names = ['./css/fonts.css?v=1','./css/style.css?v=156','./css/screens/dashboard.css?v=1','./css/tables.css?v=9','./css/msfactory-rebuild.css?v=4','./css/dialogs.css?v=1']
     positions = [INDEX.index(name) for name in names]
     assert positions == sorted(positions)
 
@@ -41,7 +41,7 @@ def test_manifest_uses_the_rebuilt_brand_color():
     assert '"background_color": "#0f5c50"' in MANIFEST
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
-    assert "factory-v245" in SW
+    assert "factory-v246" in SW
     assert "./css/msfactory-rebuild.css?v=4" in SW
     assert "./css/dialogs.css?v=1" in SW
     assert './css/dialogs.css?v=1' in INDEX
@@ -49,7 +49,7 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert "./js/ui/tabs.js?v=1" in SW
     assert "./js/ui/sidebar.js?v=2" in SW
     assert "./js/ui/screens/home.js?v=4" in SW
-    assert "./js/dashboard.js?v=9" in SW
+    assert "./js/ui/screens/dashboard.js?v=1" in SW
     assert "./js/app.js?v=216" in SW
     assert "preview-ui" not in SW
     assert "./js/ui/screens/bank.js?v=1" in SW
@@ -89,7 +89,7 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert "./js/ui/screens/bank.js?v=1" in SW
     assert './js/ui/screens/bank.js?v=1' in INDEX
     assert './js/ui/screens/home.js?v=4' in INDEX
-    assert './js/dashboard.js?v=9' in INDEX
+    assert './js/ui/screens/dashboard.js?v=1' in INDEX
     assert './js/app.js?v=216' in INDEX
     assert 'preview-ui' not in INDEX
     assert './js/ui/sidebar.js?v=2' in INDEX

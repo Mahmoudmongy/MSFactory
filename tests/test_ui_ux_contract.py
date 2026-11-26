@@ -686,14 +686,14 @@ def test_noto_naskh_arabic_is_bundled_locally_with_its_ofl_license() -> None:
 def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> None:
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert "./js/dashboard.js?v=9" in index_html
+    assert "./js/ui/screens/dashboard.js?v=1" in index_html
     assert "./js/app.js?v=216" in index_html
     assert "./js/database-first.js?v=11" in index_html
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v245';" in service_worker
+    assert "const VERSION = 'factory-v246';" in service_worker
     assert "preview-ui.js" not in index_html
     assert "preview-ui.css" not in index_html
     assert "preview-ui" not in service_worker
@@ -820,6 +820,10 @@ def test_retired_preview_shell_is_removed_and_main_screen_modules_are_direct() -
     assert not (ROOT / "legacy" / "js" / "preview-ui.js").exists()
     assert not (ROOT / "legacy" / "css" / "preview-ui.css").exists()
     assert not (ROOT / "preview.html").exists()
+    assert not (ROOT / "legacy" / "js" / "dashboard.js").exists()
+    assert not (ROOT / "legacy" / "css" / "dashboard.css").exists()
+    assert (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").exists()
+    assert (ROOT / "legacy" / "css" / "screens" / "dashboard.css").exists()
     assert "window.factoryPreviewRenderers" not in LEGACY_HOME_JS
     assert "window.factoryPreviewRenderers" not in LEGACY_STATEMENTS_JS
     assert "window.factoryPreviewRenderers" not in LEGACY_DOCUMENTS_JS

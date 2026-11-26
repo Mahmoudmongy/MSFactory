@@ -26,6 +26,7 @@
     try {
       const current = localStorage.getItem(DASH_PREF_KEY);
       if (current) return JSON.parse(current) || {};
+      // One-time migration from the retired preview UI preference key.
       const old = JSON.parse(localStorage.getItem('ms-factory-preview-ui-v1') || '{}');
       const migrated = {
         hideNumbers: !!old.hideNumbers,
@@ -1458,7 +1459,7 @@
     if (typeof N !== 'undefined') N.dash = label;
     if (typeof CLOUD_SCREEN_PERMISSIONS !== 'undefined') CLOUD_SCREEN_PERMISSIONS.dash = null;
 
-    // preview-ui.js may have rendered the sidebar before this DOM-ready install
+    // the sidebar module may have rendered before this DOM-ready install
     // runs. Rebuild it now that the dashboard screen has been registered.
     if (typeof nav === 'function') nav();
 
@@ -1542,13 +1543,13 @@
   };
   window.factoryOpenAlert = openAlertSheet;
 
-  // app.js and preview-ui.js both run before this file, so the registry is ready.
+  // app.js and the screen modules run before this file, so the screen registry is ready.
   function boot() {
     if (!install()) {
       window.addEventListener('factory-database-ready', install, { once: true });
       return;
     }
-    // dashboard.js loads after preview-ui.js, so the summary is repainted here
+    // the dashboard screen module loads after app.js, so the summary is repainted here
     // to pick up the alert strip on first load.
     if (typeof CUR !== 'undefined' && CUR && CUR.kind === 'screen' && typeof render === 'function') {
       if (CUR.sid === 'dash' || CUR.sid === 'home') render();

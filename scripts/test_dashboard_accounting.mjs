@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../legacy/js/dashboard.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../legacy/js/ui/screens/dashboard.js', import.meta.url), 'utf8');
 const match = source.match(/function isPostedDocument\(d\) \{[\s\S]*?\n  \}/);
 assert.ok(match, 'dashboard posted-document rule must exist');
 const context = vm.createContext({});
