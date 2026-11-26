@@ -700,7 +700,7 @@ def test_tables_are_centered_and_modal_headers_are_neutral_with_smaller_actions(
 
 
 def test_empty_select_prompt_is_not_a_selectable_business_value() -> None:
-    assert 'option.value="";option.disabled=true;option.selected=true;option.hidden=true' in LEGACY_JS
+    assert 'prompt.disabled=true;prompt.selected=true;prompt.hidden=true' in LEGACY_JS
     assert '.filter(entry=>entry.opt.value!==""&&!entry.opt.disabled' in LEGACY_JS
 
 
@@ -711,3 +711,10 @@ def test_dashboard_receivables_aging_chart_respects_the_selected_date_range() ->
     assert "const from = periodStart(), to = periodEnd()" in aging
     assert "d.date >= from" in aging and "d.date <= to" in aging
     assert "new Date(to + 'T12:00:00')" in aging
+
+
+def test_modal_back_action_uses_a_curved_return_icon_and_left_aligned_actions() -> None:
+    assert 'back:\'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-2"/\'' in LEGACY_JS
+    assert 'class="g doc-back factory-modal-back"' in LEGACY_JS
+    assert "factory-modal-panel .row:has(.factory-modal-back)" in LEGACY_TABLES_CSS
+    assert "justify-content:flex-start" in LEGACY_TABLES_CSS
