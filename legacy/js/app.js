@@ -2230,7 +2230,7 @@ function layoutForm(){
 let SIDEBAR_ORDER_DRAFT=[];
 const SIDEBAR_GROUP_TITLES={dash:"لوحة المعلومات",home:"الملخص",invoices:"الفواتير والمرتجعات",vouchers:"المقبوضات والمدفوعات",partners:"العملاء والموردون",bank:"الحسابات النقدية والبنوك",inventory:"الأصناف والمخازن",production:"أوامر الإنتاج",reports:"التقارير",statements:"القوائم المالية",journal:"قيود اليومية",employees:"الموظفون والصلاحيات",timeline:"السجل الزمني",assistant:"مساعد العمل",settings:"الإعدادات"};
 function sidebarOrderRows(){
- return SIDEBAR_ORDER_DRAFT.map((key,index)=>'<div class="factory-layout-row"><span class="factory-layout-name">'+factoryEsc(SIDEBAR_GROUP_TITLES[key]||key)+'</span><span class="factory-layout-actions"><label class="factory-layout-position">الترتيب <select aria-label="ترتيب '+factoryEsc(SIDEBAR_GROUP_TITLES[key]||key)+'" onchange="moveSidebarOrderTo('+factoryAttr(key)+',this.value)">'+SIDEBAR_ORDER_DRAFT.map((_,position)=>'<option value="'+position+'" '+(position===index?'selected':'')+'>'+(position+1)+'</option>').join('')+'</select></label><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',-1)" '+(index===0?'disabled':'')+'>▲</button><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',1)" '+(index===SIDEBAR_ORDER_DRAFT.length-1?'disabled':'')+'>▼</button></span></div>').join('');
+ return SIDEBAR_ORDER_DRAFT.map((key,index)=>'<div class="factory-layout-row"><span class="factory-layout-name">'+factoryEsc(N[key]||SIDEBAR_GROUP_TITLES[key]||key)+'</span><span class="factory-layout-actions"><label class="factory-layout-position">الترتيب <select aria-label="ترتيب '+factoryEsc(N[key]||SIDEBAR_GROUP_TITLES[key]||key)+'" onchange="moveSidebarOrderTo('+factoryAttr(key)+',this.value)">'+SIDEBAR_ORDER_DRAFT.map((_,position)=>'<option value="'+position+'" '+(position===index?'selected':'')+'>'+(position+1)+'</option>').join('')+'</select></label><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',-1)" '+(index===0?'disabled':'')+'>▲</button><button type="button" class="g" onclick="moveSidebarOrder('+factoryAttr(key)+',1)" '+(index===SIDEBAR_ORDER_DRAFT.length-1?'disabled':'')+'>▼</button></span></div>').join('');
 }
 
 function sidebarOrderForm(){sidebarAndScreensForm();}
@@ -2249,7 +2249,7 @@ function moveSidebarOrderTo(key,position){
  if(CUR?.kind==="page"){CUR.dirty=1;drawTabs();}
  const rows=document.getElementById("sidebar-order-rows");if(rows)rows.innerHTML=sidebarOrderRows();
 }
-function sidebarAndScreensForm(){SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);sh(vScreens(true),"القائمة الجانبية");}
+function sidebarAndScreensForm(){SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||T.map(t=>t[0]);sh(vScreens(true),"القائمة الجانبية");}
 async function saveSidebarAndScreens(){
  const boxes=[...ACT.querySelectorAll(".factory-screen-check")];
  S.hide=boxes.filter(box=>!box.checked).map(box=>box.value);

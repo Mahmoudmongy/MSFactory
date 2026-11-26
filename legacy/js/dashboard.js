@@ -21,10 +21,31 @@
   const monthsAr = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const monthName = (i) => (typeof LANGEN !== 'undefined' && LANGEN ? monthsEn[i] : monthsAr[i]);
+  const DASH_PREF_KEY = 'ms-factory-dashboard-v1';
+  const readDashPrefs = () => {
+    try {
+      const current = localStorage.getItem(DASH_PREF_KEY);
+      if (current) return JSON.parse(current) || {};
+      const old = JSON.parse(localStorage.getItem('ms-factory-preview-ui-v1') || '{}');
+      const migrated = {
+        hideNumbers: !!old.hideNumbers,
+        dashOrder: Array.isArray(old.dashOrder) ? old.dashOrder : [],
+        dashLayout: old.dashLayout && typeof old.dashLayout === 'object' ? old.dashLayout : {},
+      };
+      if (migrated.hideNumbers || migrated.dashOrder.length || Object.keys(migrated.dashLayout).length) {
+        localStorage.setItem(DASH_PREF_KEY, JSON.stringify(migrated));
+      }
+      return migrated;
+    } catch (_) { return {}; }
+  };
+  const writeDashPrefs = (prefs) => {
+    try { localStorage.setItem(DASH_PREF_KEY, JSON.stringify(prefs)); } catch (_) {}
+  };
+
 
   const hideNumbers = () => {
     try {
-      return !!JSON.parse(localStorage.getItem('ms-factory-preview-ui-v1') || '{}').hideNumbers;
+      return !!readDashPrefs().hideNumbers;
     } catch (_) {
       return false;
     }
@@ -1340,7 +1361,7 @@
 
   function dashLayout() {
     try {
-      return JSON.parse(localStorage.getItem('ms-factory-preview-ui-v1') || '{}').dashLayout || {};
+      return readDashPrefs().dashLayout || {};
     } catch (_) {
       return {};
     }
@@ -1350,7 +1371,7 @@
     const keys = Object.keys(blocks || DASH_BLOCK_TITLES);
     let saved = [];
     try {
-      saved = JSON.parse(localStorage.getItem('ms-factory-preview-ui-v1') || '{}').dashOrder || [];
+      saved = readDashPrefs().dashOrder || [];
     } catch (_) {}
     const kept = Array.isArray(saved) ? saved.filter((key) => keys.includes(key)) : [];
     return [...kept, ...keys.filter((key) => !kept.includes(key))];
@@ -1402,15 +1423,15 @@
     order: () => dashOrder(DASH_BLOCK_TITLES),
     layout: dashLayout,
     setOrder(keys) {
-      const prefs = JSON.parse(localStorage.getItem('ms-factory-preview-ui-v1') || '{}');
+      const prefs = readDashPrefs();
       prefs.dashOrder = keys.filter((key) => key in DASH_BLOCK_TITLES);
-      localStorage.setItem('ms-factory-preview-ui-v1', JSON.stringify(prefs));
+      writeDashPrefs(prefs);
     },
     setVisible(key, visible) {
-      const prefs = JSON.parse(localStorage.getItem('ms-factory-preview-ui-v1') || '{}');
+      const prefs = readDashPrefs();
       prefs.dashLayout = prefs.dashLayout || {};
       prefs.dashLayout[key] = visible ? 'shown' : 'hidden';
-      localStorage.setItem('ms-factory-preview-ui-v1', JSON.stringify(prefs));
+      writeDashPrefs(prefs);
     },
   };
 

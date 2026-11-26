@@ -1,3 +1,7 @@
+function factoryAppearance(){
+ const dark=document.documentElement.getAttribute("data-theme")==="dark";
+ sh('<h3>الألوان والمظهر</h3><p class="mu">يستخدم التطبيق اللون الأخضر المعتمد، ويمكنك التبديل بين الوضع الفاتح والداكن.</p><div class="row"><button type="button" onclick="togTheme();cl()">التبديل إلى الوضع '+(dark?'الفاتح':'الداكن')+'</button></div>');
+}
 /* MSFactory UI — settings and configuration screen renderer. */
 function factoryRenderSettingsScreen(){
  const groups=[
