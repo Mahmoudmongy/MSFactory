@@ -37,8 +37,10 @@ def test_legacy_workspace_tabs_are_keyboard_operable() -> None:
 
 
 def test_legacy_sidebar_links_are_real_keyboard_links() -> None:
-    assert 'href="#" class="${t[0]==cs?"on":""}' in LEGACY_JS
-    assert 'aria-current="page"' in LEGACY_JS
+    # Link markup belongs to the extracted sidebar component; keyboard event
+    # handling and the mobile inert-state contract remain in the app shell.
+    assert 'href="#" class="${t[0]==cs?"on":""}' in LEGACY_SIDEBAR_JS
+    assert 'aria-current="page"' in LEGACY_SIDEBAR_JS
     assert 'if(e)e.preventDefault();go(sid);' in LEGACY_JS
     assert "sb.inert=true" in LEGACY_JS
     assert "sb.inert=false" in LEGACY_JS
