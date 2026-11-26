@@ -1679,7 +1679,7 @@ body.factory-modal-active #tabs{display:none!important}
 .factory-modal-panel>.fpage{min-height:100%;padding:48px 20px 20px;border:0;border-radius:16px;background:var(--card);box-shadow:none}
 .factory-modal-close{position:absolute;top:10px;left:10px;z-index:5;display:grid;place-items:center;width:34px!important;min-width:34px!important;height:34px!important;min-height:34px!important;padding:0!important;border:1px solid var(--bd)!important;border-radius:9px!important;background:var(--bg)!important;color:var(--tx)!important;font:600 22px/1 Arial,sans-serif!important}
 .factory-modal-close:hover{background:var(--err-bg)!important;color:var(--err)!important;border-color:var(--err-bd)!important}
-.factory-modal-panel .ph{padding-inline-end:42px}
+.factory-modal-panel .ph{padding-left:42px}
 .factory-modal-panel .fpage-actions{display:flex;flex-direction:row;direction:ltr;justify-content:flex-start;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}
 .factory-modal-panel .fpage-actions button{direction:rtl}
 .factory-modal-panel .doc-back{display:inline-flex;align-items:center;gap:6px;margin-inline-start:0}
