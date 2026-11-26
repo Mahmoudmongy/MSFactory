@@ -3297,7 +3297,9 @@ def main() -> None:
 
             with conn.transaction():
                 membership_id = conn.execute(
-                    "SELECT id FROM public.memberships WHERE company_id=%s AND user_id=%s",
+                    """SELECT m.id FROM public.memberships m
+                       JOIN public.profiles p ON p.id=m.user_id
+                       WHERE m.company_id=%s AND p.auth_user_id=%s""",
                     (company_a, user_c),
                 ).fetchone()[0]
                 conn.execute(
