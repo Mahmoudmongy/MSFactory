@@ -1141,15 +1141,16 @@
       { key: '61-90', label: L('61 إلى 90 يوم', '61 to 90 days'), short: '61-90', test: (d) => d > 60 && d <= 90 },
       { key: '90+', label: L('أكثر من 90 يوم', 'Over 90 days'), short: L('+90', '+90'), test: (d) => d > 90 },
     ];
-    const now = new Date(today() + 'T12:00:00');
+    const from = periodStart(), to = periodEnd();
+    const asOf = new Date(to + 'T12:00:00');
     const totals = new Map(bands.map((b) => [b.key, 0]));
     postedDocs()
-      .filter((d) => d.t === 'sale')
+      .filter((d) => d.t === 'sale' && (!from || d.date >= from) && (!to || d.date <= to))
       .forEach((d) => {
         const remaining = remainingOf(d);
         if (remaining <= 0.005) return;
         const due = d.due || d.date;
-        const days = Math.floor((now - new Date(due + 'T12:00:00')) / 86400000);
+        const days = Math.floor((asOf - new Date(due + 'T12:00:00')) / 86400000);
         const band = bands.find((b) => b.test(days)) || bands[bands.length - 1];
         totals.set(band.key, (totals.get(band.key) || 0) + remaining);
       });
@@ -1286,12 +1287,14 @@
       salesTotal || purchaseTotal || mfgTotal
         ? L(
             `الفترة المحددة: مبيعات ${mf(salesTotal)} ج.م، مشتريات ${mf(purchaseTotal)} ج.م، تصنيع ${mf(mfgTotal)} ج.م. أعلى شهر مبيعات: ${bestMonth.label} ${bestMonth.year}.`,
-            `Last 6 months: sales ${mf(salesTotal)} EGP, purchases ${mf(purchaseTotal)} EGP, manufacturing ${mf(mfgTotal)} EGP. Best sales month: ${bestMonth.label} ${bestMonth.year}.`,
+            `Selected period: sales ${mf(salesTotal)} EGP, purchases ${mf(purchaseTotal)} EGP, manufacturing ${mf(mfgTotal)} EGP. Best sales month: ${bestMonth.label} ${bestMonth.year}.`,
           )
-        : L('لا توجد فواتير أو أوامر إنتاج في الفترة المحددة.', 'No invoices or work orders in the last 6 months.');
+        : L('لا توجد فواتير أو أوامر إنتاج في الفترة المحددة.', 'No invoices or work orders in the selected period.');
 
     const cashNow = cash.values[cash.values.length - 1] || 0;
-    const cashBefore = cash.values[0] || 0;
+    const cashBeforeDate = cash.buckets.length ? new Date(cash.buckets[0].from + 'T12:00:00') : null;
+    if (cashBeforeDate) cashBeforeDate.setDate(cashBeforeDate.getDate() - 1);
+    const cashBefore = cashBeforeDate ? cashAt(isoDay(cashBeforeDate)) : 0;
     const cashDelta = cashNow - cashBefore;
     const cashCaption = L(
       `النقدية والبنوك الآن ${mf(cashNow)} ج.م، ${cashDelta >= 0 ? 'بزيادة' : 'بانخفاض'} ${mf(Math.abs(cashDelta))} ج.م عن بداية الفترة المعروضة.`,
@@ -1357,7 +1360,7 @@
     return {
       sales: panel(
         L('المبيعات والمشتريات والتصنيع', 'Sales, purchases and manufacturing'),
-        L('الفترة المحددة · الأقدم على اليسار', 'Last 6 months · oldest on the left'),
+        L('الفترة المحددة · الأقدم على اليسار', 'Selected period · oldest on the left'),
         legend(sp.series) +
           columnsChart(sp.buckets, sp.series, L('أعمدة المبيعات والمشتريات والتصنيع', 'Sales, purchases and manufacturing columns')) +
           `<p class="dash-insight">${esc(spCaption)}</p>`,
