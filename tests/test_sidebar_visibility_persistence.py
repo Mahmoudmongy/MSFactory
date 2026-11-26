@@ -50,3 +50,15 @@ def test_updated_bridge_module_versions_match_offline_precache():
     assert "./js/app.js?v=183" in service_worker
     assert "./js/lifecycle.js?v=2" in service_worker
     assert "const VERSION = 'factory-v208';" in service_worker
+
+
+def test_sidebar_order_editor_and_renderer_use_the_same_group_keys():
+    import re
+
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    sidebar_titles = re.search(r"const SIDEBAR_GROUP_TITLES=\{([^}]+)\};", app)
+    reference_groups = re.search(r"const referenceGroups=\[(.*?)\];", PREVIEW_UI, re.S)
+    assert sidebar_titles and reference_groups
+    editor_keys = re.findall(r"([a-z]+):", sidebar_titles.group(1))
+    renderer_keys = re.findall(r"\{key:'([^']+)'", reference_groups.group(1))
+    assert editor_keys == renderer_keys
