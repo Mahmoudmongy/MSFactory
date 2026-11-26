@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 
 LEGACY = Path(__file__).resolve().parent.parent / "legacy"
-DASHBOARD_JS = LEGACY / "js" / "dashboard.js"
-DASHBOARD_CSS = LEGACY / "css" / "dashboard.css"
+DASHBOARD_JS = LEGACY / "js" / "ui" / "screens" / "dashboard.js"
+DASHBOARD_CSS = LEGACY / "css" / "screens" / "dashboard.css"
 APP_JS = LEGACY / "js" / "app.js"
 ASSISTANT_JS = LEGACY / "js" / "ui" / "screens" / "assistant.js"
 STYLE_CSS = LEGACY / "css" / "style.css"
