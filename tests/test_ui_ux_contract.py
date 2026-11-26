@@ -786,3 +786,18 @@ def test_vendored_supabase_client_matches_locked_dependency_version():
     vendor = (ROOT / "legacy" / "vendor" / "supabase-js.mjs").read_text(encoding="utf-8")
 
     assert f'var Li="{version}"' in vendor
+
+
+def test_screen_modules_keep_business_mutations_in_the_application_layer() -> None:
+    """Extracted renderers must not run app-dependent business code before app.js."""
+    assert "saveJ=function" not in LEGACY_JOURNAL_JS
+    assert "localAssistantAnswer=function" not in LEGACY_JOURNAL_JS
+    assert "function saveJ()" in LEGACY_JS
+    assert "oldLedger=old?S.L.filter" in LEGACY_JS
+    assert "function localAssistantAnswer(" in LEGACY_JS
+    assert LEGACY_JS.index("function localAssistantAnswer(") < LEGACY_JS.index(
+        "const factoryAssistantAnswerBeforeOrderCost=localAssistantAnswer;"
+    )
+    assert "function employeeView(" in LEGACY_EMPLOYEES_JS
+    assert "function assistantQuickPartnerBalance(" in LEGACY_ASSISTANT_JS
+    assert "function assistantQuickProductionCost(" in LEGACY_ASSISTANT_JS
