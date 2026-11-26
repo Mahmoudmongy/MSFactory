@@ -117,8 +117,8 @@ def test_employee_screen_renderer_is_separate_from_permission_operations() -> No
     assert "function vEmp(){return factoryRenderEmployeeScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/employees.js?v=1") < index.index("./js/app.js?v=206")
-    assert "./js/ui/screens/employees.js?v=1" in sw
+    assert index.index("./js/ui/screens/employees.js?v=2") < index.index("./js/app.js?v=206")
+    assert "./js/ui/screens/employees.js?v=2" in sw
 
 
 def test_settings_screen_renderer_is_a_separate_ui_component() -> None:
@@ -153,8 +153,8 @@ def test_assistant_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vAi(){return factoryRenderAssistantScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/assistant.js?v=1") < index.index("./js/app.js?v=206")
-    assert "./js/ui/screens/assistant.js?v=1" in sw
+    assert index.index("./js/ui/screens/assistant.js?v=2") < index.index("./js/app.js?v=206")
+    assert "./js/ui/screens/assistant.js?v=2" in sw
 
 
 def test_journal_screen_renderer_is_a_separate_ui_component() -> None:
@@ -162,8 +162,8 @@ def test_journal_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vJe(){return factoryRenderJournalScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/journal.js?v=1") < index.index("./js/app.js?v=206")
-    assert "./js/ui/screens/journal.js?v=1" in sw
+    assert index.index("./js/ui/screens/journal.js?v=2") < index.index("./js/app.js?v=206")
+    assert "./js/ui/screens/journal.js?v=2" in sw
 
 
 def test_timeline_screen_renderer_is_a_separate_ui_component() -> None:
@@ -687,7 +687,7 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v217';" in service_worker
+    assert "const VERSION = 'factory-v235';" in service_worker
     assert "./js/preview-ui.js?v=6" in index_html
     write_bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
