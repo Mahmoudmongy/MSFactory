@@ -524,7 +524,7 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v215';" in service_worker
+    assert "const VERSION = 'factory-v216';" in service_worker
     assert "./js/preview-ui.js?v=6" in index_html
     write_bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
