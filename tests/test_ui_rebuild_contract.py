@@ -10,7 +10,7 @@ CSS = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="ut
 SW = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
 
 def test_rebuild_stylesheet_is_loaded_after_legacy_component_styles():
-    names = ['./css/fonts.css?v=1','./css/style.css?v=156','./css/preview-ui.css?v=8','./css/dashboard.css?v=2','./css/tables.css?v=4','./css/msfactory-rebuild.css?v=1']
+    names = ['./css/fonts.css?v=1','./css/style.css?v=156','./css/preview-ui.css?v=8','./css/dashboard.css?v=3','./css/tables.css?v=9','./css/msfactory-rebuild.css?v=1']
     positions = [INDEX.index(name) for name in names]
     assert positions == sorted(positions)
 
