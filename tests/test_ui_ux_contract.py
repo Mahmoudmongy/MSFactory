@@ -315,8 +315,8 @@ def test_date_filter_panels_open_on_demand_and_stay_open_within_the_session() ->
 
 
 def test_dashboard_date_range_requires_explicit_apply() -> None:
-    assert "data-period-apply" in (ROOT / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
-    dashboard = (ROOT / "legacy" / "js" / "dashboard.js").read_text(encoding="utf-8")
+    assert "data-period-apply" in (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
     assert "setPeriod({" in dashboard
     assert "data-period-apply" in dashboard
     assert "root.addEventListener('change'" not in dashboard[dashboard.index("function wirePeriodBar()"):dashboard.index("function setPeriod(next)")]
@@ -693,7 +693,7 @@ def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> Non
     assert "./read-bridge.js?v=9" in database_first
     assert "./write-bridge.js?v=7" in database_first
     assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v246';" in service_worker
+    assert "const VERSION = 'factory-v247';" in service_worker
     assert "preview-ui.js" not in index_html
     assert "preview-ui.css" not in index_html
     assert "preview-ui" not in service_worker
@@ -820,7 +820,7 @@ def test_retired_preview_shell_is_removed_and_main_screen_modules_are_direct() -
     assert not (ROOT / "legacy" / "js" / "preview-ui.js").exists()
     assert not (ROOT / "legacy" / "css" / "preview-ui.css").exists()
     assert not (ROOT / "preview.html").exists()
-    assert not (ROOT / "legacy" / "js" / "dashboard.js").exists()
+    assert not (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").exists()
     assert not (ROOT / "legacy" / "css" / "dashboard.css").exists()
     assert (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").exists()
     assert (ROOT / "legacy" / "css" / "screens" / "dashboard.css").exists()
