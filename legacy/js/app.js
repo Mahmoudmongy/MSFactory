@@ -586,33 +586,12 @@ const reviewInlineArg=value=>JSON.stringify(String(value)).replace(/&/g,"&amp;")
 // would emit "..." and close the attribute early, breaking the whole row.
 const jsArg=reviewInlineArg;
 function unlinkedPartyReview(){const rows=unlinkedPartyRows();if(!rows.length)return"";const total=rows.reduce((sum,row)=>sum+row.amount,0);return `<details class="card unlinked-party-review"><summary>مراجعة الحركات التاريخية غير المرتبطة بطرف (${rows.length}) — ${f(total)} ج.م</summary><p class="mu">هذه الحركات لا تدخل في أرصدة العملاء أو الموردين حتى ربطها بالطرف الصحيح. راجع بياناتها قبل التعديل؛ لم يتم ربطها تلقائياً.</p><div class="table-wrap"><table class="l"><thead><tr><th>التاريخ</th><th>النوع</th><th>المرجع</th><th>الطرف المسجل</th><th>المبلغ</th><th>الإجراء</th></tr></thead><tbody>${U(rows,row=>`<tr><td>${reviewHtmlEscape(dfm(row.date||""))}</td><td>${reviewHtmlEscape(row.title)}</td><td>${reviewHtmlEscape(row.ref||"—")}</td><td>${reviewHtmlEscape(row.party)}</td><td>${f(row.amount)}</td><td>${can("edit")?`<button class="g" onclick="${row.kind==="doc"?`editDoc(${reviewInlineArg(row.id)})`:`editV(${reviewInlineArg(row.id)})`}">فتح لربط الطرف</button>`:"—"}</td></tr>`)}</tbody><tfoot><tr><th colspan="4">إجمالي الحركات غير المرتبطة</th><th>${f(total)}</th><th></th></tr></tfoot></table></div></details>`}
-function pForm(c,id){if(id&&!can("edit"))return;const p=id?S.partners.find(x=>x.id==id):null;if(id&&!p)return;sh(`<h3>${p?"تعديل بيانات":c?"عميل جديد":"مورد جديد"}</h3><input id="b1" placeholder="الاسم: محلات الأمل" value="${p?p.name:""}"><input id="b2" type="tel" dir="ltr" placeholder="الموبايل: 01012345678" value="${p?p.phone||"":""}">${addrF(p||{})}<div class="row"><label><input type="checkbox" id="b3" ${p?(p.c?"checked":""):c?"checked":""}> عميل</label><label><input type="checkbox" id="b4" ${p?(p.s?"checked":""):c?"":"checked"}> مورد</label></div><select id="b5"><option value="r" ${p&&p.type=="r"?"selected":""}>قطاعي</option><option value="w" ${p&&p.type=="w"?"selected":""}>جملة</option></select>${p?`<label class="factory-partner-status-field"><span>حالة الطرف</span><select id="b6"><option value="active"${partyIsActive(p)?" selected":""}>نشط</option><option value="inactive"${partyIsActive(p)?"":" selected"}>موقوف</option></select></label>`:""}<div class="row fpage-actions"><button onclick="saveP(${id||0})">حفظ</button>${bk}</div>`);if(p)gvChg(p.city||"")}
+
 function partyIsActive(p){return !(p.active===false||p.is_active===false||p.status==="inactive");}
 function saveP(id){if(id&&!can("edit"))return;const n=$("#b1").value.trim(),ph_=$("#b2").value.trim(),old=id?S.partners.find(p=>p.id==id):null;if(!n){toast("اكتب الاسم");return}if(S.partners.some(p=>p.id!=id&&(p.name==n||(ph_&&p.phone==ph_)))){toast("يوجد عميل / مورد بنفس الاسم أو الموبايل");return}if(!$("#b3").checked&&!$("#b4").checked){toast("حدد صفة العميل أو المورد");return}if(!guard())return;const data={name:n,phone:ph_,c:$("#b3").checked?1:0,s:$("#b4").checked?1:0,type:$("#b5").value,...rdA()};if(old)Object.assign(old,data);else{const partnerId=uid();S.partners.push({id:partnerId,cloudId:String(partnerId),...data})}sv();
  if(old&&$("#b6")){const wantActive=$("#b6").value!=="inactive";if(wantActive!==partyIsActive(old))partyToggleActive(old.id,wantActive);}
  toast(old?"تم تعديل البيانات":"تم حفظ البيانات");cl()}
-function partyView(id,isCustomer){
- const p=S.partners.find(x=>String(x.id)===String(id));if(!p)return;
- const customerView=isCustomer===undefined?!!p.c:!!Number(isCustomer);
- const kind=customerView?"customer":"supplier";
- const docs=S.docs.filter(d=>String(d.pid)===String(id)).sort((a,b)=>(b.ts||0)-(a.ts||0));
- const balance=supplierShownBalance(p,!customerView);
- const status=partyIsActive(p)?"نشط":"موقوف";
- const summary='<div class="card"><div class="party-summary">'+
-  '<span><b>الموبايل:</b> '+factoryEsc(partyPhone(p)||"—")+'</span>'+
-  '<span><b>الصفة:</b> '+(p.c&&p.s?"عميل ومورد":p.c?"عميل":"مورد")+'</span>'+
-  '<span><b>المحافظة / المدينة:</b> '+factoryEsc([p.gov,p.city].filter(Boolean).join(" / ")||"—")+'</span>'+
-  '<span><b>العنوان:</b> '+factoryEsc(p.adr||"—")+'</span>'+
-  '<span><b>التعامل:</b> '+(p.type==="w"?"جملة":"قطاعي")+'</span>'+
-  '<span><b>الحالة:</b> '+status+'</span>'+
-  '<span><b>الرصيد:</b> '+lk(btxt(balance),'drillPartner('+Number(id)+',\''+kind+'\')')+'</span>'+
-  '</div></div>';
- const rows=U(docs.slice(0,30),d=>'<tr><td>'+factoryEsc(sd(d))+'</td><td>'+lk(factoryEsc(d.no||"—"),'inv('+Number(d.id)+')')+'</td><td>'+factoryEsc(TN[d.t]||d.t||"—")+'</td><td>'+f(d.total)+' ج.م</td></tr>');
- sh('<div class="ph"><h3>بيانات الطرف: '+factoryEsc(p.name||"")+'</h3></div>'+summary+
-  '<div class="row fpage-actions"><button onclick="drillPartner('+Number(id)+',\''+kind+'\')">كشف الحساب</button>'+(can("edit")?'<button class="g" onclick="pForm('+(customerView?1:0)+','+Number(id)+')">تعديل البيانات</button>':'')+'</div>'+
-  '<h4>آخر المستندات</h4><div class="factory-table-scroll"><table class="l"><thead><tr><th>التاريخ</th><th>رقم المستند</th><th>النوع</th><th>الإجمالي</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4" class="mu">لا توجد مستندات مسجلة</td></tr>')+'</tbody></table></div>',
-  p.name||"بيانات الطرف");
-}
+
 /* ===== invoices / returns ===== */
 const sel=(v,a)=>U(a,x=>`<option value="${x[0]}" ${v==x[0]?"selected":""}>${x[1]}</option>`);
 function returnLineKey(line){return [String(line?.iid??""),String(line?.v||"-"),Number(line?.price)||0].join("\u001f")}
