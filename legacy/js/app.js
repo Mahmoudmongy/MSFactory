@@ -1246,7 +1246,8 @@ async function saveE(id){
 
 /* ===== settings ===== */
 /* ===== smart assistant ===== */
-function vAi(){return ph(N.ai)+`<section class="card ai-partner-lookup"><h3>كشف حساب عميل أو مورد</h3><p class="mu">اختر نوع الحساب ثم اختر الاسم لفتح كشف الحساب وحركاته ورصيده.</p><div class="row"><div class="ai-partner-field"><label for="assistant-partner-kind">نوع الحساب</label><select id="assistant-partner-kind" onchange="fillAssistantPartners()"><option value="customer">عميل</option><option value="supplier">مورد</option></select></div><div class="ai-partner-field"><label for="assistant-partner-id">اسم العميل أو المورد</label><select id="assistant-partner-id"></select></div><button type="button" onclick="openAssistantPartnerStatement()">فتح كشف الحساب</button></div></section><div class="card"><p class="mu">مساعد العمل: اسأله عن الأرصدة والمبيعات والمشتريات والمخزون والإنتاج. الإجابات الحسابية تُستخرج من بيانات الشركة الحالية دون إرسالها إلى خدمة خارجية.</p><div class="row ai-prompts"><button class="g" onclick="askPreset('إجمالي المبيعات')">إجمالي المبيعات</button><button class="g" onclick="askPreset('إجمالي المشتريات')">إجمالي المشتريات</button><button class="g" onclick="askPreset('أكثر صنف مبيعًا')">أكثر صنف مبيعًا</button><button class="g" onclick="askPreset('عدد العملاء')">عدد العملاء</button><button class="g" onclick="askPreset('قيمة المخزون')">قيمة المخزون</button></div><textarea id="aq" rows="3" placeholder="اكتب سؤالك هنا..."></textarea><button onclick="ask()">اسأل</button><div id="aa" style="white-space:pre-wrap;margin-top:10px"></div></div>`}
+function vAi(){return factoryRenderAssistantScreen();}
+
 function fillAssistantPartners(){const kind=$("#assistant-partner-kind")?.value||"customer",select=$("#assistant-partner-id");if(!select)return;const list=S.partners.filter(p=>kind==="supplier"?p.s:p.c).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar"));select.innerHTML=list.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");if(!list.length)select.innerHTML='<option value="">لا توجد أسماء مسجلة في هذا القسم</option>';}
 function openAssistantPartnerStatement(){const kind=$("#assistant-partner-kind")?.value||"customer",id=Number($("#assistant-partner-id")?.value);if(!id){toast("اختر اسم العميل أو المورد أولاً");return}drillPartner(id,kind)}
 function askPreset(q){const e=$("#aq");if(e)e.value=q;ask()}
@@ -3682,20 +3683,7 @@ saveJ=function(){
 function employeeView(id){const e=(S.emp||[]).find(x=>String(x.id)===String(id));if(!e)return;sh('<div class="ph"><h3>'+factoryEsc(e.name)+'</h3><div class="row">'+(can("edit")?'<button type="button" onclick="eForm('+Number(e.id)+')">تعديل</button>':'')+bk+'</div></div><div class="card"><p><b>اسم الدخول:</b> '+factoryEsc(e.username||"غير مربوط بحساب دخول")+'</p><p><b>الهاتف:</b> '+factoryEsc([e.p1,e.p2].filter(Boolean).join(" / ")||"—")+'</p><p><b>الصلاحيات:</b> '+factoryEsc((e.perm||[]).map(p=>N[p]||p).join("، ")||"—")+'</p></div>');}
 function assistantQuickPartnerBalance(){const name=prompt("اكتب اسم العميل أو المورد");if(name&&name.trim())askPreset("رصيد "+name.trim());}
 function assistantQuickProductionCost(){const order=prompt("اكتب رقم أمر الإنتاج أو اسم الصنف");if(order&&order.trim())askPreset("تكلفة أمر إنتاج "+order.trim());}
-vAi=function(){return ph(N.ai)+'<div class="card ai-card"><p class="mu">مساعد العمل: اسأله عن الأرصدة والمبيعات والمشتريات والمخزون والإنتاج. الإجابات الحسابية تُستخرج من بيانات الشركة الحالية دون إرسالها إلى خدمة خارجية.</p>'+
-'<h4 class="ai-prompts-title">أسئلة سريعة</h4>'+
-'<div class="ai-prompts" role="group" aria-label="أسئلة سريعة">'+
-'<button type="button" class="g ai-prompt" onclick="askPreset('+jsArg("إجمالي المبيعات")+')"><span>إجمالي المبيعات</span></button>'+
-'<button type="button" class="g ai-prompt" onclick="askPreset('+jsArg("أكثر صنف مبيعًا")+')"><span>أكثر صنف مبيعًا</span></button>'+
-'<button type="button" class="g ai-prompt" onclick="assistantQuickPartnerBalance()"><span>رصيد عميل / مورد</span></button>'+
-'<button type="button" class="g ai-prompt" onclick="assistantQuickProductionCost()"><span>تكلفة أمر إنتاج</span></button>'+
-'</div>'+
-'<div class="ai-ask">'+
-'<label class="ai-ask-label" for="aq">سؤالك</label>'+
-'<textarea id="aq" rows="3" placeholder="اكتب سؤالك هنا..." aria-label="اكتب سؤالك هنا"></textarea>'+
-'<button type="button" class="ai-submit" onclick="ask()">اسأل</button>'+
-'</div>'+
-'<div id="aa" class="ai-answer" role="status" aria-live="polite"></div></div>';};
+
 const factoryAssistantAnswerBeforeOrderCost=localAssistantAnswer;
 localAssistantAnswer=function(question){const q=normalizeAssistantText(question);if(/تكلف/.test(q)&&/(انتاج|امر)/.test(q)){const order=(S.po||[]).find(o=>[o.no,pnm(o),o.iname].filter(Boolean).some(value=>{const normalized=normalizeAssistantText(value);return normalized&&q.includes(normalized);}));if(!order)return "اكتب رقم أمر الإنتاج أو اسم الصنف المرتبط به لأحسب التكلفة بدقة.";const quantity=Number(order.st)===2?(order.rec||[]).reduce((n,row)=>n+(Number(row.qty)||0),0):poQty(order),total=poCost(order),unit=quantity>0?total/quantity:0;return "تكلفة أمر الإنتاج "+order.no+" — "+pnm(order)+": إجمالي التكلفة "+f(total)+" ج.م، والكمية "+qf(quantity)+"، ومتوسط تكلفة القطعة "+f(unit)+" ج.م. تشمل التكلفة المسجلة مواد الأمر والتكاليف الإضافية والفواتير المرتبطة.";}return factoryAssistantAnswerBeforeOrderCost(question);};
 Object.assign(EN,{"الفترات والقوائم المالية":"Financial periods and statements","تصدير حركة الحساب":"Export account movements","الأرصدة حسب الحساب الرئيسي":"Balances by parent account","حسابات رئيسية":"Main accounts","المعادل بالجنيه":"EGP equivalent","حسب الفترة والحساب المحددين":"For the selected period and account","حركة الحساب":"Account movements","الرصيد بعملة الحساب":"Balance in account currency","تصدير السجل":"Export timeline","مسح الفلاتر":"Clear filters","اسم الدخول":"Login username","الشاشات المسموحة":"Allowed screens","إجمالي المدين":"Total debit","إجمالي الدائن":"Total credit","غير متوازن":"Unbalanced","متوازن":"Balanced","قيد يومية":"Journal entry","لا توجد حركات نقدية مطابقة للفترة المحددة":"No cash movements match the selected period","تفاصيل المواد والتكاليف":"Materials and cost details","تكلفة غير مخزونة":"Non-stocked cost","طباعة ملصقات الباركود":"Print barcode labels","مسح باركود":"Scan barcode","عرض حركة صنف":"View item movement"});
