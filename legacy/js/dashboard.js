@@ -48,19 +48,19 @@
 
   /** Monthly buckets ending with the month of the selected period. */
   function monthBuckets(count) {
-    const end = new Date(periodEnd() + 'T12:00:00');
-    const out = [];
-    for (let i = count - 1; i >= 0; i--) {
-      const first = new Date(end.getFullYear(), end.getMonth() - i, 1);
-      const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
-      const key = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}`;
-      out.push({
-        key,
-        label: monthName(first.getMonth()),
-        year: first.getFullYear(),
-        from: key + '-01',
-        to: `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`,
-      });
+    const endValue=periodEnd(),fromValue=periodStart();
+    const end=new Date(endValue+"T12:00:00");
+    const start=fromValue?new Date(fromValue+"T12:00:00"):new Date(end.getFullYear(),end.getMonth()-Math.max(0,(Number(count)||6)-1),1);
+    if(Number.isNaN(start.getTime())||Number.isNaN(end.getTime())||start>end)return [];
+    const cursor=new Date(start.getFullYear(),start.getMonth(),1),out=[];
+    while(cursor<=end){
+      const first=new Date(cursor.getFullYear(),cursor.getMonth(),1);
+      const last=new Date(cursor.getFullYear(),cursor.getMonth()+1,0);
+      const key=`${first.getFullYear()}-${String(first.getMonth()+1).padStart(2,"0")}`;
+      const bucketFrom=fromValue&&fromValue>isoDay(first)?new Date(fromValue+"T12:00:00"):first;
+      const lastDay=isoDay(last),bucketTo=endValue<lastDay?end:new Date(lastDay+"T12:00:00");
+      out.push({key,label:monthName(first.getMonth()),year:first.getFullYear(),from:isoDay(bucketFrom),to:isoDay(bucketTo)});
+      cursor.setMonth(cursor.getMonth()+1);
     }
     return out;
   }
@@ -727,46 +727,26 @@
 
   /** Dashboard-only period controls; the financial statements period remains canonical. */
   function periodBar() {
-    const from = periodStart(),
-      to = periodEnd(),
-      open = DASH_PERIOD_OPEN;
-    const activePreset = PRESETS.find((p) => {
-      const r = presetRange(p.id);
-      return r.from === from && r.to === to;
-    });
-    const chip = (p) =>
-      `<button type="button" class="dash-period-chip${activePreset && activePreset.id === p.id ? ' is-on' : ''}" ` +
-      `data-period-preset="${p.id}">${esc(L(p.ar, p.en))}</button>`;
+    const from=periodStart(),to=periodEnd(),open=DASH_PERIOD_OPEN;
+    const activePreset=PRESETS.find(p=>{const r=presetRange(p.id);return r.from===from&&r.to===to;});
+    const chip=p=>`<button type="button" class="dash-period-chip${activePreset&&activePreset.id===p.id?" is-on":""}" data-period-preset="${p.id}" aria-pressed="${activePreset&&activePreset.id===p.id?"true":"false"}">${esc(L(p.ar,p.en))}</button>`;
     return (
-      '<div class="dash-period-bar">' +
-      '<div class="dash-period-heading"><span>' +
-      esc(L('الفترة المعتمدة', 'Active period')) + ': ' +
-      esc(dayFmt(from || L('البداية', 'Start'))) + ' — ' + esc(dayFmt(to)) +
-      '</span><button type="button" class="g" data-period-toggle aria-expanded="' + String(open) + '">' +
-      esc(L(open ? '⌃ إخفاء الفترة' : '⌄ تحديد الفترة', open ? '⌃ Hide period' : '⌄ Set period')) + '</button></div>' +
-      '<div class="dash-period-presets">' + PRESETS.map(chip).join('') + '</div>' +
-      '<div class="dash-period-fields" data-period-fields' + (open ? '' : ' hidden') + '>' +
-      '<label class="dash-period-field"><span>' +
-      esc(L('من', 'From')) +
-      '</span><input type="date" data-period-from value="' +
-      esc(from) +
-      '"></label>' +
-      '<label class="dash-period-field"><span>' +
-      esc(L('إلى', 'To')) +
-      '</span><input type="date" data-period-to value="' +
-      esc(to) +
-      '"></label>' +
-      '<button type="button" class="dash-period-apply" data-period-apply>' +
-      esc(L('تطبيق الفترة', 'Apply period')) +
-      '</button>' +
-      '<button type="button" class="dash-period-reset" data-period-reset>' +
-      esc(L('إعادة ضبط', 'Reset')) +
-      '</button>' +
+      '<div class="dash-period-bar">'+
+      '<div class="dash-period-heading"><span>'+esc(L("الفترة المعتمدة","Active period"))+': '+esc(dayFmt(from||L("البداية","Start")))+" — "+esc(dayFmt(to))+'</span></div>'+
+      '<div class="dash-period-actions">'+
+      '<div class="dash-period-presets">'+PRESETS.filter(p=>["today","week","month"].includes(p.id)).map(chip).join("")+'</div>'+
+      '<button type="button" class="g" data-period-toggle aria-expanded="'+String(open)+'">'+esc(L(open?"⌃ إخفاء الفترة":"تحديد الفترة",open?"⌃ Hide period":"Set period"))+'</button>'+
+      '<button type="button" class="g dash-period-reset" data-period-reset>'+esc(L("مسح الفلاتر","Clear filters"))+'</button>'+
+      '<button type="button" class="g dash-period-export" data-period-export>'+esc(L("تصدير Excel","Export Excel"))+'</button>'+
+      '</div>'+
+      '<div class="dash-period-fields" data-period-fields'+(open?"":" hidden")+'>'+
+      '<label class="dash-period-field"><span>'+esc(L("من","From"))+'</span><input type="date" data-period-from value="'+esc(from)+'"></label>'+
+      '<label class="dash-period-field"><span>'+esc(L("إلى","To"))+'</span><input type="date" data-period-to value="'+esc(to)+'"></label>'+
+      '<button type="button" class="dash-period-apply" data-period-apply>'+esc(L("تطبيق الفترة","Apply period"))+'</button>'+
       '</div></div>'
     );
   }
 
-  /** Delegated so the controls keep working after every re-render. */
   function wirePeriodBar() {
     const root = document.getElementById('dash-period-root') || document;
     if (root.__dashPeriodWired) return;
@@ -798,12 +778,21 @@
         setPeriod(presetRange(preset.dataset.periodPreset));
         return;
       }
-      if (e.target.closest('[data-period-reset]')) setPeriod(presetRange('year'));
+      if (e.target.closest('[data-period-reset]')) {
+        DASH_PERIOD_OVERRIDE=null;DASH_PERIOD_OPEN=false;
+        if(typeof render==="function")render();
+        return;
+      }
+      if (e.target.closest('[data-period-export]')) {
+        if(typeof window.factoryExportCurrentScreenExcel==="function")window.factoryExportCurrentScreenExcel();
+        return;
+      }
     });
   }
 
   function setPeriod(next) {
     if (typeof S === 'undefined' || !S) return;
+    if(next.from&&next.to&&next.from>next.to){if(typeof toast==="function")toast(L("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية","Start date must not be after end date"));return;}
     DASH_PERIOD_OVERRIDE = { from: next.from || '', to: next.to || today() };
     if (typeof render === 'function') render();
   }
