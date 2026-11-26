@@ -130,6 +130,10 @@ loadBootstrap يطلب Signed URL لكل صورة مستند موظف للإدا
 
 ## 7. عيوب واجهة مثبتة
 
+### تكرار تعريفات بعض الشاشات
+
+ملف `legacy/js/app.js` يحتوي تعريفات مكررة لبعض screen builders مثل `vStock` و`vBank` و`vSet`. التعريف الأخير هو الذي يعمل فعليًا، وبالتالي تعديل التعريف الأول قد لا يغيّر الشاشة الظاهرة. يوجد اختبار `test_live_screen_definitions_keep_their_entry_points` لتثبيت نقاط الدخول المطلوبة في التعريف الفعّال. لم أدمج أو أحذف التعريفات في هذا الفرع؛ لأن الدمج دون مقارنة سلوكية قد يسقط أزرارًا أو إجراءات حالية. يعالج ذلك في PR مستقل بعد تثبيت baseline بصري واختبارات تفاعل للهاتف والكمبيوتر.
+
 ### Manager History
 - renderer التفاصيل كان يستدعي activeJob.window.arError(report, ...)؛ activeJob.window وreport غير معرفين في هذا السياق.
 - إصلاح الفرع يستعمل jobReport(activeJob).
