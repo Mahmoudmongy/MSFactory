@@ -1479,7 +1479,7 @@ function factoryPrepareModalFields(root,title){
  const create=(explicitNew||hasSaveAction)&&!excluded;
  const hintFor=el=>{const previous=el.previousElementSibling?.textContent?.trim()||el.parentElement?.previousElementSibling?.textContent?.trim()||"";const label=el.labels?.[0]?.textContent?.trim()||el.closest("label")?.textContent?.trim()||el.getAttribute("aria-label")||previous||el.name||"";if(label)return label.replace(/[：:]/g,"").trim();if(el.type==="number")return "أدخل الرقم";if(el.type==="email")return "أدخل البريد الإلكتروني";if(el.type==="tel")return "أدخل رقم الموبايل";if(el.type==="search")return "ابحث هنا";return "اكتب هنا";};
  root.querySelectorAll('input:not([type="date"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]),textarea').forEach(el=>{if(create){el.removeAttribute("value");el.value="";if(el.tagName==="TEXTAREA")el.textContent="";}if(!el.hasAttribute("placeholder"))el.setAttribute("placeholder",hintFor(el));});
- if(create)root.querySelectorAll("select:not([multiple])").forEach(select=>{if(![...select.options].some(option=>option.value==="")){const option=document.createElement("option");option.value="";option.disabled=true;option.selected=true;option.hidden=true;option.textContent="اختر "+hintFor(select);select.insertBefore(option,select.firstChild);}select.value="";});
+ if(create)root.querySelectorAll("select").forEach(select=>{if(select.multiple){[...select.options].forEach(option=>option.selected=false);return;}if(![...select.options].some(option=>option.value==="")){const option=document.createElement("option");option.value="";option.disabled=true;option.selected=true;option.hidden=true;option.textContent="اختر "+hintFor(select);select.insertBefore(option,select.firstChild);}select.value="";});
 }
 function closeFactoryModal(id){const target=TB.find(x=>x.id===Number(id))||CUR;if(target&&target.kind==="page")closeTab(target);}
 function sh(h,ti){
@@ -2969,7 +2969,7 @@ function factoryEnhanceCombos(root){
   const matches=query=>{
    const q=factorySearchNormalize(query.trim());
    return options().map((opt,index)=>({opt,index,text:(opt.textContent||"").trim()}))
-    .filter(entry=>!q||factorySearchNormalize(entry.text).includes(q));
+    .filter(entry=>entry.opt.value!==""&&!entry.opt.disabled&&(!q||factorySearchNormalize(entry.text).includes(q)));
   };
   const highlight=next=>{
    const items=[...list.querySelectorAll(".fc-option")];
