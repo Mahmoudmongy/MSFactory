@@ -1,5 +1,8 @@
 """Contract checks for the new MSFactory visual system and shell loading order."""
+from html.parser import HTMLParser
 from pathlib import Path
+import shutil
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
@@ -109,3 +112,58 @@ def test_each_screen_component_is_loaded_and_precached_exactly_once():
     ]
     assert len(screen_scripts) == len(set(screen_scripts)), "duplicate screen script in index.html"
     assert len(cache_entries) == len(set(cache_entries)), "duplicate screen asset in Service Worker CORE"
+
+
+class _ClassicScriptCollector(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.scripts = []
+        self._attrs = None
+        self._parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "script":
+            self._attrs = dict(attrs)
+            self._parts = []
+
+    def handle_data(self, data):
+        if self._attrs is not None:
+            self._parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "script" and self._attrs is not None:
+            self.scripts.append((self._attrs, "".join(self._parts)))
+            self._attrs = None
+            self._parts = []
+
+
+def test_classic_scripts_share_one_valid_global_lexical_scope():
+    """Browser classic scripts share global const/let bindings across files."""
+    node = shutil.which("node")
+    assert node, "Node.js is required to validate the classic browser script bundle"
+
+    parser = _ClassicScriptCollector()
+    parser.feed(INDEX)
+    sources = []
+    for attrs, inline_source in parser.scripts:
+        if attrs.get("type", "").lower() == "module":
+            continue
+        src = attrs.get("src")
+        if src:
+            if src.startswith(("http://", "https://", "//")):
+                continue
+            relative = src.split("?", 1)[0].removeprefix("./")
+            path = ROOT / "legacy" / relative
+            assert path.is_file(), f"classic script asset is missing: {src}"
+            sources.append(f"\\n/* {src} */\\n" + path.read_text(encoding="utf-8"))
+        elif inline_source.strip():
+            sources.append(inline_source)
+
+    result = subprocess.run(
+        [node, "--check", "-"],
+        input="\\n;\\n".join(sources),
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
