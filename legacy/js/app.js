@@ -1060,20 +1060,8 @@ async function saveX(id){
  }finally{unlockFactorySave(lockKey)}
 }
 /* ===== employees ===== */
-function vEmp(){return ph(N.emp,`<button class="new" onclick="eForm()">+ موظف جديد</button>`)+`<table class="l"><tr><th>البطاقة</th><th>الاسم</th><th>التليفون</th><th>المحافظة / المدينة</th><th>العنوان</th><th>الصلاحيات</th><th>إجراءات</th></tr>${U(S.emp,e=>`<tr><td>${img(e.img)}</td><td>${e.name}</td><td>${e.p1}<br>${e.p2}</td><td>${e.gov||""} ${e.city||""}</td><td>${e.adr||""}</td><td>${(e.perm||[]).map(p=>N[p]||(p=="edit"?"تعديل بعد الحفظ":"حذف الحركات")).join("، ")}</td><td>${can("edit")?`<button class="g" onclick="eForm(${e.id})">تعديل</button>`:""}</td></tr>`)||'<tr><td colspan="7" class="mu">لا يوجد موظفون</td></tr>'}`}
-const EMP_PERMISSION_TEMPLATES={
- sales:["cust","sale","sret","rc","edit"],
- purchasing:["supp","pur","pret","stock","edit"],
- warehouse:["stock","edit"],
- production:["prod","stock","edit"],
- accountant:["bank","rc","py","coa","je","rep","tl","edit"],
- viewer:["rep","tl"],
- operations:["cust","supp","sale","sret","pur","pret","stock","prod","bank","rc","py","rep","tl","edit"]
-};
-const EMPLOYEE_PERMISSION_SCREEN_IDS=[
- "home","bank","rc","py","cust","supp","sale","sret","pur","pret",
- "stock","prod","coa","je","tl","emp","rep","statements","ai","set"
-];
+function vEmp(){return factoryRenderEmployeeScreen();}
+
 function employeePermissionScreens(){
  const allowed=new Set(EMPLOYEE_PERMISSION_SCREEN_IDS);
  return T.filter(([screen])=>allowed.has(screen));
@@ -3750,11 +3738,7 @@ saveJ=function(){
  if(!post(d,no,$("#j0").value,J.lines,"je",id,ts)){if(old){S.L.push(...oldLedger);S.je.push(old);}toast("تعذر ترحيل القيد؛ لم يتم حفظ أي تعديل");return;}
  S.je.push({id,no,date:d,ts,desc:$("#j0").value});sv();toast(old?"تم تعديل القيد":"تم حفظ القيد");cl();
 };
-vEmp=function(){
- const key="emp",query=fv(key,"q"),employees=(S.emp||[]).filter(e=>!query||ci(e.name,query)||ci(e.username,query)||ci(e.p1,query)||ci(e.p2,query));
- const rows=U(employees,e=>'<tr><td>'+factoryEsc(e.name||"—")+'</td><td dir="ltr">'+factoryEsc(e.username||"بدون حساب دخول")+'</td><td>'+factoryEsc((e.perm||[]).map(p=>N[p]||(p==="edit"?"تعديل المستندات":p==="del"?"حذف الحركات":p)).join(" · ")||"—")+'</td><td>'+(can("edit")?'<button type="button" class="g" title="عرض الموظف وتعديل بياناته" aria-label="عرض الموظف وتعديل بياناته" onclick="employeeView('+Number(e.id)+')">عرض</button><button type="button" class="g" title="تعديل الموظف والصلاحيات" aria-label="تعديل الموظف والصلاحيات" onclick="eForm('+Number(e.id)+')">✎</button>':'—')+'</td></tr>');
- return ph(N.emp,(can("edit")?'<button type="button" class="new" onclick="eForm()">+ موظف جديد</button>':'')+'<button type="button" class="g" onclick="exportEmployeeTable()">تصدير Excel</button>')+'<p class="mu">قوالب الصلاحيات وتحديد كل الشاشات متاحة داخل نموذج الموظف.</p>'+fbar(key,[["q","text","اسم الموظف أو اسم الدخول أو الهاتف"]])+'<div class="factory-table-scroll"><table id="factory-employee-table" class="l factory-custom-filtered"><thead><tr><th>الموظف</th><th>اسم الدخول</th><th>الشاشات المسموحة</th><th>الإجراءات</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4" class="mu">لا يوجد موظفون مطابقون</td></tr>')+'</tbody></table></div>';
-};
+
 function employeeView(id){const e=(S.emp||[]).find(x=>String(x.id)===String(id));if(!e)return;sh('<div class="ph"><h3>'+factoryEsc(e.name)+'</h3><div class="row">'+(can("edit")?'<button type="button" onclick="eForm('+Number(e.id)+')">تعديل</button>':'')+bk+'</div></div><div class="card"><p><b>اسم الدخول:</b> '+factoryEsc(e.username||"غير مربوط بحساب دخول")+'</p><p><b>الهاتف:</b> '+factoryEsc([e.p1,e.p2].filter(Boolean).join(" / ")||"—")+'</p><p><b>الصلاحيات:</b> '+factoryEsc((e.perm||[]).map(p=>N[p]||p).join("، ")||"—")+'</p></div>');}
 function assistantQuickPartnerBalance(){const name=prompt("اكتب اسم العميل أو المورد");if(name&&name.trim())askPreset("رصيد "+name.trim());}
 function assistantQuickProductionCost(){const order=prompt("اكتب رقم أمر الإنتاج أو اسم الصنف");if(order&&order.trim())askPreset("تكلفة أمر إنتاج "+order.trim());}
