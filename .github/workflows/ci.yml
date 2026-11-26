@@ -77,6 +77,7 @@ jobs:
       - name: Check frontend ES modules
         run: |
           node --check legacy/js/app.js
+          node --check legacy/js/ui/dialogs.js
           node --check legacy/js/dashboard.js
           for file in legacy/js/supabase.js legacy/js/auth.js legacy/js/change-password.js legacy/js/auth-bootstrap.js legacy/js/database-first.js legacy/js/read-bridge.js legacy/js/manager-history.js legacy/js/manager-local-import.js legacy/js/write-bridge.js legacy/js/write-bridge-queue.mjs legacy/js/error-tracker.js legacy/js/error-redaction.mjs; do
             node --input-type=module --check < "$file"
