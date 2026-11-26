@@ -147,16 +147,6 @@ async function accountRemove(id){
  const api=window.__factoryLifecycle;if(!api){toast("خدمة التحديث غير جاهزة");return;}
  await api.remove("account",Number(id));
 }
-function factoryVParty(c){
- const k=c?"cust":"supp";
- return ph(c?"العملاء":"الموردون",'<button class="new" onclick="pForm('+Number(c)+')">+ '+(c?"عميل":"مورد")+' جديد</button>')+
- fbar(k,[["q","text","الاسم / الموبايل / المحافظة / المدينة"]])+unlinkedPartyReview()+
- '<table class="l"><tr><th>الاسم</th><th>الموبايل</th><th>المحافظة</th><th>المدينة</th><th>العنوان</th><th>الصفة</th><th>التعامل</th><th>الرصيد</th></tr>'+
- U(S.partners.filter(p=>(c?p.c:p.s)).sort((a,b)=>supplierShownBalance(b,!c)-supplierShownBalance(a,!c)||a.name.localeCompare(b.name,"ar")),p=>'<tr><td>'+lk(factoryEsc(p.name),'partyView('+p.id+')')+'</td><td>'+factoryEsc(partyPhone(p))+'</td><td>'+factoryEsc(p.gov||"")+'</td><td>'+factoryEsc(p.city||"")+'</td><td>'+factoryEsc(p.adr||"")+'</td><td>'+(p.c&&p.s?"عميل ومورد":c?"عميل":"مورد")+'</td><td>'+(p.type==="w"?"جملة":"قطاعي")+'</td><td>'+lk(btxt(supplierShownBalance(p,!c)),'drillPartner('+p.id+')')+'</td></tr>')+
- '</table>';
-}
-vParty=factoryVParty;
-
 /* Period filter panels start closed: on a phone the dates are the bulk of the
    screen, and most visits only read the statement. Opening is the user's
    action, so the state is remembered for this screen only, not across reloads. */
@@ -212,24 +202,15 @@ drillPartner=factoryDrillPartner;
 /* Account hierarchy */
 function accountChildren(id){return S.accts.filter(a=>String(a.parentId||"")===String(id));}
 function accountDescendants(id){const out=[];const walk=pid=>accountChildren(pid).forEach(a=>{if(out.some(x=>x.id==a.id))return;out.push(a);walk(a.id)});walk(id);return out;}
-function accountTreeBalance(a,seen){seen=seen||new Set();if(seen.has(String(a.id)))return 0;seen.add(String(a.id));return bal(a.id,"",S.per.to)+accountChildren(a.id).reduce((s,ch)=>s+accountTreeBalance(ch,seen),0);}
-function accountRow(a,level){const kids=accountChildren(a.id),stored=localStorage.getItem("factory-account-collapsed:"+a.id),closed=stored===null||stored==="1";return '<tr><td class="factory-account-name-cell" style="padding-inline-start:'+(12+level*22)+'px">'+(kids.length?'<button class="g account-tree-toggle" onclick="toggleAccountTree('+jsArg(String(a.id))+')">'+(closed?"▸":"▾")+'</button> ':"")+'<span class="factory-account-code">'+factoryEsc(a.code)+'</span><span>'+factoryEsc(accountLabel(a))+'</span></td><td>'+factoryEsc(cur_(a))+'</td><td>'+lk(cf(a,accountTreeBalance(a)),'drillAcct('+a.id+')')+'</td><td>'+(can("edit")?'<button class="g" onclick="editAcc('+jsArg(String(a.id))+')">تعديل</button>':"")+'</td></tr>'+(closed?"":kids.map(x=>accountRow(x,level+1)).join("")); }
-function toggleAccountTree(id){const k="factory-account-collapsed:"+id,current=localStorage.getItem(k);localStorage.setItem(k,current===null||current==="1"?"0":"1");render()}
-function factoryVCoa(){const k="coa",types=Object.keys(TT).filter(t=>!fv(k,"t")||fv(k,"t")===t),currency=fv(k,"cur");return ph(N.coa,'<button class="new" onclick="accForm()">+ حساب جديد</button>')+fbar(k,[["q","text","اسم أو كود الحساب"],["t","sel","النوع",[["","الكل"],...Object.keys(TT).map(x=>[x,TT[x]])]],["cur","sel","العملة",["",...S.curs]]])+types.map(t=>{const roots=S.accts.filter(a=>a.t===t&&!a.parentId&&(!currency||cur_(a)===currency));return roots.length?'<h4>'+TT[t]+'</h4><table class="l"><tr><th>اسم الحساب</th><th>العملة</th><th>الرصيد الإجمالي</th><th>إجراءات</th></tr>'+roots.map(a=>accountRow(a,0)).join("")+'</table>':""}).join("");}
-vCoa=factoryVCoa;
 
+
+function toggleAccountTree(id){const k="factory-account-collapsed:"+id,current=localStorage.getItem(k);localStorage.setItem(k,current===null||current==="1"?"0":"1");render()}
 function accountParentOptions(current){return S.accts.filter(a=>String(a.id)!==String(current)&&!accountDescendants(current).some(x=>String(x.id)===String(a.id))).map(a=>'<option value="'+factoryEsc(a.id)+'">'+factoryEsc(a.name)+'</option>').join("");}
 function factoryAccForm(){sh('<h3>حساب جديد في شجرة الحسابات</h3><input id="bn" placeholder="اسم الحساب"><input id="bc" dir="ltr" placeholder="الكود"><select id="bt">'+Object.keys(TT).map(t=>'<option value="'+t+'">'+TT[t]+'</option>').join("")+'</select><label>الحساب الرئيسي (اختياري)</label><select id="bp"><option value="">حساب رئيسي</option>'+accountParentOptions(0)+'</select><label>العملة</label>'+curSel("bcu")+'<label><input type="checkbox" id="bk"> حساب نقدية / بنك</label><div class="row"><button onclick="saveAcc(0)">حفظ</button>'+bk+'</div>');}
 accForm=factoryAccForm;
 
-function factorySaveAcc(c){const n=$("#bn").value.trim(),type=c?"A":$("#bt").value,parent=$("#bp")?.value||null,cur=$("#bcu").value||"EGP";if(!n){toast("اكتب اسم الحساب");return}if(S.accts.some(a=>a.name===n)){toast("يوجد حساب بنفس الاسم");return}const p=parent?ac_(parent):null;if(parent&&(!p?.id||p.t!==type||cur_(p)!==cur)){toast("الحساب الفرعي لازم يكون من نفس نوع وعملة الحساب الرئيسي");return}if(!guard())return;const a=mk(uid(),c?"1"+String(S.accts.length+100):($("#bc").value||"9"+S.accts.length),n,type,"",c||$("#bk").checked?1:0);a.cur=cur;a.parentId=parent;S.accts.push(a);sv();toast("تم حفظ الحساب");cl();}
-saveAcc=factorySaveAcc;
-
 function factoryEditAcc(id){if(!can("edit"))return;const a=ac_(id);if(!a.id)return;sh('<h3>تعديل الحساب</h3><input id="an2" value="'+factoryEsc(a.name)+'" placeholder="اسم الحساب"><label>الحساب الرئيسي</label><select id="ap2"><option value="">حساب رئيسي</option>'+accountParentOptions(id)+'</select><div class="row"><button onclick="saveAccName('+jsArg(String(id))+')">حفظ</button>'+bk+'</div>');$("#ap2").value=a.parentId||"";}
 editAcc=factoryEditAcc;
-
-async function factorySaveAccName(id){if(!can("edit"))return;const a=ac_(id),n=$("#an2").value.trim(),parent=$("#ap2").value||null;if(!a.id||!n)return;if(S.accts.some(x=>String(x.id)!==String(id)&&x.name===n)){toast("يوجد حساب بنفس الاسم");return}if(parent){const p=ac_(parent);if(!p.id||p.t!==a.t||cur_(p)!==cur_(a)||accountDescendants(id).some(x=>String(x.id)===String(parent))){toast("الحساب الرئيسي غير صالح أو يسبب دورة");return}}if(!guard())return;const previous={name:a.name,parentId:a.parentId};a.name=n;a.parentId=parent;const saved=await sv();if(!saved){a.name=previous.name;a.parentId=previous.parentId;toast("لم يتم حفظ تعديل الحساب؛ تم الاحتفاظ بالبيانات الأصلية ويمكنك إعادة المحاولة");return}toast("تم تعديل الحساب");cl();}
-saveAccName=factorySaveAccName;
 
 function whChildren(id){return S.wh.filter(w=>String(w.parentId||"")===String(id||""));}
 function whDescendants(id){const out=[];const walk=pid=>whChildren(pid).forEach(w=>{if(out.some(x=>x.id==w.id))return;out.push(w);walk(w.id)});walk(id);return out;}
@@ -242,64 +223,8 @@ wForm=factoryWForm;
 function factoryEditWh(id){if(!can("edit"))return;const w=S.wh.find(x=>String(x.id)===String(id));if(!w)return;sh('<h3>تعديل موقع التخزين</h3><input id="wn2" value="'+factoryEsc(w.name)+'"><label>يتبع المخزن</label><select id="wnparent2"><option value="">مخزن رئيسي</option>'+warehouseParentOptions(id)+'</select><div class="row"><button onclick="saveWh('+jsArg(String(id))+')">حفظ</button>'+bk+'</div>');$("#wnparent2").value=w.parentId||"";}
 editWh=factoryEditWh;
 
-async function factorySaveWh(id){if(!can("edit"))return;const w=S.wh.find(x=>String(x.id)===String(id)),n=$("#wn2").value.trim(),parent=$("#wnparent2").value||null;if(!w||!n)return;if(S.wh.some(x=>String(x.id)!==String(id)&&x.name===n&&String(x.parentId||"")===String(parent||""))){toast("يوجد موقع بنفس الاسم تحت نفس المخزن");return}if(parent&&(String(parent)===String(id)||whDescendants(id).some(x=>String(x.id)===String(parent)))){toast("لا يمكن نقل المخزن إلى نفسه أو إلى أحد فروعه");return}if(!guard())return;const previous={name:w.name,parentId:w.parentId};w.name=n;w.parentId=parent;const saved=await sv();if(!saved){w.name=previous.name;w.parentId=previous.parentId;toast("لم يتم حفظ تعديل المخزن؛ تم الاحتفاظ بالبيانات الأصلية ويمكنك إعادة المحاولة");return}toast("تم تعديل موقع التخزين");cl();}
-saveWh=factorySaveWh;
-
-function factoryAddWh(){const n=$("#wn").value.trim(),parent=$("#wnparent")?.value||null;if(!n)return;if(S.wh.some(w=>w.name===n&&String(w.parentId||"")===String(parent||""))){toast("المخزن موجود بالفعل تحت نفس المستوى");return}if(!guard())return;S.wh.push({id:uid(),name:n,parentId:parent});sv();cl();}
-addWh=factoryAddWh;
-
 function fillProductionMaterialItems(){const w=Number($("#materialWarehouse")?.value),select=$("#materialItem");if(!select)return;const allowed=new Set([String(w),...whDescendants(w).map(x=>String(x.id))]);const items=S.items.filter(i=>allowed.has(String(i.wh)));select.innerHTML='<option value="">— اختر المادة —</option>'+items.map(i=>'<option value="'+i.id+'">'+factoryEsc(i.name)+' — '+factoryEsc(whPath(i.wh))+' ('+factoryEsc(i.unit)+')</option>').join("");if(!items.length)select.innerHTML='<option value="">لا توجد أصناف في هذا المخزن أو فروعه</option>';}
 function addProductionMaterial(){const w=Number($("#materialWarehouse")?.value),iid=Number($("#materialItem")?.value),qty=Number($("#materialQty")?.value);if(!w||!iid||!Number.isFinite(qty)||qty<=0){toast("اختر المخزن والصنف واكتب كمية صحيحة");return}const item=it_(iid),allowed=new Set([String(w),...whDescendants(w).map(x=>String(x.id))]);if(!item||!allowed.has(String(item.wh))){toast("الصنف لا يتبع المخزن المحدد أو أحد فروعه");return}PS.mats.push({iid,qty,wh:Number(item.wh)||w});$("#materialQty").value="";drawP();}
-function factoryDrawP(){const cs=PS.cs.length?PS.cs:[""],zs=PS.zs.length?PS.zs:[""];$("#pg").innerHTML='<table><tr><th>اللون \\ المقاس</th>'+U(zs,z=>'<th>'+factoryEsc(z||"الكمية")+'</th>')+'</tr>'+U(cs,c=>'<tr><th>'+factoryEsc(c||"—")+'</th>'+U(zs,z=>'<td><input type="number" data-k="'+factoryEsc(vk(c,z))+'" value="'+(PS.grid[vk(c,z)]||"")+'" placeholder="0" style="margin:0;width:70px" onchange="setG(this)"></td>')+'</tr>')+'</table><b>إجمالي القطع: <span id="gt">'+subsOf().reduce((a,s)=>a+s.qty,0)+'</span></b>';$("#pl").innerHTML='<div class="card"><b>المواد الخام والمستلزمات</b>'+U(PS.mats,(m,i)=>'<div class="row sp"><span>'+factoryEsc(whPath(m.wh||it_(m.iid).wh))+' · '+factoryEsc(it_(m.iid).name)+': '+qf(m.qty)+' '+factoryEsc(it_(m.iid).unit)+' ≈ '+f(avAt(it_(m.iid),m.wh||it_(m.iid).wh)*m.qty)+'</span><button class="d" onclick="PS.mats.splice('+i+',1);drawP()">✕</button></div>')+'<br><b>تكاليف غير مخزونة</b>'+U(PS.x,(x,i)=>'<div class="row sp"><span>'+factoryEsc(an(x.a))+' — '+factoryEsc(x.note||"")+': '+f(x.amt)+'</span><button class="d" onclick="PS.x.splice('+i+',1);drawP()">✕</button></div>')+'<br><b>الإجمالي التقديري: '+f(PS.mats.reduce((a,m)=>a+avAt(it_(m.iid),m.wh||it_(m.iid).wh)*m.qty,0)+PS.x.reduce((a,x)=>a+x.amt,0))+'</b></div>';}
-
-
-
-drawP=factoryDrawP;
-
-/* Reversal is append-only: original ledger and stock movements remain, and compensating rows are posted. */
-function factoryDelRef(src,id){
- if(!can("del"))return;
- if(!["doc","vch","po","je","wo"].includes(src)){toast("لا يمكن حذف هذا النوع من السجلات من هنا");return}
- const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>String(x.id)===String(id));
- if(!row)return;
- if(row.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن تعديلها أو عكسها");return}
- const cp=cloudProfile(),perm=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];
- if(cp&&!cp.is_admin&&(cp.permissions?.inventory!==true||cp.permissions?.[perm]!==true)){toast("التراجع يتطلب صلاحية المخزون وصلاحية القسم المرتبط بالحركة");return}
- const html='<h3>تراجع آمن عن الحركة</h3><div class="card"><b>'+factoryEsc(row.no||row.ref||"الحركة")+'</b><p>سيتم إنشاء قيود عكسية للمحاسبة والمخزون مع الاحتفاظ بالحركة الأصلية وسجلها التدقيقي. لن يتم مسح القيود التاريخية.</p></div><div class="row"><button class="rd" onclick="undoRef('+jsArg(src)+','+jsArg(String(id))+')">تأكيد التراجع الآمن</button>'+bk+'</div>';
- sh(html);
-}
-delRef=factoryDelRef;
-
-async function undoRef(src,id){
- const lockKey="undo:"+String(src)+":"+String(id);if(!lockFactorySave(lockKey))return;
- try{
-  if(!can("del"))return;
-  const collections={doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo},list=collections[src],row=list?.find(x=>String(x.id)===String(id));
-  if(!row||row.manager_read_only){toast("الحركة غير موجودة أو محمية كسجل تاريخي");return}
-  const cp=cloudProfile(),perm=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];
-  if(cp&&!cp.is_admin&&(cp.permissions?.inventory!==true||cp.permissions?.[perm]!==true)){toast("لا تملك صلاحية التراجع عن هذه الحركة");return}
-  if(S.L.some(x=>x.src==="undo"&&x.undoOf&&x.undoOf.src===src&&String(x.undoOf.id)===String(id))){toast("تم التراجع عن هذه الحركة بالفعل");return}
-  if(src==="doc"&&S.vch.some(v=>!v.manager_read_only&&Number(v.alloc?.[row.id]||0)>.005)){toast("لا يمكن عكس الفاتورة قبل عكس سندات القبض أو الدفع المرتبطة بها");return}
-  if(src==="po"&&(S.docs.some(d=>d.t==="pur"&&String(d.dest)===String(id))||S.wo.some(w=>String(w.po)===String(id)))){toast("لا يمكن عكس أمر الإنتاج قبل عكس فواتير الشراء والهالك المرتبط به");return}
-  const oldLedger=S.L.filter(x=>String(x.rid)===String(id)&&x.src===src),oldMoves=S.mv.filter(x=>String(x.rid)===String(id)&&x.src===src),now=Date.now(),undoId=uid(),ref="UNDO-"+pad(undoId%10000),ledgerBefore=new Set(S.L),movesBefore=new Set(S.mv),rowIndex=list.indexOf(row);
-  if(oldMoves.some(m=>!it_(m.iid))){toast("تعذر عكس المخزون لأن أحد الأصناف المرتبطة غير موجود");return}
-  oldLedger.forEach(l=>S.L.push({...l,ts:now,ref,desc:"عكس آمن للحركة "+(l.ref||row.no||""),dr:l.cr||0,cr:l.dr||0,src:"undo",rid:undoId,undoOf:{src,id:String(id)}}));
-  oldMoves.forEach(m=>{const i=it_(m.iid);i.st=i.st||{};i.st[m.v]=(Number(i.st[m.v])||0)-Number(m.q||0);i.val=(Number(i.val)||0)-Number(m.val||0);S.mv.push({...m,ts:now,ref,q:-Number(m.q||0),val:-Number(m.val||0),src:"undo",rid:undoId,undoOf:{src,id:String(id)}})});
-  const po=src==="wo"&&row.po?S.po.find(x=>String(x.id)===String(row.po)):null;if(po)po.wc=Math.max(0,(Number(po.wc)||0)-(Number(row.c)||0));
-  const idx=list.indexOf(row);if(idx>=0)list.splice(idx,1);
-  const addedLedger=S.L.filter(x=>!ledgerBefore.has(x)),addedMoves=S.mv.filter(x=>!movesBefore.has(x));
-  const saved=await persistFactoryMutation(()=>{
-   rollbackFactoryRows(addedLedger,addedMoves);
-   if(!list.includes(row))list.splice(Math.min(rowIndex,list.length),0,row);
-   if(po)po.wc=(Number(po.wc)||0)+(Number(row.c)||0);
-  });
-  if(!saved){toast("تعذر حفظ التراجع؛ تمت إعادة الحركة وأثرها دون فقد التعديلات الأخرى");return}
-  toast("تم إنشاء حركة عكسية "+ref+" والاحتفاظ بالحركة الأصلية في سجل التدقيق");cl();
- }finally{unlockFactorySave(lockKey)}
-}
-
-
-
 /* Searchable name-only dropdowns for partner, item and warehouse selectors. */
 function factoryEnh(){const root=ACT||document;root.querySelectorAll("td:not([data-factory-date-checked])").forEach(c=>{c.dataset.factoryDateChecked="1";if(/^\d{4}-\d{2}-\d{2}$/.test(c.textContent.trim())){c.dataset.v=c.textContent.trim();c.textContent=dfm(c.dataset.v)}});root.querySelectorAll("table.l").forEach((t,ti)=>{if(t.dataset.factoryEnhanced==="1")return;const all=[...t.querySelectorAll("tr")],hd=all.find(r=>r.querySelector("th"))||all[0],rows=all.filter(r=>r.querySelector("td"));if(!hd)return;t.dataset.factoryEnhanced="1";const headers=[...hd.children],sig=((CUR&&CUR.sid)||tab)+"|"+headers.map(x=>x.textContent.trim()).join("|")+"|"+ti,storageKey="factory-table-prefs:"+sig,searchKey="factory-table-search:"+sig;let pref={};try{pref=JSON.parse(localStorage.getItem(storageKey)||"{}")}catch(_){}let q="";try{q=sessionStorage.getItem(searchKey)||""}catch(_){}if(!t.dataset.factorySearchId)t.dataset.factorySearchId="factory-table-"+(ti+1)+"-"+Math.random().toString(36).slice(2,8);if(!t.previousElementSibling?.querySelector('[data-search-table-id="'+t.dataset.factorySearchId+'"]')){const bar=document.createElement("div");bar.className="row factory-table-tools";bar.innerHTML='<input type="search" data-factory-global-search="1" data-search-scope="table-'+t.dataset.factorySearchId+'" data-search-table-id="'+t.dataset.factorySearchId+'" placeholder="بحث (يحتوي على...)"><button type="button" class="g" aria-label="تصدير Excel">Excel</button>';t.parentNode.insertBefore(bar,t);const inp=bar.querySelector("input");try{inp.value=sessionStorage.getItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+inp.dataset.searchScope)||q}catch(_){inp.value=q}inp.addEventListener("input",()=>{try{sessionStorage.setItem(searchKey,inp.value)}catch(_){}factorySearchApply(inp)});bar.querySelector("button").onclick=()=>xl(t,rows)}const sort=(ci,dir,save=true)=>{const body=rows[0]?.parentNode;if(!body)return;const foot=all.filter(r=>r!==hd&&!r.querySelector("td"));[...rows].sort((a,b)=>factorySortValues(key(a.children[ci]||a),key(b.children[ci]||b),dir)).forEach(r=>body.appendChild(r));foot.forEach(r=>body.appendChild(r));headers.forEach((h,i)=>h.dataset.d=i===ci?(dir===-1?"-1":"1"):"");if(save){pref.sort={ci,dir};try{localStorage.setItem(storageKey,JSON.stringify(pref))}catch(_){}}};headers.forEach((h,i)=>{if(h.colSpan>1||!h.textContent.trim())return;h.style.cursor="pointer";h.title="اضغط للترتيب";h.onclick=()=>sort(i,h.dataset.d==="1"?-1:1)});const dateCol=headers.findIndex(h=>/التاريخ|الوقت|date/i.test(h.textContent));
  if(pref.sort&&pref.sort.ci<headers.length)sort(pref.sort.ci,pref.sort.dir,false);
