@@ -3296,14 +3296,12 @@ def main() -> None:
                 ).fetchone()[0], "Report access must not grant audit-log access"
 
             with conn.transaction():
+                conn.execute("RESET ROLE")
                 membership_id = conn.execute(
                     """SELECT m.id FROM public.memberships m
                        JOIN public.profiles p ON p.id=m.user_id
                        WHERE m.company_id=%s AND p.auth_user_id=%s""",
                     (company_a, user_c),
-                ).fetchone()[0]
-                actor_profile_id = conn.execute(
-                    "SELECT id FROM public.profiles WHERE auth_user_id=%s", (user_a,)
                 ).fetchone()[0]
                 conn.execute(
                     """INSERT INTO public.audit_logs(
@@ -3311,7 +3309,7 @@ def main() -> None:
                        ) VALUES(
                          'ci.audit.policy.probe','test',1,'Audit policy probe','{}',%s,%s,now()
                        )""",
-                    (actor_profile_id, company_a),
+                    (profile_a, company_a),
                 )
                 conn.execute(
                     """INSERT INTO public.membership_permissions(
