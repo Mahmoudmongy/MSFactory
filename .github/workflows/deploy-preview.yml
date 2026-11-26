@@ -27,6 +27,17 @@ jobs:
             exit 1
           fi
 
+      - name: Require the isolated Preview Supabase project
+        run: |
+          if grep -Fq "wgdldjvmjrvpzqivauii.supabase.co" legacy/api-config.js; then
+            echo "::error::Preview is configured for the Production Supabase project. Use MSFactory-Testing instead."
+            exit 1
+          fi
+          if ! grep -Fq "lwdoxnetioqtgmkloygp.supabase.co" legacy/api-config.js; then
+            echo "::error::Preview must target the verified MSFactory-Testing Supabase project."
+            exit 1
+          fi
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -49,8 +60,8 @@ jobs:
           MSFACTORY_CLOUDFLARE_ACCOUNT_ID: ${{ vars.MSFACTORY_CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::warning::CLOUDFLARE_API_TOKEN is not configured; Preview deployment was skipped."
-            exit 0
+            echo "::error::CLOUDFLARE_API_TOKEN is not configured; Preview deployment cannot be verified."
+            exit 1
           fi
           if [ -z "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Set the repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID to the verified MSFactory Cloudflare account ID before deploying."

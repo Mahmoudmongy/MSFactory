@@ -29,6 +29,6 @@ From the repository root:
 - preview/msfactory-mainline-2026-11-23 was 41 commits behind Main at the last comparison.
 - legacy/api-config.js currently points to the Supabase testing project MSFactory-Testing (lwdoxnetioqtgmkloygp), not the production project MSFactory (wgdldjvmjrvpzqivauii).
 - Do not deploy Production until the selected branch contains current Main and the built API config points to the verified production project.
-- The audit branch audit/stability-performance-20261126 adds workflow guards for stale branches and test-project configuration, and corrects the target account to d6d. The GitHub CLOUDFLARE_API_TOKEN must authenticate to this account; the workflow preflight will block if it authenticates elsewhere. These changes become active only after that PR is reviewed and merged.
+- The audit branch audit/stability-performance-20261126 adds workflow guards for stale branches, the Preview/Production Supabase project split, and Cloudflare account verification. No Cloudflare account ID is hardcoded or currently confirmed for MSFactory. Set the GitHub repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID only after verifying the account in the MSFactory Cloudflare dashboard; the workflow blocks deployment if the token resolves to a different account. These changes become active only after that PR is reviewed and merged.
 
 No deployment was performed as part of the 26 November audit. See docs/PROJECT_GUIDE_AR.md and ../DEPLOY-AR.md for the current release checklist.

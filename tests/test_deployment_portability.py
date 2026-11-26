@@ -521,3 +521,22 @@ def test_vendored_supabase_client_matches_locked_dependency_version():
 
     assert f'var Li="{version}"' in vendor
 
+
+
+def test_preview_deploy_requires_the_isolated_testing_supabase_project():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
+
+    assert "lwdoxnetioqtgmkloygp.supabase.co" in source
+    assert "wgdldjvmjrvpzqivauii.supabase.co" in source
+    assert "Preview must target the verified MSFactory-Testing Supabase project." in source
+    assert "Preview is configured for the Production Supabase project." in source
+
+
+def test_preview_deploy_fails_when_cloudflare_token_is_missing():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
+
+    token_check = source.split('if [ -z "$CLOUDFLARE_API_TOKEN" ]; then', 1)[1].split("fi", 1)[0]
+    assert 'echo "::error::CLOUDFLARE_API_TOKEN is not configured' in token_check
+    assert "exit 1" in token_check
