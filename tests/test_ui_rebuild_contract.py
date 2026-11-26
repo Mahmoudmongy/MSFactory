@@ -39,7 +39,7 @@ def test_manifest_uses_the_rebuilt_brand_color():
     assert '"background_color": "#0f5c50"' in MANIFEST
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
-    assert "factory-v234" in SW
+    assert "factory-v235" in SW
     assert "./css/msfactory-rebuild.css?v=1" in SW
     assert "./css/dialogs.css?v=1" in SW
     assert './css/dialogs.css?v=1' in INDEX
@@ -50,12 +50,12 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert "./js/ui/screens/bank.js?v=1" in SW
     assert "./js/ui/screens/production.js?v=1" in SW
     assert "./js/ui/screens/stock.js?v=1" in SW
-    assert "./js/ui/screens/employees.js?v=1" in SW
+    assert "./js/ui/screens/employees.js?v=2" in SW
     assert "./js/ui/screens/settings.js?v=1" in SW
     assert "./js/ui/screens/parties.js?v=1" in SW
     assert "./js/ui/screens/chart-of-accounts.js?v=1" in SW
-    assert "./js/ui/screens/assistant.js?v=1" in SW
-    assert "./js/ui/screens/journal.js?v=1" in SW
+    assert "./js/ui/screens/assistant.js?v=2" in SW
+    assert "./js/ui/screens/journal.js?v=2" in SW
     assert "./js/ui/screens/timeline.js?v=1" in SW
     assert "./js/ui/screens/documents.js?v=1" in SW
     assert "./js/ui/screens/vouchers.js?v=1" in SW
@@ -68,14 +68,14 @@ def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert './js/ui/screens/documents.js?v=1' in INDEX
     assert './js/ui/screens/vouchers.js?v=1' in INDEX
     assert './js/ui/screens/timeline.js?v=1' in INDEX
-    assert './js/ui/screens/journal.js?v=1' in INDEX
+    assert './js/ui/screens/journal.js?v=2' in INDEX
     assert "./js/ui/screens/reports.js?v=1" in SW
-    assert './js/ui/screens/assistant.js?v=1' in INDEX
+    assert './js/ui/screens/assistant.js?v=2' in INDEX
     assert './js/ui/screens/reports.js?v=1' in INDEX
     assert './js/ui/screens/chart-of-accounts.js?v=1' in INDEX
     assert './js/ui/screens/parties.js?v=1' in INDEX
     assert './js/ui/screens/settings.js?v=1' in INDEX
-    assert './js/ui/screens/employees.js?v=1' in INDEX
+    assert './js/ui/screens/employees.js?v=2' in INDEX
     assert './js/ui/screens/production.js?v=1' in INDEX
     assert './js/ui/screens/stock.js?v=1' in INDEX
     assert './js/ui/screens/bank.js?v=1' in INDEX
