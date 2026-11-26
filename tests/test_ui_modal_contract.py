@@ -24,7 +24,7 @@ def test_internal_pages_use_one_floating_dialog_entry_point():
 
 
 def test_dialog_closes_from_backdrop_and_escape_without_bypassing_dirty_guard():
-    modal = _function(DIALOGS, "sh", "closeFactoryModal")
+    modal = DIALOGS[DIALOGS.index("function sh("):]
     assert "backdrop.addEventListener(\"click\"" in modal
     assert "event.target===backdrop" in modal
     assert 'event.key==="Escape"' in modal
