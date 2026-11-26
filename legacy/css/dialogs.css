@@ -1,0 +1,35 @@
+/* MSFactory UI — shared floating dialog component. */
+body.factory-modal-active{overflow:hidden!important}
+body.factory-modal-active #tabs{display:none!important}
+.factory-modal-page{position:fixed!important;inset:0!important;z-index:100000!important;display:flex;min-width:0;min-height:0}
+.factory-modal-backdrop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:var(--overlay,rgba(9,20,30,.48));backdrop-filter:blur(2px)}
+.factory-modal-panel{position:relative;display:block;width:min(1040px,calc(100vw - 36px));max-width:1040px;max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:16px;box-shadow:var(--shadow-lg,0 18px 55px #0003);scrollbar-gutter:stable}
+.factory-modal-panel>.fpage{min-height:100%;padding:48px 20px 20px;border:0;border-radius:16px;background:var(--card);box-shadow:none}
+.factory-modal-close{position:absolute;top:10px;left:10px;z-index:5;display:grid;place-items:center;width:34px!important;min-width:34px!important;height:34px!important;min-height:34px!important;padding:0!important;border:1px solid var(--bd)!important;border-radius:9px!important;background:var(--bg)!important;color:var(--tx)!important;font:600 22px/1 Arial,sans-serif!important}
+.factory-modal-close:hover{background:var(--err-bg)!important;color:var(--err)!important;border-color:var(--err-bd)!important}
+.factory-modal-panel .ph{padding-left:42px}
+.factory-modal-panel .fpage-actions{display:flex;flex-direction:row;direction:ltr;justify-content:flex-start;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}
+.factory-modal-panel .fpage-actions button{direction:rtl}
+.factory-modal-panel .doc-back{display:inline-flex;align-items:center;gap:6px;margin-inline-start:0}
+#cfm{z-index:100200!important}
+.factory-modal-panel table.l th,.factory-modal-panel table.l tfoot td{background:var(--bg)!important;color:var(--tx)!important;border-color:var(--bd)!important}
+.factory-modal-panel table.l tfoot td{font-weight:700;box-shadow:0 -1px 0 var(--bd)}
+.factory-modal-panel table.l thead th{background:var(--bg)!important;color:var(--tx)!important}
+.factory-modal-panel .factory-settings-group{min-width:0}
+.factory-modal-panel .factory-screens-summary,.factory-modal-panel .factory-screens-group{margin-bottom:9px}
+.factory-modal-panel .factory-screen-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.factory-modal-panel .factory-screen-toggle{min-width:0;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--bd);border-radius:9px;background:var(--bg)}
+.factory-modal-panel .factory-screen-toggle-text{min-width:0;overflow-wrap:anywhere}
+.factory-modal-panel .row:has(.factory-modal-back){display:flex;direction:ltr;justify-content:flex-start;align-items:center;gap:8px}
+.factory-modal-panel .row:has(.factory-modal-back)>button{direction:rtl}
+@media(max-width:760px){
+ .factory-modal-backdrop{padding:10px}
+ .factory-modal-panel{width:calc(100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);border-radius:13px}
+ .factory-modal-panel>.fpage{padding:46px 12px 14px;border-radius:13px}
+}
+@media(max-width:420px){
+ .factory-modal-backdrop{padding:6px}
+ .factory-modal-panel{width:calc(100vw - 12px);max-height:calc(100dvh - 12px)}
+ .factory-modal-panel>.fpage{padding-inline:9px}
+}
+@media(max-width:480px){.factory-modal-panel .factory-screen-list{grid-template-columns:minmax(0,1fr)}}
