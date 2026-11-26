@@ -820,7 +820,6 @@ def test_retired_preview_shell_is_removed_and_main_screen_modules_are_direct() -
     assert not (ROOT / "legacy" / "js" / "preview-ui.js").exists()
     assert not (ROOT / "legacy" / "css" / "preview-ui.css").exists()
     assert not (ROOT / "preview.html").exists()
-    assert not (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").exists()
     assert not (ROOT / "legacy" / "css" / "dashboard.css").exists()
     assert (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").exists()
     assert (ROOT / "legacy" / "css" / "screens" / "dashboard.css").exists()
