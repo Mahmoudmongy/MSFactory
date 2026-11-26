@@ -82,8 +82,7 @@ table.l {
 table.l th,
 table.l td {
   padding: var(--tbl-pad-y) var(--tbl-pad-x);
-  height: auto;
-  text-align: start;
+  height: auto;;
   vertical-align: middle;
   line-height: 1.5;
   border-bottom: 1px solid var(--tbl-bd);

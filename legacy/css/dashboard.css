@@ -9,7 +9,7 @@
 .dash-legend{display:flex;flex-wrap:wrap;gap:12px;margin:2px 0 6px;font-size:12px;color:var(--mu)}
 .dash-legend span{display:inline-flex;align-items:center;gap:5px}
 .dash-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
-.dash-svg{display:block;width:100%;height:auto;overflow:visible}
+.dash-svg{;;;overflow:visible}
 /* Chart columns are buttons: give them a cursor, a focus ring, and enough
    vertical reach that a thumb hits the month it aimed at. */
 .dash-svg-bars .dash-bar{cursor:pointer;touch-action:manipulation}
