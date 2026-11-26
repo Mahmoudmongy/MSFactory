@@ -951,8 +951,49 @@ export function installWriteBridge() {
     },
   });
 
+/**
+ * Screen visibility is a company preference, unlike sidebar ordering which is
+ * intentionally stored per user/device in preview-ui.js. Persist the hidden
+ * screen ids through the existing company_settings API so they survive reloads
+ * and are consistent between Main and Preview.
+ */
+let screenVisibilitySaveTimer = null;
+function scheduleScreenVisibilitySave() {
+  if (screenVisibilitySaveTimer) clearTimeout(screenVisibilitySaveTimer);
+  screenVisibilitySaveTimer = setTimeout(() => {
+    screenVisibilitySaveTimer = null;
+    const state = window.__factoryGetState?.() || {};
+    const hidden = [...new Set((Array.isArray(state.hide) ? state.hide : [])
+      .filter((id) => typeof id === 'string' && id.length <= 32))];
+    const work = [{
+      entity: null,
+      request: () => json('/settings', 'PATCH', {
+        settings: { sidebar_hidden_screens: JSON.stringify(hidden) },
+      }),
+    }];
+    void writeQueue.enqueue('saveScreenVisibility', work, runWork).catch((error) => {
+      notify('تعذر حفظ الشاشات الظاهرة: ' + (error?.message || 'تحقق من الاتصال والصلاحيات.'));
+    });
+  }, 180);
+}
+
+function wrapScreenVisibilitySave() {
+  for (const name of ['screensApply', 'screensShowAll']) {
+    const original = window[name];
+    if (typeof original !== 'function' || original.__factoryWrapped) continue;
+    const wrapped = function (...args) {
+      const result = original.apply(this, args);
+      scheduleScreenVisibilitySave();
+      return result;
+    };
+    wrapped.__factoryWrapped = true;
+    window[name] = wrapped;
+  }
+}
+
   wrapBizSave();
   wrapProfitMarginSave();
+  wrapScreenVisibilitySave();
   wrapDocumentDelete();
   wrapStatementsPeriod();
   window.__factoryPersistReportingPeriod=persistReportingPeriod;
