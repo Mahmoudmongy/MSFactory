@@ -2500,6 +2500,7 @@ function moveSidebarOrder(key,direction){
  const index=SIDEBAR_ORDER_DRAFT.indexOf(key),next=index+Number(direction);
  if(index<0||next<0||next>=SIDEBAR_ORDER_DRAFT.length)return;
  [SIDEBAR_ORDER_DRAFT[index],SIDEBAR_ORDER_DRAFT[next]]=[SIDEBAR_ORDER_DRAFT[next],SIDEBAR_ORDER_DRAFT[index]];
+ if(CUR?.kind==="page"){CUR.dirty=1;drawTabs();}
  // Redraw the list in place: opening the form again would add a second tab.
  const rows=document.getElementById("sidebar-order-rows");
  if(rows)rows.innerHTML=sidebarOrderRows();
@@ -2507,6 +2508,7 @@ function moveSidebarOrder(key,direction){
 function moveSidebarOrderTo(key,position){
  const index=SIDEBAR_ORDER_DRAFT.indexOf(key),next=Number(position);if(index<0||!Number.isInteger(next)||next<0||next>=SIDEBAR_ORDER_DRAFT.length)return;
  const [picked]=SIDEBAR_ORDER_DRAFT.splice(index,1);SIDEBAR_ORDER_DRAFT.splice(next,0,picked);
+ if(CUR?.kind==="page"){CUR.dirty=1;drawTabs();}
  const rows=document.getElementById("sidebar-order-rows");if(rows)rows.innerHTML=sidebarOrderRows();
 }
 function sidebarAndScreensForm(){SIDEBAR_ORDER_DRAFT=window.factorySidebarOrder?.()||Object.keys(SIDEBAR_GROUP_TITLES);sh(vScreens(true),"القائمة الجانبية");}
