@@ -30,19 +30,19 @@ def test_rebuild_stylesheet_preserves_responsive_and_accessible_controls():
 
 def test_rebuild_stylesheet_is_app_only_and_authentication_pages_keep_their_own_theme():
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
-    assert './css/msfactory-rebuild.css?v=4' in index
+    assert './css/msfactory-rebuild.css?v=5' in index
     assert './css/msfactory-rebuild.css' not in AUTH
     assert './css/msfactory-rebuild.css' not in CHANGE
     assert 'content="#1877f2"' in AUTH
-    assert 'content="#1877f2" in CHANGE
+    assert 'content="#1877f2"' in CHANGE
 
 def test_manifest_uses_the_rebuilt_brand_color():
-    assert '"theme_color": "#0f5c50"' in MANIFEST
-    assert '"background_color": "#0f5c50"' in MANIFEST
+    assert '"theme_color": "#1877f2"' in MANIFEST
+    assert '"background_color": "#1877f2"' in MANIFEST
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert "factory-v247" in SW
-    assert "./css/msfactory-rebuild.css?v=4" in SW
+    assert "./css/msfactory-rebuild.css?v=5" in SW
     assert "./css/dialogs.css?v=1" in SW
     assert './css/dialogs.css?v=1' in INDEX
     assert "./js/ui/dialogs.js?v=1" in SW
