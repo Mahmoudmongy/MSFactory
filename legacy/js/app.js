@@ -1475,7 +1475,7 @@ function factoryPrepareModalFields(root,title){
  const titleText=String(title||"");
  const explicitNew=/(?:جديد|جديدة|إضافة|إنشاء|new|create)/i.test(titleText);
  const hasSaveAction=/(?:onclick|onsubmit)=[\"'][^\"']*(?:save|add|create|confirm|post|issue|commit|submit|apply)/i.test(root.innerHTML);
- const excluded=/(?:تعديل|عرض|تفاصيل|كشف|معاينة|طباعة|ترتيب|تخصيص|إعدادات|القائمة الجانبية|بيانات الشركة|الفترات المحاسبية|قوالب|استيراد|تقرير|edit|view|details|preview|settings|import)/i.test(titleText);
+ const excluded=/(?:تعديل|عرض|تفاصيل|كشف|معاينة|طباعة|ترتيب|تخصيص|إعدادات|القائمة الجانبية|بيانات الشركة|الفترات المحاسبية|هامش الربح|قوالب|استيراد|تقرير|edit|view|details|preview|settings|import)/i.test(titleText);
  const create=(explicitNew||hasSaveAction)&&!excluded;
  const hintFor=el=>{const previous=el.previousElementSibling?.textContent?.trim()||el.parentElement?.previousElementSibling?.textContent?.trim()||"";const label=el.labels?.[0]?.textContent?.trim()||el.closest("label")?.textContent?.trim()||el.getAttribute("aria-label")||previous||el.name||"";if(label)return label.replace(/[：:]/g,"").trim();if(el.type==="number")return "أدخل الرقم";if(el.type==="email")return "أدخل البريد الإلكتروني";if(el.type==="tel")return "أدخل رقم الموبايل";if(el.type==="search")return "ابحث هنا";return "اكتب هنا";};
  root.querySelectorAll('input:not([type="date"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]),textarea').forEach(el=>{if(create){el.removeAttribute("value");el.value="";if(el.tagName==="TEXTAREA")el.textContent="";}if(!el.hasAttribute("placeholder"))el.setAttribute("placeholder",hintFor(el));});
