@@ -1,0 +1,8 @@
+/* MSFactory UI — income statement and balance sheet screen renderer. */
+function factoryRenderStatementsScreen(){
+ const from=S.per?.from||"",to=S.per?.to||td(),dateOpen=!!FL.statements?._dateOpen;
+ return ph(N.statements,'<button type="button" class="g" onclick="printStatements()" title="طباعة القوائم أو حفظها PDF" aria-label="طباعة القوائم المالية">🖨️ طباعة / PDF</button>')+
+ '<div class="card filter-card factory-statement-period '+(dateOpen?"date-range-open":"")+'" data-filter-group="statements"><div class="filter-controls"><div class="filter-actions"><button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"⌃ إخفاء الفترة":"⌄ تحديد الفترة")+'</button></div></div><div class="filter-date-panel" '+(dateOpen?'':'hidden')+' aria-hidden="'+(!dateOpen)+'"><div class="filter-date-field"><label for="stmt-from">من تاريخ</label><input id="stmt-from" type="date" value="'+from+'"></div><div class="filter-date-field"><label for="stmt-to">إلى تاريخ</label><input id="stmt-to" type="date" value="'+to+'"></div><div class="filter-date-actions"><button type="button" class="g filter-date-apply" onclick="updateStatements()">تحديث العرض</button></div></div></div>'+
+ '<div class="statement-note">تعرض القوائم الأرصدة المحسوبة من الحركات والقيود المسجلة في النظام للفترة المختارة، ولا تستخدم أرقامًا ثابتة من ملف المعاينة.</div>'+
+ '<div class="factory-statements-grid"><section class="card"><h3>قائمة الدخل</h3>'+isHtml(from,to)+'</section><section class="card"><h3>قائمة المركز المالي</h3>'+bsHtml(to)+'</section></div>';
+}
