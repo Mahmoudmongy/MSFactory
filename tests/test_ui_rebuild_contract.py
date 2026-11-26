@@ -10,7 +10,7 @@ CSS = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="ut
 SW = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
 
 def test_rebuild_stylesheet_is_loaded_after_legacy_component_styles():
-    names = ['./css/fonts.css?v=1','./css/style.css?v=156','./css/screens/dashboard.css?v=1','./css/tables.css?v=9','./css/msfactory-rebuild.css?v=4','./css/dialogs.css?v=1']
+    names = ['./css/fonts.css?v=1','./css/style.css?v=156','./css/screens/dashboard.css?v=1','./css/tables.css?v=9','./css/msfactory-rebuild.css?v=5','./css/dialogs.css?v=1']
     positions = [INDEX.index(name) for name in names]
     assert positions == sorted(positions)
 
@@ -41,7 +41,7 @@ def test_manifest_uses_the_rebuilt_brand_color():
     assert '"background_color": "#0f5c50"' in MANIFEST
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
-    assert "factory-v246" in SW
+    assert "factory-v247" in SW
     assert "./css/msfactory-rebuild.css?v=4" in SW
     assert "./css/dialogs.css?v=1" in SW
     assert './css/dialogs.css?v=1' in INDEX
