@@ -620,6 +620,7 @@
     if(!T.some(x=>x[0]==='statements'))T.push(['statements',ico('report'),'القوائم المالية']);
     N.statements='القوائم المالية';
     CLOUD_SCREEN_PERMISSIONS.statements='reports';
+    SCR.statements=()=>factoryRenderStatementsScreen();
     const originalNav=nav;
     nav=function(){originalNav();renderReferenceSidebar();if(LANGEN)trTree(document.getElementById('sb'));const brand=document.querySelector('#sb .br');if(brand){brand.title=S.name||'MS Factory';brand.setAttribute('aria-label',S.name||'MS Factory');}const company=String(S.name||'MS Factory');document.title=company;document.querySelectorAll('meta[name="application-name"],meta[name="apple-mobile-web-app-title"]').forEach(m=>m.setAttribute('content',company)); };
   }
