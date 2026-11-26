@@ -408,3 +408,61 @@ function factoryStartDayRollover(){
   if(typeof render==="function"&&CUR&&CUR.kind==="screen")render();
  },60000);
 }
+
+function normalizeTable(t){
+ if(t.querySelector("thead"))return;
+ const rows=[...t.rows];
+ if(!rows.length||!rows[0].querySelector("th")||rows[0].querySelector("td"))return;
+ const thead=document.createElement("thead"),tbody=document.createElement("tbody");
+ thead.appendChild(rows[0]);
+ rows.slice(1).forEach(r=>tbody.appendChild(r));
+ t.appendChild(thead);t.appendChild(tbody);
+}
+function tableLabels(t){
+ normalizeTable(t);
+ const head=t.querySelector("thead tr");
+ if(!head)return;
+ const names=[];
+ [...head.children].forEach(th=>{for(let i=0;i<Math.max(1,th.colSpan||1);i++)names.push(th.textContent.trim())});
+ t.querySelectorAll("tbody tr").forEach(tr=>{
+  [...tr.children].forEach((td,i)=>{
+   if(td.tagName!=="TD")return;
+   const name=names[i]||"";
+   // Re-render reuses cells, so refresh instead of trusting a stale label.
+   if(name)td.setAttribute("data-label",name);else td.removeAttribute("data-label");
+  });
+ });
+}
+function tableSync(root){
+ const scope=root||ACT||document;
+ scope.querySelectorAll("table.l").forEach(t=>{normalizeTable(t);tableLabels(t)});
+ // Called once for the whole scope: it queries every table itself, so calling it
+ // per table rescanned the document N times.
+ markGridTables(scope);
+}
+// Screens re-render their markup long after enh() ran, so keep the labels in
+// sync with whatever table content is on screen right now.
+let tableSyncQueued=0;
+function queueTableSync(){
+ if(tableSyncQueued)return;
+ tableSyncQueued=1;
+ requestAnimationFrame(()=>{tableSyncQueued=0;tableSync(ACT||document)});
+}
+const tableSyncObserver=new MutationObserver(muts=>{
+ for(const m of muts){
+  if(m.type==="childList"&&m.addedNodes.length){
+   for(const n of m.addedNodes){
+    if(n.nodeType!==1)continue;
+    if(n.tagName==="TABLE"||n.querySelector?.("table.l")||n.tagName==="TBODY"){queueTableSync();return}
+   }
+  }
+ }
+});
+function markGridTables(scope){
+ (scope||ACT||document).querySelectorAll("table.l").forEach(t=>{
+  if(t.dataset.tableMode)return;
+  const inputs=t.querySelectorAll("input,select,textarea").length;
+  const rows=t.querySelectorAll("tbody tr,tr").length;
+  if(inputs>0&&rows>0)t.dataset.tableMode="grid";
+ });
+}
