@@ -1445,6 +1445,10 @@
     if (typeof N !== 'undefined') N.dash = label;
     if (typeof CLOUD_SCREEN_PERMISSIONS !== 'undefined') CLOUD_SCREEN_PERMISSIONS.dash = null;
 
+    // preview-ui.js may have rendered the sidebar before this DOM-ready install
+    // runs. Rebuild it now that the dashboard screen has been registered.
+    if (typeof nav === 'function') nav();
+
     document.addEventListener('click', (e) => {
       const bar = e.target.closest?.('[data-dash-bucket]');
       if (bar) {
