@@ -5,6 +5,13 @@ function factoryRenderAssistantScreen(){return ph(N.ai)+'<div class="card ai-car
 '<button type="button" class="g ai-prompt" onclick="askPreset('+jsArg("إجمالي المبيعات")+')"><span>إجمالي المبيعات</span></button>'+
 '<button type="button" class="g ai-prompt" onclick="askPreset('+jsArg("أكثر صنف مبيعًا")+')"><span>أكثر صنف مبيعًا</span></button>'+
 '<button type="button" class="g ai-prompt" onclick="assistantQuickPartnerBalance()"><span>رصيد عميل / مورد</span></button>'+
+'<section class="ai-partner-lookup" aria-label="كشف حساب عميل أو مورد">'+
+'<label for="assistant-partner-kind">نوع الحساب</label>'+
+'<select id="assistant-partner-kind" onchange="fillAssistantPartners()"><option value="customer">عميل</option><option value="supplier">مورد</option></select>'+
+'<label for="assistant-partner-id">اسم العميل أو المورد</label>'+
+'<select id="assistant-partner-id">'+(S.partners||[]).filter(p=>p.c).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar")).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("")+'</select>'+
+'<button type="button" class="g" onclick="openAssistantPartnerStatement()">فتح كشف الحساب</button>'+
+'</section>'+
 '<button type="button" class="g ai-prompt" onclick="assistantQuickProductionCost()"><span>تكلفة أمر إنتاج</span></button>'+
 '</div>'+
 '<div class="ai-ask">'+
