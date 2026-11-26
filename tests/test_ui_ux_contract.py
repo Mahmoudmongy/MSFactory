@@ -695,7 +695,7 @@ def test_settings_combine_sidebar_visibility_and_order_under_appearance() -> Non
 
 def test_tables_are_centered_and_modal_headers_are_neutral_with_smaller_actions() -> None:
     assert "#m table th,#m table td{text-align:center!important" in LEGACY_TABLES_CSS
-    assert ".factory-modal-panel table.l thead th{background:var(--pr2)!important;color:var(--tx)!important}" in LEGACY_TABLES_CSS
+    assert ".factory-modal-panel table.l thead th{background:var(--bg)!important;color:var(--tx)!important}" in LEGACY_TABLES_CSS
     assert "#m .factory-icon-action svg,#m .factory-row-action svg" in LEGACY_TABLES_CSS
     assert "width:75%!important;height:75%!important" in LEGACY_TABLES_CSS
     assert "@media(max-width:760px)" in LEGACY_TABLES_CSS
