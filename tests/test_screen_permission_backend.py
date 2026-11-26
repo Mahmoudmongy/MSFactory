@@ -93,9 +93,9 @@ def test_audit_log_is_owner_admin_only_at_the_database_layer() -> None:
 
 def test_frontend_employee_permission_keys_match_backend_allowlist() -> None:
     app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
-    frontend_match = re.search(r"const EMPLOYEE_PERMISSION_SCREEN_IDS=\\[(.*?)\\];", app, re.S)
+    frontend_match = re.search(r"const EMPLOYEE_PERMISSION_SCREEN_IDS=\[(.*?)\\];", app, re.S)
     backend_match = re.search(
-        r"WHERE a.screen NOT IN \\((.*?)\\) OR a.mode NOT IN",
+        r"WHERE a.screen NOT IN \((.*?)\) OR a.mode NOT IN",
         MIGRATION,
         re.S,
     )
