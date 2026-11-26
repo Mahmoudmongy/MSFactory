@@ -726,3 +726,15 @@ def test_modal_cancel_buttons_are_normalized_to_back_when_they_close_the_dialog(
     assert "t.el.querySelectorAll('button[onclick]')" in LEGACY_JS
     assert 'button.classList.add("factory-modal-back")' in LEGACY_JS
     assert 'button.innerHTML=ico("back")+\'<span>رجوع</span>\'' in LEGACY_JS
+
+
+def test_combined_sidebar_modal_keeps_visibility_changes_draft_until_save() -> None:
+    start = LEGACY_JS.index("function screensApply()")
+    end = LEGACY_JS.index("const EN=", start)
+    screens = LEGACY_JS[start:end]
+    assert 'if(CUR?.kind==="page"){CUR.dirty=1' in screens
+    assert "S.hide=hidden;sv();nav();" in screens
+    save_start = LEGACY_JS.index("async function saveSidebarAndScreens()")
+    save_end = LEGACY_JS.index("function saveSidebarOrder()", save_start)
+    save = LEGACY_JS[save_start:save_end]
+    assert 'S.hide=boxes.filter(box=>!box.checked).map(box=>box.value)' in save
