@@ -27,6 +27,7 @@ LEGACY_TIMELINE_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "timeline.js")
 LEGACY_DOCUMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "documents.js").read_text(encoding="utf-8")
 LEGACY_VOUCHERS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "vouchers.js").read_text(encoding="utf-8")
 LEGACY_STATEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js").read_text(encoding="utf-8")
+LEGACY_REPORTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "dashboard.css").read_text(encoding="utf-8")
@@ -194,6 +195,15 @@ def test_financial_statements_renderer_is_a_separate_ui_component() -> None:
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     assert index.index("./js/ui/screens/statements.js?v=1") < index.index("./js/app.js?v=205")
     assert "./js/ui/screens/statements.js?v=1" in sw
+
+
+def test_reports_screen_renderer_is_a_separate_ui_component() -> None:
+    assert "function factoryRenderReportsScreen()" in LEGACY_REPORTS_JS
+    assert "function vRep(){return factoryRenderReportsScreen();}" in LEGACY_JS
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
+    sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
+    assert index.index("./js/ui/screens/reports.js?v=1") < index.index("./js/app.js?v=205")
+    assert "./js/ui/screens/reports.js?v=1" in sw
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
