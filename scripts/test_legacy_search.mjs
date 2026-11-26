@@ -4,6 +4,9 @@ import test from "node:test";
 import vm from "node:vm";
 
 const source = await readFile(new URL("../legacy/js/app.js", import.meta.url), "utf8");
+const uiEnhancements = await readFile(new URL("../legacy/js/ui/enhancements.js", import.meta.url), "utf8");
+const homeScreen = await readFile(new URL("../legacy/js/ui/screens/home.js", import.meta.url), "utf8");
+const assistantScreen = await readFile(new URL("../legacy/js/ui/screens/assistant.js", import.meta.url), "utf8");
 const tableCss = await readFile(new URL("../legacy/css/tables.css", import.meta.url), "utf8");
 const readBridge = await readFile(new URL("../legacy/js/read-bridge.js", import.meta.url), "utf8");
 const start = source.indexOf("function factorySearchNormalize(value){");
@@ -147,28 +150,28 @@ test("Manager cash and bank accounts are exposed to the legacy bank screen", () 
 });
 
 test("each large table gets its own searchable toolbar even when a screen has another search box", () => {
-  assert.match(source, /data-search-table-id=/);
-  assert.match(source, /factorySearchApply\(inp\)/);
-  assert.match(source, /t\.dataset\.factorySearchId/);
+  assert.match(uiEnhancements, /data-search-table-id=/);
+  assert.match(uiEnhancements, /factorySearchApply\(inp\)/);
+  assert.match(uiEnhancements, /t\.dataset\.factorySearchId/);
 });
 test("no extra search box is injected above a select", () => {
   // A separate box above every select doubled the height of each form row and
   // pushed the layout past the viewport on a phone.
-  assert.doesNotMatch(source, /factoryInstallSelectSearch/);
-  assert.doesNotMatch(source, /اكتب هنا لتصفية القائمة/);
-  assert.doesNotMatch(source, /factory-select-search-control/);
+  assert.doesNotMatch(uiEnhancements, /factoryInstallSelectSearch/);
+  assert.doesNotMatch(uiEnhancements, /اكتب هنا لتصفية القائمة/);
+  assert.doesNotMatch(uiEnhancements, /factory-select-search-control/);
 });
 test("every select can be typed into to filter its own options", () => {
-  assert.match(source, /function factoryEnhanceCombos\(root\)/);
+  assert.match(uiEnhancements, /function factoryEnhanceCombos\(root\)/);
   // Filtering must reuse the Arabic normaliser so hamza/alef variants match.
-  assert.match(source, /factorySearchNormalize\(entry\.text\)\.includes\(q\)/);
+  assert.match(uiEnhancements, /factorySearchNormalize\(entry\.text\)\.includes\(q\)/);
   // The native select stays in the DOM so existing value reads keep working.
-  assert.match(source, /select\.classList\.add\("fc-native"\)/);
+  assert.match(uiEnhancements, /select\.classList\.add\("fc-native"\)/);
   // Picking an option must notify existing callers through a change event.
-  assert.match(source, /select\.dispatchEvent\(new Event\("change",\{bubbles:true\}\)\)/);
+  assert.match(uiEnhancements, /select\.dispatchEvent\(new Event\("change",\{bubbles:true\}\)\)/);
   // Callers rebuild innerHTML in place, so the visible label has to follow.
-  assert.match(source, /new MutationObserver/);
-  assert.match(source, /factoryEnhanceCombos\(root\);/);
+  assert.match(uiEnhancements, /new MutationObserver/);
+  assert.match(uiEnhancements, /factoryEnhanceCombos\(root\);/);
 });
 test("supplier statement display sign is positive for purchases and negative for payments", () => {
   assert.match(source, /function partnerStatementSign\(pid,kind\)/);
@@ -183,13 +186,13 @@ test("zipper 15 cm entries resolve to the canonical zipper item", () => {
 test("financial date panels stay collapsed when hidden and stay open after applying", () => {
   // Applying a period must not force the panel shut: the user's chosen open
   // state is kept so the figures refresh in place. Closing is the user's call.
-  assert.match(source, /Keep the panel in the exact state selected by the user/);
-  assert.doesNotMatch(source, /HOME_PERIOD_OPEN=false;\s*closeHomePeriod\(card\)/);
-  assert.match(source, /home-period-actions.*hidden/);
+  assert.match(homeScreen, /Keep the panel in the exact state selected by the user/);
+  assert.doesNotMatch(homeScreen, /HOME_PERIOD_OPEN=false;\s*closeHomePeriod\(card\)/);
+  assert.match(homeScreen, /home-period-actions.*hidden/);
 });
 test("assistant account lookup is a native Arabic customer or supplier picker", () => {
-  assert.match(source, /assistant-partner-kind/);
-  assert.match(source, /assistant-partner-id/);
-  assert.match(source, /فتح كشف الحساب/);
-  assert.match(source, /function openAssistantPartnerStatement\(\)/);
+  assert.match(assistantScreen, /assistant-partner-kind/);
+  assert.match(assistantScreen, /assistant-partner-id/);
+  assert.match(assistantScreen, /فتح كشف الحساب/);
+  assert.match(assistantScreen, /function openAssistantPartnerStatement\(\)/);
 });
