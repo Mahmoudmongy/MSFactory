@@ -79,8 +79,8 @@ def test_sidebar_renderer_isolated_from_business_application() -> None:
     assert "function nav(){return factoryRenderSidebar();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/sidebar.js?v=1") < index.index("./js/app.js?v=215")
-    assert "./js/ui/sidebar.js?v=1" in sw
+    assert index.index("./js/ui/sidebar.js?v=2") < index.index("./js/app.js?v=216")
+    assert "./js/ui/sidebar.js?v=2" in sw
 
 
 def test_home_screen_renderer_is_a_separate_ui_component() -> None:
@@ -88,7 +88,7 @@ def test_home_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vHome(){return factoryRenderHomeScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/home.js?v=4") < index.index("./js/app.js?v=215")
+    assert index.index("./js/ui/screens/home.js?v=4") < index.index("./js/app.js?v=216")
     assert "./js/ui/screens/home.js?v=4" in sw
 
 
@@ -97,7 +97,7 @@ def test_cash_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vBank(){return factoryRenderBankScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/bank.js?v=1") < index.index("./js/app.js?v=215")
+    assert index.index("./js/ui/screens/bank.js?v=1") < index.index("./js/app.js?v=216")
     assert "./js/ui/screens/bank.js?v=1" in sw
 
 
@@ -110,7 +110,7 @@ def test_production_and_inventory_renderers_are_separate_ui_components() -> None
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     for asset in ("production.js", "stock.js"):
         url = f"./js/ui/screens/{asset}?v=4"
-        assert index.index(url) < index.index("./js/app.js?v=215")
+        assert index.index(url) < index.index("./js/app.js?v=216")
         assert url in sw
 
 
@@ -119,7 +119,7 @@ def test_employee_screen_renderer_is_separate_from_permission_operations() -> No
     assert "function vEmp(){return factoryRenderEmployeeScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/employees.js?v=2") < index.index("./js/app.js?v=215")
+    assert index.index("./js/ui/screens/employees.js?v=2") < index.index("./js/app.js?v=216")
     assert "./js/ui/screens/employees.js?v=2" in sw
 
 
@@ -128,8 +128,8 @@ def test_settings_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vSet(){return factoryRenderSettingsScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/settings.js?v=1") < index.index("./js/app.js?v=215")
-    assert "./js/ui/screens/settings.js?v=1" in sw
+    assert index.index("./js/ui/screens/settings.js?v=2") < index.index("./js/app.js?v=216")
+    assert "./js/ui/screens/settings.js?v=2" in sw
 
 
 def test_customer_and_supplier_screen_renderer_is_separate() -> None:
@@ -137,7 +137,7 @@ def test_customer_and_supplier_screen_renderer_is_separate() -> None:
     assert "function vParty(c){return factoryRenderPartyScreen(c);}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/parties.js?v=1") < index.index("./js/app.js?v=215")
+    assert index.index("./js/ui/screens/parties.js?v=1") < index.index("./js/app.js?v=216")
     assert "./js/ui/screens/parties.js?v=1" in sw
 
 
@@ -146,7 +146,7 @@ def test_chart_of_accounts_screen_renderer_is_separate() -> None:
     assert "function vCoa(){return factoryRenderChartOfAccountsScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/chart-of-accounts.js?v=1") < index.index("./js/app.js?v=215")
+    assert index.index("./js/ui/screens/chart-of-accounts.js?v=1") < index.index("./js/app.js?v=216")
     assert "./js/ui/screens/chart-of-accounts.js?v=1" in sw
 
 
@@ -155,7 +155,7 @@ def test_assistant_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vAi(){return factoryRenderAssistantScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/assistant.js?v=3") < index.index("./js/app.js?v=215")
+    assert index.index("./js/ui/screens/assistant.js?v=3") < index.index("./js/app.js?v=216")
     assert "./js/ui/screens/assistant.js?v=3" in sw
 
 
@@ -164,7 +164,7 @@ def test_journal_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vJe(){return factoryRenderJournalScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/journal.js?v=2") < index.index("./js/app.js?v=215")
+    assert index.index("./js/ui/screens/journal.js?v=2") < index.index("./js/app.js?v=216")
     assert "./js/ui/screens/journal.js?v=2" in sw
 
 
@@ -173,7 +173,7 @@ def test_timeline_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vTl(){return factoryRenderTimelineScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/timeline.js?v=1") < index.index("./js/app.js?v=215")
+    assert index.index("./js/ui/screens/timeline.js?v=1") < index.index("./js/app.js?v=216")
     assert "./js/ui/screens/timeline.js?v=1" in sw
 
 
@@ -187,7 +187,7 @@ def test_invoice_and_return_screens_are_separate_ui_components() -> None:
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     for asset in ("documents.js", "vouchers.js"):
         url = f"./js/ui/screens/{asset}?v=1"
-        assert index.index(url) < index.index("./js/app.js?v=215")
+        assert index.index(url) < index.index("./js/app.js?v=216")
         assert url in sw
 
 
@@ -196,7 +196,7 @@ def test_financial_statements_renderer_is_a_separate_ui_component() -> None:
     assert "function vStatements(){return factoryRenderStatementsScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/statements.js?v=3") < index.index("./js/app.js?v=215")
+    assert index.index("./js/ui/screens/statements.js?v=3") < index.index("./js/app.js?v=216")
     assert "./js/ui/screens/statements.js?v=3" in sw
 
 
@@ -205,8 +205,8 @@ def test_reports_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vRep(){return factoryRenderReportsScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/reports.js?v=1") < index.index("./js/app.js?v=215")
-    assert "./js/ui/screens/reports.js?v=1" in sw
+    assert index.index("./js/ui/screens/reports.js?v=2") < index.index("./js/app.js?v=216")
+    assert "./js/ui/screens/reports.js?v=2" in sw
 
 
 def test_sidebar_screen_management_renderer_is_separate() -> None:
@@ -214,8 +214,8 @@ def test_sidebar_screen_management_renderer_is_separate() -> None:
     assert "function vScreens(withBack=false){return factoryRenderScreenManagementScreen(withBack);}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/screen-management.js?v=1") < index.index("./js/app.js?v=215")
-    assert "./js/ui/screens/screen-management.js?v=1" in sw
+    assert index.index("./js/ui/screens/screen-management.js?v=2") < index.index("./js/app.js?v=216")
+    assert "./js/ui/screens/screen-management.js?v=2" in sw
 
 
 def test_shared_dom_enhancements_are_separate_from_business_core() -> None:
@@ -236,7 +236,7 @@ def test_shared_dom_enhancements_are_separate_from_business_core() -> None:
     assert "factorySelectObserver.observe(document.body" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/enhancements.js?v=2") < index.index("./js/app.js?v=215")
+    assert index.index("./js/ui/enhancements.js?v=2") < index.index("./js/app.js?v=216")
     assert "./js/ui/enhancements.js?v=2" in sw
 
 
@@ -254,7 +254,7 @@ def test_legacy_tab_renderer_does_not_join_the_joined_html_string() -> None:
     assert 'U(TB,t=>' not in draw_tabs
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/tabs.js?v=1") < index.index("./js/app.js?v=215")
+    assert index.index("./js/ui/tabs.js?v=1") < index.index("./js/app.js?v=216")
     assert "./js/ui/tabs.js?v=1" in sw
 
 
@@ -516,8 +516,8 @@ def test_financial_statements_keep_zero_balance_accounts_with_actual_activity() 
     activity_start = LEGACY_JS.index("function factoryHasAccountMovement(")
     activity_end = LEGACY_JS.index("function factoryStatementAccountVisible(", activity_start)
     activity = LEGACY_JS[activity_start:activity_end]
-    assert "Math.abs(Number(line.dr)||0)>1e-8" in activity
-    assert "Math.abs(Number(line.cr)||0)>1e-8" in activity
+    assert "Math.abs(Number(line.dr)||0)>1e-9" in activity
+    assert "Math.abs(Number(line.cr)||0)>1e-9" in activity
     assert "(!from||l.d>=from)" in activity
     assert "(!to||l.d<=to)" in activity
 

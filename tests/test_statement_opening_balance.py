@@ -37,8 +37,10 @@ def test_the_opening_row_is_not_placed_in_a_tfoot():
 
 
 def test_the_opening_row_is_excluded_from_record_counts():
-    src = APP_JS.read_text(encoding="utf-8") + ENHANCEMENTS_JS.read_text(encoding="utf-8") + (ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js").read_text(encoding="utf-8")
-    assert 'classList?.contains("factory-statement-opening")' in src
+    drill = _fn("factoryDrillPartner")
+    assert "عدد الحركات</span><b>'+statement.rows.length" in drill
+    assert "openingRow" in drill
+    assert "statement.rows.length" in drill
 
 
 def test_the_printed_statement_matches_the_screen_order():
