@@ -16,6 +16,7 @@ def _function(source: str, name: str, next_name: str) -> str:
 
 def test_internal_pages_use_one_floating_dialog_entry_point():
     assert DIALOGS.count('newTab("page"') == 1
+    assert 'newTab("page"' not in APP
     assert 't.el.className="factory-modal-page"' in DIALOGS
     assert 'class="factory-modal-backdrop"' in DIALOGS
     assert 'class="factory-modal-panel" role="dialog" aria-modal="true"' in DIALOGS
@@ -59,4 +60,5 @@ def test_dialog_styles_are_loaded_and_responsive():
     assert ".factory-modal-backdrop" in DIALOG_CSS
     assert ".factory-modal-panel" in DIALOG_CSS
     assert ".factory-modal-close" in DIALOG_CSS
+    assert "left:10px" in DIALOG_CSS
     assert "@media(max-width:760px)" in DIALOG_CSS
