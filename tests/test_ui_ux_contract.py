@@ -137,8 +137,8 @@ def test_customer_and_supplier_screen_renderer_is_separate() -> None:
     assert "function vParty(c){return factoryRenderPartyScreen(c);}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/parties.js?v=1") < index.index("./js/app.js?v=220")
-    assert "./js/ui/screens/parties.js?v=1" in sw
+    assert index.index("./js/ui/screens/parties.js?v=2") < index.index("./js/app.js?v=220")
+    assert "./js/ui/screens/parties.js?v=2" in sw
 
 
 def test_chart_of_accounts_screen_renderer_is_separate() -> None:
