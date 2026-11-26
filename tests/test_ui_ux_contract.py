@@ -648,6 +648,8 @@ def test_new_entry_dialogs_clear_non_date_defaults_and_add_field_hints() -> None
     assert 'select.value=""' in prepare
     assert 'setAttribute("placeholder",hintFor(el))' in prepare
     assert 'input[type="date"]' not in prepare.split("root.querySelectorAll", 1)[0]
+    assert "القائمة الجانبية" in prepare and "هامش الربح" in prepare
+    assert "t.form=/(?:onclick|onsubmit)" in LEGACY_JS
 
 
 def test_shared_filter_actions_follow_requested_order_and_export_filtered_rows() -> None:
