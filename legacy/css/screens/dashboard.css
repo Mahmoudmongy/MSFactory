@@ -35,13 +35,13 @@
 /* Dedicated dashboard screen. */
 .dash-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
 @media(min-width:760px){.dash-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.dash-kpi{display:flex;flex-direction:column;gap:3px;text-align:start;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin:0;cursor:default;font:inherit;color:var(--tx)}
+.dash-kpi{display:flex;flex-direction:column;justify-content:flex-start;gap:5px;text-align:start;background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:14px;margin:0;min-height:132px;min-width:0;max-width:100%;overflow-wrap:anywhere;cursor:default;font:inherit;color:var(--tx)}
 button.dash-kpi{cursor:pointer}
 button.dash-kpi:hover{border-color:var(--pr)}
-.dash-kpi-title{font-size:12.5px;color:var(--mu)}
-.dash-kpi-value{font-size:17px;font-variant-numeric:tabular-nums;line-height:1.3;word-break:break-word}
-.dash-kpi-value small{font-size:12px;color:var(--mu);font-weight:400}
-.dash-kpi-note{font-size:12px;color:var(--mu);line-height:1.4}
+.dash-kpi-title{font-size:13.5px;line-height:1.45;color:var(--mu);overflow-wrap:anywhere}
+.dash-kpi-value{font-size:19px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.35;overflow-wrap:anywhere;word-break:normal}
+.dash-kpi-value small{font-size:12px;color:var(--mu);font-weight:500}
+.dash-kpi-note{font-size:12.5px;color:var(--mu);line-height:1.5;overflow-wrap:anywhere}
 .dash-kpi-warn .dash-kpi-value{color:var(--warn)}
 :root[data-theme="dark"] .dash-kpi-warn .dash-kpi-value{color:#fbbf24}
 .dash-alerts{display:grid;gap:8px}
@@ -63,8 +63,10 @@ button.dash-kpi:hover{border-color:var(--pr)}
 .dash-table tr[role="button"]:hover td{background:var(--pr2)}
 .dash-amount{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:520px){
-  .dash-kpi-value{font-size:15px}
-  .dash-kpi{padding:10px}
+  .dash-kpi-value{font-size:16px}
+  .dash-kpi{padding:12px;min-height:120px}
+  .dash-kpi-title{font-size:13px}
+  .dash-kpi-note{font-size:12px}
 }
 
 /* A grid item defaults to min-width:auto, so a wide chart or table would push the
@@ -235,11 +237,12 @@ main .dash-period-field input[type="date"]:focus-visible {
 .dash-period-actions .dash-period-presets{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .dash-period-actions button{box-sizing:border-box;min-height:34px;height:34px;padding:5px 10px;white-space:nowrap}
 .dash-period-chip.is-on{background:var(--info,#1877f2)!important;color:#fff!important;border-color:var(--info,#1877f2)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--info,#1877f2) 17%,transparent)}
-.dash-period-fields{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-top:9px}
+.dash-period-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:9px;margin-top:9px}
 .dash-period-fields[hidden]{display:none!important}
-.dash-period-fields .dash-period-field{flex:1 1 160px;min-width:0}
-.dash-period-fields .dash-period-field input{width:100%;min-height:34px;margin:0}
-.dash-period-fields button{min-height:34px;height:34px}
+.dash-period-fields .dash-period-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dash-period-fields .dash-period-field input{width:100%;min-width:0;min-height:42px;height:42px;box-sizing:border-box;margin:0}
+.dash-period-fields button{min-height:42px;height:42px;align-self:end}
+@media(max-width:520px){.dash-period-fields{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
  .dash-period-actions{gap:5px}
  .dash-period-actions button{min-height:32px;height:32px;padding:4px 8px;font-size:12.5px}
