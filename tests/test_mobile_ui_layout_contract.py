@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_home_summary_keeps_two_compact_columns_on_standard_phones() -> None:
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
-    assert ".mf-home-grid{grid-template-columns:repeat(2,minmax(0,1fr))" in css
+    assert ".mf-home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in css
     assert "@media(max-width:340px){.mf-home-grid{grid-template-columns:minmax(0,1fr)}" in css
     assert "min-height:124px" in css
     assert "overflow-wrap:anywhere" in css
