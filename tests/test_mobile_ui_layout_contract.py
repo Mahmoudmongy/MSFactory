@@ -30,5 +30,6 @@ def test_form_rows_use_stretched_equal_height_controls_not_bottom_alignment() ->
 
 def test_dashboard_period_fields_have_one_grid_definition() -> None:
     css = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
+    assert css.count(".dash-period-fields{") == 1
     assert ".dash-period-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in css
     assert ".dash-period-fields{display:flex" not in css
