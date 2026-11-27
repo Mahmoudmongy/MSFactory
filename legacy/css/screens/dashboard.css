@@ -232,7 +232,7 @@ main .dash-period-field input[type="date"]:focus-visible {
 .dash-period-actions{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px;direction:rtl;margin-top:9px}
 .dash-period-actions .dash-period-presets{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .dash-period-actions button{box-sizing:border-box;min-height:34px;height:34px;padding:5px 10px;white-space:nowrap}
-.dash-period-chip.is-on{background:var(--info,#1877f2)!important;color:#fff!important;border-color:var(--info,#1877f2)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--info,#1877f2) 17%,transparent)}
+.dash-period-chip.is-on{background:var(--info,#1565c0)!important;color:#fff!important;border-color:var(--info,#1565c0)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--info,#1565c0) 17%,transparent)}
 .dash-period-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:9px;margin-top:9px;padding-top:9px;border-top:1px solid var(--bd)}
 .dash-period-fields[hidden]{display:none!important}
 .dash-period-fields .dash-period-field{display:flex;flex-direction:column;gap:4px;min-width:0}

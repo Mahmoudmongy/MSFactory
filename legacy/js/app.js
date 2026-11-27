@@ -1475,7 +1475,7 @@ function addBc(){
   D.lines.push({iid:it.id,name:it.name,v,qty:+$("#q").value||1,price:pr,cost:avAt(it,+$("#ty").value||it.wh)||it.buy||0,note:$("#ln").value.trim(),unit:it.unit,sku:it.sku,model:it.model||"",barcode:bcCode});
   clr(["cl","sz","pc","ln","q","bcd"]);
 
-  $("#bmsg").innerHTML=`<span style="color:#1877f2">✅ تمت إضافة: ${it.name} — ${v} — ${bcCode}</span>`;
+  $("#bmsg").innerHTML=`<span style="color:#1565c0">✅ تمت إضافة: ${it.name} — ${v} — ${bcCode}</span>`;
   drawL();
 }
 function docLb(id){const d=S.docs.find(x=>x.id==id);labels(d.lines.filter(l=>l.iid).map(l=>{const it=it_(l.iid)||{};return {c:codeFor(l.iid,l.v),t:l.name,s:`${it.model?it.model+" · ":""}${l.v!="-"?l.v+" · ":""}${qf(l.qty)} ${l.unit||""}`}}))}
