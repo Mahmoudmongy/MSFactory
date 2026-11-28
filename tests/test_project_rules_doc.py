@@ -12,8 +12,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 RULES = REPO_ROOT / "AGENTS.md"
 PR_TEMPLATE = REPO_ROOT / ".github" / "pull_request_template.md"
 
-EXPECTED_VERSION = "2.0"
-EXPECTED_SECTIONS = set(range(1, 17))
+EXPECTED_VERSION = "2.1"
+EXPECTED_SECTIONS = set(range(1, 18))
 
 
 def test_rules_file_exists():
