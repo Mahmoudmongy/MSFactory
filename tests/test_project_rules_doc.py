@@ -2,7 +2,7 @@
 
 The rules in AGENTS.md are binding for every task on this repository. This test
 fails when the file disappears, its version marker is lost, or any of its
-numbered sections (1-16) is removed or renumbered.
+numbered sections (1-17) is removed or renumbered.
 """
 
 import re
