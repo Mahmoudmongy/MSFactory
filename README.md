@@ -1,4 +1,4 @@
-**الحالة الحالية — 26 نوفمبر 2026:** هذا المستودع هو MSFactory. نقطة الدخول الحالية للواجهة `legacy/index.html`، وقاعدة البيانات والمصادقة عبر Supabase، والاستضافة الحالية Cloudflare Workers Static Assets. ابدأ من [دليل المشروع الحالي](docs/PROJECT_GUIDE_AR.md)، ثم [تقرير الأداء والواجهة](docs/UI-PERFORMANCE-AUDIT-2026-11-26.md) و[دليل Cloudflare](cloudflare/README.md). Main هو مصدر الحقيقة، ولا تُدمج تغييرات الواجهة أو CSS دون PR ومقارنة مرئية.
+**الحالة الحالية — 26 نوفمبر 2026:** هذا المستودع هو MSFactory. نقطة الدخول الحالية للواجهة `legacy/index.html`، وقاعدة البيانات والمصادقة عبر Supabase، والاستضافة الحالية Cloudflare Workers Static Assets. ابدأ من [دليل المشروع الحالي](docs/PROJECT_GUIDE_AR.md)، ثم [دليل سير عمل وكلاء الذكاء الاصطناعي](docs/AI_AGENT_WORKFLOW_AR.md)، ثم [تقرير الأداء والواجهة](docs/UI-PERFORMANCE-AUDIT-2026-11-26.md) و[دليل Cloudflare](cloudflare/README.md). Main هو مصدر الحقيقة، ولا تُدمج تغييرات الواجهة أو CSS دون PR ومقارنة مرئية.
 
 ---
 
