@@ -217,7 +217,7 @@ function wrapStatementsPeriod() {
   const wrapped = function (...args) {
     const result = original.apply(this, args);
     const state = window.__factoryGetState?.() || {};
-    const period = state.per || {};
+    const period = state.rep || {};
     if (period.from && period.to) {
       void persistReportingPeriod(period.from, period.to).catch(() => {});
     }

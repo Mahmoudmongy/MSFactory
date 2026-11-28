@@ -58,31 +58,57 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
   const dayFmt = (v) => (typeof dfm === 'function' ? dfm(v) : v);
-  let DASH_PERIOD_OVERRIDE = null;
   // Always start collapsed; a saved "open" used to reopen the panel on load.
   let DASH_PERIOD_OPEN = false;
-  const dashboardIsActive = () => typeof CUR !== 'undefined' && CUR && CUR.kind === 'screen' && CUR.sid === 'dash';
-  const activePeriod = () => dashboardIsActive() && DASH_PERIOD_OVERRIDE
-    ? DASH_PERIOD_OVERRIDE
-    : ((typeof S !== 'undefined' && S.per) || {});
+  /* One financial period for the whole app. The dashboard reads S.per like the
+     summary does, so the two screens never disagree about the active dates. */
+  const activePeriod = () => (typeof S !== 'undefined' && S.per) || {};
   const periodEnd = () => activePeriod().to || today();
   const periodStart = () => activePeriod().from || '';
 
-  /** Monthly buckets ending with the month of the selected period. */
-  function monthBuckets(count) {
+  /* Column size follows the length of the selected period. Month-only buckets
+     drew a single column for "today", "this week" and "this month", so changing
+     the date looked like it had no effect on the chart. */
+  const bucketPlan = (days) => (days <= 31 ? 'day' : days <= 182 ? 'week' : 'month');
+  const pad2 = (n) => String(n).padStart(2, '0');
+
+  function periodBuckets(count) {
     const endValue=periodEnd(),fromValue=periodStart();
     const end=new Date(endValue+"T12:00:00");
     const start=fromValue?new Date(fromValue+"T12:00:00"):new Date(end.getFullYear(),end.getMonth()-Math.max(0,(Number(count)||6)-1),1);
     if(Number.isNaN(start.getTime())||Number.isNaN(end.getTime())||start>end)return [];
-    const cursor=new Date(start.getFullYear(),start.getMonth(),1),out=[];
+    const days=Math.floor((end-start)/86400000)+1;
+    const plan=bucketPlan(days);
+    const out=[];
+    if(plan==='month'){
+      const cursor=new Date(start.getFullYear(),start.getMonth(),1);
+      while(cursor<=end){
+        const first=new Date(cursor.getFullYear(),cursor.getMonth(),1);
+        const last=new Date(cursor.getFullYear(),cursor.getMonth()+1,0);
+        const key=`${first.getFullYear()}-${pad2(first.getMonth()+1)}`;
+        const bucketFrom=fromValue&&fromValue>isoDay(first)?new Date(fromValue+"T12:00:00"):first;
+        const lastDay=isoDay(last),bucketTo=endValue<lastDay?end:new Date(lastDay+"T12:00:00");
+        const name=monthName(first.getMonth());
+        out.push({key,label:name,year:first.getFullYear(),tip:`${name} ${first.getFullYear()}`,
+          from:isoDay(bucketFrom),to:isoDay(bucketTo)});
+        cursor.setMonth(cursor.getMonth()+1);
+      }
+      return out;
+    }
+    const step=plan==='week'?7:1;
+    const cursor=new Date(start);
     while(cursor<=end){
-      const first=new Date(cursor.getFullYear(),cursor.getMonth(),1);
-      const last=new Date(cursor.getFullYear(),cursor.getMonth()+1,0);
-      const key=`${first.getFullYear()}-${String(first.getMonth()+1).padStart(2,"0")}`;
-      const bucketFrom=fromValue&&fromValue>isoDay(first)?new Date(fromValue+"T12:00:00"):first;
-      const lastDay=isoDay(last),bucketTo=endValue<lastDay?end:new Date(lastDay+"T12:00:00");
-      out.push({key,label:monthName(first.getMonth()),year:first.getFullYear(),from:isoDay(bucketFrom),to:isoDay(bucketTo)});
-      cursor.setMonth(cursor.getMonth()+1);
+      const first=new Date(cursor),last=new Date(cursor);
+      last.setDate(last.getDate()+step-1);
+      if(last>end)last.setTime(end.getTime());
+      const name=monthName(first.getMonth());
+      out.push({
+        key:isoDay(first),
+        label:plan==='week'?`${first.getDate()}/${pad2(first.getMonth()+1)}`:String(first.getDate()),
+        year:first.getFullYear(),
+        tip:plan==='week'?`${first.getDate()}/${pad2(first.getMonth()+1)} ${first.getFullYear()}`:`${first.getDate()} ${name} ${first.getFullYear()}`,
+        from:isoDay(first),to:isoDay(last)});
+      cursor.setDate(cursor.getDate()+step);
     }
     return out;
   }
@@ -215,6 +241,7 @@
       grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" class="dash-grid"/>`;
     }
 
+    const ticksToShow = new Set(tickIndices(buckets.length));
     let bars = '';
     buckets.forEach((b, bi) => {
       const groupX = padL + bi * gw + gw / 2;
@@ -223,13 +250,13 @@
         const h = (v / max) * innerH;
         const x = groupX - (barW * series.length) / 2 + si * barW;
         const y = padT + innerH - h;
-        const tip = `${b.label} ${b.year} · ${s.label}: ${mf(s.values[bi])}`;
+        const tip = `${b.tip || `${b.label} ${b.year}`} · ${s.label}: ${mf(s.values[bi])}`;
         // A zero bar still needs a hit area, otherwise the month is unreachable
         // on the exact column the user is asking about.
         const hitH = Math.max(h, 6);
         bars +=
           `<g class="dash-bar" role="button" tabindex="0" data-dash-bucket="${esc(b.from)}" data-dash-to="${esc(b.to)}"` +
-          ` data-dash-series="${esc(s.key || s.label)}" data-dash-label="${esc(`${b.label} ${b.year}`)}">` +
+          ` data-dash-series="${esc(s.key || s.label)}" data-dash-label="${esc(b.tip || `${b.label} ${b.year}`)}">` +
           `<title>${esc(tip)}</title>` +
           `<rect x="${(x - 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" width="${(barW + 3).toFixed(1)}" height="${(hitH + 6).toFixed(1)}" fill="transparent"/>` +
           `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(barW - 1.5).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="2" fill="${s.color}"/>` +
@@ -241,7 +268,9 @@
           bars += `<text x="${(x + (barW - 1.5) / 2).toFixed(1)}" y="${(y - 3).toFixed(1)}" class="dash-val" text-anchor="middle">${esc(short(v))}</text>`;
         }
       });
-      bars += `<text x="${groupX.toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(b.label)}</text>`;
+      if (ticksToShow.has(bi)) {
+        bars += `<text x="${tickX(groupX, W).toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(b.label)}</text>`;
+      }
     });
 
     return (
@@ -283,10 +312,10 @@
           `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i === pts.length - 1 ? 3.6 : 2.2}" fill="${color}"><title>${esc(buckets[i].label)} ${buckets[i].year}: ${esc(mf(nums[i]))}</title></circle>`,
       )
       .join('');
-    const ticks = buckets
-      .map((b, i) => {
+    const ticks = tickIndices(buckets.length)
+      .map((i) => {
         const [x] = point(nums[i], i);
-        return `<text x="${x.toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(b.label)}</text>`;
+        return `<text x="${tickX(x, W).toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(buckets[i].label)}</text>`;
       })
       .join('');
 
@@ -294,11 +323,33 @@
       `<svg class="dash-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">` +
       grid +
       `<path d="${area}" fill="${color}" opacity=".14"/>` +
-      `<path d="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>` +
+      `<path d="${line}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linejoin="round"/>` +
       dots +
       ticks +
       '</svg>'
     );
+  }
+
+  /* Tick labels are always centred, then clamped inward. text-anchor="start"
+     and "end" are direction-aware in SVG, so on this RTL page "start" put the
+     first month's label past the left edge and "end" put the last one past the
+     right edge. Clamping the x coordinate instead works in both directions. */
+  const TICK_INSET = 22;
+  const tickX = (x, width) => Math.min(Math.max(x, TICK_INSET), width - TICK_INSET);
+
+  function tickIndices(count) {
+    const MAX = 6;
+    if (count <= MAX) return Array.from({ length: count }, (_, i) => i);
+    const step = Math.ceil(count / MAX);
+    const out = [];
+    for (let i = 0; i < count; i += step) out.push(i);
+    const last = count - 1;
+    if (out[out.length - 1] !== last) {
+      // Dropping the second-to-last keeps the final two labels from colliding.
+      if (out.length > 1 && last - out[out.length - 1] < step) out.pop();
+      out.push(last);
+    }
+    return out;
   }
 
   /** Multi-series trend lines. A trend over time reads better as lines than
@@ -324,7 +375,7 @@
       const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
       const last = pts[pts.length - 1];
       paths +=
-        `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>` +
+        `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>` +
         pts
           .map(
             ([x, y], i) =>
@@ -334,8 +385,8 @@
       if (last) paths += '';
     });
 
-    const ticks = buckets
-      .map((b, i) => `<text x="${xAt(i).toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(b.label)}</text>`)
+    const ticks = tickIndices(buckets.length)
+      .map((i) => `<text x="${tickX(xAt(i), W).toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(buckets[i].label)}</text>`)
       .join('');
 
     return (
@@ -354,7 +405,12 @@
     const list = rows.filter((r) => Math.abs(Number(r.value) || 0) > 0.005);
     if (!list.length) return `<p class="dash-empty">${esc(L('لا توجد بيانات في الفترة المحددة', 'No data for the selected period'))}</p>`;
     const sum = list.reduce((a, r) => a + Math.abs(Number(r.value) || 0), 0) || 1;
-    const R = 54, r0 = 34, cx = 66, cy = 66;
+    // The ring band must be wide enough to hold a horizontal label: a 10px
+    // percentage needs ~32 units between r0 and R once its corners are counted.
+    // The old 24-unit band could not, so the number spilled past the outer edge.
+    const SIZE = 168, cx = SIZE / 2, cy = SIZE / 2, R = 74, r0 = 42;
+    // Kept in sync with .dash-donut-pct in css/screens/dashboard.css.
+    const PCT_FONT = 10;
     const palette = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)'];
     const pt = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
     let acc = -Math.PI / 2;
@@ -373,8 +429,20 @@
         `L${x2.toFixed(2)},${y2.toFixed(2)} A${r0},${r0} 0 ${large} 0 ${x3.toFixed(2)},${y3.toFixed(2)} Z" ` +
         `fill="${color}"><title>${esc(row.label)}: ${esc(fmt(row.value))} (${pct}%)</title></path>`;
       if (pct >= 8) {
-        const mid = (a0 + a1) / 2, [tx, ty] = pt((R + r0) / 2, mid);
-        arcs += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" class="dash-donut-pct" text-anchor="middle" dominant-baseline="central">${pct}%</text>`;
+        const mid = (a0 + a1) / 2;
+        const label = `${pct}%`;
+        // Text is drawn horizontally on a curved band, so its bounding-box
+        // corners — not its centre — decide whether it escapes the donut.
+        // Seat it as far out as the corners allow while keeping the centre
+        // inside the band, and skip it when the arc is too short to hold it.
+        const halfW = (label.length * PCT_FONT * 0.85) / 2;
+        const halfDiag = Math.hypot(halfW, PCT_FONT * 0.6);
+        const midR = Math.min((R + r0) / 2 + 4, R - 1.5 - halfDiag);
+        const arcLen = midR * (a1 - a0);
+        if (midR >= r0 && arcLen >= halfW * 2 + 4) {
+          const [tx, ty] = pt(midR, mid);
+          arcs += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" class="dash-donut-pct" text-anchor="middle" dominant-baseline="central">${label}</text>`;
+        }
       }
     });
     const legendRows =
@@ -393,10 +461,12 @@
       '</ul>';
     return (
       '<div class="dash-donut">' +
-      `<svg class="dash-donut-svg" viewBox="0 0 132 132" role="img" aria-label="${esc(ariaLabel)}">` +
+      `<svg class="dash-donut-svg" viewBox="0 0 ${SIZE} ${SIZE}" role="img" aria-label="${esc(ariaLabel)}">` +
       arcs +
-      `<text x="${cx}" y="${cy - 5}" class="dash-donut-center" text-anchor="middle" dominant-baseline="central">${esc(hideNumbers() ? '—' : short(total || sum))}</text>` +
-      `<text x="${cx}" y="${cy + 14}" class="dash-donut-sub" text-anchor="middle" dominant-baseline="central">${esc(centerLabel || '')}</text>` +
+      // The total and its caption were close enough to overlap once the value
+      // was wide (e.g. "2.3 ألف"); they are spaced a full line apart now.
+      `<text x="${cx}" y="${cy - 9}" class="dash-donut-center" text-anchor="middle" dominant-baseline="central">${esc(hideNumbers() ? '—' : short(total || sum))}</text>` +
+      `<text x="${cx}" y="${cy + 13}" class="dash-donut-sub" text-anchor="middle" dominant-baseline="central">${esc(centerLabel || '')}</text>` +
       '</svg>' +
       legendRows +
       '</div>'
@@ -565,7 +635,7 @@
   /* ---------- data assembly ---------- */
 
   function salesPurchasesSeries() {
-    const buckets = monthBuckets(6);
+    const buckets = periodBuckets(6);
     const manufacturing = buckets.map((b) =>
       movements()
         .filter((m) => m.kind === 'production_receipt' && m.d >= b.from && m.d <= b.to)
@@ -629,7 +699,7 @@
   }
 
   function cashSeries() {
-    const buckets = monthBuckets(6);
+    const buckets = periodBuckets(6);
     return { buckets, values: buckets.map((b) => cashAt(b.to)) };
   }
 
@@ -709,7 +779,7 @@
     const hidden = hideNumbers() ? '—' : value;
     const inner =
       `<span class="dash-kpi-title">${esc(title)}</span>` +
-      `<strong class="dash-kpi-value" dir="ltr">${esc(hidden)}${o.suffix ? ` <small>${esc(o.suffix)}</small>` : ''}</strong>` +
+      `<strong class="dash-kpi-value${String(hidden).length > 7 ? ' fit-sm' : ''}" dir="ltr">${esc(hidden)}${o.suffix ? ` <small>${esc(o.suffix)}</small>` : ''}</strong>` +
       (note ? `<small class="dash-kpi-note">${esc(note)}</small>` : '');
     if (o.screen) {
       return `<button type="button" class="dash-kpi${tone}" data-dash-go="${esc(o.screen)}">${inner}</button>`;
@@ -734,8 +804,10 @@
     const now = new Date(today() + 'T12:00:00');
     if (id === 'today') return { from: isoDay(now), to: isoDay(now) };
     if (id === 'week') {
+      /* Rolling 7 days, matching rng() in app.js. A Saturday-start week
+         collapsed to a single day every Saturday. */
       const start = new Date(now);
-      start.setDate(start.getDate() - ((start.getDay() + 1) % 7));
+      start.setDate(start.getDate() - 6);
       return { from: isoDay(start), to: isoDay(now) };
     }
     if (id === 'month') return { from: isoDay(new Date(now.getFullYear(), now.getMonth(), 1)), to: isoDay(now) };
@@ -747,24 +819,30 @@
     return { from: '', to: isoDay(now) };
   }
 
-  /** Dashboard-only period controls; the financial statements period remains canonical. */
+    /* The dashboard renders the summary's period bar — same markup, same classes,
+     same six actions, same shared period — so the two screens behave
+     identically. wirePeriodBar() delegates on the data-* hooks below. */
   function periodBar() {
     const from=periodStart(),to=periodEnd(),open=DASH_PERIOD_OPEN;
     const activePreset=PRESETS.find(p=>{const r=presetRange(p.id);return r.from===from&&r.to===to;});
-    const chip=p=>`<button type="button" class="dash-period-chip${activePreset&&activePreset.id===p.id?" is-on":""}" data-period-preset="${p.id}" aria-pressed="${activePreset&&activePreset.id===p.id?"true":"false"}">${esc(L(p.ar,p.en))}</button>`;
+    const chip=p=>{
+      const on=activePreset&&activePreset.id===p.id;
+      return `<button type="button" class="g filter-quick-period dash-period-chip${on?" is-on":""}" data-period-preset="${p.id}" aria-pressed="${on?"true":"false"}">${esc(L(p.ar,p.en))}</button>`;
+    };
     return (
-      '<div class="dash-period-bar">'+
-      '<div class="dash-period-heading"><span>'+esc(L("الفترة المعتمدة","Active period"))+': '+esc(dayFmt(from||L("البداية","Start")))+" — "+esc(dayFmt(to))+'</span></div>'+
-      '<div class="dash-period-actions">'+
-      '<div class="dash-period-presets">'+PRESETS.filter(p=>["today","week","month"].includes(p.id)).map(chip).join("")+'</div>'+
-      '<button type="button" class="g" data-period-toggle aria-expanded="'+String(open)+'">'+esc(L(open?"⌃ إخفاء الفترة":"تحديد الفترة",open?"⌃ Hide period":"Set period"))+'</button>'+
-      '<button type="button" class="g dash-period-reset" data-period-reset>'+esc(L("مسح الفلاتر","Clear filters"))+'</button>'+
-      '<button type="button" class="g dash-period-export" data-period-export>'+esc(L("تصدير Excel","Export Excel"))+'</button>'+
-      '</div>'+
-      '<div class="dash-period-fields" data-period-fields'+(open?"":" hidden")+'>'+
-      '<label class="dash-period-field"><span>'+esc(L("من","From"))+'</span><input type="date" data-period-from value="'+esc(from)+'"></label>'+
-      '<label class="dash-period-field"><span>'+esc(L("إلى","To"))+'</span><input type="date" data-period-to value="'+esc(to)+'"></label>'+
-      '<button type="button" class="dash-period-apply" data-period-apply>'+esc(L("تطبيق الفترة","Apply period"))+'</button>'+
+      '<div class="card home-period-card filter-card dash-period-bar'+(open?" is-open":"")+'">'+
+      '<div class="home-period-heading">'+
+      '<span class="mu">'+esc(L("الفترة الحالية","Current period"))+': '+esc(dayFmt(from||L("البداية","Start")))+' '+esc(L("إلى","to"))+' '+esc(dayFmt(to))+'</span>'+
+      '<div class="home-period-actions">'+
+      '<div class="dash-period-presets">'+["today","week","month"].map(id=>PRESETS.find(p=>p.id===id)).filter(Boolean).map(chip).join("")+'</div>'+
+      '<button type="button" class="g home-period-toggle filter-date-toggle" data-period-toggle aria-expanded="'+String(open)+'">'+esc(L(open?"إخفاء الفترة":"تحديد الفترة",open?"Hide period":"Set period"))+'</button>'+
+      '<button type="button" class="g filter-clear" data-period-reset>'+esc(L("مسح الفلاتر","Clear filters"))+'</button>'+
+      '<button type="button" class="g home-period-export" data-period-export>'+esc(L("تصدير (Excel)","Export (Excel)"))+'</button>'+
+      '</div></div>'+
+      '<div class="home-period-fields dash-period-fields" data-period-fields'+(open?"":" hidden")+'>'+
+      '<div class="dash-period-field"><label>'+esc(L("من تاريخ","From"))+'</label><input type="date" data-period-from value="'+esc(from)+'"></div>'+
+      '<div class="dash-period-field"><label>'+esc(L("إلى تاريخ","To"))+'</label><input type="date" data-period-to value="'+esc(to)+'"></div>'+
+      '<div class="home-period-actions"><button type="button" class="g home-period-apply" data-period-apply>'+esc(L("تطبيق الفترة","Apply period"))+'</button></div>'+
       '</div></div>'
     );
   }
@@ -782,16 +860,33 @@
           fields.hidden = !fields.hidden;
           DASH_PERIOD_OPEN = !fields.hidden;
           toggle.setAttribute('aria-expanded', String(!fields.hidden));
-          toggle.textContent = fields.hidden ? L('⌄ تحديد الفترة', '⌄ Set period') : L('⌃ إخفاء الفترة', '⌃ Hide period');
+          toggle.textContent = fields.hidden ? L('تحديد الفترة', 'Set period') : L('إخفاء الفترة', 'Hide period');
         }
         return;
       }
       if (e.target.closest('[data-period-apply]')) {
         const bar = e.target.closest('.dash-period-bar');
         if (!bar) return;
-        setPeriod({
+        const fields = bar.querySelector('[data-period-fields]');
+        const toggle = bar.querySelector('[data-period-toggle]');
+        const next = {
           from: bar.querySelector('[data-period-from]').value,
           to: bar.querySelector('[data-period-to]').value,
+        };
+        /* Applying is the end of the edit, so the panel folds away and gives the
+           figures their space back — the same way the toggle closes it.
+           setPeriod rejects an inverted range itself, so it is always called. */
+        if (fields) {
+          fields.hidden = true;
+          DASH_PERIOD_OPEN = false;
+          if (toggle) {
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.textContent = L('تحديد الفترة', 'Set period');
+          }
+        }
+        setPeriod({
+          from: next.from,
+          to: next.to,
         });
         return;
       }
@@ -800,9 +895,16 @@
         setPeriod(presetRange(preset.dataset.periodPreset));
         return;
       }
+      /* Clearing must reset the shared period, not just fold the panel: the
+         button used to close the section and leave every figure filtered.
+         The unfiltered state is the master reporting period, never a blank box. */
       if (e.target.closest('[data-period-reset]')) {
-        DASH_PERIOD_OVERRIDE=null;DASH_PERIOD_OPEN=false;
-        if(typeof render==="function")render();
+        DASH_PERIOD_OPEN=false;
+        const rep = typeof factoryReportingPeriod === 'function'
+          ? factoryReportingPeriod()
+          : { from: typeof factoryBooksStart === 'function' ? factoryBooksStart() : '', to: today() };
+        if (typeof S !== 'undefined' && S) S.per = { ...(S.per || {}), from: rep.from, to: rep.to };
+        if (typeof render === 'function') render();
         return;
       }
       if (e.target.closest('[data-period-export]')) {
@@ -812,13 +914,38 @@
     });
   }
 
+
+  /* Applies to the shared financial period, exactly like the summary: the
+     dashboard is not a separate bookkeeping scope, so a period chosen here has
+     to reach every screen that reads S.per. A screen-local override made the
+     same-looking button do a different thing on each screen. */
   function setPeriod(next) {
     if (typeof S === 'undefined' || !S) return;
-    if(next.from&&next.to&&next.from>next.to){if(typeof toast==="function")toast(L("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية","Start date must not be after end date"));return;}
-    DASH_PERIOD_OVERRIDE = { from: next.from || '', to: next.to || today() };
+    const from = next.from || '';
+    const to = next.to || today();
+    if (from && to && from > to) {
+      if (typeof toast === 'function') toast(L("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية","Start date must not be after end date"));
+      return;
+    }
+    S.per = { ...(S.per || {}), from, to };
     if (typeof render === 'function') render();
   }
-  window.factoryResetDashboardPeriod = function () { DASH_PERIOD_OVERRIDE = null; };
+
+  /* The ten tiles the dashboard has always shown. The wider catalogue is
+     available from the display-order screen but starts hidden, so the screen
+     looks exactly as it did until the user opts in. */
+  const DASH_KPI_DEFAULT = ['kSales','kPurchases','kManufactured','kCash','kReceivable',
+    'kPayable','kAvgSale','kSalesCount','kNetProfit','kStockValue'];
+
+  /* Single answer to "is this tile showing?". The grid and the display-order
+     checkbox must both use it: when they disagreed, a tile outside the default
+     set rendered hidden while its checkbox said "checked", so ticking it saved
+     nothing and the dashboard never changed. */
+  function dashKpiShown(key, prefs) {
+    const map = prefs || dashKpiLayout();
+    if (key in map) return map[key] !== 'hidden';
+    return DASH_KPI_DEFAULT.includes(key);
+  }
 
   function kpiGrid() {
     const from = periodStart(), to = periodEnd();
@@ -832,19 +959,117 @@
     const pay = payables();
     const salesInv = postedDocs().filter((d) => d.t === 'sale' && (!from || d.date >= from) && (!to || d.date <= to));
     const avgSale = salesInv.length ? sales / salesInv.length : 0;
+    const income = (typeof S !== 'undefined' ? S.accts || [] : []).filter((a) => a.t === 'I').reduce((n, a) => n + bal(a.id, from, to), 0);
+    const expense = (typeof S !== 'undefined' ? S.accts || [] : []).filter((a) => a.t === 'X').reduce((n, a) => n + bal(a.id, from, to), 0);
+    const netProfit = income - expense;
+    const stockValue = items().reduce((n, it) => n + (Number(it.val) || 0), 0);
 
-    return (
-      '<section class="dash-kpis" id="factory-dash-kpis">' +
-      kpi(L('المبيعات', 'Sales'), mf(sales), L('صافي بعد المرتجعات', 'Net of returns'), { suffix: 'ج.م', screen: 'sale' }) +
-      kpi(L('المشتريات', 'Purchases'), mf(purchases), L('صافي بعد المرتجعات', 'Net of returns'), { suffix: 'ج.م', screen: 'pur' }) +
-      kpi(L('قيمة التصنيع', 'Manufacturing value'), mf(manufactured), L('تكلفة المستلم من الإنتاج', 'Cost received from production'), { suffix: 'ج.م', screen: 'prod' }) +
-      kpi(L('النقدية والبنوك', 'Cash and banks'), mf(cash), L('الرصيد الحالي', 'Current balance'), { suffix: 'ج.م', screen: 'bank' }) +
-      kpi(L('مستحق لنا', 'Receivable'), mf(rec), L('أرصدة العملاء', 'Customer balances'), { suffix: 'ج.م', screen: 'cust', tone: rec > 0 ? 'warn' : '' }) +
-      kpi(L('مستحق علينا', 'Payable'), mf(pay), L('أرصدة الموردين', 'Supplier balances'), { suffix: 'ج.م', screen: 'supp', tone: pay > 0 ? 'warn' : '' }) +
-      kpi(L('متوسط الفاتورة', 'Average invoice'), mf(avgSale), L('لكل فاتورة بيع', 'Per sales invoice'), { suffix: 'ج.م' }) +
-      kpi(L('عدد فواتير البيع', 'Sales invoices'), nf(salesInv.length), L('في الفترة المحددة', 'In the selected period'), { screen: 'sale' }) +
-      '</section>'
-    );
+    /* Everything below is derived from data the screen already loads, so the
+       display-order screen can offer a wide catalogue of indicators without
+       inventing figures. Each one is a real query, not a placeholder. */
+    const purInv = postedDocs().filter((d) => d.t === 'pur' && (!from || d.date >= from) && (!to || d.date <= to));
+    const saleRet = docTotal('sret', from, to);
+    const purRet = docTotal('pret', from, to);
+    const avgPur = purInv.length ? purchases / purInv.length : 0;
+    const grossProfit = sales - purchases;
+    const vatOut = salesInv.reduce((n, d) => n + (Number(d.tax) || 0), 0);
+    const vatIn = purInv.reduce((n, d) => n + (Number(d.tax) || 0), 0);
+    const cashIn = ledger()
+      .filter((l) => (!from || l.d >= from) && (!to || l.d <= to) && (Number(l.dr) || 0) > 0)
+      .reduce((n, l) => n + (Number(l.dr) || 0), 0);
+    const cashOut = ledger()
+      .filter((l) => (!from || l.d >= from) && (!to || l.d <= to) && (Number(l.cr) || 0) > 0)
+      .reduce((n, l) => n + (Number(l.cr) || 0), 0);
+    const netCash = cashIn - cashOut;
+    const working = rec - pay;
+    const margin = sales ? (netProfit / sales) * 100 : 0;
+    const stockUnits = movements()
+      .filter((m) => (!to || m.d <= to))
+      .reduce((n, m) => n + (Number(m.qty) || 0), 0);
+    const produced = movements()
+      .filter((m) => m.kind === 'production_receipt' && (!from || m.d >= from) && (!to || m.d <= to))
+      .length;
+    const customersCount = (typeof S !== 'undefined' ? S.parties || [] : []).filter((x) => x.t === 'c' || x.type === 'customer').length;
+    const suppliersCount = (typeof S !== 'undefined' ? S.parties || [] : []).filter((x) => x.t === 's' || x.type === 'supplier').length;
+    const lowStock = items().filter((it) => Number(it.qty) > 0 && Number(it.min) > 0 && Number(it.qty) <= Number(it.min)).length;
+
+    // Each tile carries a stable key so the display-order screen can toggle and
+    // reorder them one by one instead of only the whole grid.
+    const tiles = {
+      kSales: kpi(L('المبيعات', 'Sales'), fshort(sales), L('صافي بعد المرتجعات', 'Net of returns'), { suffix: 'ج.م', screen: 'sale' }),
+      kPurchases: kpi(L('المشتريات', 'Purchases'), fshort(purchases), L('صافي بعد المرتجعات', 'Net of returns'), { suffix: 'ج.م', screen: 'pur' }),
+      kManufactured: kpi(L('قيمة التصنيع', 'Manufacturing value'), fshort(manufactured), L('تكلفة المستلم من الإنتاج', 'Cost received from production'), { suffix: 'ج.م', screen: 'prod' }),
+      kCash: kpi(L('النقدية والبنوك', 'Cash and banks'), fshort(cash), L('الرصيد الحالي', 'Current balance'), { suffix: 'ج.م', screen: 'bank' }),
+      kReceivable: kpi(L('مستحق لنا', 'Receivable'), fshort(rec), L('أرصدة العملاء', 'Customer balances'), { suffix: 'ج.م', screen: 'cust', tone: rec > 0 ? 'warn' : '' }),
+      kPayable: kpi(L('مستحق علينا', 'Payable'), fshort(pay), L('أرصدة الموردين', 'Supplier balances'), { suffix: 'ج.م', screen: 'supp', tone: pay > 0 ? 'warn' : '' }),
+      kAvgSale: kpi(L('متوسط الفاتورة', 'Average invoice'), fshort(avgSale), L('لكل فاتورة بيع', 'Per sales invoice'), { suffix: 'ج.م' }),
+      kSalesCount: kpi(L('عدد فواتير البيع', 'Sales invoices'), nf(salesInv.length), L('في الفترة المحددة', 'In the selected period'), { screen: 'sale' }),
+      kNetProfit: kpi(L('صافي الربح', 'Net profit'), fshort(netProfit), L('إيراد ناقص مصروف', 'Income less expense'), { suffix: 'ج.م', screen: 'rep' }),
+      kStockValue: kpi(L('قيمة المخزون', 'Inventory value'), fshort(stockValue), L('بسعر التكلفة', 'At cost'), { suffix: 'ج.م', screen: 'stock' }),
+      kGrossProfit: kpi(L('الربح الإجمالي', 'Gross profit'), fshort(grossProfit), L('مبيعات ناقص مشتريات', 'Sales less purchases'), { suffix: 'ج.م' }),
+      kMargin: kpi(L('هامش الربح', 'Profit margin'), margin.toFixed(1) + '%', L('نسبة صافي الربح للمبيعات', 'Net profit over sales')),
+      kSaleReturns: kpi(L('مرتجعات البيع', 'Sales returns'), fshort(saleRet), L('قيمة المرتجع للعملاء', 'Returned to customers'), { suffix: 'ج.م', screen: 'sret' }),
+      kPurReturns: kpi(L('مرتجعات الشراء', 'Purchase returns'), fshort(purRet), L('قيمة المرتجع للموردين', 'Returned to suppliers'), { suffix: 'ج.م', screen: 'pret' }),
+      kAvgPur: kpi(L('متوسط المشتريات', 'Average purchase'), fshort(avgPur), L('لكل فاتورة شراء', 'Per purchase invoice'), { suffix: 'ج.م' }),
+      kPurCount: kpi(L('عدد فواتير الشراء', 'Purchase invoices'), nf(purInv.length), L('في الفترة المحددة', 'In the selected period'), { screen: 'pur' }),
+      kVatOut: kpi(L('ضريبة المبيعات', 'Output VAT'), fshort(vatOut), L('المستحقة على الفواتير', 'Charged on invoices'), { suffix: 'ج.م' }),
+      kVatIn: kpi(L('ضريبة المشتريات', 'Input VAT'), fshort(vatIn), L('المدفوعة على الفواتير', 'Paid on invoices'), { suffix: 'ج.م' }),
+      kCashIn: kpi(L('إجمالي الداخل', 'Total inflow'), fshort(cashIn), L('مدين خلال الفترة', 'Debits in the period'), { suffix: 'ج.م' }),
+      kCashOut: kpi(L('إجمالي الخارج', 'Total outflow'), fshort(cashOut), L('دائن خلال الفترة', 'Credits in the period'), { suffix: 'ج.م' }),
+      kNetCash: kpi(L('صافي الحركة النقدية', 'Net cash flow'), fshort(netCash), L('داخل ناقص خارج', 'Inflow less outflow'), { suffix: 'ج.م', tone: netCash >= 0 ? 'good' : 'bad' }),
+      kWorking: kpi(L('رأس المال العامل', 'Working capital'), fshort(working), L('مستحق لنا ناقص مستحق علينا', 'Receivable less payable'), { suffix: 'ج.م', tone: working >= 0 ? 'good' : 'bad' }),
+      kProduced: kpi(L('أوامر الإنتاج', 'Production orders'), nf(produced), L('مستلمة في الفترة', 'Received in the period')),
+      kStockUnits: kpi(L('حركة الكميات', 'Quantity movement'), nf(Math.round(stockUnits)), L('صافي الحركة حتى تاريخ اليوم', 'Net movement to date')),
+      kLowStock: kpi(L('أصناف تحت الحد', 'Items below minimum'), nf(lowStock), L('تحتاج إعادة طلب', 'Need reordering'), { tone: lowStock > 0 ? 'warn' : 'good' }),
+      kCustomersCount: kpi(L('عدد العملاء', 'Customers'), nf(customersCount), L('مسجلون في النظام', 'Registered'), { screen: 'cust' }),
+      kSuppliersCount: kpi(L('عدد الموردين', 'Suppliers'), nf(suppliersCount), L('مسجلون في النظام', 'Registered'), { screen: 'supp' })
+    };
+    const order = dashKpiOrder(Object.keys(tiles));
+    const prefs = dashKpiLayout();
+    const shown = order.filter((k) => dashKpiShown(k, prefs)).map((k) => tiles[k]).join('');
+    return '<section class="dash-kpis" id="factory-dash-kpis">' + shown + '</section>';
+  }
+
+  const DASH_KPI_TITLES = {
+    kSales: ['المبيعات', 'Sales'],
+    kPurchases: ['المشتريات', 'Purchases'],
+    kManufactured: ['قيمة التصنيع', 'Manufacturing value'],
+    kCash: ['النقدية والبنوك', 'Cash and banks'],
+    kReceivable: ['مستحق لنا', 'Receivable'],
+    kPayable: ['مستحق علينا', 'Payable'],
+    kAvgSale: ['متوسط الفاتورة', 'Average invoice'],
+    kSalesCount: ['عدد فواتير البيع', 'Sales invoices'],
+    kNetProfit: ['صافي الربح', 'Net profit'],
+    kStockValue: ['قيمة المخزون', 'Inventory value'],
+    kGrossProfit: ['الربح الإجمالي', 'Gross profit'],
+    kMargin: ['هامش الربح', 'Profit margin'],
+    kSaleReturns: ['مرتجعات البيع', 'Sales returns'],
+    kPurReturns: ['مرتجعات الشراء', 'Purchase returns'],
+    kAvgPur: ['متوسط المشتريات', 'Average purchase'],
+    kPurCount: ['عدد فواتير الشراء', 'Purchase invoices'],
+    kVatOut: ['ضريبة المبيعات', 'Output VAT'],
+    kVatIn: ['ضريبة المشتريات', 'Input VAT'],
+    kCashIn: ['إجمالي الداخل', 'Total inflow'],
+    kCashOut: ['إجمالي الخارج', 'Total outflow'],
+    kNetCash: ['صافي الحركة النقدية', 'Net cash flow'],
+    kWorking: ['رأس المال العامل', 'Working capital'],
+    kProduced: ['أوامر الإنتاج', 'Production orders'],
+    kStockUnits: ['حركة الكميات', 'Quantity movement'],
+    kLowStock: ['أصناف تحت الحد', 'Items below minimum'],
+    kCustomersCount: ['عدد العملاء', 'Customers'],
+    kSuppliersCount: ['عدد الموردين', 'Suppliers']
+  };
+
+
+  function dashKpiLayout() {
+    try { return readDashPrefs().dashKpiLayout || {}; } catch (_) { return {}; }
+  }
+
+  function dashKpiOrder(keys) {
+    let saved = [];
+    try { saved = readDashPrefs().dashKpiOrder || []; } catch (_) {}
+    const kept = Array.isArray(saved) ? saved.filter((k) => keys.includes(k)) : [];
+    return [...kept, ...keys.filter((k) => !kept.includes(k))];
   }
 
   function alertCard(title, count, body, tone, alertKey) {
@@ -1260,7 +1485,7 @@
       rows
         .map(
           (r) =>
-            `<tr role="button" tabindex="0" data-open-source="${esc(r.source)}" data-open-id="${esc(r.id)}"><td>${esc(dayFmt(r.date))}</td><td>${esc(r.type)}</td><td dir="ltr">${esc(r.ref || '')}</td><td>${esc(r.party || '—')}</td><td dir="ltr" class="dash-amount">${hideNumbers() ? '—' : mf(r.amount) + ' ج.م'}</td></tr>`,
+            `<tr role="button" tabindex="0" data-open-source="${esc(r.source)}" data-open-id="${esc(r.id)}"><td data-label="${esc(L('التاريخ','Date'))}">${esc(dayFmt(r.date))}</td><td data-label="${esc(L('النوع','Type'))}">${esc(r.type)}</td><td data-label="${esc(L('المرجع','Ref'))}" dir="ltr">${esc(r.ref || '')}</td><td data-label="${esc(L('الطرف','Party'))}">${esc(r.party || '—')}</td><td dir="ltr" class="dash-amount">${hideNumbers() ? '—' : mf(r.amount) + ' ج.م'}</td></tr>`,
         )
         .join('') +
       '</tbody></table></div>';
@@ -1303,13 +1528,19 @@
     const purchaseTotal = sp.series[1].values.reduce((a, b) => a + b, 0);
     const mfgTotal = sp.series[2].values.reduce((a, b) => a + b, 0);
     const bestIndex = sp.series[0].values.indexOf(Math.max(...sp.series[0].values));
-    const bestMonth = sp.buckets[bestIndex];
+    const bestBucket = sp.buckets[bestIndex];
+    const bestName = bestBucket ? bestBucket.tip || `${bestBucket.label} ${bestBucket.year}` : '';
+    // The columns are days, weeks or months depending on the period length, so
+    // the caption cannot keep calling the best column a month.
+    const bestUnit = sp.buckets.length && sp.buckets[0].tip && /^\d/.test(sp.buckets[0].tip)
+      ? L('أعلى فترة مبيعات', 'Best sales period')
+      : L('أعلى شهر مبيعات', 'Best sales month');
 
     const spCaption =
       salesTotal || purchaseTotal || mfgTotal
         ? L(
-            `الفترة المحددة: مبيعات ${mf(salesTotal)} ج.م، مشتريات ${mf(purchaseTotal)} ج.م، تصنيع ${mf(mfgTotal)} ج.م. أعلى شهر مبيعات: ${bestMonth.label} ${bestMonth.year}.`,
-            `Selected period: sales ${mf(salesTotal)} EGP, purchases ${mf(purchaseTotal)} EGP, manufacturing ${mf(mfgTotal)} EGP. Best sales month: ${bestMonth.label} ${bestMonth.year}.`,
+            `الفترة المحددة: مبيعات ${mf(salesTotal)} ج.م، مشتريات ${mf(purchaseTotal)} ج.م، تصنيع ${mf(mfgTotal)} ج.م. ${bestUnit}: ${bestName}.`,
+            `Selected period: sales ${mf(salesTotal)} EGP, purchases ${mf(purchaseTotal)} EGP, manufacturing ${mf(mfgTotal)} EGP. ${bestUnit}: ${bestName}.`,
           )
         : L('لا توجد فواتير أو أوامر إنتاج في الفترة المحددة.', 'No invoices or work orders in the selected period.');
 
@@ -1327,7 +1558,9 @@
       typeof ph === 'function'
         ? ph(
             L('لوحة المعلومات', 'Dashboard'),
-            `<span class="mu">${esc(L('الفترة', 'Period'))}: ${esc(dayFmt(periodStart() || L('البداية', 'start')))} → ${esc(dayFmt(periodEnd()))}</span>`,
+            /* Arabic reads right to left, so the arrow must point left to
+               travel from the start date to the end date on screen. */
+            `<span class="mu" dir="rtl">${esc(L('الفترة', 'Period'))}: ${esc(dayFmt(periodStart() || L('البداية', 'start')))} ← ${esc(dayFmt(periodEnd()))}</span>`,
           )
         : '';
 
@@ -1432,6 +1665,44 @@
       const prefs = readDashPrefs();
       prefs.dashLayout = prefs.dashLayout || {};
       prefs.dashLayout[key] = visible ? 'shown' : 'hidden';
+      writeDashPrefs(prefs);
+    },
+    reset() {
+      const prefs = readDashPrefs();
+      delete prefs.dashOrder;
+      delete prefs.dashLayout;
+      writeDashPrefs(prefs);
+    },
+    /* The ten KPI tiles are configured individually on the display-order screen,
+       so they get their own order/hidden maps next to the block-level ones. */
+    kpiTitles: DASH_KPI_TITLES,
+    kpis: () => dashKpiOrder(Object.keys(DASH_KPI_TITLES)),
+    kpiVisible: (key) => dashKpiShown(key),
+    moveKpi(key, dir) {
+      const order = dashKpiOrder(Object.keys(DASH_KPI_TITLES));
+      const i = order.indexOf(key), j = i + Number(dir);
+      if (i < 0 || j < 0 || j >= order.length) return;
+      order.splice(j, 0, order.splice(i, 1)[0]);
+      const prefs = readDashPrefs();
+      prefs.dashKpiOrder = order;
+      writeDashPrefs(prefs);
+    },
+    /* A drop writes the entire order in one go, unlike moveKpi's one step. */
+    setKpiOrder(keys) {
+      const prefs = readDashPrefs();
+      prefs.dashKpiOrder = (keys || []).filter((key) => key in DASH_KPI_TITLES);
+      writeDashPrefs(prefs);
+    },
+    setKpiVisible(key, visible) {
+      const prefs = readDashPrefs();
+      prefs.dashKpiLayout = prefs.dashKpiLayout || {};
+      prefs.dashKpiLayout[key] = visible ? 'shown' : 'hidden';
+      writeDashPrefs(prefs);
+    },
+    resetKpis() {
+      const prefs = readDashPrefs();
+      delete prefs.dashKpiOrder;
+      delete prefs.dashKpiLayout;
       writeDashPrefs(prefs);
     },
   };

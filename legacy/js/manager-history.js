@@ -205,6 +205,10 @@ async function refresh(){
  try{await readJobs();mountButton();if($("#manager-history-panel")?.style.display==="block"){renderJobs();if(activeJob)await selectJob(activeJob.id);}}
  catch(error){console.warn("Manager history is unavailable:",error);}
 }
-window.addEventListener("factory-database-ready",()=>{if(window.__factoryAuthReady===true&&window.__factoryOfflineMode!==true)refresh();});
+/* The import-history read is only needed to decide whether to mount one icon
+   and to fill a panel nobody has opened yet. Running it on database-ready put a
+   second round trip in front of the first screen, so it waits for idle time. */
+const idle=window.requestIdleCallback||(fn=>setTimeout(fn,1200));
+window.addEventListener("factory-database-ready",()=>{if(window.__factoryAuthReady===true&&window.__factoryOfflineMode!==true)idle(()=>refresh());});
 window.addEventListener("factory-manager-history-refresh",refresh);
-if(window.__factoryDatabaseFirstReady&&window.__factoryAuthReady===true&&window.__factoryOfflineMode!==true)refresh();
+if(window.__factoryDatabaseFirstReady&&window.__factoryAuthReady===true&&window.__factoryOfflineMode!==true)idle(()=>refresh());

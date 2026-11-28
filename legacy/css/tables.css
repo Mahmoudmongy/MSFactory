@@ -379,12 +379,12 @@ table.l th {
   .factory-table-tools {
     gap: 6px;
     margin: 4px 0 8px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
   .factory-table-tools input {
-    flex: 1 1 100%;
-    max-width: 100%;
+    flex: 1 1 auto;
+    max-width: none;
     min-width: 0;
     height: 40px;
     font-size: 14px;
@@ -963,20 +963,7 @@ table.l td {
 }
 
 
-@media (max-width: 860px) {
-  
-  #top #bg {
-    position: relative;
-    z-index: 31;
-    width: 44px !important;
-    min-width: 44px !important;
-    height: 44px !important;
-    min-height: 44px !important;
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-  }
-}
+
 
 
 
@@ -1041,8 +1028,11 @@ table.l td {
   font-weight: 600;
 }
 
+/* The bar is LTR so the buttons line up left-to-right, which means
+   margin-inline-start resolved to margin-right and shoved this button — and the
+   preset chips after it — to the far right. Keep the whole row packed left. */
 .dash-period-reset {
-  margin-inline-start: auto;
+  margin-inline-start: 0;
 }
 
 @media (max-width: 860px) {
@@ -1193,6 +1183,26 @@ table.l td {
     font-size: 13.5px !important;
   }
 
+  /* The period rows are dense filter chips, not primary actions: six of them
+     must share one line, and at 44px they wrapped to three rows and pushed the
+     KPIs off the first screen. They keep a 32px target, still comfortably above
+     the 24px minimum for a pointer. This wins over the rule above by coming
+     later with equal specificity plus its own !important. */
+  .dash-period-actions button,
+  .dash-period-presets .dash-period-chip,
+  .home-period-card .home-period-actions .g,
+  .home-period-card .home-period-actions button {
+    min-height: 32px !important;
+    height: 32px !important;
+    /* One label size for both screens: the dashboard chips render at 12.5px,
+       so the home row matches instead of running 0.5px smaller. */
+    font-size: 12.5px !important;
+    padding: 5px 10px !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+    line-height: 1.5 !important;
+  }
+
   
   main .factory-row-action,
   main .factory-icon-action,
@@ -1316,9 +1326,9 @@ table.l td {
 .factory-universal-table-scroll table.l thead th,
 table.l thead th,
 .factory-voucher-split th {
-  background: var(--pr) !important;
+  background: var(--pr-fill) !important;
   color: #fff !important;
-  border-bottom-color: color-mix(in srgb, var(--pr) 72%, #000 28%);
+  border-bottom-color: color-mix(in srgb, var(--pr-fill) 72%, #000 28%);
 }
 main button.g.on,
 main button.g[aria-pressed="true"],
@@ -1327,7 +1337,7 @@ main .filter-card button[aria-pressed="true"],
 main button.filter-quick-period.on,
 main button.filter-date-apply,
 main button.home-period-apply {
-  background: var(--pr) !important;
+  background: var(--pr-fill) !important;
   border-color: var(--pr) !important;
   color: #fff !important;
 }
@@ -1340,7 +1350,7 @@ main button.home-period-apply {
 
 .home-period-card.is-open .home-period-toggle,
 .filter-date-toggle[aria-expanded="true"] {
-  background: var(--pr) !important;
+  background: var(--pr-fill) !important;
   border-color: var(--pr) !important;
   color: #fff !important;
 }
@@ -1356,8 +1366,8 @@ table.l > thead > tr > th.factory-col-name:first-child,
 .factory-summary-mini-table thead th:first-child,
 .factory-summary-vouchers thead th:first-child,
 .factory-cash-movements thead th:first-child {
-  background: var(--pr) !important;
-  background-color: var(--pr) !important;
+  background: var(--pr-fill) !important;
+  background-color: var(--pr-fill) !important;
   color: #fff !important;
 }
 
@@ -1369,8 +1379,8 @@ main .filter-card button[aria-selected="true"],
 main .filter-card button.is-active,
 main .dash-period-bar button.dash-period-chip.is-on,
 main .dash-period-bar button[aria-pressed="true"] {
-  background: var(--pr) !important;
-  background-color: var(--pr) !important;
+  background: var(--pr-fill) !important;
+  background-color: var(--pr-fill) !important;
   border-color: var(--pr) !important;
   color: #fff !important;
 }
@@ -1395,8 +1405,8 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
   inset-inline-start: 0 !important;
   inset-inline-end: auto !important;
   z-index: 16 !important;
-  background: var(--pr) !important;
-  background-color: var(--pr) !important;
+  background: var(--pr-fill) !important;
+  background-color: var(--pr-fill) !important;
   color: #fff !important;
   box-shadow: 1px 1px 0 var(--bd, #ddd);
 }
@@ -1419,7 +1429,7 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
 .factory-table-scroll.factory-doc-lines table.l{min-width:760px;table-layout:auto}
 .factory-table-scroll.factory-doc-lines td{white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
 .factory-table-scroll.factory-doc-lines td:nth-child(1),
-.factory-table-scroll.factory-doc-lines td:nth-child(6){white-space:normal;overflow-wrap:anywhere}
+.factory-table-scroll.factory-doc-lines td:nth-child(6){white-space:normal;overflow-wrap:break-word}
 .factory-table-scroll.factory-doc-lines tfoot th{
   background:var(--pr2);font-size:12.5px;text-align:start;
 }
@@ -1470,18 +1480,22 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
 #cn main > .ph { align-items: center; gap: 8px 12px; margin: 0 0 8px; }
 #cn main > .tabs { gap: 6px; margin: 0 0 8px; }
 #cn main > .filter-card { padding: 10px 12px; margin: 0 0 8px; }
-#cn main .factory-table-tools { align-items: center; gap: 7px; margin: 4px 0 7px; }
+/* Search and Excel must read as one control: same row, same height, same
+   corners. `align-items:center` with a taller input left the button floating
+   2px low and 4px short on wide screens. */
+#cn main .factory-table-tools { align-items: stretch; flex-wrap: nowrap; gap: 7px; margin: 4px 0 7px; }
 #cn main .factory-table-tools input[data-factory-global-search] {
-  flex: 1 1 240px;
+  flex: 1 1 auto;
   width: auto;
-  min-width: min(220px, 100%);
-  max-width: 100%;
+  min-width: 0;
+  max-width: none;
   min-height: 38px;
-  height: 38px;
+  height: auto;
   margin: 0;
   font-size: 14px;
+  border-radius: 10px;
 }
-#cn main .factory-table-tools button { min-height: 38px; height: 38px; padding: 6px 11px; }
+#cn main .factory-table-tools button { min-height: 38px; height: auto; padding: 6px 11px; border-radius: 10px; }
 #cn main .factory-table-count { margin: 0 0 4px; }
 #cn main .factory-table-scroll { max-height: none; }
 #cn main .factory-table-scroll > table.l { margin-block-end: 0; }
@@ -1593,7 +1607,7 @@ body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines >
   #cn main > .ph { gap: 6px 8px; }
   #cn main > .filter-card { padding: 9px; }
   #cn main .factory-table-tools { gap: 6px; margin: 3px 0 6px; }
-  #cn main .factory-table-tools input[data-factory-global-search] { flex-basis: 100%; min-width: 0; min-height: 42px; height: 42px; }
+  #cn main .factory-table-tools input[data-factory-global-search] { flex: 1 1 auto; min-width: 0; min-height: 42px; height: 42px; }
   #cn main .factory-table-tools button { min-height: 40px; height: 40px; }
 }
 
@@ -1633,7 +1647,7 @@ body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines >
 .factory-settings-group .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .factory-settings-group .tile{min-height:66px;padding:8px;gap:8px;border-radius:10px;font-size:13px}
 .factory-settings-group .tile-ico{display:grid;place-items:center;width:36px;height:36px;min-width:36px;min-height:36px;border-radius:10px;font-size:18px}
-.factory-settings-group .tile>span:last-child{min-width:0;overflow-wrap:anywhere}
+.factory-settings-group .tile>span:last-child{min-width:0;overflow-wrap:break-word}
 @media(max-width:900px){.factory-settings-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.factory-settings-groups{grid-template-columns:minmax(0,1fr)}.factory-settings-group .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.factory-settings-group .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-settings-group .tile{min-height:58px;padding:7px}}
@@ -1641,5 +1655,5 @@ body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines >
 #toast{z-index:100300!important}
 
 #m .filter-date-toggle[aria-expanded="true"],#m .dash-period-actions [aria-expanded="true"]{background:var(--info,#1565c0)!important;color:#fff!important;border-color:var(--info,#1565c0)!important}
-#top button{box-sizing:border-box;min-height:34px;height:34px}
-@media(max-width:760px){#top button{min-height:32px;height:32px}}
+
+

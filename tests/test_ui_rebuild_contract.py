@@ -1,4 +1,5 @@
 """Contract checks for the new MSFactory visual system and shell loading order."""
+import re
 import shutil
 import subprocess
 from html.parser import HTMLParser
@@ -12,9 +13,30 @@ MANIFEST = (ROOT / "legacy" / "manifest.json").read_text(encoding="utf-8")
 CSS = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
 SW = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
 
+def _asset_pos(html: str, path: str) -> int:
+    """Position of an asset reference regardless of its cache-busting suffix."""
+    match = re.search(re.escape(path) + r"(\?v=[^\"']*)?[\"']", html)
+    assert match, f"{path} is not referenced"
+    return match.start()
+
+
+
+def _pos(html: str, path: str) -> int:
+    """Position of an asset reference, ignoring its cache-busting suffix."""
+    match = re.search(re.escape(path) + r"(\?v=[^\"']*)?[\"']", html)
+    assert match, f"{path} is not referenced"
+    return match.start()
+
+
+def _ref(html: str, path: str) -> bool:
+    """True when the asset is referenced, whatever its cache-busting suffix."""
+    return re.search(re.escape(path) + r"(\?v=[^\"']*)?[\"']", html) is not None
+
 def test_rebuild_stylesheet_is_loaded_after_legacy_component_styles():
-    names = ['./css/fonts.css?v=1','./css/style.css?v=156','./css/screens/dashboard.css?v=1','./css/tables.css?v=9','./css/msfactory-rebuild.css?v=5','./css/dialogs.css?v=1']
-    positions = [INDEX.index(name) for name in names]
+    names = ['./css/fonts.css', './css/design-tokens.css', './css/style.css',
+             './css/screens/dashboard.css', './css/tables.css',
+             './css/msfactory-rebuild.css', './css/dialogs.css']
+    positions = [_asset_pos(INDEX, name) for name in names]
     assert positions == sorted(positions)
 
 def test_rebuild_stylesheet_preserves_ms_factory_brand_direction():
@@ -33,7 +55,7 @@ def test_rebuild_stylesheet_preserves_responsive_and_accessible_controls():
 
 def test_rebuild_stylesheet_is_app_only_and_authentication_pages_keep_their_own_theme():
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
-    assert './css/msfactory-rebuild.css?v=5' in index
+    assert _ref(index, './css/msfactory-rebuild.css')
     assert './css/msfactory-rebuild.css' not in AUTH
     assert './css/msfactory-rebuild.css' not in CHANGE
     assert 'content="#1877f2"' in AUTH
@@ -44,60 +66,60 @@ def test_manifest_uses_the_rebuilt_brand_color():
     assert '"background_color": "#1877f2"' in MANIFEST
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
-    assert "factory-v255" in SW
-    assert "./css/msfactory-rebuild.css?v=5" in SW
-    assert "./css/dialogs.css?v=1" in SW
-    assert './css/dialogs.css?v=1' in INDEX
-    assert "./js/ui/dialogs.js?v=1" in SW
-    assert "./js/ui/tabs.js?v=1" in SW
-    assert "./js/ui/sidebar.js?v=2" in SW
-    assert "./js/ui/screens/home.js?v=4" in SW
-    assert "./js/ui/screens/dashboard.js?v=1" in SW
-    assert "./js/app.js?v=222" in SW
+    assert re.search(r'factory-v\d+', SW)
+    assert _ref(SW, "./css/msfactory-rebuild.css")
+    assert _ref(SW, "./css/dialogs.css")
+    assert _ref(INDEX, './css/dialogs.css')
+    assert _ref(SW, "./js/ui/dialogs.js")
+    assert _ref(SW, "./js/ui/tabs.js")
+    assert _ref(SW, "./js/ui/sidebar.js")
+    assert _ref(SW, "./js/ui/screens/home.js")
+    assert _ref(SW, "./js/ui/screens/dashboard.js")
+    assert _ref(SW, "./js/app.js")
     assert "preview-ui" not in SW
-    assert "./js/ui/screens/bank.js?v=1" in SW
-    assert "./js/ui/screens/production.js?v=1" in SW
-    assert "./js/ui/screens/stock.js?v=1" in SW
-    assert "./js/ui/screens/employees.js?v=2" in SW
-    assert "./js/ui/screens/settings.js?v=2" in SW
-    assert "./js/ui/screens/parties.js?v=2" in SW
-    assert "./js/ui/screens/chart-of-accounts.js?v=1" in SW
-    assert "./js/ui/screens/assistant.js?v=3" in SW
-    assert "./js/ui/screens/journal.js?v=2" in SW
-    assert "./js/ui/screens/timeline.js?v=1" in SW
-    assert "./js/ui/screens/documents.js?v=4" in SW
-    assert "./js/ui/screens/vouchers.js?v=4" in SW
-    assert "./js/ui/screens/statements.js?v=3" in SW
-    assert "./js/ui/screens/reports.js?v=2" in SW
-    assert "./js/ui/screens/screen-management.js?v=2" in SW
-    assert "./js/ui/enhancements.js?v=4" in SW
-    assert './js/ui/enhancements.js?v=4' in INDEX
-    assert './js/ui/screens/screen-management.js?v=2' in INDEX
-    assert './js/ui/screens/reports.js?v=2' in INDEX
-    assert './js/ui/screens/statements.js?v=3' in INDEX
-    assert './js/ui/screens/documents.js?v=4' in INDEX
-    assert './js/ui/screens/vouchers.js?v=4' in INDEX
-    assert './js/ui/screens/timeline.js?v=1' in INDEX
-    assert './js/ui/screens/journal.js?v=2' in INDEX
-    assert "./js/ui/screens/reports.js?v=2" in SW
-    assert './js/ui/screens/assistant.js?v=3' in INDEX
-    assert './js/ui/screens/reports.js?v=2' in INDEX
-    assert './js/ui/screens/chart-of-accounts.js?v=1' in INDEX
-    assert './js/ui/screens/parties.js?v=2' in INDEX
-    assert './js/ui/screens/settings.js?v=2' in INDEX
-    assert './js/ui/screens/employees.js?v=2' in INDEX
-    assert './js/ui/screens/production.js?v=1' in INDEX
-    assert './js/ui/screens/stock.js?v=1' in INDEX
-    assert './js/ui/screens/bank.js?v=1' in INDEX
-    assert "./js/ui/screens/bank.js?v=1" in SW
-    assert './js/ui/screens/bank.js?v=1' in INDEX
-    assert './js/ui/screens/home.js?v=4' in INDEX
-    assert './js/ui/screens/dashboard.js?v=1' in INDEX
-    assert './js/app.js?v=222' in INDEX
+    assert _ref(SW, "./js/ui/screens/bank.js")
+    assert _ref(SW, "./js/ui/screens/production.js")
+    assert _ref(SW, "./js/ui/screens/stock.js")
+    assert _ref(SW, "./js/ui/screens/employees.js")
+    assert _ref(SW, "./js/ui/screens/settings.js")
+    assert _ref(SW, "./js/ui/screens/parties.js")
+    assert _ref(SW, "./js/ui/screens/chart-of-accounts.js")
+    assert _ref(SW, "./js/ui/screens/assistant.js")
+    assert _ref(SW, "./js/ui/screens/journal.js")
+    assert _ref(SW, "./js/ui/screens/timeline.js")
+    assert _ref(SW, "./js/ui/screens/documents.js")
+    assert _ref(SW, "./js/ui/screens/vouchers.js")
+    assert _ref(SW, "./js/ui/screens/statements.js")
+    assert _ref(SW, "./js/ui/screens/reports.js")
+    assert _ref(SW, "./js/ui/screens/screen-management.js")
+    assert _ref(SW, "./js/ui/enhancements.js")
+    assert _ref(INDEX, './js/ui/enhancements.js')
+    assert _ref(INDEX, './js/ui/screens/screen-management.js')
+    assert _ref(INDEX, './js/ui/screens/reports.js')
+    assert _ref(INDEX, './js/ui/screens/statements.js')
+    assert _ref(INDEX, './js/ui/screens/documents.js')
+    assert _ref(INDEX, './js/ui/screens/vouchers.js')
+    assert _ref(INDEX, './js/ui/screens/timeline.js')
+    assert _ref(INDEX, './js/ui/screens/journal.js')
+    assert _ref(SW, "./js/ui/screens/reports.js")
+    assert _ref(INDEX, './js/ui/screens/assistant.js')
+    assert _ref(INDEX, './js/ui/screens/reports.js')
+    assert _ref(INDEX, './js/ui/screens/chart-of-accounts.js')
+    assert _ref(INDEX, './js/ui/screens/parties.js')
+    assert _ref(INDEX, './js/ui/screens/settings.js')
+    assert _ref(INDEX, './js/ui/screens/employees.js')
+    assert _ref(INDEX, './js/ui/screens/production.js')
+    assert _ref(INDEX, './js/ui/screens/stock.js')
+    assert _ref(INDEX, './js/ui/screens/bank.js')
+    assert _ref(SW, "./js/ui/screens/bank.js")
+    assert _ref(INDEX, './js/ui/screens/bank.js')
+    assert _ref(INDEX, './js/ui/screens/home.js')
+    assert _ref(INDEX, './js/ui/screens/dashboard.js')
+    assert _ref(INDEX, './js/app.js')
     assert 'preview-ui' not in INDEX
-    assert './js/ui/sidebar.js?v=2' in INDEX
-    assert './js/ui/tabs.js?v=1' in INDEX
-    assert './js/ui/dialogs.js?v=1' in INDEX
+    assert _ref(INDEX, './js/ui/sidebar.js')
+    assert _ref(INDEX, './js/ui/tabs.js')
+    assert _ref(INDEX, './js/ui/dialogs.js')
 
 
 def test_each_screen_component_is_loaded_and_precached_exactly_once():

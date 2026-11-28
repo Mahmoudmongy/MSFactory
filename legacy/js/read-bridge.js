@@ -449,8 +449,18 @@ function mapSettings(settings) {
       address: txt(settings.address || ''),
     },
     // The financial-statements screen owns the company's default reporting
-    // period. Other screens may use temporary filters without mutating it.
+    // period, the master date for the whole app. Other screens may use
+    // temporary filters without mutating it, so it is kept in ``rep`` while
+    // ``per`` is the working window those filters move.
     // First-run default is 2025-01-01 through the user's local current date.
+    rep: {
+      from: settings.report_period_from
+        ? String(settings.report_period_from).slice(0, 10)
+        : '2025-01-01',
+      to: settings.report_period_to
+        ? String(settings.report_period_to).slice(0, 10)
+        : (() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); })(),
+    },
     per: {
       from: settings.report_period_from
         ? String(settings.report_period_from).slice(0, 10)

@@ -4,11 +4,24 @@ const $g=s=>document.querySelector(s),$=s=>(ACT||document).querySelector(s),p2=n
  // value actually has a fraction, so whole amounts never show a decimal point.
  if(isReportView())return v.toLocaleString('en-US',Number.isInteger(v)?{maximumFractionDigits:0}:{minimumFractionDigits:2,maximumFractionDigits:2});
  return v.toLocaleString('en-US',{maximumFractionDigits:2});},
+// Tiles are ~68px wide on a phone, so a full "1,234,567.89" cannot fit and gets
+// clipped. Above 100,000 the exact digits stop being readable at that size, so
+// the value is shortened to thousands/millions. Below that the exact figure is
+// kept, because a shopkeeper reading "12,500" needs the digits, not "12 ألف".
+fshort=n=>{const v=Number(n||0),a=Math.abs(v),sg=v<0?"-":"";
+ const cut=(x,d)=>Number(x.toFixed(d)).toLocaleString('en-US',{maximumFractionDigits:d});
+ if(a>=1e9)return sg+cut(a/1e9,2)+" مليار";
+ if(a>=1e6)return sg+cut(a/1e6,2)+" مليون";
+ if(a>=1e5)return sg+cut(a/1e3,1)+" ألف";
+ return f(v);},
 qf=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:3}),uid=()=>Date.now()+Math.floor(Math.random()*1e5),pad=n=>String(n).padStart(4,"0"),U=(a,fn)=>a.map(fn).join("");
 const isReportView=()=>typeof CUR!=='undefined'&&!!CUR&&(CUR.sid==='rep'||CUR.sid==='fin'||CUR.sid==='st');
 const lday=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,td=()=>lday(new Date());
 const fts=t=>{const d=new Date(t);let h=d.getHours();const ap=h>=12?"PM":"AM";h=h%12||12;return `${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()} ${p2(h)}:${p2(d.getMinutes())} ${ap}`},dfm=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")?s.split("-").reverse().join("/"):(s||""),sd=x=>dfm(x.date||x.d||(x.ts?lday(new Date(x.ts)):""));
-const rng=k=>{const t=td(),d=new Date();d.setDate(d.getDate()-((d.getDay()+1)%7));return k=="d"?[t,t]:k=="w"?[lday(d),t]:[t.slice(0,8)+"01",t]},prs=fn=>U([["d","اليوم"],["w","هذا الأسبوع"],["m","هذا الشهر"]],x=>`<button class="g" onclick="${fn}('${x[0]}')">${x[1]}</button>`);
+/* "This week" is the last seven days ending today, not a Saturday-start week.
+   With a Saturday-start week the range collapsed to a single day every
+   Saturday, so the week button highlighted "today" and appeared to do nothing. */
+const rng=k=>{const t=td(),d=new Date();d.setDate(d.getDate()-6);return k=="d"?[t,t]:k=="w"?[lday(d),t]:[t.slice(0,8)+"01",t]},prs=fn=>U([["d","اليوم"],["w","هذا الأسبوع"],["m","هذا الشهر"]],x=>`<button class="g" onclick="${fn}('${x[0]}')">${x[1]}</button>`);
 const GEO0={"القاهرة":["القاهرة الجديدة","مدينة نصر","المعادي","شبرا","مصر الجديدة"],"الجيزة":["الدقي","6 أكتوبر","الشيخ زايد","الهرم","إمبابة"],"الإسكندرية":["المنتزه","سموحة","العجمي","برج العرب"],"الدقهلية":["المنصورة","ميت غمر","السنبلاوين","طلخا"],"الشرقية":["الزقازيق","العاشر من رمضان","بلبيس","فاقوس"],"القليوبية":["بنها","شبرا الخيمة","قليوب","العبور"],"الغربية":["طنطا","المحلة الكبرى","كفر الزيات"],"المنوفية":["شبين الكوم","السادات","منوف"],"البحيرة":["دمنهور","كفر الدوار","رشيد"],"كفر الشيخ":["كفر الشيخ","دسوق"],"دمياط":["دمياط","دمياط الجديدة","رأس البر"],"بورسعيد":["بورسعيد","بورفؤاد"],"الإسماعيلية":["الإسماعيلية","التل الكبير"],"السويس":["السويس"],"الفيوم":["الفيوم","سنورس"],"بني سويف":["بني سويف","الواسطي"],"المنيا":["المنيا","ملوي","مغاغة"],"أسيوط":["أسيوط","ديروط"],"سوهاج":["سوهاج","جرجا"],"قنا":["قنا","نجع حمادي"],"الأقصر":["الأقصر","إسنا"],"أسوان":["أسوان","كوم أمبو"],"البحر الأحمر":["الغردقة","سفاجا"],"الوادي الجديد":["الخارجة","الداخلة"],"مطروح":["مرسى مطروح","العلمين"],"شمال سيناء":["العريش"],"جنوب سيناء":["شرم الشيخ","الطور"]};
 const mk=(id,code,name,t,k,cash)=>({id,code,name,t,k:k||"",cash:cash||0,cur:"EGP"});
 function seed(){const d0=td(),n0=Date.now(),op=(a,dr,cr)=>({d:d0,ts:n0,ref:"JE-0001",desc:"رصيد افتتاحي",a,dr,cr,pid:0,src:"je"});
@@ -23,7 +36,11 @@ let S=seed(); // Legacy local snapshots are intentionally ignored; Supabase hydr
 const SYS_ACCOUNTS=(S.accts||[]).map(x=>({...x}));
 window.__factoryDatabaseFirst=true;
 window.__factoryGetState=()=>S;
-window.__factoryReplaceArrays=(data)=>{if(!data||typeof data!=="object")return;for(const [k,v] of Object.entries(data)){if(Array.isArray(v))S[k]=v;else if(k==="__meta"&&v&&typeof v==="object"){Object.assign(S,v);S.__hydrated=true;}}cachePublicFactoryBranding();try{render()}catch(e){}};
+window.__factoryReplaceArrays=(data)=>{if(!data||typeof data!=="object")return;for(const [k,v] of Object.entries(data)){if(Array.isArray(v))S[k]=v;else if(k==="__meta"&&v&&typeof v==="object"){Object.assign(S,v);S.__hydrated=true;}}
+ // A session that predates the master reporting period keeps the date it was
+ // already showing, so splitting ``per`` and ``rep`` is not a visible change.
+ if(!S.rep&&S.per&&(S.per.from||S.per.to))S.rep={from:S.per.from||"",to:S.per.to||""};
+ cachePublicFactoryBranding();try{render()}catch(e){}};
 const sv=()=>{try{S.pend=(S.pend||0)+1;if(window.__factoryDatabaseFirstFailed&&navigator.onLine){alert("تعذر الاتصال بقاعدة البيانات. لم يتم تأكيد حفظ العملية؛ حاول مرة أخرى بعد عودة الاتصال.");return Promise.resolve(false);}if(window.__factoryDatabaseFirstReady&&typeof window.__factoryPersistState==="function"){return Promise.resolve(window.__factoryPersistState(S)).then(result=>result!==false).catch(e=>{console.error("Database save failed:",e);alert(arError(e, "تعذر حفظ التغييرات في قاعدة البيانات"));return false;});}else if(!navigator.onLine){localStorage.setItem("mgr6",JSON.stringify(S));localStorage.setItem("mgr6-sync-pending",JSON.stringify({at:Date.now(),pend:S.pend}));return Promise.resolve(true);}else{alert("البرنامج لسه بيجهز الاتصال بقاعدة البيانات. انتظر لحظات ثم أعد المحاولة.");return Promise.resolve(false);}}catch(e){console.error("State save failed:",e);return Promise.resolve(false)}};
 const FACTORY_SAVE_LOCKS=new Set();
 function lockFactorySave(key){if(FACTORY_SAVE_LOCKS.has(key))return false;FACTORY_SAVE_LOCKS.add(key);return true}
@@ -34,6 +51,11 @@ function restoreFactoryFormInputs(snapshot){snapshot.forEach(x=>{if(!x.el.isConn
 async function persistFactoryMutation(rollback){try{if(await sv()===true)return true;rollback?.();return false}catch(error){console.error("Factory operation rollback:",error);rollback?.();return false}}
 function rollbackFactoryRows(ledgerRows=[],moveRows=[]){ledgerRows.forEach(row=>{const index=S.L.indexOf(row);if(index>=0)S.L.splice(index,1)});moveRows.forEach(move=>{const index=S.mv.indexOf(move);if(index<0)return;S.mv.splice(index,1);const item=it_(move.iid);if(item){item.st=item.st||{};item.st[move.v]=(Number(item.st[move.v])||0)-Number(move.q||0);item.val=(Number(item.val)||0)-Number(move.val||0)}})}
 const TN={sale:"فاتورة بيع",pur:"فاتورة شراء",sret:"إشعار دائن (مرتجع بيع)",pret:"إشعار مدين (مرتجع شراء)"},PF={sale:"SA",pur:"PU",sret:"SR",pret:"RP"},CT={mfg:"تصنيع",sup:"مشتريات"},TT={A:"الأصول",L:"الالتزامات",Q:"حقوق الملكية",I:"الإيرادات",X:"المصروفات"};
+/* Shared HTML escaper for the classic screen scripts. Each of them used to
+   carry its own copy, so the assistant screen referenced an `esc` that only
+   existed inside this file's scope and threw on render. */
+window.esc=window.esc||function(v){return String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))};
+
 /* ===== ledger + stock core ===== */
 const ACCOUNT_AR={"Accounts receivable":"العملاء","Accounts payable":"الموردون","Cash & cash equivalents":"النقدية وما في حكمها","Cash and cash equivalents":"النقدية وما في حكمها","Inventory":"المخزون","Inventory - cost":"تكلفة المخزون","Sales":"المبيعات","Cost of sales":"تكلفة المبيعات","Retained earnings":"الأرباح المحتجزة","Owners equity":"حقوق الملكية"},accountLabel=a=>!LANGEN?(ACCOUNT_AR[a?.name]||a?.name||""):(a?.name||"");
 const ak=k=>{let a=S.accts.find(x=>x.k==k);if(!a){const t=SYS_ACCOUNTS.find(x=>x.k==k);if(!t)throw new Error("الحساب الافتراضي غير معروف: "+k);a={...t,id:uid()};S.accts.push(a)}return a.id},ac_=id=>S.accts.find(a=>a.id==id)||{},an=id=>accountLabel(ac_(id)),nat=a=>"AX".includes(a.t)?1:-1;
@@ -390,25 +412,48 @@ function toggleHomePeriod(btn){
  card.classList.toggle("is-open",HOME_PERIOD_OPEN);
  panel.hidden=!HOME_PERIOD_OPEN;
  btn.setAttribute("aria-expanded",String(HOME_PERIOD_OPEN));
- btn.textContent=HOME_PERIOD_OPEN?"⌃ إخفاء الفترة":"⌄ تحديد الفترة";
+ btn.textContent=HOME_PERIOD_OPEN?"إخفاء الفترة":"تحديد الفترة";
 }
 function closeHomePeriod(card){
  HOME_PERIOD_OPEN=false;
  card.classList.remove("is-open");
  const panel=card.querySelector(".home-period-fields"),btn=card.querySelector(".home-period-toggle");
  if(panel)panel.hidden=true;
- if(btn){btn.setAttribute("aria-expanded","false");btn.textContent="⌄ تحديد الفترة";}
+ if(btn){btn.setAttribute("aria-expanded","false");btn.textContent="تحديد الفترة";}
+}
+// Same contract as every other filter bar: one tap returns the screen to its
+// unfiltered state. "Unfiltered" means the master reporting period the
+// statements screen owns, never a blank box: clearing drops every temporary
+// filter and leaves the app on that date.
+function factoryBooksStart(){return factoryReportingPeriod().from||td().slice(0,4)+"-01-01";}
+/* The master reporting period. It belongs to the statements screen and to the
+   user: no filter, preset or clear action anywhere else may move it. Only
+   updateStatements() and the settings bootstrap write it. */
+function factoryReportingPeriod(){
+ const rep=(typeof S!=="undefined"&&S&&S.rep)||null;
+ const fallback=(typeof S!=="undefined"&&S&&S.per)||{};
+ return {from:(rep&&rep.from)||fallback.from||"",to:(rep&&rep.to)||fallback.to||td()};
+}
+function clearHomeFilters(){
+ HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=false;
+ const rep=factoryReportingPeriod();
+ S.per={...(S.per||{}),from:rep.from,to:rep.to};
+ render();
 }
 function stageHomePeriod(el){if(!HOME_PERIOD_PENDING)HOME_PERIOD_PENDING={};HOME_PERIOD_PENDING[el.dataset.homePeriodField]=el.value;}
 function commitHomePeriod(card){
- if(!HOME_PERIOD_PENDING)return;
- const base=HOME_PERIOD_OVERRIDE||S.per;
- const from=card?.querySelector('[data-home-period-field="from"]')?.value??HOME_PERIOD_PENDING.from??base.from;
- const to=card?.querySelector('[data-home-period-field="to"]')?.value??HOME_PERIOD_PENDING.to??base.to;
+ // The button must always respond: a user who opens the panel and taps apply
+ // without touching the dates still expects the panel to close and the figures
+ // to stay. Bailing out silently here made the button look broken.
+ const base=HOME_PERIOD_OVERRIDE||S.per||{};
+ const from=card?.querySelector('[data-home-period-field="from"]')?.value??HOME_PERIOD_PENDING?.from??base.from;
+ const to=card?.querySelector('[data-home-period-field="to"]')?.value??HOME_PERIOD_PENDING?.to??base.to;
  if(from&&to&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
  if(window.factorySetFinancialPeriod){if(!window.factorySetFinancialPeriod(from,to))return;}else{S.per={...(S.per||{}),from,to};}
  HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;
- // Keep the panel in the exact state selected by the user while figures refresh.
+ // Applying ends the edit, so the panel folds away and the figures get their
+ // space back — the same behaviour as the dashboard's apply button.
+ closeHomePeriod(card);
  render();
 }
 document.addEventListener("input",event=>{const el=event.target;if(el instanceof HTMLInputElement&&el.hasAttribute("data-home-period-field"))stageHomePeriod(el);});
@@ -1230,37 +1275,22 @@ function trNode(n){if(n.nodeType==3){const v=n.nodeValue;if(LANGEN){if(AR.test(v
 function trTree(r){if(!r||(!LANGEN&&!TRON))return;const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);let n=w.currentNode;do{trNode(n)}while((n=w.nextNode()))}
 new MutationObserver(ms=>{if(!LANGEN)return;ms.forEach(m=>m.addedNodes.forEach(n=>trTree(n)))}).observe(document.body,{childList:true,subtree:true});
 /* ---- connection / sync indicator ---- */
-function netUp(){const e=$g("#net");if(!e)return;const connected=navigator.onLine&&window.__factoryDatabaseFirstReady===true&&!window.__factoryDatabaseFirstFailed;e.classList.toggle("online",connected);e.classList.toggle("offline",!connected);e.setAttribute("aria-label",connected?(LANGEN?"Connected":"متصل"):(LANGEN?"Disconnected":"غير متصل"));e.title=connected?(LANGEN?"Connected":"متصل"):(LANGEN?"Disconnected":"غير متصل")}
-addEventListener("online",netUp);addEventListener("offline",netUp);addEventListener("factory-database-ready",netUp);addEventListener("factory-db-startup-error",netUp);addEventListener("factory-db-connection-state",netUp);
-function syncPage(){
-  let queued=0;
-  try{const q=JSON.parse(localStorage.getItem("ms-factory-db-queue-v1")||"[]");queued=Array.isArray(q)?q.length:0}catch(e){}
-  const offline=!navigator.onLine||window.__factoryOfflineMode===true;
-  const ready=window.__factoryDatabaseFirstReady===true;
-  const status=window.__factoryDatabaseFirstFailed?"🔴 فشل الاتصال بقاعدة البيانات":offline?(queued?"🔴 غير متصل - تغييرات محفوظة محليًا":"🔴 غير متصل - العمل دون اتصال"):queued?"🟡 توجد تغييرات في انتظار الإرسال":ready?"🟢 متصل - الحفظ المباشر على قاعدة البيانات":"🟡 جارٍ الاتصال بقاعدة البيانات";
-  const role=cloudProfile()?.is_admin===true?"مدير النظام":"حساب موظف";
-  const c=[
-    ["فواتير ومرتجعات",S.docs.length],
-    ["سندات قبض ودفع",S.vch.length],
-    ["أوامر إنتاج",S.po.length],
-    ["قيود يومية",S.je.filter(j=>j&&j.id).length],
-    ["حركات المخزون",S.mv.length],
-    ["أصناف",S.items.length],
-    ["عملاء وموردون",S.partners.length],
-    ["هالك مخزون",S.wo.length]
-  ];
-  sh(`<div class="ph"><h3>حالة الاتصال وقاعدة البيانات</h3>${bk}</div>
-  <div class="card">
-    <p>الاتصال: <b>${navigator.onLine?"🟢 متصل بالإنترنت":"🔴 غير متصل"}</b></p>
-    <p>نوع الحساب: <b>${role}</b></p>
-    <p>حالة الحفظ: <b>${status}</b></p>
-    <p>التغييرات المعلقة: <b>${queued}</b></p>
-  </div>
-  <table class="l"><tr><th>البيانات</th><th>العدد على هذا الجهاز</th></tr>${U(c,x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`)}</table>
-  <p class="mu">عند الاتصال بالإنترنت، تتم قراءة البيانات وحفظ كل سجل متغير مباشرة في قاعدة البيانات. لا يتم رفع نسخة الشركة كاملة مع كل عملية حفظ.</p>
-  <p class="mu">عند انقطاع الإنترنت فقط، تُحفظ التغييرات محليًا في قائمة انتظار، ثم تُرسل عند عودة الاتصال مع التحقق من عدم الكتابة فوق تعديل أحدث من جهاز آخر.</p>
-  ${queued&& !offline?'<button class="g" onclick="window.__factoryDatabaseSyncNow && window.__factoryDatabaseSyncNow()">إرسال التغييرات المعلقة الآن</button>':""}`);
+/* Connection badge only: the app saves straight to the database, so there is
+   no sync screen to open. Colour carries the state — green reachable, amber
+   still connecting, red unreachable — and the element is not interactive. */
+function netUp(){
+ const e=$g("#net");if(!e)return;
+ const info=(typeof factorySyncState==="function")?factorySyncState():null;
+ const state=info?info.state:(navigator.onLine&&window.__factoryDatabaseFirstReady===true&&!window.__factoryDatabaseFirstFailed?"online":"offline");
+ e.classList.toggle("online",state==="online");
+ e.classList.toggle("pending",state==="pending");
+ e.classList.toggle("offline",state==="offline"||state==="error");
+ const label=info?info.label:(state==="online"?(LANGEN?"Connected":"متصل"):(LANGEN?"Disconnected":"غير متصل"));
+ e.setAttribute("aria-label",label);
+ e.title=label;
+ e.dataset.state=state;
 }
+addEventListener("online",netUp);addEventListener("offline",netUp);addEventListener("factory-database-ready",netUp);addEventListener("factory-db-startup-error",netUp);addEventListener("factory-db-connection-state",netUp);
 /* ---- tabbed workspace ---- */
 function newTab(kind,sid,title){const el=document.createElement("div");el.style.display="none";$g("#m").appendChild(el);const t={id:uid(),kind,sid,title,el,dirty:0,form:0,st:null};const mark=()=>{if(t.form&&!t.dirty){t.dirty=1;drawTabs()}};el.addEventListener("input",mark);el.addEventListener("change",mark);TB.push(t);return t}
 const gst=()=>({D,PS,V,J,IM,idImg,LB,WZ}),sst=o=>{({D,PS,V,J,IM,idImg,LB,WZ}=o)};
@@ -1295,7 +1325,7 @@ function go(t,np,forceNew){
 }
 function goNew(t){ go(t,0,true); }
 function render(){if(!CUR||CUR.kind!="screen")return;RENDER_GEN++;ACT.innerHTML=SCR[CUR.sid]();enh()}
-function closeTab(t,force){if(!t)return;if(!force&&t.dirty){askClose(t);return}t.modalCleanup?.();const wasCur=CUR===t;t.el.remove();TB.splice(TB.indexOf(t),1);hs=hs.filter(x=>x!==t.id);hi=Math.min(hi,hs.length-1);if(wasCur){CUR=null;ACT=null;const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x)),n=TB.find(y=>y.id===id)||TB.find(y=>y.kind=="screen");if(n)actTab(n,1);else go("home")}else drawTabs()}
+function closeTab(t,force){if(!t)return;if(!force&&t.dirty){askClose(t);return}t.modalCleanup?.();const wasCur=CUR===t;t.el.remove();TB.splice(TB.indexOf(t),1);hs=hs.filter(x=>x!==t.id);hi=Math.min(hi,hs.length-1);if(wasCur){CUR=null;ACT=null;const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x)),n=TB.find(y=>y.id===id)||TB.find(y=>y.kind=="screen");if(n)actTab(n,1);else go("home");t.restoreScroll?.()}else{t.restoreScroll?.();drawTabs()}}
 function tryClose(){closeTab(CUR)}
 const cl=()=>{if(CUR&&CUR.kind=="page")closeTab(CUR,1);else render()};
 function askClose(t){
@@ -1416,7 +1446,7 @@ function saveAccName(id){
  a.name=n;a.parentId=parentId;a.isGroup=!!$("#an-group")?.checked;a.cash=$("#an-cash")?.checked?1:0;
  sv();toast("تم تعديل بيانات الحساب");cl();
 }
-function drillAcct(id,fr,to){const a=ac_(id),pl="IX".includes(a.t);fr=fr??(pl?S.per.from:"");to=to||S.per.to;const ls=srt(S.L.filter(l=>l.a==id&&(!fr||l.d>=fr)&&l.d<=to));
+function drillAcct(id,fr,to){const a=ac_(id),pl="IX".includes(a.t),rep=factoryReportingPeriod();fr=fr??(pl?rep.from:"");to=to||rep.to;const ls=srt(S.L.filter(l=>l.a==id&&(!fr||l.d>=fr)&&l.d<=to));
  if(cur_(a)=="EGP"){sh(`<div class="ph"><h3>${a.name}</h3>${bk}</div>${lgTbl(ls,nat(a))}<b>الرصيد: ${f(bal(id,fr,to))} ج.م</b>`);return}
  let b=0;sh(`<div class="ph"><h3>${accountLabel(a)} (${cur_(a)})</h3>${bk}</div><table class="l"><tr><th>التاريخ / الوقت</th><th>المرجع</th><th>البيان</th><th>الطرف</th><th>المبلغ (${cur_(a)})</th><th>سعر الصرف</th><th>المعادل (ج.م)</th><th>الرصيد (${cur_(a)})</th><th></th></tr>${U(ls,l=>{const s=l.fc||0;b+=s*nat(a);return `<tr><td>${l.ts?fts(l.ts):dfm(l.d)}</td><td>${l.ref}</td><td>${l.desc||""}</td><td>${l.pid?pn(l.pid):""}</td><td>${f(s)}</td><td>${s?f(Math.abs((l.dr-l.cr)/s)):""}</td><td>${f(l.dr-l.cr)}</td><td>${f(b)} ${cur_(a)}</td><td>${rb(l)}</td></tr>`})}</table><b>الرصيد: ${cf(a,balc(id,fr,to))}</b>`)}
 function bsHtml(to){const B=a=>bal(a.id,"",to),A_=S.accts.filter(a=>a.t=="A"&&factoryStatementAccountVisible(a,B(a),"",to)),Ls=S.accts.filter(a=>a.t=="L"&&factoryStatementAccountVisible(a,B(a),"",to)),Qs=S.accts.filter(a=>a.t=="Q"&&factoryStatementAccountVisible(a,B(a),"",to)),sm=t=>S.accts.filter(x=>x.t==t).reduce((s,x)=>s+B(x),0),re=sm("I")-sm("X"),cashT=A_.filter(a=>a.cash).reduce((s,a)=>s+B(a),0),cashActivity=A_.some(a=>a.cash&&factoryHasAccountMovement(a.id,"",to)),incomeExpenseActivity=S.accts.some(a=>(a.t=="I"||a.t=="X")&&factoryHasAccountMovement(a.id,"",to)),fo=A_.filter(a=>a.cash&&cur_(a)!="EGP");
@@ -1427,10 +1457,14 @@ function updateStatements(){
  const from=$("#stmt-from")?.value||"",to=$("#stmt-to")?.value||"";
  if(!to){toast("حدد تاريخ نهاية الفترة");return;}
  if(from&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
- S.per={...S.per,from,to};sv();render();
+ S.rep={...(S.rep||{}),from,to};
+ // The statements are also the screen the rest of the app reads its period
+ // from, so applying here seeds the working window as well.
+ S.per={...(S.per||{}),from,to};
+ sv();render();
 }
 function printStatements(){
- const from=S.per?.from||"",to=S.per?.to||td();
+ const rep=factoryReportingPeriod(),from=rep.from,to=rep.to;
  ppage("القوائم المالية",'<div class="factory-statements-print">'+isHtml(from,to)+bsHtml(to)+'</div>');
 }
 /* ---- stable barcode per item + color/size (never regenerated on sale/purchase) ---- */
@@ -1799,14 +1833,32 @@ function drillItem(id,v){
 }
 function pw(k,title,no,body){
  const t=TPO||S.tpl[k]||TPL0()[k],wide=k==="sale"||k==="pur",paperWidth=wide?"277mm":"190mm";
- $g("#pgst").textContent="@media print{@page{size:A4 "+(wide?"landscape":"portrait")+";margin:0}}";
- return '<div id="pr" class="factory-print-document'+(wide?' factory-print-wide':'')+'" data-print-kind="'+k+'" dir="rtl" style="box-sizing:border-box;background:#fff;color:#000;width:100%;max-width:'+paperWidth+';min-width:0;margin:0 auto;overflow:visible;padding:'+t.mg+'mm;font-size:'+t.fs+'px">'+
+ /* Build with the paper the user picked; printDocument() re-applies it right
+    before printing, so changing the size never needs a re-render. */
+ const paper=applyPaper(currentPaper());
+ return '<div id="pr" class="factory-print-document'+(wide?' factory-print-wide':'')+'" data-print-kind="'+k+'" dir="rtl" style="box-sizing:border-box;background:#fff;color:#000;width:100%;max-width:'+paperWidth+';min-width:0;margin:0 auto;overflow:visible;--paper-mg:'+t.mg+'mm;padding:var(--doc-mg,var(--paper-mg));--paper-fs:'+t.fs+'px;font-size:var(--doc-fs,var(--paper-fs))">'+
   '<div style="text-align:'+(t.al=="c"?"center":"start")+';'+(t.bar?"border-bottom:2px solid #000;":"")+'padding-bottom:6px;margin-bottom:8px">'+
   (t.logo&&S.logo?'<img class="factory-print-logo" src="'+S.logo+'" alt="شعار الشركة"><br>':"")+
   '<b style="font-size:1.4em">'+(t.org||S.name)+'</b><div style="font-size:1.1em">'+(t.title||title)+' '+(no||"")+'</div>'+
-  (t.head?'<div>'+t.head+'</div>':"")+'</div>'+body+(t.foot?'<hr><div>'+t.foot+'</div>':"")+'</div>';
+  (t.head?'<div>'+t.head+'</div>':"")+'</div>'+body+
+  /* The footer had no alignment of its own, so in RTL it always hugged the
+     right edge even when the template asked for centred output. */
+  (t.foot?'<hr><div style="text-align:'+(t.al=="c"?"center":"start")+'">'+t.foot+'</div>':"")+'</div>';
 }
-function docPrintHtml(d){const k=d.t=="sale"||d.t=="sret"?"sale":"pur",p=S.partners.find(x=>x.id==d.pid)||{},sw=x=>tsh(k,x);return pw(k,TN[d.t],d.no,`<div>${sw("ts")&&d.ts?fts(d.ts):dfm(d.date)}</div><div><b>${p.name||""}</b>${sw("party")?` ${p.phone||""} — ${[p.gov,p.city,p.adr].filter(Boolean).join(" - ")}`:""}</div>${sw("img")&&d.img?`<img src="${d.img}" width="120">`:""}<table><tr><th>الصنف</th><th>لون / مقاس</th>${sw("unit")?"<th>الوحدة</th>":""}<th>الكمية</th><th>السعر</th><th>الإجمالي</th>${sw("note")?"<th>بيان</th>":""}</tr>${U(d.lines,l=>`<tr><td>${l.name}</td><td>${l.v!="-"?l.v:""}</td>${sw("unit")?`<td>${l.unit||""}</td>`:""}<td>${qf(l.qty)}</td><td>${f(l.price)}</td><td>${f(l.qty*l.price)}</td>${sw("note")?`<td>${l.note||""}</td>`:""}</tr>`)}</table>${d.disc?`<div>الخصم: ${f(d.disc)} ج.م</div>`:""}<h3>الإجمالي: ${f(d.total)} ج.م</h3><div>${d.note||""}</div>`)}
+/* A printed invoice is a demand for what is still owed. Listing only the
+   total made a partly-paid invoice look unpaid, so the payments applied to it
+   are printed with their dates and the balance due closes the document. */
+function docSettlementHtml(d){
+ const paid=paidOf(d),due=d.total-paid;
+ const rows=S.vch.filter(v=>(v.alloc||{})[d.id]>0).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ const money=n=>f(Math.abs(n))+" ج.م";
+ if(!rows.length&&due<=.005)return `<h3>الإجمالي: ${money(d.total)}</h3>`;
+ const lines=rows.map(v=>`<tr><td>${dfm(v.date)}</td><td>${v.no||""}</td><td>${money(v.alloc[d.id])}</td></tr>`).join("");
+ return `<h3>الإجمالي: ${money(d.total)}</h3>`
+  +(lines?`<div class="doc-settle"><b>المسدَّد:</b><table><tr><th>التاريخ</th><th>السند</th><th>المبلغ</th></tr>${lines}</table></div>`:"")
+  +`<h3>${due<=.005?"الإجمالي النهائي (مسددة)":`المتبقي بعد السداد: ${money(due)}`}</h3>`;
+}
+function docPrintHtml(d){const k=d.t=="sale"||d.t=="sret"?"sale":"pur",p=S.partners.find(x=>x.id==d.pid)||{},sw=x=>tsh(k,x);return pw(k,TN[d.t],d.no,`<div>${sw("ts")&&d.ts?fts(d.ts):dfm(d.date)}</div><div><b>${p.name||""}</b>${sw("party")?` ${p.phone||""} — ${[p.gov,p.city,p.adr].filter(Boolean).join(" - ")}`:""}</div>${sw("img")&&d.img?`<img src="${d.img}" width="120">`:""}<table><tr><th>الصنف</th><th>لون / مقاس</th>${sw("unit")?"<th>الوحدة</th>":""}<th>الكمية</th><th>السعر</th><th>الإجمالي</th>${sw("note")?"<th>بيان</th>":""}</tr>${U(d.lines,l=>`<tr><td>${l.name}</td><td>${l.v!="-"?l.v:""}</td>${sw("unit")?`<td>${l.unit||""}</td>`:""}<td>${qf(l.qty)}</td><td>${f(l.price)}</td><td>${f(l.qty*l.price)}</td>${sw("note")?`<td>${l.note||""}</td>`:""}</tr>`)}</table>${d.disc?`<div>الخصم: ${f(d.disc)} ج.م</div>`:""}${docSettlementHtml(d)}<div>${d.note||""}</div>`)}
 function vchPrintHtml(v){const k=v.dir=="in"?"receipt":"payment",sw=x=>tsh(k,x);return pw(k,v.title,v.no,`<div>${sw("ts")&&v.ts?fts(v.ts):dfm(v.date)}</div><div>${v.dir=="in"?"استلمنا من":"صُرف إلى"}: <b>${v.who||""}</b></div>${sw("acct")?`<div>الحسابات: ${voucherAccounts(v).map(x=>an(x.a)+" "+(x.fc?f(x.fc)+" "+x.cur:f(x.m)+" ج.م")).join("، ")||"تفاصيل الحسابات الأصلية غير متاحة؛ تم الاحتفاظ بالحركات المحاسبية"}</div>`:""}<table><tr><th>البند</th>${sw("desc")?"<th>البيان</th>":""}<th>المبلغ</th>${sw("disc")?"<th>الخصم</th>":""}<th>الصافي</th></tr>${U(voucherLines(v),l=>`<tr><td>${l.a=="p"?"حساب "+(l.lbl||""):an(+l.a)}</td>${sw("desc")?`<td>${l.d||""}</td>`:""}<td>${f(l.m)}</td>${sw("disc")?`<td>${f(l.x)}</td>`:""}<td>${f(l.m-l.x)}</td></tr>`)||'<tr><td colspan="5">تفاصيل البنود الأصلية غير متاحة في بيانات السند المستورد</td></tr>'}</table><h3>الإجمالي: ${f(v.total)} ج.م</h3><div>${v.desc||""}</div>`)}
 function poPrintHtml(o){const sw=x=>tsh("po",x);return pw("po","أمر إنتاج",o.no,`<div>${sw("ts")&&o.ts?fts(o.ts):dfm(o.date)} — ${pnm(o)} — ${o.desc||""}</div>${poTbl(o).replace('class="l"',"")}${sw("mats")?`<h4>الخامات</h4><table>${U(o.mats,m=>`<tr><td>${it_(m.iid).name}</td><td>${qf(m.qty)} ${it_(m.iid).unit}</td>${sw("cost")?`<td>${f(m.cost||0)}</td>`:""}</tr>`)}</table>`:""}${sw("cost")?`<h3>إجمالي التكلفة: ${f(poCost(o))} ج.م</h3>`:""}`)}
 function partnerStatementRows(pid){
@@ -1861,8 +1913,74 @@ function tplPrev(){const k=$("#tk").value;TPO=tplRead();try{$("#tpv").innerHTML=
 function tplSave(){const k=$("#tk").value;S.tpl[k]=tplRead();sv();CUR.dirty=0;drawTabs();toast("تم حفظ قالب "+TK[k])}
 function tplReset(){const k=$("#tk").value;S.tpl[k]=TPL0()[k];sv();tplFill();toast("تمت استعادة القالب الافتراضي")}
 /* ---- print preview pages + real PDF ---- */
-const WAI=`<div class="card"><b>إرسال الفاتورة إلى واتساب العميل</b><p>1) <b>مشاركة الملف</b> (يعمل فعليًا على الموبايل): يُنشئ ملف PDF حقيقي ويفتح قائمة مشاركة الجهاز لتختار واتساب والعميل، فيُرسل الملف نفسه.</p><p>2) <b>الإرسال المباشر من البرنامج إلى رقم العميل دون خطوات يدوية</b> غير متاح في الـ Demo ويحتاج: حساب WhatsApp Business Platform (Cloud API) موثّق، ورقم هاتف مفعّل، ورمز وصول، وقوالب رسائل معتمدة من Meta، ودالة خادم (Supabase Edge Function) ترفع ملف الـ PDF وترسله كرسالة مستند. سيُنفَّذ في مرحلة Supabase.</p></div>`;
-function ppage(title,html,extra,partyName){window.__pdfPartyName=partyName||"";sh(`<div class="ph"><h3>${title}</h3><div class="row"><button type="button" onclick="print()" aria-label="طباعة المستند">🖨️ طباعة</button><button type="button" class="g factory-save-pdf-action" data-factory-iconized="1" onclick="savePdf()" aria-label="حفظ المستند PDF" title="حفظ المستند PDF"><svg class="factory-action-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l4 4v14H3V3z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg><span>حفظ PDF</span></button><button type="button" class="g factory-share-pdf-action" data-factory-iconized="1" onclick="sharePdf()" aria-label="مشاركة ملف PDF" title="مشاركة ملف PDF"><svg class="factory-action-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m0 0L7 8m5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>مشاركة ملف PDF</span></button>${extra||""}${bk}</div></div>${html}${WAI}`)}
+/* Paper choices the user asked for: full A4, a compact A5, and the 80mm
+   thermal roll a shop counter actually has. The choice only rewrites the
+   @page rule, so the same document markup prints at any of them. */
+/* "auto" is not a valid @page size and silently falls back to Letter, so the
+   roll length is given as a concrete tall page; the printer trims the roll.
+   width is the usable sheet width the document is laid out at, which is the
+   page width minus the margins below. */
+const PAPER_SIZES=[
+ {id:"a4",label:"A4 رأسي",note:"٢١٠ × ٢٩٧ مم",css:"A4 portrait",width:"190mm",margin:"4mm",thermal:false},
+ {id:"a4l",label:"A4 أفقي",note:"٢٩٧ × ٢١٠ مم",css:"A4 landscape",width:"277mm",margin:"4mm",thermal:false},
+ {id:"a5",label:"A5 رأسي",note:"١٤٨ × ٢١٠ مم",css:"A5 portrait",width:"130mm",margin:"4mm",thermal:false},
+ {id:"a5l",label:"A5 أفقي",note:"٢١٠ × ١٤٨ مم",css:"A5 landscape",width:"194mm",margin:"4mm",thermal:false},
+ {id:"a3",label:"A3 رأسي",note:"٢٩٧ × ٤٢٠ مم",css:"A3 portrait",width:"277mm",margin:"4mm",thermal:false},
+ {id:"a3l",label:"A3 أفقي",note:"٤٢٠ × ٢٩٧ مم",css:"A3 landscape",width:"404mm",margin:"4mm",thermal:false},
+ {id:"letter",label:"Letter رأسي",note:"٢١٦ × ٢٧٩ مم",css:"Letter portrait",width:"196mm",margin:"4mm",thermal:false},
+ {id:"letterl",label:"Letter أفقي",note:"٢٧٩ × ٢١٦ مم",css:"Letter landscape",width:"259mm",margin:"4mm",thermal:false},
+ {id:"thermal80",label:"حراري ٨٠مم",note:"٨٠ مم — لفافة",css:"80mm 297mm",width:"72mm",margin:"0",thermal:true},
+ {id:"thermal58",label:"حراري ٥٨مم",note:"٥٨ مم — لفافة",css:"58mm 297mm",width:"52mm",margin:"0",thermal:true}
+];
+function currentPaper(){
+ try{return localStorage.getItem("factory-print-paper")||"a4"}catch(_){return "a4"}
+}
+function paperSpec(id){
+ return PAPER_SIZES.find(p=>p.id===id)||PAPER_SIZES[0];
+}
+/* The @page rule is the only thing the browser's print dialog honours, and the
+   document width has to shrink with it or the sheet is cropped on a narrow
+   roll. Both are set here so they can never drift apart. */
+function applyPaper(id){
+ const spec=paperSpec(id);
+ const el=$g("#pr");
+ const st=$g("#pgst");
+ if(st)st.textContent="@media print{@page{size:"+spec.css+";margin:"+spec.margin+"}}";
+ if(el){
+  el.classList.toggle("factory-print-thermal",spec.thermal);
+  el.style.maxWidth=spec.width;
+  el.style.width=spec.thermal?"100%":spec.width;
+ }
+ return spec;
+}
+function setPrintPaper(id){
+ try{localStorage.setItem("factory-print-paper",id)}catch(_){}
+ applyPaper(id);
+ toast("مقاس الطباعة: "+paperSpec(id).label);
+}
+function printDocument(){
+ applyPaper(currentPaper());
+ setTimeout(()=>window.print(),60);
+}
+
+function ppage(title,html,extra,partyName){
+ window.__pdfPartyName=partyName||"";
+ /* The actions sit in their own bar under the sheet. Reading order runs from
+    the physical left edge: save, back, print, share, clone. The container is
+    LTR so flex order maps straight onto screen order, and each button keeps
+    its own RTL text direction. */
+ const saveBtn=`<button type="button" class="g factory-save-pdf-action" data-factory-iconized="1" onclick="savePdf()" aria-label="حفظ المستند PDF" title="حفظ المستند PDF"><svg class="factory-action-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l4 4v14H3V3z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg><span>حفظ PDF</span></button>`;
+ const printBtn=`<button type="button" class="g factory-print-action" onclick="printDocument()" aria-label="طباعة المستند" title="طباعة المستند">🖨️ طباعة</button>`;
+ const shareBtn=`<button type="button" class="g factory-share-pdf-action" data-factory-iconized="1" onclick="sharePdf()" aria-label="مشاركة ملف PDF" title="مشاركة ملف PDF"><svg class="factory-action-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m0 0L7 8m5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>مشاركة ملف PDF</span></button>`;
+ /* The paper picker gets its own line above the buttons, so choosing a size
+    is not read as one more action in the row of actions. */
+ const paperBar=`<div class="factory-print-paper-bar"><label class="factory-print-paper"><span>مقاس الورق</span><select id="print-paper" aria-label="مقاس ورق الطباعة" onchange="setPrintPaper(this.value)">`+
+  PAPER_SIZES.map(p=>`<option value="${p.id}"${p.id===currentPaper()?" selected":""}>${p.label}</option>`).join("")+
+  `</select></label><span class="factory-print-paper-note">${paperSpec(currentPaper()).note}</span></div>`;
+ const row=`<div class="row factory-preview-actions">${saveBtn}${bk}${printBtn}${shareBtn}${extra||""}</div>`;
+ sh(`<div class="ph"><h3>${title}</h3></div>${html}${paperBar}${row}`);
+}
+
 function inv(id){const d=S.docs.find(x=>x.id==id);ppage(`${TN[d.t]} ${d.no}`,docPrintHtml(d),cloneActionFor(d),pn(d.pid))}
 // Cloning opens the normal invoice form pre-filled with the same party, items,
 // prices and discount, but with today's date, no id and no links back to the
@@ -1933,6 +2051,34 @@ function factoryPreparePdfTableCells(root){
   });
  });
 }
+/* html2canvas paints the clone of the element and honours every ancestor's
+   overflow. The preview sheet lives inside the modal panel, which scrolls with a
+   max-height, and body carries overflow:hidden while a modal is open — so the
+   raster stopped at the panel edge and every page after the table header came
+   out blank. Open the clipping for the duration of the capture and restore it
+   afterwards, so the on-screen sheet is untouched. */
+function unlockForCapture(el){
+ const saved=[];
+ const apply=(node,css)=>{
+  if(!node)return;
+  const prev={};
+  for(const name in css){prev[name]=node.style.getPropertyValue(name);node.style.setProperty(name,css[name],"important");}
+  saved.push([node,prev]);
+ };
+ const open={overflow:"visible","overflow-y":"visible","overflow-x":"visible","max-height":"none",height:"auto"};
+ apply(document.documentElement,open);
+ apply(document.body,open);
+ for(let node=el.parentElement;node&&node!==document.body;node=node.parentElement){
+  const c=getComputedStyle(node);
+  if(c.overflow!=="visible"||c.overflowY!=="visible"||c.maxHeight!=="none")apply(node,open);
+ }
+ return ()=>{
+  for(let i=saved.length-1;i>=0;i--){
+   const[node,prev]=saved[i];
+   for(const name in prev){if(prev[name])node.style.setProperty(name,prev[name]);else node.style.removeProperty(name);}
+  }
+ };
+}
 async function mkPdf(){
  const el=$("#pr");if(!el)throw new Error("no doc");
  factoryApplyPdfColumnWidths(el);
@@ -1944,19 +2090,25 @@ async function mkPdf(){
  el.style.width=wide?"277mm":"190mm";el.style.maxWidth=wide?"277mm":"190mm";el.style.boxSizing="border-box";el.style.overflow="visible";
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  let capture,rootBounds,rowBreaks=[];
+ const restore=unlockForCapture(el);
  try{
-  const captureWidth=Math.ceil(Math.max(el.scrollWidth||0,el.clientWidth||0));
   rootBounds=el.getBoundingClientRect();
-  if(!captureWidth||!rootBounds.height)throw new Error("تعذر تحديد أبعاد المستند للطباعة");
+  const captureWidth=Math.ceil(Math.max(el.scrollWidth||0,el.clientWidth||0));
+  const captureHeight=Math.ceil(Math.max(el.scrollHeight||0,el.clientHeight||0));
+  if(!captureWidth||!captureHeight)throw new Error("تعذر تحديد أبعاد المستند للطباعة");
   /* The page is ~718px wide but printed across 210mm, so the raster is enlarged
    on the PDF page. Scale 2 left Arabic glyph edges soft; 3 keeps them crisp. */
-  capture=await html2canvas(el,{scale:3,backgroundColor:"#ffffff",width:captureWidth,windowWidth:captureWidth,scrollX:0,scrollY:0,useCORS:true,logging:false,allowTaint:false});
+  capture=await html2canvas(el,{scale:3,backgroundColor:"#ffffff",
+   width:captureWidth,height:captureHeight,
+   windowWidth:Math.ceil(Math.max(captureWidth,rootBounds.right+window.scrollX+16)),
+   windowHeight:Math.ceil(Math.max(captureHeight,rootBounds.bottom+window.scrollY+16)),
+   useCORS:true,logging:false,allowTaint:false});
   const scale=capture.width/Math.max(1,rootBounds.width);
   rowBreaks=[...el.querySelectorAll("tr")].map(row=>Math.round((row.getBoundingClientRect().top-rootBounds.top)*scale)).filter(y=>Number.isFinite(y)&&y>0&&y<capture.height).sort((a,b)=>a-b);
   const firstTableHeader=[...el.querySelectorAll("table")].map(table=>[...table.querySelectorAll("tr")].find(row=>row.querySelector("th"))).find(Boolean);
   const firstHeaderBottom=firstTableHeader?.getBoundingClientRect().bottom;
   var repeatHeaderHeight=firstHeaderBottom?Math.ceil((firstHeaderBottom-rootBounds.top)*scale):0;
- }finally{el.style.width=oldStyle.width;el.style.maxWidth=oldStyle.maxWidth;el.style.boxSizing=oldStyle.boxSizing;el.style.overflow=oldStyle.overflow;}
+ }finally{restore();el.style.width=oldStyle.width;el.style.maxWidth=oldStyle.maxWidth;el.style.boxSizing=oldStyle.boxSizing;el.style.overflow=oldStyle.overflow;}
  const {jsPDF}=window.jspdf,landscape=wide||capture.width/capture.height>1.1,W=landscape?297:210,H=landscape?210:297;
  const pdf=new jsPDF(landscape?"l":"p","mm","a4"),pageH=Math.floor(capture.width*H/W);
  let y=0,first=true;repeatHeaderHeight=Math.max(0,Math.min(repeatHeaderHeight,pageH-200));
@@ -2172,28 +2324,75 @@ function bizForm(){const b=S.biz||{},safe=v=>String(v||"").replace(/&/g,"&amp;")
 function saveBiz(){const companyName=$("#biz_name")?.value.trim();if(companyName)S.name=companyName;S.biz={commercial_no:$("#biz_cr").value.trim(),tax_no:$("#biz_tax").value.trim(),vat_no:$("#biz_vat").value.trim(),legal_form:$("#biz_legal").value.trim(),activity:$("#biz_activity").value.trim(),phone:$("#biz_phone").value.trim(),email:$("#biz_email").value.trim(),website:$("#biz_web").value.trim(),governorate:$("#biz_gov").value.trim(),city:$("#biz_city").value.trim(),address:$("#biz_address").value.trim(),notes:$("#biz_notes").value.trim()};sv();nav();toast("تم حفظ بيانات الشركة");cl()}
 function pctForm(){sh(`<h3>هامش الربح المقترح</h3><p class="mu">على أساس متوسط التكلفة، ويُستخدم لاقتراح سعر البيع.</p><label>نسبة الجملة %</label><input id="pw" type="number" value="${S.pct.w}" placeholder="20"><label>نسبة القطاعي %</label><input id="pr_" type="number" value="${S.pct.r}" placeholder="40"><div class="row fpage-actions"><button onclick="savePct()">حفظ</button>${bk}</div>`)}
 function savePct(){S.pct={w:+$("#pw").value||0,r:+$("#pr_").value||0};sv();toast("تم حفظ نسب الربح");cl()}
+/* Every row is one line: name, show/hide switch, and the two move arrows.
+   The arrows sit beside the switch instead of behind a disclosure, so
+   reordering is one tap and the list still costs a single line per row. */
 function layoutForm(){
  const summary=window.factorySummaryLayout,dash=window.factoryDashLayout;
- const row=(scope,key,title,index,total,place,toggleOnly)=>`<div class="factory-layout-row" data-layout-scope="${scope}" data-layout-key="${key}">
-  <span class="factory-layout-name">${title}</span>
-  <span class="factory-layout-actions">
-   <button type="button" class="g" data-layout-move="${scope}" data-layout-key="${key}" data-layout-dir="-1" aria-label="تحريك ${title} لأعلى" ${index===0?"disabled":""}>▲</button>
-   <button type="button" class="g" data-layout-move="${scope}" data-layout-key="${key}" data-layout-dir="1" aria-label="تحريك ${title} لأسفل" ${index===total-1?"disabled":""}>▼</button>
-   ${place&&!toggleOnly?`<select data-layout-place="${scope}" data-layout-key="${key}" aria-label="مكان ${title}">
-     <option value="top" ${place==="top"?"selected":""}>أعلى الملخص</option>
-     <option value="bottom" ${place==="bottom"?"selected":""}>أسفل الملخص</option>
-     <option value="hidden" ${place==="hidden"?"selected":""}>إخفاء</option>
-   </select>`:`<label class="factory-layout-toggle"><input type="checkbox" data-layout-visible="${scope}" data-layout-key="${key}" ${place==="hidden"?"":"checked"}> إظهار</label>`}
-  </span>
- </div>`;
- const sectionRows=summary&&summary.sections?summary.sections().map((key,index,order)=>row("section",key,(summary.sectionTitles()||{})[key]||key,index,order.length,summary.sectionVisible(key)?"shown":"hidden",true)).join(""):"";
- const summaryRows=summary?summary.order().map((key,index,order)=>row("summary",key,summary.titles()[key]||key,index,order.length,summary.place(key))).join(""):"";
- const dashRows=dash?dash.order().map((key,index,order)=>{const t=dash.titles[key]||[key,key];return row("dashboard",key,t[0],index,order.length,dash.layout()[key]||"shown");}).join(""):"";
- sh(`<h3>ترتيب العرض</h3><p class="mu">رتّب أقسام شاشة الملخص ولوحة المعلومات، وحدد ما يظهر في الأعلى أو الأسفل. تُحفظ التفضيلات لهذا المستخدم على هذا الجهاز.</p>
- <section class="factory-layout-group"><h4>أقسام شاشة الملخص</h4>${sectionRows||"<p class=\"mu\">غير متاح.</p>"}</section>
- <section class="factory-layout-group"><h4>مؤشرات الملخص</h4>${summaryRows||"<p class=\"mu\">غير متاح.</p>"}</section>
- <section class="factory-layout-group"><h4>لوحة المعلومات</h4>${dashRows||"<p class=\"mu\">غير متاح.</p>"}</section>
- <div class="row"><button type="button" onclick="cl()">تم</button></div>`);
+ /* draggable="true" gives a mouse drag for free, but touch needs the pointer
+    handlers further down: no mobile browser starts a native HTML5 drag from a
+    finger, so the same gesture is rebuilt on pointerdown/move/up. */
+ const row=(scope,key,title,index,total,visible)=>
+  `<div class="factory-layout-row" draggable="true" data-layout-scope="${scope}" data-layout-key="${key}" data-layout-index="${index}">
+   <span class="factory-layout-grip" aria-hidden="true" title="اسحب للترتيب">⠿</span>
+   <span class="factory-layout-name">${title}</span>
+   <span class="factory-layout-controls">
+    <label class="factory-layout-toggle"><input type="checkbox" data-layout-visible="${scope}" data-layout-key="${key}" ${visible?"checked":""}><span>إظهار</span></label>
+    <button type="button" class="g factory-layout-arrow" data-layout-move="${scope}" data-layout-key="${key}" data-layout-dir="-1" aria-label="تحريك ${title} لأعلى" ${index===0?"disabled":""}>▲</button>
+    <button type="button" class="g factory-layout-arrow" data-layout-move="${scope}" data-layout-key="${key}" data-layout-dir="1" aria-label="تحريك ${title} لأسفل" ${index===total-1?"disabled":""}>▼</button>
+   </span>
+  </div>`;
+ /* Groups collapse, so the reader jumps straight to the list they want
+    instead of scrolling past the other four. */
+ const group=(title,hint,rows,open)=>`<details class="factory-layout-group"${open?" open":""}>
+   <summary class="factory-layout-group-head"><h4>${title}</h4>${hint?`<p class="factory-layout-hint">${hint}</p>`:""}</summary>
+   <div class="factory-layout-list">${rows||'<p class="mu">غير متاح.</p>'}</div>
+  </details>`;
+ const rowsFor=(scope,keys,titles,visible)=>(keys||[]).map((key,index,order)=>row(scope,key,(titles||{})[key]||key,index,order.length,visible(key))).join("");
+ const sectionRows=rowsFor("section",summary&&summary.sections?summary.sections():[],summary&&summary.sectionTitles?summary.sectionTitles():{},k=>summary.sectionVisible(k));
+ const metricRows=rowsFor("metric",summary&&summary.metrics?summary.metrics():[],summary&&summary.metricTitles?summary.metricTitles():{},k=>summary.metricVisible(k));
+ const actionRows=rowsFor("action",summary&&summary.actions?summary.actions():[],summary&&summary.actionTitles?summary.actionTitles():{},k=>summary.actionVisible(k));
+ const dashKpiRows=rowsFor("dashkpi",dash&&dash.kpis?dash.kpis():[],dash&&dash.kpiTitles?Object.fromEntries(Object.entries(dash.kpiTitles).map(([k,v])=>[k,v[0]])):{},k=>dash.kpiVisible(k));
+ const dashRows=rowsFor("dashboard",dash?dash.order():[],dash?Object.fromEntries(Object.entries(dash.titles||{}).map(([k,v])=>[k,v[0]])):{},k=>(dash.layout()[k]||"shown")!=="hidden");
+ const markup=`<h3>ترتيب العرض</h3><p class="mu">اختر ما يظهر في كل شاشة، واضغط السهم لضبط الترتيب. تُحفظ التفضيلات على هذا الجهاز.</p>
+ ${group("مؤشرات شاشة الملخص",`${(summary&&summary.metrics?summary.metrics().length:0)} مؤشرًا — اضغط ▾ لضبط الترتيب`,metricRows,true)}
+ ${group("أزرار شاشة الملخص",`${(summary&&summary.actions?summary.actions().length:0)} أزرار الفترة والتصدير`,actionRows,false)}
+ ${group("أقسام شاشة الملخص",`${(summary&&summary.sections?summary.sections().length:0)} أقسام`,sectionRows,false)}
+ ${group("مؤشرات لوحة المعلومات",`${(dash&&dash.kpis?dash.kpis().length:0)} بطاقة`,dashKpiRows,false)}
+ ${group("أقسام لوحة المعلومات",`${(dash?dash.order().length:0)} أقسام`,dashRows,false)}
+ <div class="row fpage-actions"><button type="button" onclick="resetLayoutPrefs()">إرجاع الافتراضي</button><button type="button" onclick="cl()">تم</button></div>`;
+ /* Redraw into the open tab when there is one. sh() always creates a new tab,
+    so reordering used to stack a second copy of this screen under the first —
+    and on the settings screen the user saw the list double with every press. */
+ const openLayoutTab=()=>TB.find(t=>t.kind==="page"&&t.el&&t.el.querySelector(".factory-layout-group"));
+ const live=openLayoutTab();
+ if(live){
+  const body=live.el.querySelector(".factory-modal-panel .fpage");
+  if(body){
+   const openGroups=[...live.el.querySelectorAll(".factory-layout-group")].map(g=>g.open);
+   body.innerHTML=markup;
+   /* Re-opening the collapsed groups would lose the reader's place in a long
+      list, so carry the open/closed state across the redraw. */
+   [...body.querySelectorAll(".factory-layout-group")].forEach((g,k)=>{g.open=!!openGroups[k];});
+   return;
+  }
+ }
+ sh(markup);
+}
+/* One reset for every layout list, so a user who hides too much has a way back
+   without clearing site data. */
+function resetLayoutPrefs(){
+ try{
+  const raw=JSON.parse(localStorage.getItem("factory-summary-layout")||"{}")||{};
+  delete raw.order;delete raw.hidden;delete raw.metricOrder;delete raw.metricHidden;
+  delete raw.actionOrder;delete raw.actionHidden;
+  localStorage.setItem("factory-summary-layout",JSON.stringify(raw));
+ }catch(_){}
+ window.factoryDashLayout?.reset?.();
+ window.factoryDashLayout?.resetKpis?.();
+ layoutForm();
+ if(typeof render==="function")render();
+ toast("تم إرجاع ترتيب العرض الافتراضي");
 }
 let SIDEBAR_ORDER_DRAFT=[];
 const SIDEBAR_GROUP_TITLES={dash:"لوحة المعلومات",home:"الملخص",invoices:"الفواتير والمرتجعات",vouchers:"المقبوضات والمدفوعات",partners:"العملاء والموردون",bank:"الحسابات النقدية والبنوك",inventory:"الأصناف والمخازن",production:"أوامر الإنتاج",reports:"التقارير",statements:"القوائم المالية",journal:"قيود اليومية",employees:"الموظفون والصلاحيات",timeline:"السجل الزمني",assistant:"مساعد العمل",settings:"الإعدادات"};
@@ -2290,20 +2489,149 @@ document.addEventListener('click',function(e){
  e.preventDefault();
  const scope=move.dataset.layoutScope||move.dataset.layoutMove,key=move.dataset.layoutKey,dir=Number(move.dataset.layoutDir);
  if(scope==='section'&&window.factorySummaryLayout)window.factorySummaryLayout.moveSection(key,dir);
+ else if(scope==='metric'&&window.factorySummaryLayout)window.factorySummaryLayout.moveMetric(key,dir);
  else if(scope==='summary'&&window.factorySummaryLayout)window.factorySummaryLayout.move(key,dir);
+ else if(scope==='action'&&window.factorySummaryLayout)window.factorySummaryLayout.moveAction(key,dir);
+ else if(scope==='dashkpi'&&window.factoryDashLayout)window.factoryDashLayout.moveKpi(key,dir);
  else if(scope==='dashboard'&&window.factoryDashLayout){
   const order=window.factoryDashLayout.order(),index=order.indexOf(key),next=index+dir;
   if(index>=0&&next>=0&&next<order.length){order.splice(next,0,order.splice(index,1)[0]);window.factoryDashLayout.setOrder(order);}
  }
  layoutForm();
- if((scope==='summary'||scope==='section')&&typeof render==='function')render();
+ if(typeof render==='function')render();
 });
+
+/* Drag-and-drop reordering, alongside the arrows.
+   HTML5 drag events only fire for a mouse, so touch is handled with Pointer
+   Events and a small hit test: the row under the finger decides the target,
+   the list is re-read on every move so the arrows and the drag always agree
+   about the current order, and the drop is committed once on release rather
+   than saving on every pixel of movement. */
+(function(){
+ /* One place that knows how to read and write the order for each scope, so a
+    drop, an arrow press and a reset can never drift apart. */
+ const SCOPE_ORDER={
+  section:{get:()=>window.factorySummaryLayout.sections(),set:k=>window.factorySummaryLayout.setSections(k)},
+  metric:{get:()=>window.factorySummaryLayout.metrics(),set:k=>window.factorySummaryLayout.setMetricOrder(k)},
+  action:{get:()=>window.factorySummaryLayout.actions(),set:k=>window.factorySummaryLayout.setActionOrder(k)},
+  summary:{get:()=>window.factorySummaryLayout.order(),set:k=>window.factorySummaryLayout.setOrder(k)},
+  dashboard:{get:()=>window.factoryDashLayout.order(),set:k=>window.factoryDashLayout.setOrder(k)},
+  dashkpi:{get:()=>window.factoryDashLayout.kpis(),set:k=>window.factoryDashLayout.setKpiOrder(k)},
+ };
+ const listOf=row=>row&&row.parentElement&&row.parentElement.classList.contains('factory-layout-list')?row.parentElement:null;
+ const rowsOf=list=>[...list.querySelectorAll(':scope > .factory-layout-row')];
+ const clearMarks=()=>{
+  document.querySelectorAll('.factory-layout-row.is-dragging,.factory-layout-row.is-drop-target')
+   .forEach(el=>el.classList.remove('is-dragging','is-drop-target'));
+ };
+ function commit(scope,draggedKey,targetKey,after){
+  const api=SCOPE_ORDER[scope];
+  if(!api)return false;
+  const order=api.get().slice();
+  const from=order.indexOf(draggedKey);
+  if(from<0||targetKey===draggedKey)return false;
+  order.splice(from,1);
+  let to=order.indexOf(targetKey);
+  if(to<0)return false;
+  if(after)to+=1;
+  order.splice(to,0,draggedKey);
+  api.set(order);
+  layoutForm();
+  if(typeof render==='function')render();
+  return true;
+ }
+ function dropOn(draggedRow,list,clientY){
+  const scope=draggedRow.dataset.layoutScope,key=draggedRow.dataset.layoutKey;
+  const siblings=rowsOf(list).filter(r=>r!==draggedRow);
+  if(!siblings.length)return false;
+  /* Pick the nearest row centre. Comparing distances rather than "is the
+     pointer past the midpoint" keeps the choice stable in a short, scrolled
+     list where a row may be entirely above or below the finger. */
+  let best=siblings[0],bestDist=Infinity;
+  for(const r of siblings){
+   const b=r.getBoundingClientRect();
+   const d=Math.abs(clientY-(b.top+b.height/2));
+   if(d<bestDist){bestDist=d;best=r;}
+  }
+  const b=best.getBoundingClientRect();
+  return commit(scope,key,best.dataset.layoutKey,clientY>(b.top+b.height/2));
+ }
+
+ /* ---- mouse: native HTML5 drag ---- */
+ let dragRow=null;
+ document.addEventListener('dragstart',e=>{
+  const row=e.target.closest('.factory-layout-row');
+  if(!row||!listOf(row))return;
+  dragRow=row;
+  row.classList.add('is-dragging');
+  try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',row.dataset.layoutKey||'');}catch(_){}
+ });
+ document.addEventListener('dragover',e=>{
+  if(!dragRow)return;
+  const list=listOf(dragRow);
+  if(!list)return;
+  const over=e.target.closest('.factory-layout-row');
+  if(over&&over!==dragRow&&over.parentElement===list){e.preventDefault();e.dataTransfer.dropEffect='move';}
+ });
+ document.addEventListener('drop',e=>{
+  if(!dragRow)return;
+  const list=listOf(dragRow);
+  if(!list)return;
+  e.preventDefault();
+  dropOn(dragRow,list,e.clientY);
+  dragRow=null;
+  clearMarks();
+ });
+ document.addEventListener('dragend',()=>{dragRow=null;clearMarks();});
+
+ /* ---- touch and pen: pointer events ---- */
+ let pRow=null,pList=null,pMoved=false,pStartY=0,pId=null;
+ document.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse')return;
+  const row=e.target.closest('.factory-layout-row');
+  if(!row)return;
+  const list=listOf(row);
+  if(!list)return;
+  /* The grip is the handle; the rest of the row stays tappable so the
+     show/hide switch and the arrows keep working with one thumb. */
+  if(!e.target.closest('.factory-layout-grip'))return;
+  pRow=row;pList=list;pMoved=false;pStartY=e.clientY;pId=e.pointerId;
+  row.classList.add('is-dragging');
+ });
+ document.addEventListener('pointermove',e=>{
+  if(!pRow||e.pointerId!==pId)return;
+  if(!pMoved&&Math.abs(e.clientY-pStartY)<6)return;
+  pMoved=true;
+  e.preventDefault();
+  const target=document.elementFromPoint(e.clientX,e.clientY);
+  const over=target&&target.closest('.factory-layout-row');
+  document.querySelectorAll('.factory-layout-row.is-drop-target').forEach(el=>{
+   if(el!==over)el.classList.remove('is-drop-target');
+  });
+  if(over&&over!==pRow&&over.parentElement===pList)over.classList.add('is-drop-target');
+ },{passive:false});
+ function endPointer(e){
+  if(!pRow||(e&&e.pointerId!==pId))return;
+  const moved=pMoved,row=pRow,list=pList;
+  pRow=null;pList=null;pMoved=false;pId=null;
+  clearMarks();
+  if(!moved)return;
+  dropOn(row,list,e.clientY);
+ }
+ document.addEventListener('pointerup',endPointer);
+ document.addEventListener('pointercancel',endPointer);
+})();
+
 document.addEventListener('change',function(e){
  const place=e.target.closest('[data-layout-place]');
  if(place){if(window.factorySummaryLayout)window.factorySummaryLayout.setPlace(place.dataset.layoutKey,place.value);if(typeof render==='function')render();return;}
  const visible=e.target.closest('[data-layout-visible]');
  if(visible){
-  if(visible.dataset.layoutVisible==='section'&&window.factorySummaryLayout)window.factorySummaryLayout.setSectionVisible(visible.dataset.layoutKey,visible.checked);
+  const scope=visible.dataset.layoutVisible;
+  if(scope==='section'&&window.factorySummaryLayout)window.factorySummaryLayout.setSectionVisible(visible.dataset.layoutKey,visible.checked);
+  else if(scope==='metric'&&window.factorySummaryLayout)window.factorySummaryLayout.setMetricVisible(visible.dataset.layoutKey,visible.checked);
+  else if(scope==='action'&&window.factorySummaryLayout)window.factorySummaryLayout.setActionVisible(visible.dataset.layoutKey,visible.checked);
+  else if(scope==='dashkpi'&&window.factoryDashLayout)window.factoryDashLayout.setKpiVisible(visible.dataset.layoutKey,visible.checked);
   else if(window.factoryDashLayout)window.factoryDashLayout.setVisible(visible.dataset.layoutKey,visible.checked);
   if(typeof render==='function')render();
  }
@@ -2365,13 +2693,26 @@ document.addEventListener('DOMContentLoaded', function(){
     overlay.onclick=closeSB;
     document.body.appendChild(overlay);
   }
-  // Override menu button
+  /* The edge-swipe strip is 30px wide and sits on the inline start edge, which
+     on a phone is exactly where the menu button lives. It swallowed the first
+     tap, so opening the drawer took two presses. Keep the strip below the
+     button and let the button win any overlap. */
+  const swipeEdge = $g('#sb-swipe-edge');
+  if (swipeEdge) swipeEdge.style.zIndex = '1';
   const bgBtn = $g('#bg');
-  if(bgBtn){
-    bgBtn.onclick = function(e){
+  if (bgBtn) {
+    bgBtn.style.position = 'relative';
+    bgBtn.style.zIndex = '2';
+    bgBtn.style.pointerEvents = 'auto';
+    /* One press opens the drawer. A second press on an already-open drawer
+       collapses it to icons only, which is what the toggle is for. */
+    bgBtn.onclick = function (e) {
       e.stopPropagation();
-      const sb=$g('#sb');
-      if(sb.classList.contains('open')) closeSB(); else openSB();
+      const sb = $g('#sb');
+      if (!sb) return;
+      if (!sb.classList.contains('open')) { openSB(); return; }
+      if (!sb.classList.contains('icons-only')) { toggleSidebarMode(); return; }
+      closeSB();
     };
   }
   // Close sidebar when clicking main content
@@ -2401,8 +2742,10 @@ document.addEventListener('DOMContentLoaded', function(){
 });
 
 const renderNavBase=nav;
-nav=function(){renderNavBase();const sb=$g("#sb");if(sb&&!sb.querySelector(".sb-controls"))sb.insertAdjacentHTML("afterbegin",'<div class="sb-controls"><button type="button" class="sb-mode" onclick="toggleSidebarMode()" aria-label="تبديل عرض القائمة" title="تبديل عرض القائمة">☰</button></div>');applySidebarMode();};
-function applySidebarMode(){const mode=localStorage.getItem("factory-sidebar-mode")||"list";const sb=$g("#sb");if(sb)sb.classList.toggle("icons-only",mode==="icons");const b=sb?.querySelector(".sb-mode");if(b){b.textContent="☰";b.title=LANGEN?"Toggle sidebar display":"تبديل عرض القائمة";b.setAttribute("aria-label",b.title);b.setAttribute("aria-expanded",String(mode==="list"));}sb?.querySelectorAll(".sb-nav-scroll a").forEach(a=>{const label=a.textContent.trim();a.title=label;a.setAttribute("aria-label",label);});const sideLogout=sb?.querySelector(".sb-logout");if(sideLogout){sideLogout.title=LANGEN?"Sign out":"خروج";sideLogout.setAttribute("aria-label",sideLogout.title);const label=sideLogout.querySelector("span");if(label)label.textContent=LANGEN?"Sign out":"خروج";}const logout=$g("#logout-btn");if(logout){logout.title=LANGEN?"Exit":"خروج";logout.setAttribute("aria-label",logout.title);}}
+nav=function(){renderNavBase();const sb=$g("#sb");if(sb&&!sb.querySelector(".sb-controls"))sb.insertAdjacentHTML("afterbegin",'<div class="sb-controls"><button type="button" class="sb-mode" onclick="toggleSidebarMode()" aria-label="تبديل عرض القائمة" title="تبديل عرض القائمة" aria-hidden="true"></button></div>');applySidebarMode();};
+/* The stored mode is honoured on phones too: the menu button's second press
+   collapses the drawer to icons, and forcing "list" here silently undid it. */
+function applySidebarMode(){const stored=localStorage.getItem("factory-sidebar-mode")||"list";const mode=stored==="icons"?"icons":"list";const sb=$g("#sb");if(sb)sb.classList.toggle("icons-only",mode==="icons");const b=sb?.querySelector(".sb-mode");if(b){b.title=LANGEN?"Toggle sidebar display":"تبديل عرض القائمة";b.setAttribute("aria-label",b.title);b.setAttribute("aria-expanded",String(mode==="list"));}sb?.querySelectorAll(".sb-nav-scroll a").forEach(a=>{const label=a.textContent.trim();a.title=label;a.setAttribute("aria-label",label);});const sideLogout=sb?.querySelector(".sb-logout");if(sideLogout){sideLogout.title=LANGEN?"Sign out":"خروج";sideLogout.setAttribute("aria-label",sideLogout.title);const label=sideLogout.querySelector("span");if(label)label.textContent=LANGEN?"Sign out":"خروج";}const logout=$g("#logout-btn");if(logout){logout.title=LANGEN?"Exit":"خروج";logout.setAttribute("aria-label",logout.title);}}
 function toggleSidebarMode(){const next=(localStorage.getItem("factory-sidebar-mode")||"list")==="list"?"icons":"list";localStorage.setItem("factory-sidebar-mode",next);applySidebarMode();}
 
 function factoryConfirmSignOut(){

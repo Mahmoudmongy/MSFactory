@@ -171,6 +171,7 @@ def test_index_stylesheet_order_remains_explicit_and_stable():
     styles = re.findall(r'href=["\']\./css/([^"\']+\.css)(?:\?[^"\']*)?["\']', html)
     assert styles == [
         "fonts.css",
+        "design-tokens.css",
         "style.css",
         "screens/dashboard.css",
         "tables.css",

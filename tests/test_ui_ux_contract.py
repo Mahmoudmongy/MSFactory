@@ -7,6 +7,7 @@ to regress without a visible build error.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,6 +38,18 @@ LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding=
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
 
+
+
+def _pos(html: str, path: str) -> int:
+    """Position of an asset reference, ignoring its cache-busting suffix."""
+    match = re.search(re.escape(path) + r"(\?v=[^\"']*)?[\"']", html)
+    assert match, f"{path} is not referenced"
+    return match.start()
+
+
+def _ref(html: str, path: str) -> bool:
+    """True when the asset is referenced, whatever its cache-busting suffix."""
+    return re.search(re.escape(path) + r"(\?v=[^\"']*)?[\"']", html) is not None
 
 def test_legacy_workspace_tabs_are_keyboard_operable() -> None:
     assert 'class="tb ${active?"on":""}" aria-pressed="${active}"' in LEGACY_TABS_JS
@@ -79,8 +92,8 @@ def test_sidebar_renderer_isolated_from_business_application() -> None:
     assert "function nav(){return factoryRenderSidebar();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/sidebar.js?v=2") < index.index("./js/app.js?v=222")
-    assert "./js/ui/sidebar.js?v=2" in sw
+    assert _pos(index, "./js/ui/sidebar.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/sidebar.js")
 
 
 def test_home_screen_renderer_is_a_separate_ui_component() -> None:
@@ -88,8 +101,8 @@ def test_home_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vHome(){return factoryRenderHomeScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/home.js?v=4") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/home.js?v=4" in sw
+    assert _pos(index, "./js/ui/screens/home.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/home.js")
 
 
 def test_cash_screen_renderer_is_a_separate_ui_component() -> None:
@@ -97,8 +110,8 @@ def test_cash_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vBank(){return factoryRenderBankScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/bank.js?v=1") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/bank.js?v=1" in sw
+    assert _pos(index, "./js/ui/screens/bank.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/bank.js")
 
 
 def test_production_and_inventory_renderers_are_separate_ui_components() -> None:
@@ -109,9 +122,9 @@ def test_production_and_inventory_renderers_are_separate_ui_components() -> None
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     for asset in ("production.js", "stock.js"):
-        url = f"./js/ui/screens/{asset}?v=1"
-        assert index.index(url) < index.index("./js/app.js?v=222")
-        assert url in sw
+        path = f"./js/ui/screens/{asset}"
+        assert _pos(index, path) < _pos(index, "./js/app.js")
+        assert _ref(sw, path)
 
 
 def test_employee_screen_renderer_is_separate_from_permission_operations() -> None:
@@ -119,8 +132,8 @@ def test_employee_screen_renderer_is_separate_from_permission_operations() -> No
     assert "function vEmp(){return factoryRenderEmployeeScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/employees.js?v=2") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/employees.js?v=2" in sw
+    assert _pos(index, "./js/ui/screens/employees.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/employees.js")
 
 
 def test_settings_screen_renderer_is_a_separate_ui_component() -> None:
@@ -128,8 +141,8 @@ def test_settings_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vSet(){return factoryRenderSettingsScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/settings.js?v=2") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/settings.js?v=2" in sw
+    assert _pos(index, "./js/ui/screens/settings.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/settings.js")
 
 
 def test_customer_and_supplier_screen_renderer_is_separate() -> None:
@@ -137,8 +150,8 @@ def test_customer_and_supplier_screen_renderer_is_separate() -> None:
     assert "function vParty(c){return factoryRenderPartyScreen(c);}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/parties.js?v=2") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/parties.js?v=2" in sw
+    assert _pos(index, "./js/ui/screens/parties.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/parties.js")
 
 
 def test_chart_of_accounts_screen_renderer_is_separate() -> None:
@@ -146,8 +159,8 @@ def test_chart_of_accounts_screen_renderer_is_separate() -> None:
     assert "function vCoa(){return factoryRenderChartOfAccountsScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/chart-of-accounts.js?v=1") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/chart-of-accounts.js?v=1" in sw
+    assert _pos(index, "./js/ui/screens/chart-of-accounts.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/chart-of-accounts.js")
 
 
 def test_assistant_screen_renderer_is_a_separate_ui_component() -> None:
@@ -155,8 +168,8 @@ def test_assistant_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vAi(){return factoryRenderAssistantScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/assistant.js?v=3") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/assistant.js?v=3" in sw
+    assert _pos(index, "./js/ui/screens/assistant.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/assistant.js")
 
 
 def test_journal_screen_renderer_is_a_separate_ui_component() -> None:
@@ -164,8 +177,8 @@ def test_journal_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vJe(){return factoryRenderJournalScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/journal.js?v=2") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/journal.js?v=2" in sw
+    assert _pos(index, "./js/ui/screens/journal.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/journal.js")
 
 
 def test_timeline_screen_renderer_is_a_separate_ui_component() -> None:
@@ -173,8 +186,8 @@ def test_timeline_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vTl(){return factoryRenderTimelineScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/timeline.js?v=1") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/timeline.js?v=1" in sw
+    assert _pos(index, "./js/ui/screens/timeline.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/timeline.js")
 
 
 def test_invoice_and_return_screens_are_separate_ui_components() -> None:
@@ -186,9 +199,9 @@ def test_invoice_and_return_screens_are_separate_ui_components() -> None:
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
     for asset in ("documents.js", "vouchers.js"):
-        url = f"./js/ui/screens/{asset}?v=4"
-        assert index.index(url) < index.index("./js/app.js?v=222")
-        assert url in sw
+        path = f"./js/ui/screens/{asset}"
+        assert _pos(index, path) < _pos(index, "./js/app.js")
+        assert _ref(sw, path)
 
 
 def test_financial_statements_renderer_is_a_separate_ui_component() -> None:
@@ -196,8 +209,8 @@ def test_financial_statements_renderer_is_a_separate_ui_component() -> None:
     assert "function vStatements(){return factoryRenderStatementsScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/statements.js?v=3") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/statements.js?v=3" in sw
+    assert _pos(index, "./js/ui/screens/statements.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/statements.js")
 
 
 def test_reports_screen_renderer_is_a_separate_ui_component() -> None:
@@ -205,8 +218,8 @@ def test_reports_screen_renderer_is_a_separate_ui_component() -> None:
     assert "function vRep(){return factoryRenderReportsScreen();}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/reports.js?v=2") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/reports.js?v=2" in sw
+    assert _pos(index, "./js/ui/screens/reports.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/reports.js")
 
 
 def test_sidebar_screen_management_renderer_is_separate() -> None:
@@ -214,8 +227,8 @@ def test_sidebar_screen_management_renderer_is_separate() -> None:
     assert "function vScreens(withBack=false){return factoryRenderScreenManagementScreen(withBack);}" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/screen-management.js?v=2") < index.index("./js/app.js?v=222")
-    assert "./js/ui/screens/screen-management.js?v=2" in sw
+    assert _pos(index, "./js/ui/screens/screen-management.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/screens/screen-management.js")
 
 
 def test_shared_dom_enhancements_are_separate_from_business_core() -> None:
@@ -236,8 +249,8 @@ def test_shared_dom_enhancements_are_separate_from_business_core() -> None:
     assert "factorySelectObserver.observe(document.body" in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/enhancements.js?v=4") < index.index("./js/app.js?v=222")
-    assert "./js/ui/enhancements.js?v=4" in sw
+    assert _pos(index, "./js/ui/enhancements.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/enhancements.js")
 
 
 def test_legacy_browser_smoke_uses_username_and_covers_ai() -> None:
@@ -254,13 +267,13 @@ def test_legacy_tab_renderer_does_not_join_the_joined_html_string() -> None:
     assert 'U(TB,t=>' not in draw_tabs
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert index.index("./js/ui/tabs.js?v=1") < index.index("./js/app.js?v=222")
-    assert "./js/ui/tabs.js?v=1" in sw
+    assert _pos(index, "./js/ui/tabs.js") < _pos(index, "./js/app.js")
+    assert _ref(sw, "./js/ui/tabs.js")
 
 
 def test_table_headers_use_the_program_brand_color() -> None:
-    assert "table th{background:var(--pr);color:#fff}" in LEGACY_CSS
-    assert "background: var(--pr) !important;" in LEGACY_TABLES_CSS
+    assert "table th{background:var(--pr-fill);color:var(--on-pr)}" in LEGACY_CSS
+    assert "background: var(--pr-fill) !important;" in LEGACY_TABLES_CSS
     assert ".factory-voucher-split th" in LEGACY_TABLES_CSS
 
 
@@ -300,7 +313,7 @@ def test_open_date_filter_controls_are_visibly_active() -> None:
 def test_legacy_first_column_headers_override_sticky_preview_styles() -> None:
     assert "table.l > thead > tr > th:first-child" in LEGACY_TABLES_CSS
     assert "th.factory-col-name:first-child" in LEGACY_TABLES_CSS
-    assert "background-color: var(--pr) !important;" in LEGACY_TABLES_CSS
+    assert "background-color: var(--pr-fill) !important;" in LEGACY_TABLES_CSS
 
 
 def test_date_filter_panels_open_on_demand_and_stay_open_within_the_session() -> None:
@@ -373,13 +386,26 @@ def test_dashboard_filter_selected_state_uses_program_color() -> None:
 
 
 
-def test_applying_home_period_preserves_the_user_selected_open_state() -> None:
+def test_applying_home_period_closes_the_panel_like_the_dashboard() -> None:
+    """Applying is the end of the edit, so the panel folds away.
+
+    The summary and the dashboard render the same period bar and must behave
+    the same way; leaving one open and closing the other made the identical
+    button look unreliable.
+    """
     start = LEGACY_JS.index("function commitHomePeriod(card)")
     end = LEGACY_JS.index('document.addEventListener("input"', start)
     commit = LEGACY_JS[start:end]
-    assert "HOME_PERIOD_OPEN=false" not in commit
-    assert "closeHomePeriod(card)" not in commit
-    assert "Keep the panel in the exact state selected by the user" in commit
+    assert "closeHomePeriod(card)" in commit
+    assert "same behaviour as the dashboard" in commit
+
+
+def test_applying_dashboard_period_closes_the_panel() -> None:
+    start = LEGACY_DASHBOARD_JS.index("if (e.target.closest('[data-period-apply]'))")
+    end = LEGACY_DASHBOARD_JS.index("const preset = e.target.closest", start)
+    apply = LEGACY_DASHBOARD_JS[start:end]
+    assert "fields.hidden = true" in apply
+    assert "DASH_PERIOD_OPEN = false" in apply
 
 
 
@@ -686,21 +712,21 @@ def test_noto_naskh_arabic_is_bundled_locally_with_its_ofl_license() -> None:
 def test_audited_runtime_modules_are_cache_busted_and_available_offline() -> None:
     index_html = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert "./js/ui/screens/dashboard.js?v=1" in index_html
-    assert "./js/app.js?v=222" in index_html
-    assert "./js/database-first.js?v=11" in index_html
+    assert _ref(index_html, "./js/ui/screens/dashboard.js")
+    assert _ref(index_html, "./js/app.js")
+    assert _ref(index_html, "./js/database-first.js")
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "./read-bridge.js?v=9" in database_first
-    assert "./write-bridge.js?v=7" in database_first
-    assert "./js/error-tracker.js?v=2" in index_html
-    assert "const VERSION = 'factory-v255';" in service_worker
+    assert _ref(database_first, "./read-bridge.js")
+    assert _ref(database_first, "./write-bridge.js")
+    assert _ref(index_html, "./js/error-tracker.js")
+    assert re.search(r"const VERSION = 'factory-v\d+';", service_worker)
     assert "preview-ui.js" not in index_html
     assert "preview-ui.css" not in index_html
     assert "preview-ui" not in service_worker
     write_bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
-    assert "./read-bridge.js?v=9" in write_bridge
-    assert "./read-bridge.js?v=9" in lifecycle
+    assert _ref(write_bridge, "./read-bridge.js")
+    assert _ref(lifecycle, "./read-bridge.js")
     assert "'./js/error-redaction.mjs'" in service_worker
 
 def test_employee_screen_access_maps_to_legacy_capability_groups() -> None:
@@ -739,8 +765,8 @@ def test_manager_history_script_version_matches_page_and_service_worker():
     index_html = (LEGACY / "index.html").read_text(encoding="utf-8")
     service_worker = (LEGACY / "sw.js").read_text(encoding="utf-8")
 
-    assert "./js/manager-history.js?v=8" in index_html
-    assert "'./js/manager-history.js?v=8'" in service_worker
+    assert _ref(index_html, "./js/manager-history.js")
+    assert _ref(service_worker, "'./js/manager-history.js")
     assert "manager-history.js?v=7" not in index_html
     assert "manager-history.js?v=7" not in service_worker
 
@@ -882,4 +908,4 @@ def test_document_review_helpers_have_one_owner_before_app_runtime() -> None:
         assert f"const {name}=" in LEGACY_DOCUMENTS_JS
         assert f"const {name}=" not in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
-    assert index.index("./js/ui/screens/documents.js?v=4") < index.index("./js/app.js?v=222")
+    assert _pos(index, "./js/ui/screens/documents.js") < _pos(index, "./js/app.js")

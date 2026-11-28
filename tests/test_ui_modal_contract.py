@@ -1,4 +1,5 @@
 """Contract checks for the shared floating-dialog workspace."""
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +17,18 @@ def _function(source: str, name: str, next_name: str) -> str:
     return source[start:end]
 
 
+
+def _pos(html: str, path: str) -> int:
+    """Position of an asset reference, ignoring its cache-busting suffix."""
+    match = re.search(re.escape(path) + r"(\?v=[^\"']*)?[\"']", html)
+    assert match, f"{path} is not referenced"
+    return match.start()
+
+
+def _ref(html: str, path: str) -> bool:
+    """True when the asset is referenced, whatever its cache-busting suffix."""
+    return re.search(re.escape(path) + r"(\?v=[^\"']*)?[\"']", html) is not None
+
 def test_internal_pages_use_one_floating_dialog_entry_point():
     assert DIALOGS.count('newTab("page"') == 1
     assert 'newTab("page"' not in APP
@@ -27,9 +40,9 @@ def test_internal_pages_use_one_floating_dialog_entry_point():
     assert 'document.activeElement===first' in DIALOGS
     assert 'document.activeElement===last' in DIALOGS
     assert 'requestAnimationFrame(()=>document.querySelector' in DIALOGS
-    app_position = INDEX.index('./js/app.js?v=222')
-    dialog_position = INDEX.index('./js/ui/dialogs.js?v=1')
-    dashboard_position = INDEX.index('./js/ui/screens/dashboard.js?v=1')
+    app_position = _pos(INDEX, './js/app.js')
+    dialog_position = _pos(INDEX, './js/ui/dialogs.js')
+    dashboard_position = _pos(INDEX, './js/ui/screens/dashboard.js')
     assert dialog_position < app_position < dashboard_position
 
 
@@ -72,7 +85,7 @@ def test_customer_and_supplier_forms_keep_their_handlers_and_review_helpers():
 
 
 def test_dialog_styles_are_loaded_and_responsive():
-    assert "./css/dialogs.css?v=1" in INDEX
+    assert _ref(INDEX, "./css/dialogs.css")
     assert ".factory-modal-backdrop" in DIALOG_CSS
     assert ".factory-modal-panel" in DIALOG_CSS
     assert ".factory-modal-close" in DIALOG_CSS

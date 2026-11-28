@@ -9,7 +9,17 @@
 .dash-legend{display:flex;flex-wrap:wrap;gap:12px;margin:2px 0 6px;font-size:12px;color:var(--mu)}
 .dash-legend span{display:inline-flex;align-items:center;gap:5px}
 .dash-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
-.dash-svg{display:block;width:100%;height:auto;overflow:visible}
+/* The charts are drawn in a fixed 340-unit viewBox and then stretched to the
+   card, so a desktop card scales every stroke ~1.5x and lands it on half
+   pixels — that is the blur. Keeping strokes in device pixels and snapping
+   bar edges to the pixel grid makes the same drawing look sharp at any width,
+   while the phone (scale ~1.0) is unaffected. */
+.dash-svg{display:block;width:100%;height:auto;overflow:visible;shape-rendering:geometricPrecision}
+/* Snap the grid lines and the bar edges to whole pixels. Curves stay on
+   geometricPrecision so they keep their anti-aliasing instead of turning
+   jagged, which is the trade-off that makes the chart look crisp, not crude. */
+.dash-svg line.dash-grid{shape-rendering:crispEdges}
+.dash-svg .dash-bar rect{shape-rendering:crispEdges}
 /* Chart columns are buttons: give them a cursor, a focus ring, and enough
    vertical reach that a thumb hits the month it aimed at. */
 .dash-svg-bars .dash-bar{cursor:pointer;touch-action:manipulation}
@@ -33,15 +43,38 @@
 .dash-empty{margin:0;padding:14px 4px;color:var(--mu);font-size:13px;text-align:center}
 
 /* Dedicated dashboard screen. */
-.dash-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
-@media(min-width:760px){.dash-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.dash-kpi{display:flex;flex-direction:column;justify-content:flex-start;gap:5px;text-align:start;background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:14px;margin:0;min-height:132px;min-width:0;max-width:100%;overflow-wrap:anywhere;cursor:default;font:inherit;color:var(--tx)}
+/* Eight figures in two columns cost four rows of screen before any chart is
+   visible. Four columns on a phone puts them in two rows and still leaves a
+   readable number, so the dashboard opens on data instead of scrolling. */
+.dash-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:12px}
+/* Desktop keeps the phone's five-column / two-row shape. The tiles are only
+   scaled up: a 63px tile on a 1400px screen reads as a stray chip, so the
+   height, padding and type step up while the layout stays identical. */
+@media(min-width:760px){
+ .dash-kpis{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+ #cn main .dash-kpi{min-height:96px;padding:12px 10px;gap:6px;border-radius:12px}
+ #cn main .dash-kpi-title{font-size:13px;min-height:calc(2 * 1.25em)}
+ #cn main .dash-kpi-value{font-size:22px}
+ #cn main .dash-kpi-value.fit-sm{font-size:17px}
+ #cn main .dash-kpi-note{display:block;font-size:12px}
+}
+/* Same rule as the summary tiles: reserve two label lines, then pin the value
+   to the bottom so every figure in the row sits on one line. */
+#cn main .dash-kpi{display:flex;flex-direction:column;justify-content:flex-start;gap:2px;text-align:center;background:var(--card);border:1px solid var(--bd);border-radius:9px;padding:6px 3px;overflow:hidden;margin:0;min-height:0;min-width:0;max-width:100%;overflow-wrap:break-word;cursor:default;font:inherit;color:var(--tx)}
 button.dash-kpi{cursor:pointer}
 button.dash-kpi:hover{border-color:var(--pr)}
-.dash-kpi-title{font-size:13.5px;line-height:1.45;color:var(--mu);overflow-wrap:anywhere}
-.dash-kpi-value{font-size:19px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.35;overflow-wrap:anywhere;word-break:normal}
-.dash-kpi-value small{font-size:12px;color:var(--mu);font-weight:500}
-.dash-kpi-note{font-size:12.5px;color:var(--mu);line-height:1.5;overflow-wrap:anywhere}
+/* style.css also sizes these at #cn main .dash-kpi-*, so the compact phone
+   metrics have to match that specificity to win. */
+#cn main .dash-kpi-title{font-size:12px;line-height:1.25;color:var(--mu);overflow-wrap:break-word;white-space:normal;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#cn main .dash-kpi-title{flex:0 0 auto;min-height:calc(2 * 1.25em)}
+#cn main .dash-kpi-value{font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.2;
+  overflow-wrap:break-word;word-break:normal;white-space:nowrap;margin-top:auto;flex:0 0 auto}
+#cn main .dash-kpi-value.fit-sm{font-size:11px;letter-spacing:-.2px}
+.dash-kpi-value small{display:none}
+/* The note was the tallest part of the tile; two short lines carry the same
+   meaning at a fraction of the height. */
+.dash-kpi-note{display:none}
 .dash-kpi-warn .dash-kpi-value{color:var(--warn)}
 :root[data-theme="dark"] .dash-kpi-warn .dash-kpi-value{color:#fbbf24}
 .dash-alerts{display:grid;gap:8px}
@@ -62,11 +95,9 @@ button.dash-kpi:hover{border-color:var(--pr)}
 .dash-table tr[role="button"]{cursor:pointer}
 .dash-table tr[role="button"]:hover td{background:var(--pr2)}
 .dash-amount{font-variant-numeric:tabular-nums;white-space:nowrap}
-@media(max-width:520px){
+@media(max-width:359px){
+  .dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dash-kpi-value{font-size:16px}
-  .dash-kpi{padding:12px;min-height:120px}
-  .dash-kpi-title{font-size:13px}
-  .dash-kpi-note{font-size:12px}
 }
 
 /* A grid item defaults to min-width:auto, so a wide chart or table would push the
@@ -77,9 +108,11 @@ button.dash-kpi:hover{border-color:var(--pr)}
 
 /* Charts scale with the card instead of being locked to a 340px viewBox. */
 .dash-svg{width:100%;height:auto;display:block}
-.dash-donut{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:center}
-.dash-donut-svg{width:132px;height:132px;flex:none}
-.dash-donut-pct{font-size:15px;font-weight:800;fill:#fff}
+.dash-donut{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+/* Sized from the viewBox in dashboard.js (168 units). Capped by vw so the
+   legend keeps a readable column on a 360px phone. */
+.dash-donut-svg{width:min(168px,42vw);height:auto;flex:none}
+.dash-donut-pct{font-size:10px;font-weight:800;fill:#fff}
 .dash-donut-center{font-size:15px;font-weight:700;fill:var(--tx)}
 .dash-donut-sub{font-size:12px;fill:var(--mu)}
 .dash-donut-legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;min-width:0}
@@ -132,8 +165,8 @@ body.factory-sheet-open{overflow:hidden}
                            border-radius:11px;padding:10px 12px;cursor:pointer}
 .factory-sheet-list button:hover,.factory-sheet-list button:focus-visible{border-color:var(--pr);background:var(--pr2)}
 .factory-sheet-list button:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
-.factory-sheet-title{grid-area:title;font-weight:700;font-size:14px;overflow-wrap:anywhere}
-.factory-sheet-meta{grid-area:meta;font-size:12.5px;color:var(--mu,var(--mu));overflow-wrap:anywhere}
+.factory-sheet-title{grid-area:title;font-weight:700;font-size:14px;overflow-wrap:break-word}
+.factory-sheet-meta{grid-area:meta;font-size:12.5px;color:var(--mu,var(--mu));overflow-wrap:break-word}
 .factory-sheet-list b{grid-area:value;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
 @media(min-width:861px){
   .factory-sheet{align-items:center}
@@ -141,15 +174,15 @@ body.factory-sheet-open{overflow:hidden}
   .factory-sheet-body{padding:12px 16px 16px}
 }
 
-/* Donut percentage labels live inside the SVG viewBox, so the rendered size is
-   the declared size times the card-to-viewBox scale. Declaring 15px rendered
-   about 10px in a narrow card; this keeps the painted size at ~12px. */
-.dash-donut-svg .dash-donut-pct { font-size: 17px; font-weight: 800; }
+/* Percentage labels sit inside the ring band (r0=42, R=74 in dashboard.js).
+   A 17-18px glyph was wider than the band, so its corners reached past the
+   outer edge and the number appeared to float outside the donut. 10px keeps
+   every corner inside R; dashboard.js uses the same figure (PCT_FONT) to place
+   the label on a radius where the whole box fits, and to skip it when the arc
+   is too short to hold it (the legend still shows every percentage). */
+.dash-donut-svg .dash-donut-pct { font-size: 10px; font-weight: 800; }
 .dash-donut-svg .dash-donut-center { font-size: 16px; }
-.dash-donut-svg .dash-donut-sub { font-size: 15px; }
-@media (max-width: 420px) {
-  .dash-donut-svg .dash-donut-pct { font-size: 18px; }
-}
+.dash-donut-svg .dash-donut-sub { font-size: 11px; }
 
 /* ---- Alert detail sheet ------------------------------------------------
    A floating window, not a full page: on a phone it rises from the bottom
@@ -164,7 +197,7 @@ body.factory-sheet-open{overflow:hidden}
   display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:6px 14px}
 .factory-sheet-fields>div{display:flex;flex-direction:column;gap:1px;min-width:0}
 .factory-sheet-fields dt{font-size:11.5px;color:var(--mu,var(--mu));font-weight:600}
-.factory-sheet-fields dd{margin:0;font-size:13px;overflow-wrap:anywhere}
+.factory-sheet-fields dd{margin:0;font-size:13px;overflow-wrap:break-word}
 .factory-sheet-fields>div.is-strong dd{font-weight:800;font-variant-numeric:tabular-nums}
 .factory-sheet-fields dd.is-warn{color:var(--warn,#a15c00);font-weight:700}
 .factory-sheet-open{
@@ -214,36 +247,83 @@ main .dash-period-field input[type="date"]:focus-visible {
 
 
 /* Dashboard period controls: quick presets stay visible when the date panel is closed. */
-.dash-period-bar{display:grid;gap:9px;min-width:0}
+/* tables.css sets this bar to a wrapping flex row and loads after this file,
+   so it won every tie: the label and the buttons shared a line, the button
+   block shrank to its content and floated away from the card's left edge.
+   A column keeps the label above the buttons, and the extra class in the
+   selector outranks that later rule. */
+.dash-period-bar.dash-period-bar{display:flex;flex-direction:column;align-items:stretch;
+  /* tables.css leaves flex-wrap:wrap on this bar. On a column container that
+     wraps into extra *columns*, so the fields landed one column to the right
+     and the bar grew a phantom row of empty space. nowrap keeps one column. */
+  flex-wrap:nowrap;gap:9px;min-width:0}
 .dash-period-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .dash-period-heading>span{min-width:0;line-height:1.5}
 .dash-period-heading>[data-period-toggle]{margin-inline-start:auto;white-space:nowrap}
 .dash-period-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;direction:ltr}
-.dash-period-presets .dash-period-chip{direction:rtl;white-space:nowrap;min-height:34px;padding:5px 10px}
+.dash-period-presets .dash-period-chip{direction:rtl;white-space:nowrap;min-height:34px;height:34px;
+  padding:5px 10px;border-radius:8px;font-size:12.5px}
 @media(max-width:420px){
  .dash-period-presets{gap:5px}
- .dash-period-presets .dash-period-chip{min-height:32px;padding:4px 7px;font-size:12px}
- .dash-period-fields{grid-template-columns:minmax(0,1fr)}
+ .dash-period-presets .dash-period-chip{min-height:32px;height:32px;padding:4px 8px;font-size:12px}
 }
 .dash-negative{color:var(--rd,#c0392b)}
 
 
 /* Dashboard period controls mirror the shared screen-filter order. */
-.dash-period-actions{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px;direction:rtl;margin-top:9px}
-.dash-period-actions .dash-period-presets{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.dash-period-actions button{box-sizing:border-box;min-height:34px;height:34px;padding:5px 10px;white-space:nowrap}
+/* Same reading order as the summary bar: export, set period, clear, month,
+   week, today, laid out from the user's physical left edge. The container is
+   LTR so flex order maps straight onto screen order (row-reverse flipped it,
+   which is what put "set period" first), and each button keeps RTL text. */
+.dash-period-actions{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px;
+  direction:ltr;flex-direction:row;margin-top:9px}
+.dash-period-actions>*{direction:rtl}
+.dash-period-actions .dash-period-presets{display:flex;align-items:center;flex-wrap:wrap;gap:6px;
+  direction:ltr;flex-direction:row;margin-inline-start:0}
+.dash-period-actions .dash-period-presets>*{direction:rtl}
+.dash-period-actions button{box-sizing:border-box;min-height:34px;height:34px;padding:5px 10px;
+  border-radius:8px;font-size:12.5px;white-space:nowrap}
 .dash-period-chip.is-on{background:var(--info,#1565c0)!important;color:#fff!important;border-color:var(--info,#1565c0)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--info,#1565c0) 17%,transparent)}
-.dash-period-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:9px;margin-top:9px;padding-top:9px;border-top:1px solid var(--bd)}
+/* The editor itself is defined once, as a shared component, in
+   msfactory-rebuild.css (see "Shared period editor"). These selectors only
+   style its parts; they must not restate the container layout, because a
+   competing display value here loses the cascade and silently misleads. */
 .dash-period-fields[hidden]{display:none!important}
 .dash-period-fields .dash-period-field{display:flex;flex-direction:column;gap:4px;min-width:0}
-.dash-period-fields .dash-period-field input[type=date]{width:100%;min-width:0;max-width:100%;min-height:42px;height:42px;box-sizing:border-box;margin:0;direction:ltr;text-align:center;font-variant-numeric:tabular-nums}
+.dash-period-fields .dash-period-field input[type=date]{width:100%;min-width:0;max-width:100%;
+  min-height:42px;height:42px;box-sizing:border-box;margin:0;direction:ltr;text-align:center;
+  font-variant-numeric:tabular-nums}
 .dash-period-fields button{min-height:42px;height:42px;align-self:end}
-@media(max-width:520px){.dash-period-fields{grid-template-columns:minmax(0,1fr)}}
+
 @media(max-width:760px){
  .dash-period-actions{gap:5px}
  .dash-period-actions button{min-height:32px;height:32px;padding:4px 8px;font-size:12.5px}
 }
 @media(max-width:420px){
- .dash-period-actions .dash-period-presets{width:100%}
  .dash-period-actions button{flex:0 1 auto}
+}
+
+
+/* The dashboard's activity table becomes the same stacked card the home screen
+   uses, instead of six 168px rows. The two screens show the same data, so they
+   should not disagree about how much room a movement needs. */
+@media(max-width:760px){
+  .dash-card .factory-table-scroll>table.dash-table>tbody>tr{
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    padding:5px 9px!important;gap:0 9px!important;align-content:start;
+  }
+  .dash-card .factory-table-scroll>table.dash-table>tbody>tr>td{
+    display:flex!important;align-items:baseline;gap:5px;
+    padding:1px 0!important;border-bottom:0!important;
+    font-size:12px!important;min-height:0!important;
+    /* Naskh needs a line box taller than its glyphs or the tails get cut. */
+    line-height:1.45!important;min-width:0;
+  }
+  .dash-card .factory-table-scroll>table.dash-table>tbody>tr>td::before{
+    content:attr(data-label);flex:0 0 auto;font-size:10.5px;color:var(--mu);
+  }
+  .dash-card .factory-table-scroll>table.dash-table>tbody>tr>td:last-child{
+    grid-column:1/-1!important;font-weight:700;
+  }
+  .dash-card .factory-table-scroll>table.dash-table>tbody>tr>td:last-child::before{font-weight:400}
 }

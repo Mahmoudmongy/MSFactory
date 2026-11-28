@@ -7,6 +7,9 @@ function factoryEnhanceCombos(root){
   // Wrapping them here as well stacked two boxes on the same field.
   if(select.dataset.factorySearchReady==="1")return;
   if(select.disabled||select.closest("table")||select.closest("#top"))return;
+  // A short, fixed list (paper size, orientation) gains nothing from a search
+  // box: the wrapper added a second field and doubled the bar's height.
+  if(select.id==="print-paper")return;
   if(select.options.length<2)return;
   select.dataset.factoryCombo="1";
 
@@ -111,8 +114,19 @@ function factoryEnhanceCombos(root){
 
 
 document.addEventListener("toggle",e=>{const d=e.target;if(d instanceof HTMLDetailsElement&&d.classList.contains("summary-details")&&d.dataset.factoryDetailKey){try{localStorage.setItem(d.dataset.factoryDetailKey,d.open?"1":"0")}catch(_){}}},true);
-function factorySyncPage(){const btn=document.getElementById("net"),old=document.getElementById("factory-sync-popover");if(old)old.remove();let queued=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k==="ms-factory-db-queue-v1"||k?.startsWith("ms-factory-db-queue-v1:")){const q=JSON.parse(localStorage.getItem(k)||"[]");if(Array.isArray(q))queued+=q.length}}}catch(_){}const offline=!navigator.onLine||window.__factoryOfflineMode===true,ready=window.__factoryDatabaseFirstReady===true,message=window.__factoryDatabaseFirstFailed?"تعذر الاتصال بقاعدة البيانات":offline?"غير متصل بالإنترنت":queued?"توجد عمليات في انتظار المزامنة":ready?"متصل — الحفظ المباشر يعمل":"جارٍ التحقق من الاتصال",pop=document.createElement("div");pop.id="factory-sync-popover";pop.setAttribute("role","status");pop.innerHTML='<b>'+((offline||window.__factoryDatabaseFirstFailed)?"🔴 ":queued?"🟡 ":"🟢 ")+message+'</b>'+(queued?'<div>عمليات معلقة: '+queued+'</div>':"");pop.style.cssText="position:fixed;z-index:100400;top:58px;right:12px;max-width:min(340px,calc(100vw - 24px));padding:12px 16px;border:1px solid #94a3b8;border-radius:10px;background:var(--card,#fff);color:var(--tx,#17212b);box-shadow:0 8px 26px #0003;line-height:1.7";document.body.appendChild(pop);let timer;const hide=()=>{pop.remove();document.removeEventListener("pointerdown",outside,true);clearTimeout(timer)},outside=e=>{if(!pop.contains(e.target)&&e.target!==btn)hide()};document.addEventListener("pointerdown",outside,true);timer=setTimeout(hide,10000);}
-syncPage=factorySyncPage;
+/* The app writes straight to the database, so there is no sync queue to
+   report and no sync screen to open. The header icon is a pure connection
+   indicator: colour alone tells the user whether the app can reach the
+   server, and it is not interactive. */
+function factorySyncState(){
+ const offline=!navigator.onLine||window.__factoryOfflineMode===true;
+ if(window.__factoryDatabaseFirstFailed)return {state:"error",label:"تعذر الاتصال بقاعدة البيانات"};
+ if(offline)return {state:"offline",label:"غير متصل بالإنترنت"};
+ if(window.__factoryDatabaseFirstReady===true)return {state:"online",label:"متصل بالإنترنت"};
+ return {state:"pending",label:"جارٍ التحقق من الاتصال"};
+}
+syncPage=function(){};
+if(typeof netUp==="function")netUp();
 
 function supplierShownBalance(p,supplierView){return supplierView?-pbal(p.id):pbal(p.id)}
 /** Rows carry database ids here, so the lifecycle module can use them directly. */

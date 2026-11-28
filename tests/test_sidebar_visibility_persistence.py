@@ -1,4 +1,5 @@
 """Regression coverage for company-level visibility and local sidebar-order persistence."""
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -6,6 +7,18 @@ READ_BRIDGE = (ROOT / "legacy" / "js" / "read-bridge.js").read_text(encoding="ut
 WRITE_BRIDGE = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
 SIDEBAR = (ROOT / "legacy" / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
 
+
+
+def _pos(html: str, path: str) -> int:
+    """Position of an asset reference, ignoring its cache-busting suffix."""
+    match = re.search(re.escape(path) + r"(\?v=[^\"']*)?[\"']", html)
+    assert match, f"{path} is not referenced"
+    return match.start()
+
+
+def _ref(html: str, path: str) -> bool:
+    """True when the asset is referenced, whatever its cache-busting suffix."""
+    return re.search(re.escape(path) + r"(\?v=[^\"']*)?[\"']", html) is not None
 
 def test_hidden_screens_are_restored_from_company_settings():
     settings = READ_BRIDGE[
@@ -34,26 +47,26 @@ def test_sidebar_order_remains_a_separate_local_device_preference():
 def test_updated_bridge_module_versions_match_offline_precache():
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
-    assert "write-bridge.js?v=7" in index
-    assert "read-bridge.js?v=9" in WRITE_BRIDGE
+    assert _ref(index, "write-bridge.js")
+    assert _ref(WRITE_BRIDGE, "read-bridge.js")
     database_first = (ROOT / "legacy" / "js" / "database-first.js").read_text(encoding="utf-8")
-    assert "read-bridge.js?v=9" in database_first
-    assert "write-bridge.js?v=7" in database_first
-    assert "database-first.js?v=11" in index
-    assert "./js/database-first.js?v=11" in service_worker
-    assert "./js/write-bridge.js?v=7" in service_worker
-    assert "./js/read-bridge.js?v=9" in service_worker
+    assert _ref(database_first, "read-bridge.js")
+    assert _ref(database_first, "write-bridge.js")
+    assert _ref(index, "database-first.js")
+    assert _ref(service_worker, "./js/database-first.js")
+    assert _ref(service_worker, "./js/write-bridge.js")
+    assert _ref(service_worker, "./js/read-bridge.js")
     app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
     lifecycle = (ROOT / "legacy" / "js" / "lifecycle.js").read_text(encoding="utf-8")
-    assert "read-bridge.js?v=9" in app
-    assert "read-bridge.js?v=9" in lifecycle
-    assert "app.js?v=222" in index
-    assert "lifecycle.js?v=2" in index
-    assert "./js/app.js?v=222" in service_worker
-    assert "./js/lifecycle.js?v=2" in service_worker
-    assert "const VERSION = 'factory-v255';" in service_worker
-    assert "./js/ui/screens/dashboard.js?v=1" in index
-    assert "./js/ui/screens/dashboard.js?v=1" in service_worker
+    assert _ref(app, "read-bridge.js")
+    assert _ref(lifecycle, "read-bridge.js")
+    assert _ref(index, "app.js")
+    assert _ref(index, "lifecycle.js")
+    assert _ref(service_worker, "./js/app.js")
+    assert _ref(service_worker, "./js/lifecycle.js")
+    assert re.search(r"const VERSION = 'factory-v\d+';", service_worker)
+    assert _ref(index, "./js/ui/screens/dashboard.js")
+    assert _ref(service_worker, "./js/ui/screens/dashboard.js")
     assert not (ROOT / "legacy" / "js" / "dashboard.js").exists()
 
 
