@@ -104,6 +104,10 @@ jobs:
         run: node --test scripts/test_manager_zero_value_history.mjs
       - name: Test stock reporting view least-privilege grants
         run: node --test scripts/test_stock_on_hand_security.mjs
+      - name: Test agent delivery gate rules
+        run: node --test scripts/test_agent_delivery_gate.mjs
+      - name: Mutation-test the agent delivery gate
+        run: node --test scripts/test_agent_delivery_gate_mutations.mjs
       - name: Set up Deno for Supabase Edge Functions
         uses: denoland/setup-deno@v2
         with:
