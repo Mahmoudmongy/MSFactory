@@ -21,7 +21,7 @@ const fts=t=>{const d=new Date(t);let h=d.getHours();const ap=h>=12?"PM":"AM";h=
 /* "This week" is the last seven days ending today, not a Saturday-start week.
    With a Saturday-start week the range collapsed to a single day every
    Saturday, so the week button highlighted "today" and appeared to do nothing. */
-function factoryPeriodRange(k,offset=0,base=new Date()){
+function calculateFactoryPeriodRange(k,offset=0,base=new Date()){
  const day=lday(base),steps=Math.max(0,Math.trunc(Number(offset)||0));
  if(k==="d")return [day,day];
  if(k==="w"){
@@ -32,7 +32,7 @@ function factoryPeriodRange(k,offset=0,base=new Date()){
  const first=new Date(base.getFullYear(),base.getMonth()-steps,1),last=steps===0?new Date(base.getFullYear(),base.getMonth(),base.getDate()):new Date(first.getFullYear(),first.getMonth()+1,0);
  return [lday(first),lday(last)];
 }
-const rng=(k,offset=0)=>factoryPeriodRange(k,offset);
+const rng=(k,offset=0)=>calculateFactoryPeriodRange(k,offset);
 const FACTORY_PERIOD_CYCLES=new Map();
 function factoryCyclePeriod(scope,k){
  const key=String(scope||"shared"),current=FACTORY_PERIOD_CYCLES.get(key);
