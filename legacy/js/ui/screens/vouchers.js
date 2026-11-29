@@ -1,7 +1,7 @@
 /* MSFactory UI — unified receipts and payments screen renderer. */
 let FACTORY_VOUCHER_TAB=null;
 function factorySetVoucherTab(dir){
- if(!["in","out"].includes(dir))return;
+ if(!["in","out"].includes(dir)||!allowed().some(item=>item[0]===(dir==="in"?"rc":"py")))return;
  FACTORY_VOUCHER_TAB=dir;
  tab=dir==="in"?"rc":"py";
  render();
@@ -12,7 +12,9 @@ function factoryRenderVouchersScreen(dir){
   window.__factoryVoucherLastScreen=screenId;
   FACTORY_VOUCHER_TAB=dir==="out"?"out":"in";
  }
- const active=FACTORY_VOUCHER_TAB||"in",k="v"+active,query=fv(k,"q"),label=(ar,en)=>LANGEN?en:ar,accountText=v=>voucherAccounts(v).map(x=>an(x.a)+" "+cur_(x.a)).join(" ");
+ const active=FACTORY_VOUCHER_TAB||"in";
+ if(!allowed().some(item=>item[0]===(active==="in"?"rc":"py")))return '<div class="card mu">لا تملك صلاحية عرض هذه الشاشة.</div>';
+ const k="v"+active,query=fv(k,"q"),label=(ar,en)=>LANGEN?en:ar,accountText=v=>voucherAccounts(v).map(x=>an(x.a)+" "+cur_(x.a)).join(" ");
  const l=[...S.vch].filter(v=>v.dir===active&&ci(v.no,fv(k,"no"))&&ci(v.who,fv(k,"pt"))&&(!query||[v.no,v.title,v.who,v.desc,accountText(v),Object.keys(v.alloc||{}).map(id=>(S.docs.find(d=>d.id==id)||{}).no).join(" ")].join(" ").toLocaleLowerCase("ar").includes(String(query).toLocaleLowerCase("ar")))&&(!fv(k,"ac")||voucherAccounts(v).some(x=>x.a==fv(k,"ac")))&&fin(k,v.date)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.ts||0)-(a.ts||0));
  const total=l.reduce((sum,voucher)=>sum+(Number(voucher.total)||0),0);
  const title=label("المقبوضات والمدفوعات","Receipts & payments"),permittedIds=new Set(allowed().map(item=>item[0]));
