@@ -1240,8 +1240,42 @@ const bk=`<button type="button" class="g doc-back factory-modal-back" onclick="t
 const SCR={home:()=>vHome(),bank:()=>vBank(),rc:()=>vVch("in"),py:()=>vVch("out"),cust:()=>vParty(1),supp:()=>vParty(0),sale:()=>vDocs("sale"),sret:()=>vDocs("sret"),pur:()=>vDocs("pur"),pret:()=>vDocs("pret"),stock:()=>vStock(),prod:()=>vProd(),coa:()=>vCoa(),je:()=>vJe(),tl:()=>vTl(),emp:()=>vEmp(),rep:()=>vRep(),statements:()=>vStatements(),ai:()=>vAi(),set:()=>vSet(),screens:()=>vScreens()};
 /* ---- preferences: theme + language ---- */
 function savePref(){try{localStorage.setItem("mgr6pref",JSON.stringify(PRF))}catch(e){}}
-function applyPref(){const r=document.documentElement;if(PRF.theme)r.setAttribute("data-theme",PRF.theme);else r.removeAttribute("data-theme");const accents={blue:"#1877f2",green:"#15803d",purple:"#7c3aed",teal:"#0e7490",orange:"#c2410c",rose:"#be123c",white:"#1565c0"};const accent=Object.prototype.hasOwnProperty.call(accents,PRF.accent)?PRF.accent:"blue";PRF.accent=accent;r.setAttribute("data-accent",accent);const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",accents[accent]);document.querySelectorAll("[data-factory-accent]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.factoryAccent===accent)));LANGEN=PRF.lang=="en";r.lang=LANGEN?"en":"ar";r.dir=LANGEN?"ltr":"rtl";window.dispatchEvent(new Event("factory-language-changed"));const dark=PRF.theme?PRF.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches,thb=$g("#thb");if(thb){thb.textContent=dark?"☀️":"🌙";thb.title=dark?"التبديل إلى الوضع الفاتح":"التبديل إلى الوضع الداكن";thb.setAttribute("aria-label",thb.title)}trTree(document.body)}
-function setFactoryAccent(accent){const allowed=["blue","green","purple","teal","orange","rose","white"];if(!allowed.includes(accent))return;PRF.accent=accent;savePref();applyPref();const labels={blue:"الأزرق",green:"الأخضر",purple:"البنفسجي",teal:"التركواز",orange:"البرتقالي",rose:"الوردي",white:"الأبيض"};toast("تم تغيير لون البرنامج إلى "+labels[accent]);}
+function applyPref(){
+ const r=document.documentElement;
+ if(PRF.theme)r.setAttribute("data-theme",PRF.theme);else r.removeAttribute("data-theme");
+ const accents={blue:"#1877f2",green:"#15803d",purple:"#7c3aed",teal:"#0e7490",orange:"#c2410c",rose:"#be123c",white:"#1565c0"};
+ const choices=[...Object.keys(accents),"custom"],accent=choices.includes(PRF.accent)?PRF.accent:"blue";PRF.accent=accent;
+ const customHex=/^#[0-9a-f]{6}$/i.test(String(PRF.customAccent||""))?PRF.customAccent.toLowerCase():"#1565c0",activeColor=accent==="custom"?customHex:accents[accent];
+ const customTokens=["--brand","--brand-ink","--brand-dark","--brand-soft","--accent","--pr","--pr2","--info","--info-bg","--info-bd","--pr-fill","--on-pr"];
+ if(accent==="custom"){
+  const rgb=customHex.slice(1).match(/.{2}/g).map(value=>parseInt(value,16)),luminance=(.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2])/255,foreground=luminance>.62?"#14202b":"#fff";
+  r.style.setProperty("--brand",customHex);r.style.setProperty("--brand-ink",customHex);
+  r.style.setProperty("--brand-dark",`color-mix(in srgb,${customHex} 78%,#000)`);
+  r.style.setProperty("--brand-soft",`color-mix(in srgb,${customHex} 11%,var(--card))`);
+  r.style.setProperty("--accent",customHex);r.style.setProperty("--pr",customHex);
+  r.style.setProperty("--pr2",`color-mix(in srgb,${customHex} 12%,var(--card))`);
+  r.style.setProperty("--info",customHex);r.style.setProperty("--info-bg",`color-mix(in srgb,${customHex} 12%,var(--card))`);
+  r.style.setProperty("--info-bd",`color-mix(in srgb,${customHex} 32%,var(--bd))`);
+  r.style.setProperty("--pr-fill",customHex);r.style.setProperty("--on-pr",foreground);
+ }else customTokens.forEach(name=>r.style.removeProperty(name));
+ r.setAttribute("data-accent",accent);
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",activeColor);
+ document.querySelectorAll("[data-factory-accent]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.factoryAccent===accent)));
+ LANGEN=PRF.lang=="en";r.lang=LANGEN?"en":"ar";r.dir=LANGEN?"ltr":"rtl";window.dispatchEvent(new Event("factory-language-changed"));
+ const dark=PRF.theme?PRF.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches,thb=$g("#thb");
+ if(thb){thb.textContent=dark?"☀️":"🌙";thb.title=dark?"التبديل إلى الوضع الفاتح":"التبديل إلى الوضع الداكن";thb.setAttribute("aria-label",thb.title)}
+ trTree(document.body);
+}
+function setFactoryAccent(accent){
+ const allowed=["blue","green","purple","teal","orange","rose","white","custom"];if(!allowed.includes(accent))return;
+ PRF.accent=accent;if(accent==="custom"&&!/^#[0-9a-f]{6}$/i.test(String(PRF.customAccent||"")))PRF.customAccent="#1565c0";
+ savePref();applyPref();const labels={blue:"الأزرق",green:"الأخضر",purple:"البنفسجي",teal:"التركواز",orange:"البرتقالي",rose:"الوردي",white:"الأبيض",custom:"اللون المخصص"};
+ toast("تم تغيير لون البرنامج إلى "+labels[accent]);
+}
+function setFactoryCustomAccent(color){
+ const value=String(color||"").trim().toLowerCase();if(!/^#[0-9a-f]{6}$/.test(value)){toast("اختر لونًا صالحًا");return false}
+ PRF.customAccent=value;PRF.accent="custom";savePref();applyPref();toast("تم تطبيق اللون المخصص");return true;
+}
 function togTheme(){PRF.theme=PRF.theme===""?"light":PRF.theme==="light"?"dark":"";savePref();applyPref();toast(PRF.theme==="dark"?"الوضع الليلي":PRF.theme==="light"?"الوضع النهاري":"المظهر الافتراضي حسب الجهاز")}
 function togLang(){PRF.lang=LANGEN?"ar":"en";savePref();applyPref();nav();drawTabs()}
 /* ---- language engine (display translation only; stored data never changes) ---- */
