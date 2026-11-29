@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import vm from "node:vm";
 
 const source=fs.readFileSync(new URL("../legacy/js/app.js",import.meta.url),"utf8");
 function extract(name){
@@ -11,7 +12,20 @@ function extract(name){
   return source.slice(start,end+2);
 }
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-const range=new Function("lday",extract("factoryPeriodRange")+";return factoryPeriodRange;")(iso);
+const range=new Function("lday",extract("calculateFactoryPeriodRange")+";return calculateFactoryPeriodRange;")(iso);
+
+test("public window period-range API avoids global-binding recursion",()=>{
+  const start=source.indexOf("function calculateFactoryPeriodRange(");
+  const end=source.indexOf("const prs=",start);
+  assert.notEqual(start,-1,"missing internal implementation");
+  assert.notEqual(end,-1,"missing public export boundary");
+  const context=vm.createContext({Date,Map});
+  vm.runInContext("window=globalThis;" + String.fromCharCode(10) + source.slice(start,end),context);
+  const monthCall="window.factoryPeriodRange("+apos+"m"+apos+",0,new Date(2026,10,29,12))";
+  const weekCall="window.factoryPeriodRange("+apos+"w"+apos+",1,new Date(2026,10,29,12))";
+  assert.deepEqual(vm.runInContext(monthCall,context),["2026-11-01","2026-11-29"]);
+  assert.deepEqual(vm.runInContext(weekCall,context),["2026-11-16","2026-11-22"]);
+});
 
 test("month preset walks current month then previous complete calendar months",()=>{
   const now=new Date(2026,10,29,12);
