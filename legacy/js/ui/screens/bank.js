@@ -3,12 +3,16 @@ function factoryRenderBankScreen(){
  const key="bank",query=String(fv(key,"q")||"").trim(),movementQuery=String(fv(key,"mv")||"").trim();
  const currency=String(fv(key,"cur")||""),accountFilter=String(fv(key,"acct")||"");
  const balMin=fv(key,"bal1"),balMax=fv(key,"bal2"),moveDir=fv(key,"dir");
- const cash=(S.accts||[]).filter(a=>a.cash),cashIds=new Set(cash.map(a=>String(a.id)));
- const cashChildren=id=>{const out=[],seen=new Set([String(id)]);const walk=parent=>(S.accts||[]).filter(a=>String(a.parentId||"")===String(parent||"")).forEach(a=>{const aid=String(a.id);if(seen.has(aid))return;seen.add(aid);if(a.cash)out.push(a);else walk(a.id);});walk(id);return out;};
+ const accounts=S.accts||[],accountById=new Map(accounts.map(a=>[String(a.id),a])),childrenByParent=new Map();
+ accounts.forEach(a=>{const parent=String(a.parentId??"");if(!childrenByParent.has(parent))childrenByParent.set(parent,[]);childrenByParent.get(parent).push(a);});
+ const cash=accounts.filter(a=>a.cash);
+ const cashChildren=id=>{const out=[],seen=new Set([String(id)]);const walk=parent=>(childrenByParent.get(String(parent))||[]).forEach(a=>{const aid=String(a.id);if(seen.has(aid))return;seen.add(aid);out.push(a);walk(a.id);});walk(id);return out;};
+ const cashIds=new Set();cash.forEach(a=>{cashIds.add(String(a.id));cashChildren(a.id).forEach(child=>cashIds.add(String(child.id)));});
+ const ledgerDate=l=>String(l.d||(l.ts?lday(new Date(l.ts)):""));
  const ownMatch=a=>!query||ci(a.name,query)||ci(a.code,query)||ci(accountLabel(a),query);
  const hasMatch=(a,seen)=>{seen=seen||new Set();const id=String(a.id);if(seen.has(id))return false;seen.add(id);return ownMatch(a)||cashChildren(id).some(ch=>hasMatch(ch,seen));};
  const hasCurrency=(a,c,seen)=>{seen=seen||new Set();const id=String(a.id);if(seen.has(id))return false;seen.add(id);return cur_(a)===c||cashChildren(id).some(ch=>hasCurrency(ch,c,seen));};
- const hasCashAncestor=a=>{let parent=a.parentId;const seen=new Set();while(parent!==null&&parent!==undefined&&parent!==""){const p=S.accts.find(x=>String(x.id)===String(parent));if(!p||seen.has(String(p.id)))break;if(p.cash)return true;seen.add(String(p.id));parent=p.parentId;}return false;};
+ const hasCashAncestor=a=>{let parent=a.parentId;const seen=new Set();while(parent!==null&&parent!==undefined&&parent!==""){const p=accountById.get(String(parent));if(!p||seen.has(String(p.id)))break;if(p.cash)return true;seen.add(String(p.id));parent=p.parentId;}return false;};
  const currencyBalances=(a,seen)=>{seen=seen||new Set();const id=String(a.id),out=new Map();if(seen.has(id))return out;seen.add(id);const c=cur_(a);out.set(c,(out.get(c)||0)+balc(a.id,"",S.per.to));cashChildren(id).forEach(ch=>currencyBalances(ch,seen).forEach((value,cc)=>out.set(cc,(out.get(cc)||0)+value)));return out;};
  const totalEgp=(a,seen)=>{seen=seen||new Set();const id=String(a.id);if(seen.has(id))return 0;seen.add(id);return bal(a.id,"",S.per.to)+cashChildren(id).reduce((sum,ch)=>sum+totalEgp(ch,seen),0);};
  const withinBalance=a=>{if(!balMin&&!balMax)return true;const v=totalEgp(a);return (!balMin||v>=Number(balMin))&&(!balMax||v<=Number(balMax));};
@@ -32,19 +36,19 @@ function factoryRenderBankScreen(){
  };
  const from=fv(key,"from")||"",to=fv(key,"to")||S.per.to||td();
  const selectedIds=new Set();
- if(accountFilter){const root=cash.find(a=>String(a.id)===accountFilter);if(root){const add=a=>{if(selectedIds.has(String(a.id)))return;selectedIds.add(String(a.id));cashChildren(a.id).forEach(add);};add(root);}}
+ if(accountFilter){const root=cash.find(a=>String(a.id)===accountFilter);if(root){selectedIds.add(String(root.id));cashChildren(root.id).forEach(child=>selectedIds.add(String(child.id)));}}
  const beforeDate=from?(()=>{const d=new Date(from+"T12:00:00");d.setDate(d.getDate()-1);return lday(d);})():"";
- const allPeriodRows=(S.L||[]).filter(l=>cashIds.has(String(l.a))&&(!accountFilter||selectedIds.has(String(l.a)))&&(!currency||cur_(ac_(l.a))===currency)&&(!from||String(l.d||"")>=from)&&(!to||String(l.d||"")<=to));
+ const allPeriodRows=(S.L||[]).filter(l=>cashIds.has(String(l.a))&&(!accountFilter||selectedIds.has(String(l.a)))&&(!currency||cur_(ac_(l.a))===currency)&&(!from||ledgerDate(l)>=from)&&(!to||ledgerDate(l)<=to));
  const matchesMovement=(l)=>{const net=(Number(l.dr)||0)-(Number(l.cr)||0);
   if(moveDir&&(moveDir==="in"?net<=0:net>=0))return false;
   if(!movementQuery)return true;const text=[l.ref,l.desc,an(l.a),pn(l.pid),l.src].filter(Boolean).join(" ");return typeof factorySearchMatch==="function"?factorySearchMatch(text,movementQuery):text.toLocaleLowerCase("ar").includes(movementQuery.toLocaleLowerCase("ar"));};
  const visibleRows=allPeriodRows.filter(matchesMovement);
- const running=new Map(cash.map(a=>[String(a.id),from?balc(a.id,"",beforeDate):0]));
- const ordered=allPeriodRows.slice().sort((a,b)=>String(a.d||"").localeCompare(String(b.d||""))||(Number(a.ts)||0)-(Number(b.ts)||0)),balances=new Map(),endingBalances=new Map();
+ const running=new Map([...cashIds].map(id=>[id,from?balc(id,"",beforeDate):0]));
+ const ordered=allPeriodRows.slice().sort((a,b)=>ledgerDate(a).localeCompare(ledgerDate(b))||(Number(a.ts)||0)-(Number(b.ts)||0)),balances=new Map(),endingBalances=new Map();
  ordered.forEach(l=>{const a=ac_(l.a),id=String(l.a),foreign=cur_(a)!=="EGP",delta=foreign?(Number(l.fc)||0)*nat(a):(Number(l.dr||0)-Number(l.cr||0))*nat(a),balance=(running.get(id)||0)+delta;running.set(id,balance);balances.set(l,balance);endingBalances.set(id,balance);});
- const movementRows=visibleRows.slice().sort((a,b)=>String(b.d||"").localeCompare(String(a.d||""))||(Number(b.ts)||0)-(Number(a.ts)||0)).map(l=>{
+ const movementRows=visibleRows.slice().sort((a,b)=>ledgerDate(b).localeCompare(ledgerDate(a))||(Number(b.ts)||0)-(Number(a.ts)||0)).map(l=>{
   const a=ac_(l.a),foreign=cur_(a)!=="EGP",fc=Number(l.fc)||0,debit=foreign?(fc>.005?fc:0):(Number(l.dr)||0),credit=foreign?(fc<-.005?Math.abs(fc):0):(Number(l.cr)||0);
-  return '<tr data-summary-account-id="'+factoryEsc(String(l.a))+'" data-summary-balance="'+String(endingBalances.get(String(l.a))||0)+'" data-summary-currency="'+factoryEsc(cur_(a))+'"><td data-label="التاريخ">'+factoryEsc(dfm(l.d||(l.ts?lday(new Date(l.ts)):"")))+'</td><td data-label="المرجع" dir="ltr">'+factoryEsc(l.ref||"—")+'</td><td data-label="الحساب">'+factoryEsc(an(l.a))+'</td><td data-label="البيان">'+factoryEsc(l.desc||"—")+'</td><td data-label="مدين" class="factory-ledger-number">'+(debit>.005?f(debit)+" "+factoryEsc(cur_(a)):"—")+'</td><td data-label="دائن" class="factory-ledger-number">'+(credit>.005?f(credit)+" "+factoryEsc(cur_(a)):"—")+'</td><td data-label="الرصيد" class="factory-ledger-number">'+f(balances.get(l)||0)+" "+factoryEsc(cur_(a))+'</td><td data-label="التفاصيل" class="factory-action-column factory-col-actions">'+(typeof rb==="function"?rb(l):"")+'</td></tr>';
+  return '<tr data-summary-account-id="'+factoryEsc(String(l.a))+'" data-summary-balance="'+String(endingBalances.get(String(l.a))||0)+'" data-summary-currency="'+factoryEsc(cur_(a))+'"><td data-label="التاريخ">'+factoryEsc(dfm(ledgerDate(l)))+'</td><td data-label="المرجع" dir="ltr">'+factoryEsc(l.ref||"—")+'</td><td data-label="الحساب">'+factoryEsc(an(l.a))+'</td><td data-label="البيان">'+factoryEsc(l.desc||"—")+'</td><td data-label="مدين" class="factory-ledger-number">'+(debit>.005?f(debit)+" "+factoryEsc(cur_(a)):"—")+'</td><td data-label="دائن" class="factory-ledger-number">'+(credit>.005?f(credit)+" "+factoryEsc(cur_(a)):"—")+'</td><td data-label="الرصيد" class="factory-ledger-number">'+f(balances.get(l)||0)+" "+factoryEsc(cur_(a))+'</td><td data-label="التفاصيل" class="factory-action-column factory-col-actions">'+(typeof rb==="function"?rb(l):"")+'</td></tr>';
  }).join("");
  const totalsHtml=visibleTotalByCurrency.size?[...visibleTotalByCurrency.entries()].map(([c,value])=>'<div class="row sp"><span>'+factoryEsc(c)+'</span><b>'+f(value)+" "+(c==="EGP"?(LANGEN?"EGP":"ج.م"):factoryEsc(c))+'</b></div>').join(""):'<div class="mu">لا توجد حسابات نقدية مطابقة</div>';
  const accountsInFilter=cash.filter(a=>!hasCashAncestor(a));
