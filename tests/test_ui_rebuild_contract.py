@@ -368,3 +368,77 @@ def test_custom_accent_foreground_contrast_is_used_by_active_controls_and_table_
     tables = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
     assert "color: var(--on-pr,#fff) !important" in tables
     assert "color:var(--on-pr,#fff)!important" in tables
+
+
+def test_cash_movements_include_nested_cash_subaccounts():
+    source = (ROOT / "legacy" / "js" / "ui" / "screens" / "bank.js").read_text(encoding="utf-8")
+    assert "const cashChildren=id=>childrenByParent.get(String(id))||[]" in source
+    assert "cashDescendants(a.id).forEach(child=>cashIds.add(String(child.id)))" in source
+    assert "cashDescendants(root.id).forEach(child=>selectedIds.add(String(child.id)))" in source
+    assert "ledgerDate(l)>=from" in source
+    assert "data-column-default-hidden=\"true\">مصدر الحركة" in source
+
+
+def test_historical_manager_journal_details_resolve_the_actual_ledger_source():
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    ref_view = app.split("function refView(id,src){", 1)[1].split("\n}", 1)[0]
+    assert "entry?.src" in ref_view
+    assert "entrySource" in ref_view
+    assert "l.src===entrySource" in ref_view
+    assert "لا توجد سطور دفتر أستاذ مرتبطة" in ref_view
+    journal = (ROOT / "legacy" / "js" / "ui" / "screens" / "journal.js").read_text(encoding="utf-8")
+    assert "const ledgerFor=j=>(S.L||[]).filter(l=>j.id?String(l.rid)===String(j.id):l.ref===j.no)" in journal
+    timeline = (ROOT / "legacy" / "js" / "ui" / "screens" / "timeline.js").read_text(encoding="utf-8")
+    assert 'sourceRow?.src||"je"' in timeline
+
+
+def test_manager_import_vouchers_use_their_imported_ledger_rows():
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    helper = app.split("function voucherLedgerRows(", 1)[1].split("\n}", 1)[0]
+    assert 'v.manager_read_only&&l.src==="manager_import"' in helper
+    vouchers = (ROOT / "legacy" / "js" / "ui" / "screens" / "vouchers.js").read_text(encoding="utf-8")
+    assert 'refView(\'+v.id+\','+jsArg("vch")+'\')' in vouchers
+
+
+def test_table_tools_and_first_header_cell_share_the_same_sticky_offset():
+    enhancer = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
+    assert "t.createTHead()" in enhancer
+    assert "host.insertBefore(bar,t)" in enhancer
+    assert "host.insertBefore(chooser,t.nextSibling)" in enhancer
+    assert 'headers.filter(x=>x.dataset.columnDefaultHidden!=="true")' in enhancer
+    css = CSS
+    assert ".factory-table-scroll .factory-table-tools" in css
+    assert "top:46px!important" in css
+    assert "--factory-table-summary-height:46px" in css
+    assert "--factory-table-summary-height:48px" in css
+
+
+def test_optional_columns_are_available_without_changing_existing_defaults():
+    screens = ROOT / "legacy" / "js" / "ui" / "screens"
+    expected = {
+        "parties.js": "المحافظة",
+        "bank.js": "مصدر الحركة",
+        "journal.js": "مصدر القيد",
+        "timeline.js": "مصدر الحركة",
+        "vouchers.js": "رقم القيد",
+        "stock.js": "كود الصنف",
+        "production.js": "تاريخ الاستحقاق",
+    }
+    for filename, label in expected.items():
+        source = (screens / filename).read_text(encoding="utf-8")
+        assert 'data-column-default-hidden="true"' in source
+        assert label in source
+
+
+def test_form_controls_match_fc_input_and_settings_icon_inherits_sidebar_color():
+    assert "#m .fpage .fc>.fc-input" in CSS
+    assert "#m .filter-card .filter-value-field>input" in CSS
+    assert "height:38px!important" in CSS
+    assert "height:40px!important" in CSS
+    assert "#sb a .nav-ico{color:inherit!important" in CSS
+
+
+def test_dashboard_chart_labels_scale_with_card_width():
+    dashboard_css = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
+    assert ".dash-card{container-type:inline-size}" in dashboard_css
+    assert "3cqw" in dashboard_css and "2.6cqw" in dashboard_css
