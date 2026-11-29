@@ -901,3 +901,11 @@ button:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 35%,transp
   .factory-screen-tabs{gap:5px;padding:4px}
   .factory-screen-tabs [role="tab"]{flex:1 1 120px;min-height:42px}
 }
+
+/* Icon-only row actions use the same compact target in every data table. */
+button.factory-icon-action{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:30px;height:30px;min-width:30px;min-height:30px;
+  padding:0;border-radius:8px;line-height:1;
+}
+.factory-row-actions{display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
