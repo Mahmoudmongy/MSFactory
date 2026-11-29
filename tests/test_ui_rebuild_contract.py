@@ -464,7 +464,9 @@ def test_quick_period_controls_cycle_months_and_seven_day_weeks():
     home = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
     dashboard = (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
     reports = (ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js").read_text(encoding="utf-8")
-    assert "function factoryPeriodRange(k,offset=0,base=new Date())" in app
+    assert "function calculateFactoryPeriodRange(k,offset=0,base=new Date())" in app
+    assert "const rng=(k,offset=0)=>calculateFactoryPeriodRange(k,offset);" in app
+    assert "window.factoryPeriodRange=(k,offset=0)=>rng(k,offset);" in app
     assert "function factoryCyclePeriod(scope,k)" in app
     assert 'factoryCyclePeriod("shared",k)' in app
     assert 'factoryCyclePeriod("filter:"+k,x)' in app
