@@ -301,10 +301,10 @@
 
 - المستودع المعتمد: `Mahmoudmongy/MSFactory`، وفرع التنفيذ `feature/msfactory-ui-rebuild-20261126`. يظل PR #31 مفتوحًا كمسودة، ولم يُدمج إلى Main.
 - آخر commit موثق قبل تحديث هذا السجل: `76055cedbd96d23bd9440142f5c9a6a011d12900`؛ تُراجع حالة الفرع الحالية من GitHub عند كل متابعة.
-- Worker المعاينة: `msfactory-static-preview` — [فتح المعاينة](https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/). نشر المعاينة في Run `46265258223` اكتمل بنجاح، مع تحقق فصل بيانات Test عن واجهة Production للقراءة فقط.
+- Worker المعاينة: `msfactory-static-preview` — [فتح المعاينة](https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/). نشر المعاينة في Run `46273928170` اكتمل بنجاح، مع تحقق فصل بيانات Test عن واجهة Production للقراءة فقط.
 - أصول الواجهة: `msfactory-rebuild.css?v=79`، `tables.css?v=25`، `dashboard.css?v=60`، `app.js?v=1778`، `enhancements.js?v=12`، `bank.js?v=4`، `parties.js?v=4`، `journal.js?v=3`، `timeline.js?v=3`، `vouchers.js?v=9`، `stock.js?v=2`، `production.js?v=2`، وService Worker cache `factory-v397`.
-- فحوص JavaScript، وبناء Static Assets، والتحقق من إعداد Worker، واختبارات UI contract، وProduction read-only API، وDeno type-check، وRuff نجحت في CI.
-- CI Run `46265263719` توقف عند `alembic upgrade head` بسبب `psycopg.errors.DuplicateTable: relation "accounts" already exists` في PostgreSQL الاختباري المؤقت. جميع الخطوات السابقة، ومنها اختبارات الواجهة وProduction read-only، نجحت. لا يُنسب عطل التهيئة إلى تغييرات الواجهة دون دليل.
+- فحوص JavaScript، وبناء Static Assets، والتحقق من إعداد Worker، وجميع اختبارات UI contract (بما فيها إصلاحات هذه الجولة)، وProduction read-only API، وDeno type-check، وRuff نجحت في CI.
+- CI Run `46273928206` توقف عند `alembic upgrade head` بسبب `psycopg.errors.DuplicateTable: relation "accounts" already exists` في PostgreSQL الاختباري المؤقت. جميع الخطوات السابقة، ومنها اختبارات الواجهة وProduction read-only، نجحت. لا يُنسب عطل التهيئة إلى تغييرات الواجهة دون دليل.
 - لم يتم دمج PR ولم يتم نشر تطبيق Production. لم تُنفذ أي كتابة أو migration أو تعديل بيانات على Production في هذه الجولة.
 
 ### أساس التصميم المشترك المعتمد في هذه الجولة
