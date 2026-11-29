@@ -1305,3 +1305,25 @@ body.msfactory-production-readonly #cn::before{
 :root[data-theme="dark"][data-accent="orange"]{--pr-fill:#9a3412;--on-pr:#fff}
 :root[data-theme="dark"][data-accent="rose"]{--pr-fill:#9f1239;--on-pr:#fff}
 :root[data-theme="dark"][data-accent="white"]{--pr-fill:#1c5fa8;--on-pr:#fff}
+
+
+/* Match the operating-system dark theme as carefully as the explicit toggle.
+   Palette fills remain dark enough for white labels, and the sidebar follows
+   its neutral light/dark surface without inheriting the chosen accent. */
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"])[data-accent]{
+    --side:#05090d;--side-base:#05090d;--side-tx:#a9bacb;--side-active:#fff;
+  }
+  :root:not([data-theme="light"])[data-accent="blue"]{--pr-fill:#1c5fa8;--on-pr:#fff}
+  :root:not([data-theme="light"])[data-accent="green"]{--pr-fill:#166534;--on-pr:#fff}
+  :root:not([data-theme="light"])[data-accent="purple"]{--pr-fill:#5b21b6;--on-pr:#fff}
+  :root:not([data-theme="light"])[data-accent="teal"]{--pr-fill:#155e75;--on-pr:#fff}
+  :root:not([data-theme="light"])[data-accent="orange"]{--pr-fill:#9a3412;--on-pr:#fff}
+  :root:not([data-theme="light"])[data-accent="rose"]{--pr-fill:#9f1239;--on-pr:#fff}
+  :root:not([data-theme="light"])[data-accent="white"]{
+    --brand:#7db4ff;--brand-ink:#7db4ff;--brand-soft:#12263f;
+    --accent:#7db4ff;--pr:#7db4ff;--pr2:#12263f;
+    --info:#7db4ff;--info-bg:#12263f;--info-bd:#24425f;
+    --pr-fill:#1c5fa8;--on-pr:#fff;
+  }
+}
