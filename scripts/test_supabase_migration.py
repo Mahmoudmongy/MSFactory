@@ -733,7 +733,7 @@ def main() -> None:
             try:
                 with conn.transaction():
                     conn.execute(
-                        "SELECT public.update_payment_batch(%s,%s,%s::jsonb)",
+                        "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
                         (company_a,batch_ids[0],json.dumps(manager_edit_payload))
                     )
             except psycopg.Error as exc:
@@ -835,7 +835,7 @@ def main() -> None:
             try:
                 with conn.transaction():
                     conn.execute(
-                        "SELECT public.update_payment_batch(%s,%s,%s::jsonb)",
+                        "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
                         (company_a,editable_ids[0],json.dumps(bad_edit_payload))
                     )
             except psycopg.Error as exc:
@@ -862,7 +862,7 @@ def main() -> None:
                 "allocations":[{"invoice_id":payment_invoice_edit,"amount":30}]
             }
             edited = unpack_json(conn.execute(
-                "SELECT public.update_payment_batch(%s,%s,%s::jsonb)",
+                "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
                 (company_a,editable_ids[0],json.dumps(edit_payload))
             ).fetchone()[0])
             assert edited["updated"] is True and edited["count"]==1
@@ -895,7 +895,7 @@ def main() -> None:
                 (payment_invoice_edit,)
             ).fetchone() == ("partially_paid",30)
             edited_replay = unpack_json(conn.execute(
-                "SELECT public.update_payment_batch(%s,%s,%s::jsonb)",
+                "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
                 (company_a,editable_ids[0],json.dumps(edit_payload))
             ).fetchone()[0])
             assert edited_replay["payments"][0]["id"]==edited_ids[0]
