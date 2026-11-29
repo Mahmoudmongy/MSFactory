@@ -549,3 +549,25 @@ def test_filled_active_controls_keep_contrast_safe_blue_and_white_in_both_themes
     assert_fill_and_text(
         rule(r"\.dash-period-chip\.is-on\{([^}]*)\}", DASH_CSS)
     )
+
+
+def test_remaining_screen_families_use_the_shared_tokenized_foundation():
+    css = CSS
+    for selector in (
+        ".factory-stock-filter-main",
+        ".factory-stock-filter-extra",
+        ".factory-stock-table-card",
+        ".factory-statements-grid",
+        ".statement-note",
+        ".ai-card",
+        ".ai-prompts",
+        ".ai-partner-lookup",
+        ".ai-ask",
+        ".ai-answer",
+    ):
+        assert selector in css, f"Missing shared screen styling: {selector}"
+    assert "background:var(--card)" in css
+    assert "border-radius:var(--card-radius)" in css
+    assert "gap:var(--sp-4)" in css
+    assert "font-size:var(--fs-sm)" in css
+    assert "background:var(--cd)" not in css
