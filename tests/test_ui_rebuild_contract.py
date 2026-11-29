@@ -321,6 +321,8 @@ def test_legacy_form_action_rows_are_normalized_to_save_then_back():
     assert 'row.classList.add("fpage-actions")' in enhancements
     assert 'row.prepend(save,back);' in enhancements
     assert 'factoryNormalizeFormActions(root)' in enhancements
+    assert "button.disabled=true" in enhancements
+    assert "المعاينة للقراءة فقط" in enhancements
 
 def test_workspace_tabs_keep_natural_size_and_save_actions_receive_a_shared_icon():
     enhancements = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
