@@ -392,6 +392,11 @@ def test_historical_manager_journal_details_resolve_the_actual_ledger_source():
     assert 'sourceRow?.src||"je"' in timeline
 
 
+def test_home_recent_journal_amounts_follow_the_entry_source():
+    home = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
+    assert 'l.src===(x.src||"je")' in home
+
+
 def test_manager_import_vouchers_use_their_imported_ledger_rows():
     app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
     helper = app.split("function voucherLedgerRows(", 1)[1].split("\n}", 1)[0]
