@@ -698,6 +698,47 @@ def main() -> None:
                 "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s) AND batch_key=%s",
                 (company_a,batch_ids,batch_payload["idempotency_key"])
             ).fetchone()[0] == 2, "Split voucher rows were not linked to one logical batch"
+            # A single Manager.io mapping protects the entire split voucher,
+            # not just the mapped cash-account leg.
+            conn.execute("RESET ROLE")
+            conn.execute(
+                """INSERT INTO public.import_mappings(
+                     company_id,source,entity,external_key,local_id,label
+                   ) VALUES (%s,'manager','payment',%s,%s,'Manager protected split voucher')""",
+                (company_a,"manager-payment-batch-protection-test",batch_ids[0]),
+            )
+            conn.execute("SET LOCAL ROLE authenticated")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                        (company_a,batch_ids[0],json.dumps({"reason":"محاولة عكس سند مستورد"}))
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="55000", exc.sqlstate
+            else:
+                raise AssertionError("Manager-imported split voucher was reversed")
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s) AND reversed_at IS NULL",
+                (company_a,batch_ids)
+            ).fetchone()[0] == 2, "Rejected Manager reversal changed payment rows"
+            assert conn.execute(
+                """SELECT count(*) FROM public.journal_entries
+                   WHERE company_id=%s
+                     AND id IN (SELECT journal_entry_id FROM public.payments WHERE id=ANY(%s))
+                     AND reversed_by_entry_id IS NULL""",
+                (company_a,batch_ids)
+            ).fetchone()[0] == 2, "Rejected Manager reversal changed original journals"
+
+            conn.execute("RESET ROLE")
+            conn.execute(
+                """DELETE FROM public.import_mappings
+                   WHERE company_id=%s AND source='manager' AND entity='payment'
+                     AND external_key=%s""",
+                (company_a,"manager-payment-batch-protection-test"),
+            )
+            conn.execute("SET LOCAL ROLE authenticated")
+
             batch_reversed = unpack_json(conn.execute(
                 "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
                 (company_a,batch_ids[0],json.dumps({"reason":"اختبار عكس سند مجزأ"}))
