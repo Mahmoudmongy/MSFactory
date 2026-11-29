@@ -26,7 +26,11 @@ function factoryRenderSidebar(){
  const cp=cloudProfile();
  if(cp&&!cp.is_admin){$g("#who").innerHTML='<option value="0">حساب الموظف</option>';$g("#who").disabled=true;}
  else{$g("#who").disabled=false;$g("#who").innerHTML=`<option value="0">الأدمن / Admin</option>`+U(S.emp,e=>`<option value="${e.id}" ${who==e.id?"selected":""}>${e.name}</option>`);}
- const items=allowed().slice();
+ const permitted=allowed().slice();
+ const permittedIds=new Set(permitted.map(item=>item[0]));
+ // Keep the combined entry only when its invoice/receipt screen is itself permitted;
+ // otherwise retain the separately permitted return/payment entry.
+ const items=permitted.filter(item=>!(item[0]==="sret"&&permittedIds.has("sale"))&&!(item[0]==="pret"&&permittedIds.has("pur"))&&!(item[0]==="py"&&permittedIds.has("rc"))).map(item=>item[0]==="rc"?[item[0],item[1],LANGEN?"Receipts & payments":"المقبوضات والمدفوعات"]:item);
  const order=window.factorySidebarOrder?.()||T.map(t=>t[0]);
  const orderIndex=new Map(order.map((id,index)=>[id,index]));
  items.sort((left,right)=>(orderIndex.get(left[0])??9999)-(orderIndex.get(right[0])??9999));
