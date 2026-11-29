@@ -294,6 +294,26 @@ def test_brand_palette_choices_are_persisted_and_accessible_in_light_and_dark_mo
     assert ':root[data-theme="dark"][data-accent="purple"]' in CSS
 
 
+
+def test_preview_filter_grid_recent_activity_mobile_rows_and_sidebar_are_palette_independent():
+    assert '#m .filter-card .filter-controls{\n  display:grid!important' in CSS
+    assert '#m .mf-home-recent .factory-table-scroll>table.l>tbody>tr{\n    display:grid!important' in CSS
+    assert 'content:attr(data-label)' in CSS
+    assert ':root[data-accent="white"]' in CSS
+    assert '#sb a.on{' in CSS
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'settings:"var(--chart-1)"' in app
+    settings = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js").read_text(encoding="utf-8")
+    assert '["white","أبيض","#ffffff"]' in settings
+
+
+def test_legacy_form_action_rows_are_normalized_to_save_then_back():
+    enhancements = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
+    assert "function factoryNormalizeFormActions(root)" in enhancements
+    assert 'row.classList.add("fpage-actions")' in enhancements
+    assert 'row.appendChild(save);row.appendChild(back);' in enhancements
+    assert 'factoryNormalizeFormActions(root)' in enhancements
+
 def test_workspace_tabs_keep_natural_size_and_save_actions_receive_a_shared_icon():
     enhancements = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
     assert "#tabs .tb{flex:0 0 auto;width:auto" in CSS
