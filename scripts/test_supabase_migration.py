@@ -1,6 +1,7 @@
 """Local PostgreSQL integration checks for Supabase migrations, Auth mapping and RLS."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import uuid
@@ -609,15 +610,6 @@ def main() -> None:
                     'EGP',60,0,0,60,0,NULL,%s,now(),%s,now(),now())
             RETURNING id
         """, (contact_id, profile_a, company_a)).fetchone()[0]
-        payment_invoice_edit = conn.execute("""
-            INSERT INTO public.invoices
-              (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
-               discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
-               issued_at,company_id,created_at,updated_at)
-            VALUES ('sales','PAYMENT-EDIT-TEST',%s,CURRENT_DATE,'issued','',
-                    'EGP',40,0,0,40,0,NULL,%s,now(),%s,now(),now())
-            RETURNING id
-        """, (contact_id, profile_a, company_a)).fetchone()[0]
         conn.commit()
 
         payment_payload = {
@@ -655,6 +647,20 @@ def main() -> None:
             assert conn.execute(
                 "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
             ).fetchone()[0] == 1
+
+            # Create the dedicated settlement fixture only after the FIFO
+            # receipt assertions above, so it cannot change their expected result.
+            conn.execute("RESET ROLE")
+            payment_invoice_edit = conn.execute("""
+                INSERT INTO public.invoices
+                  (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
+                   discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
+                   issued_at,company_id,created_at,updated_at)
+                VALUES ('sales','PAYMENT-EDIT-TEST',%s,CURRENT_DATE,'issued','',
+                        'EGP',40,0,0,40,0,NULL,%s,now(),%s,now(),now())
+                RETURNING id
+            """, (contact_id, profile_a, company_a)).fetchone()[0]
+            conn.execute("SET LOCAL ROLE authenticated")
 
             # A split voucher is all-or-nothing: a bad second account must
             # roll back the first payment, its allocation and its journal.
