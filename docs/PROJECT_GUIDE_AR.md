@@ -276,7 +276,7 @@
 
 - أضيفت أعمدة اختيارية غير محددة افتراضيًا إلى العملاء والموردين (المحافظة والمدينة والعنوان)، وحركة النقدية (الطرف والمصدر والعملة)، وقيود اليومية (المصدر وعدد السطور)، والسجل الزمني (الطرف والمبلغ والمصدر)، والسندات (رقم القيد ونوع السجل)، والمخزون (الكود والموديل والباركود)، وأوامر الإنتاج (الاستحقاق والبيان والتكلفة). تظل الأعمدة الأصلية كما هي، وتُضاف الخيارات الجديدة بعد الأعمدة الحالية للحفاظ على تفضيلات المستخدم.
 - تم تثبيت مفاتيح تفضيلات الأعمدة على التوقيع الأصلي للأعمدة الافتراضية، حتى لا تفقد اختيارات المستخدم عند إضافة أعمدة اختيارية جديدة.
-- أصول الشاشات المحدثة: `bank.js?v=4`، `parties.js?v=4`، `journal.js?v=3`، `timeline.js?v=3`، `vouchers.js?v=9`، `stock.js?v=2`، `production.js?v=2`، وService Worker cache `factory-v394`.
+- أصول الشاشات المحدثة: `bank.js?v=4`، `parties.js?v=4`، `journal.js?v=3`، `timeline.js?v=3`، `vouchers.js?v=9`، `stock.js?v=2`، `production.js?v=2`، وService Worker cache `factory-v397`.
 
 
 ### أسباب العيوب التي تم تحديدها
@@ -293,14 +293,14 @@
 - توحيد الجداول القديمة إلى `thead/tbody`، ووضع شريط البحث وExcel ورأس الجدول داخل حاوية تمرير واحدة ثابتة الارتفاع؛ الأعمدة الاختيارية التي تحمل `data-column-default-hidden="true"` تظهر في قائمة الأعمدة دون تحديد افتراضي.
 - توحيد ارتفاع حقول النماذج والاختيارات القابلة للبحث إلى 38px على الكمبيوتر و40px على الهاتف.
 - ضبط أحجام بطاقات المؤشرات وخطوط تسميات الرسوم لتتناسب مع عرض البطاقة، وإجبار أيقونات القائمة الجانبية على وراثة لون الرابط، بما فيها أيقونة الإعدادات على الهاتف.
-- أصول الواجهة بعد التحديث: `msfactory-rebuild.css?v=76`، `dashboard.css?v=60`، `app.js?v=1778`، `enhancements.js?v=12`، `bank.js?v=3`، وService Worker cache `factory-v393`.
+- أصول الواجهة بعد التحديث: `msfactory-rebuild.css?v=79`، `dashboard.css?v=60`، `app.js?v=1778`، `enhancements.js?v=12`، `bank.js?v=4`، وService Worker cache `factory-v397`.
 
 ## الحالة التنفيذية بعد نشر المعاينة — 29 نوفمبر 2026
 
 - المستودع المعتمد: `Mahmoudmongy/MSFactory`، وفرع التنفيذ `feature/msfactory-ui-rebuild-20261126`. يظل PR #31 مفتوحًا كمسودة، ولم يُدمج إلى Main.
-- آخر commit كود قبل تحديث هذا السجل: `76055cedbd96d23bd9440142f5c9a6a011d12900`.
+- آخر commit موثق قبل تحديث هذا السجل: `76055cedbd96d23bd9440142f5c9a6a011d12900`؛ تُراجع حالة الفرع الحالية من GitHub عند كل متابعة.
 - Worker المعاينة: `msfactory-static-preview` — [فتح المعاينة](https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/). نشر المعاينة في Run `46265258223` اكتمل بنجاح، مع تحقق فصل بيانات Test عن واجهة Production للقراءة فقط.
-- أصول الواجهة: `msfactory-rebuild.css?v=74`، `tables.css?v=25`، `app.js?v=1777`، `enhancements.js?v=10`، `dialogs.js?v=15`، وService Worker cache `factory-v390`.
+- أصول الواجهة: `msfactory-rebuild.css?v=79`، `tables.css?v=25`، `dashboard.css?v=60`، `app.js?v=1778`، `enhancements.js?v=12`، `bank.js?v=4`، `parties.js?v=4`، `journal.js?v=3`، `timeline.js?v=3`، `vouchers.js?v=9`، `stock.js?v=2`، `production.js?v=2`، وService Worker cache `factory-v397`.
 - فحوص JavaScript، وبناء Static Assets، والتحقق من إعداد Worker، واختبارات UI contract، وProduction read-only API، وDeno type-check، وRuff نجحت في CI.
 - CI Run `46265263719` توقف عند `alembic upgrade head` بسبب `psycopg.errors.DuplicateTable: relation "accounts" already exists` في PostgreSQL الاختباري المؤقت. جميع الخطوات السابقة، ومنها اختبارات الواجهة وProduction read-only، نجحت. لا يُنسب عطل التهيئة إلى تغييرات الواجهة دون دليل.
 - لم يتم دمج PR ولم يتم نشر تطبيق Production. لم تُنفذ أي كتابة أو migration أو تعديل بيانات على Production في هذه الجولة.
