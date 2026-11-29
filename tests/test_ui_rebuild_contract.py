@@ -457,3 +457,37 @@ def test_home_customer_kpi_type_matches_dashboard_kpi_scale():
     assert "font-size:22px" in css
     assert "font-size:17px" in css
     assert "#m .mf-home-label" in css
+
+
+def test_quick_period_controls_cycle_months_and_seven_day_weeks():
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    home = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
+    reports = (ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js").read_text(encoding="utf-8")
+    assert "function factoryPeriodRange(k,offset=0,base=new Date())" in app
+    assert "function factoryCyclePeriod(scope,k)" in app
+    assert 'factoryCyclePeriod("shared",k)' in app
+    assert 'factoryCyclePeriod("filter:"+k,x)' in app
+    assert 'factoryCyclePeriod("timeline",k)' in app
+    assert 'factoryCyclePeriod("reports",k)' in app
+    assert '["m","الشهر"]' in app
+    assert '"الشهر":"Month"' in app
+    assert ">الشهر</button>" in home
+    assert "{ id: 'month', ar: 'الشهر', en: 'Month' }" in dashboard
+    assert "factoryPeriodRange(id === 'week' ? 'w' : 'm', offset)" in dashboard
+    assert "factoryResetPeriodCycle('reports')" in reports
+
+
+def test_hidden_table_columns_hide_header_and_body_cells():
+    enhancer = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
+    assert "const all=[...t.rows]" in enhancer
+    assert "c.hidden=hidden" in enhancer
+    assert 'c.setAttribute("aria-hidden","true")' in enhancer
+    assert "table.l th[hidden],table.l td[hidden]{display:none!important}" in CSS
+
+
+def test_top_navigation_chevrons_follow_rtl_history_direction():
+    assert 'onclick="bkw(-1)"' in INDEX
+    assert 'onclick="bkw(1)"' in INDEX
+    assert '<path d="m9 18 6-6-6-6"/></svg></button>' in INDEX
+    assert '<path d="m15 18-6-6 6-6"/></svg></button>' in INDEX
