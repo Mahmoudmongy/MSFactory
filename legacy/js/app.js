@@ -1849,7 +1849,7 @@ async function saveV(){
    if(old){oldLedger.forEach(x=>S.L.push(x));if(!S.vch.includes(old))S.vch.push(old)}
    rollbackDraft();toast("تعذر حفظ السند لأن القيد المحاسبي غير متوازن. لم يتم اعتماد التعديل.");return
   }
-  const l=$("#vl").value,voucher={id,no,date:d,ts,dir,title:$("#vtl").value,pid,who:t==="o"?$("#vo").value:pn(pid),desc:$("#vx").value,ac:V.ac,ln:V.ln,link:l==="sales"?l:+l,img:V.img,total:total,alloc:V.lk?{...V.alloc}:{}};
+  const l=$("#vl").value,voucher={id,no,date:d,ts,dir,title:$("#vtl").value,pid,who:t==="o"?$("#vo").value:pn(pid),desc:$("#vx").value,ac:V.ac,ln:V.ln,link:l==="sales"?l:+l,img:V.img,total:total,alloc:V.lk?{...V.alloc}:{},cloudId:old?.cloudId||"",batchKey:old?.batchKey||""};
   S.vch.push(voucher);const addedLedger=S.L.filter(x=>!ledgerBefore.has(x));
   const saved=await persistFactoryMutation(()=>{
    const at=S.vch.indexOf(voucher);if(at>=0)S.vch.splice(at,1);
