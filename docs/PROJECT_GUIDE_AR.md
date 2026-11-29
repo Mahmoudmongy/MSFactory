@@ -374,4 +374,5 @@
 - عولج تعارض اسم الدالة العامة factoryPeriodRange مع خاصية window.factoryPeriodRange في legacy/js/app.js. كان تصدير الغلاف العام يستبدل الربط العام للدالة الداخلية، فينشأ استدعاء ذاتي متكرر عبر rng وينتهي بـ Maximum call stack size exceeded.
 - أصبحت الدالة الداخلية باسم calculateFactoryPeriodRange، بينما بقيت واجهة window.factoryPeriodRange العامة متاحة للشاشات.
 - أضيف اختبار رجعي ينفذ مقطع التصدير في سياق JavaScript يحاكي الربط العام للمتصفح، ثم يستدعي واجهة window للشهر والأسبوع.
+- تم تحديث مرجع الحزمة في legacy/index.html إلى app.js?v=1780، وتحديث Service Worker إلى factory-v403 مع مفتاح app.js?v=1780 لإبطال النسخة المخزنة القديمة بعد النشر.
 - الإصلاح والاختبار على فرع feature/msfactory-ui-rebuild-20261126 فقط. لا تعديل على main أو Supabase Production، ولا نشر إلى Cloudflare ضمن هذا الإصلاح.
