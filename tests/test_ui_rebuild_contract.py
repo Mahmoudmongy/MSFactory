@@ -361,3 +361,10 @@ def test_nested_modal_back_uses_the_existing_tab_history_to_restore_parent():
     close = app[start:app.index("\nfunction tryClose", start)]
     assert "const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x))" in close
     assert 'if(CUR&&CUR.kind==="page"){closeTab(CUR,1);return true}' in app
+
+
+def test_custom_accent_foreground_contrast_is_used_by_active_controls_and_table_headers():
+    assert "color:var(--on-pr,#fff)" in CSS
+    tables = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
+    assert "color: var(--on-pr,#fff) !important" in tables
+    assert "color:var(--on-pr,#fff)!important" in tables
