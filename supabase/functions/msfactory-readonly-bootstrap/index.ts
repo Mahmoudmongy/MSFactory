@@ -109,7 +109,14 @@ Deno.serve(async (request: Request) => {
       if (!bootstrap || !Array.isArray(bootstrap.accounts)) {
         return json({ error: "Production bootstrap response is incomplete." }, 502, headers);
       }
-      data = resource === "employee-profiles" ? (bootstrap.team || []) : bootstrap;
+      data = resource === "employee-profiles"
+        ? (bootstrap.team || []).map((row: any) => ({
+            ...row,
+            auth_user_id: row.profile?.auth_user_id || null,
+            email: row.profile?.email || "",
+            role: row.membership?.role || (row.profile_id ? "custom" : "employee"),
+          }))
+        : bootstrap;
     } else if (resource === "inventory/units") {
       const result = await supabase.from("units_of_measure").select("*").eq("company_id", companyId).order("code", { ascending: true });
       if (result.error) throw result.error;
