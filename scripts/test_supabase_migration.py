@@ -609,6 +609,15 @@ def main() -> None:
                     'EGP',60,0,0,60,0,NULL,%s,now(),%s,now(),now())
             RETURNING id
         """, (contact_id, profile_a, company_a)).fetchone()[0]
+        payment_invoice_edit = conn.execute("""
+            INSERT INTO public.invoices
+              (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
+               discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
+               issued_at,company_id,created_at,updated_at)
+            VALUES ('sales','PAYMENT-EDIT-TEST',%s,CURRENT_DATE,'issued','',
+                    'EGP',40,0,0,40,0,NULL,%s,now(),%s,now(),now())
+            RETURNING id
+        """, (contact_id, profile_a, company_a)).fetchone()[0]
         conn.commit()
 
         payment_payload = {
@@ -708,6 +717,28 @@ def main() -> None:
                 (company_a,"manager-payment-batch-protection-test",batch_ids[0]),
             )
             conn.execute("SET LOCAL ROLE authenticated")
+            manager_edit_payload = {
+                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                "reference":"MANAGER-EDIT-BLOCK",
+                "idempotency_key":"payment-manager-edit-block-0001",
+                "accounts":[{"bank_account_id":cash_account,"amount":9}],
+                "allocations":[]
+            }
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_payment_batch(%s,%s,%s::jsonb)",
+                        (company_a,batch_ids[0],json.dumps(manager_edit_payload))
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="55000", exc.sqlstate
+            else:
+                raise AssertionError("Manager-imported split voucher was edited")
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s)",
+                (company_a,batch_ids)
+            ).fetchone()[0] == 2, "Rejected Manager edit changed payment rows"
+
             try:
                 with conn.transaction():
                     conn.execute(
@@ -764,6 +795,116 @@ def main() -> None:
             assert conn.execute(
                 "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
             ).fetchone()[0] == 3, "Split voucher idempotency created duplicate payment rows"
+
+            # Editing a posted split voucher replaces all legs and their own
+            # journal/allocation effects atomically, then replays by the same key.
+            editable_payload = {
+                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                "reference":"EDITABLE-SPLIT","idempotency_key":"payment-edit-seed-0001",
+                "accounts":[
+                    {"bank_account_id":cash_account,"amount":4},
+                    {"bank_account_id":bank_1020[0],"amount":6}
+                ]
+            }
+            editable = unpack_json(conn.execute(
+                "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                (company_a,json.dumps(editable_payload))
+            ).fetchone()[0])
+            editable_ids = [x["id"] for x in editable["payments"]]
+            editable_entry_ids = conn.execute(
+                "SELECT array_agg(journal_entry_id ORDER BY id) FROM public.payments WHERE id=ANY(%s)",
+                (editable_ids,)
+            ).fetchone()[0]
+            assert conn.execute(
+                "SELECT amount_paid FROM public.invoices WHERE id=%s",
+                (payment_invoice_edit,)
+            ).fetchone()[0] == 10
+
+            bad_edit_payload = {
+                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                "reference":"EDIT-ROLLBACK","idempotency_key":"payment-edit-rollback-0001",
+                "accounts":[{"bank_account_id":cash_account,"amount":10}],
+                "allocations":[{"invoice_id":payment_invoice_edit,"amount":50}]
+            }
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_payment_batch(%s,%s,%s::jsonb)",
+                        (company_a,editable_ids[0],json.dumps(bad_edit_payload))
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="23514", exc.sqlstate
+            else:
+                raise AssertionError("Over-allocated payment edit was accepted")
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s)",
+                (company_a,editable_ids)
+            ).fetchone()[0] == 2, "Failed payment edit did not restore the original payment rows"
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND id=ANY(%s)",
+                (company_a,editable_entry_ids)
+            ).fetchone()[0] == 2, "Failed payment edit did not restore original journals"
+            assert conn.execute(
+                "SELECT amount_paid FROM public.invoices WHERE id=%s",
+                (payment_invoice_edit,)
+            ).fetchone()[0] == 10, "Failed payment edit changed invoice settlement"
+
+            edit_payload = {
+                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                "reference":"EDITED-SPLIT","idempotency_key":"payment-edit-success-0001",
+                "accounts":[{"bank_account_id":cash_account,"amount":30}],
+                "allocations":[{"invoice_id":payment_invoice_edit,"amount":30}]
+            }
+            edited = unpack_json(conn.execute(
+                "SELECT public.update_payment_batch(%s,%s,%s::jsonb)",
+                (company_a,editable_ids[0],json.dumps(edit_payload))
+            ).fetchone()[0])
+            assert edited["updated"] is True and edited["count"]==1
+            edited_ids = [x["id"] for x in edited["payments"]]
+            assert len(edited_ids)==1 and edited_ids[0] not in editable_ids
+            assert edited["batch_key"] == "payment-edit:" + hashlib.md5(
+                edit_payload["idempotency_key"].encode()
+            ).hexdigest()
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s)",
+                (company_a,editable_ids)
+            ).fetchone()[0] == 0, "Successful edit retained old payment rows"
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND id=ANY(%s)",
+                (company_a,editable_entry_ids)
+            ).fetchone()[0] == 0, "Successful edit retained old payment journals"
+            edited_payment = edited["payments"][0]
+            assert float(edited_payment["amount"])==30
+            edited_totals = conn.execute(
+                "SELECT sum(debit),sum(credit) FROM public.journal_lines WHERE company_id=%s AND entry_id=%s",
+                (company_a,edited_payment["journal_entry_id"])
+            ).fetchone()
+            assert float(edited_totals[0])==30 and float(edited_totals[1])==30
+            assert conn.execute(
+                "SELECT invoice_id,amount FROM public.payment_allocations WHERE payment_id=%s",
+                (edited_ids[0],)
+            ).fetchall() == [(payment_invoice_edit,30)]
+            assert conn.execute(
+                "SELECT status,amount_paid FROM public.invoices WHERE id=%s",
+                (payment_invoice_edit,)
+            ).fetchone() == ("partially_paid",30)
+            edited_replay = unpack_json(conn.execute(
+                "SELECT public.update_payment_batch(%s,%s,%s::jsonb)",
+                (company_a,editable_ids[0],json.dumps(edit_payload))
+            ).fetchone()[0])
+            assert edited_replay["payments"][0]["id"]==edited_ids[0]
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s AND batch_key=%s",
+                (company_a,edited["batch_key"])
+            ).fetchone()[0] == 1, "Payment edit retry created duplicate replacement rows"
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='payment_reversal' AND source_id=ANY(%s)",
+                (company_a,editable_ids)
+            ).fetchone()[0] == 0, "Payment edit incorrectly created standalone reversal journals"
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND action='payment.update' AND entity_id=%s",
+                (company_a,editable_ids[0])
+            ).fetchone()[0] == 1, "Payment edit did not write one audit snapshot"
 
             bad_payment = dict(payment_payload)
             bad_payment["idempotency_key"] = "payment-invalid-bank-0001"
