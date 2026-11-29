@@ -15,7 +15,7 @@ const range=new Function("lday",extract("factoryPeriodRange")+";return factoryPe
 
 test("month preset walks current month then previous complete calendar months",()=>{
   const now=new Date(2026,10,29,12);
-  assert.deepEqual(range("m",0,now),["2026-11-01","2026-11-30"]);
+  assert.deepEqual(range("m",0,now),["2026-11-01","2026-11-29"]);
   assert.deepEqual(range("m",1,now),["2026-10-01","2026-10-31"]);
   assert.deepEqual(range("m",2,now),["2026-09-01","2026-09-30"]);
 });
