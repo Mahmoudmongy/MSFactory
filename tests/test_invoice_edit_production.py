@@ -15,6 +15,7 @@ from decimal import Decimal
 
 import pytest
 
+from app.services.invoices import InvoiceService
 from tests.test_api import auth, register
 
 
@@ -221,6 +222,53 @@ class TestEditInvoice:
         assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("5.0000")
 
 
+
+    def test_issued_invoice_edit_rolls_back_all_effects_when_reposting_fails(
+        self, client, setup, monkeypatch
+    ):
+        stock_jacket(client, setup, quantity="10", cost="600")
+        invoice = make_sale(client, setup, quantity="2", price="1000")
+        original_journal = client.get(
+            "/api/v1/journal", headers=auth(setup["token"])
+        ).json()
+        original_entries = [
+            entry for entry in original_journal
+            if entry["source_type"] == "invoice" and entry["source_id"] == invoice["id"]
+        ]
+        assert len(original_entries) == 1
+        assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("8.0000")
+
+        def fail_reposting(self, document):
+            raise RuntimeError("forced repost failure")
+
+        monkeypatch.setattr(InvoiceService, "_post", fail_reposting)
+        with pytest.raises(RuntimeError, match="forced repost failure"):
+            client.patch(
+                f"/api/v1/invoices/{invoice['id']}",
+                headers=auth(setup["token"]),
+                json={
+                    "lines": [
+                        {"description": "تعديل يفشل", "quantity": "5", "unit_price": "900"}
+                    ]
+                },
+            )
+
+        unchanged = client.get(
+            f"/api/v1/invoices/{invoice['id']}", headers=auth(setup["token"])
+        )
+        assert unchanged.status_code == 200
+        assert Decimal(unchanged.json()["total"]) == Decimal("2000")
+        assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("8.0000")
+
+        journal_after = client.get(
+            "/api/v1/journal", headers=auth(setup["token"])
+        ).json()
+        entries_after = [
+            entry for entry in journal_after
+            if entry["source_type"] == "invoice" and entry["source_id"] == invoice["id"]
+        ]
+        assert len(entries_after) == 1
+        assert entries_after[0]["id"] == original_entries[0]["id"]
 
     def test_purchase_invoice_can_be_repriced_when_its_fifo_layer_is_unused(self, client, setup):
         purchase = buy_fabric(client, setup, quantity="10", price="50")
