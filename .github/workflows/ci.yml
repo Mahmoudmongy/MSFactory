@@ -90,6 +90,9 @@ jobs:
       - name: Test unified transaction UI contracts
         run: pytest -q tests/test_ui_rebuild_contract.py
 
+      - name: Test Production read-only API contract
+        run: pytest -q tests/test_production_readonly_api_contract.py
+
       - name: Test legacy Arabic contains search
         run: node --test scripts/test_legacy_search.mjs
       - name: Test Manager import UI workflow
