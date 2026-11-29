@@ -1,7 +1,7 @@
 /* MSFactory UI — unified sales/purchase invoices and returns. */
 const FACTORY_DOCUMENT_TABS={sale:"sale",pur:"pur"};
 function factorySetDocumentTab(base,kind){
- if(!["sale","pur"].includes(base)||![base,base==="sale"?"sret":"pret"].includes(kind))return;
+ if(!["sale","pur"].includes(base)||![base,base==="sale"?"sret":"pret"].includes(kind)||!allowed().some(item=>item[0]===kind))return;
  FACTORY_DOCUMENT_TABS[base]=kind;
  tab=kind;
  render();
@@ -14,7 +14,9 @@ function factoryRenderDocumentsScreen(t){
   window.__factoryDocumentLastScreen=screenId;
   FACTORY_DOCUMENT_TABS[base]=t==="sret"||t==="pret"?t:base;
  }
- const active=FACTORY_DOCUMENT_TABS[base]||base,k="d"+active;
+ const active=FACTORY_DOCUMENT_TABS[base]||base;
+ if(!allowed().some(item=>item[0]===active))return '<div class="card mu">لا تملك صلاحية عرض هذه الشاشة.</div>';
+ const k="d"+active;
  const s=base==="sale",pay=active==="sale"||active==="pur",ret=active==="sret"||active==="pret",label=(ar,en)=>LANGEN?en:ar;
  const l=S.docs.filter(d=>d.t===active&&(dc==="all"||d.cat===dc)&&ci(d.no,fv(k,"no"))&&ci(pn(d.pid),fv(k,"pt"))&&(!fv(k,"it")||d.lines.some(x=>ci(x.name,fv(k,"it"))||ci(codeOf(x),fv(k,"it"))))&&fin(k,d.date)&&(!fv(k,"st")||stOf(d)===fv(k,"st"))&&(!fv(k,"wh")||(d.lines||[]).some(x=>String(x.wh||"")===fv(k,"wh")))&&(!fv(k,"amt1")||Number(d.total)>=Number(fv(k,"amt1")))&&(!fv(k,"amt2")||Number(d.total)<=Number(fv(k,"amt2")))&&(!fv(k,"cur")||cur_(d)===fv(k,"cur"))).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.ts||0)-(a.ts||0));
  const totalByCurrency=new Map();l.forEach(doc=>{const currency=cur_(doc);totalByCurrency.set(currency,(totalByCurrency.get(currency)||0)+(Number(doc.total)||0));});
