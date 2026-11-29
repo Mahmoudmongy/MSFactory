@@ -49,3 +49,10 @@ def test_transfer_still_balances_and_keeps_the_fee():
     assert "post(date,reference||no,desc,lines,\"je\",id,ts)" in body
     assert "if(fee>0)lines.push(" in body
     assert "from===to" in body
+
+
+def test_cash_screen_includes_all_descendants_of_cash_roots_in_movements():
+    source = (APP.parent / "ui" / "screens" / "bank.js").read_text(encoding="utf-8")
+    assert "cashChildren(a.id).forEach(child=>cashIds.add(String(child.id)))" in source
+    assert "cashIds.has(String(l.a))" in source
+    assert "ledgerDate(l)>=from" in source
