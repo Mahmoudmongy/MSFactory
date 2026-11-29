@@ -39,3 +39,6 @@ verify_jwt = false
 
 [functions.username-login-preview]
 verify_jwt = false
+
+[functions.msfactory-readonly-bootstrap]
+verify_jwt = true
