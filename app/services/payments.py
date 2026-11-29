@@ -4,10 +4,18 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.errors import ValidationError
-from ..db.models import AP_CONTROL_CODE, AR_CONTROL_CODE, Invoice, Payment, PaymentAllocation
+from ..db.models import (
+    AP_CONTROL_CODE,
+    AR_CONTROL_CODE,
+    ImportMapping,
+    Invoice,
+    Payment,
+    PaymentAllocation,
+)
 from ..domain.money import EntryLine, to_money
 from ..repositories.core import AccountRepository, AuditRepository, ContactRepository, SequenceRepository
 from ..repositories.documents import InvoiceRepository, PaymentRepository
@@ -168,6 +176,18 @@ class PaymentService:
     def reverse(self, payment_id: int, reason: str = "") -> None:
         """Undo a payment: reverse its entry and un-allocate it from invoices."""
         payment = self.payments.get(payment_id)
+        imported = self.db.scalar(
+            select(ImportMapping.id).where(
+                ImportMapping.company_id == self.company_id,
+                ImportMapping.source == "manager",
+                ImportMapping.entity == "payment",
+                ImportMapping.local_id == payment.id,
+            ).limit(1)
+        )
+        if imported is not None:
+            raise ValidationError(
+                "هذا السند مستورد من Manager.io ومحمي من العكس المباشر"
+            )
         if payment.journal_entry_id:
             self.accounting.reverse(payment.journal_entry_id, reason=reason or f"reverse {payment.number}")
 
