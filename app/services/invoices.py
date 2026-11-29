@@ -16,9 +16,9 @@ profit stable: repricing a purchase later can never rewrite an earlier sale.
 """
 from __future__ import annotations
 
+import json
 from datetime import date
 from decimal import Decimal
-import json
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -603,7 +603,8 @@ class InvoiceService:
                 )
                 if used is not None:
                     raise ConflictError(
-                        "لا يمكن تعديل فاتورة الشراء لأن جزءًا من مخزونها استُهلك في حركات لاحقة؛ يلزم إعادة بناء تكلفة الحركات التابعة أولًا"
+                        "لا يمكن تعديل فاتورة الشراء لأن جزءًا من مخزونها استُهلك "
+                        "في حركات لاحقة؛ يلزم إعادة بناء تكلفة الحركات التابعة أولًا"
                     )
                 movement_rows.append((movement, consumptions, layer))
             else:
@@ -629,7 +630,8 @@ class InvoiceService:
                     )
                     if later_use is not None:
                         raise ConflictError(
-                            "لا يمكن تعديل فاتورة البيع لأن حركات صرف لاحقة استهلكت نفس طبقات التكلفة؛ يلزم إعادة بناء تكلفة الحركات التابعة أولًا"
+                            "لا يمكن تعديل فاتورة البيع لأن حركات صرف لاحقة استهلكت "
+                            "نفس طبقات التكلفة؛ يلزم إعادة بناء تكلفة الحركات التابعة أولًا"
                         )
                 movement_rows.append((movement, consumptions, None))
 
