@@ -20,6 +20,7 @@ test("public window period-range API avoids global-binding recursion",()=>{
   assert.notEqual(start,-1,"missing internal implementation");
   assert.notEqual(end,-1,"missing public export boundary");
   const context=vm.createContext({Date,Map});
+  const apos=String.fromCharCode(39);
   vm.runInContext("window=globalThis;" + String.fromCharCode(10) + source.slice(start,end),context);
   const monthCall="window.factoryPeriodRange("+apos+"m"+apos+",0,new Date(2026,10,29,12))";
   const weekCall="window.factoryPeriodRange("+apos+"w"+apos+",1,new Date(2026,10,29,12))";
