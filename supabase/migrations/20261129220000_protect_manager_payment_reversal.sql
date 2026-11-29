@@ -29,11 +29,7 @@ BEGIN
   END IF;
 
   IF v_kind NOT IN ('receive','spend')
-     OR NOT private.has_screen_access(
-       p_company_id,
-       CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE '' END,
-       'write'
-     )
+     OR NOT private.has_permission(p_company_id,'payment:manage')
      OR NOT private.has_permission(p_company_id,'document:delete') THEN
     RAISE EXCEPTION 'Payment screen write and separate delete permissions are required'
       USING ERRCODE='42501';
