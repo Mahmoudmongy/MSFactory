@@ -10,7 +10,7 @@ async function factoryConnectProductionReadOnly(){
  const username=document.getElementById("factory-production-username")?.value||"";
  const passwordInput=document.getElementById("factory-production-password");
  const password=passwordInput?.value||"";
- const button=document.querySelector(".factory-modal-panel .fpage-actions button[onclick=\"factoryConnectProductionReadOnly()\"]");
+ const button=document.querySelector('button[onclick="factoryConnectProductionReadOnly()"]');
  const errorNode=document.getElementById("factory-production-error");
  if(button)button.disabled=true;
  if(errorNode){errorNode.hidden=true;errorNode.textContent="";}
