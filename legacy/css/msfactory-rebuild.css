@@ -1556,3 +1556,33 @@ body.msfactory-production-readonly #cn::before{
   }
   #cn main .filter-card [data-filter-key="cust"],#m .filter-card [data-filter-key="cust"]{height:40px!important;min-height:40px!important}
 }
+
+
+/* Match the home/customer KPI typography to the dashboard KPI scale. */
+#cn main .mf-home-label,#m .mf-home-label{
+  font-size:12px;
+  line-height:1.25;
+  height:2.5em;
+  min-height:2.5em;
+  -webkit-line-clamp:2;
+}
+#cn main .mf-home-card strong,#m .mf-home-card strong,
+#cn main .factory-kpi strong,#m .factory-kpi strong{
+  font-size:14px;
+  line-height:1.2;
+}
+#cn main .mf-home-card strong.fit-sm,#m .mf-home-card strong.fit-sm,
+#cn main .factory-kpi strong.fit-sm,#m .factory-kpi strong.fit-sm{font-size:12px}
+#cn main .factory-kpi>span,#m .factory-kpi>span{
+  font-size:12px;
+  line-height:1.25;
+  min-height:2.5em;
+}
+@media(min-width:760px){
+  #cn main .mf-home-label,#m .mf-home-label{font-size:13px}
+  #cn main .mf-home-card strong,#m .mf-home-card strong,
+  #cn main .factory-kpi strong,#m .factory-kpi strong{font-size:22px}
+  #cn main .mf-home-card strong.fit-sm,#m .mf-home-card strong.fit-sm,
+  #cn main .factory-kpi strong.fit-sm,#m .factory-kpi strong.fit-sm{font-size:17px}
+  #cn main .factory-kpi>span,#m .factory-kpi>span{font-size:13px}
+}
