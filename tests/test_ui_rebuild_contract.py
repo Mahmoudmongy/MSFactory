@@ -220,6 +220,7 @@ def test_transaction_screens_are_combined_with_permission_aware_tabs():
     assert 'item[0]==="sret"' in sidebar
     assert 'item[0]==="pret"' in sidebar
     assert 'item[0]==="py"' in sidebar
+    assert 'const sidebarSid=({sret:"sale",pret:"pur",py:"rc"})[openSid]||openSid;' in sidebar
 
 
 def test_shared_buttons_and_transaction_tabs_have_one_visual_contract():
