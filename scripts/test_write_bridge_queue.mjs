@@ -399,3 +399,25 @@ test('static entrypoint routes to the Supabase Auth application, not the retired
   assert.match(build, /app\/index\.html/);
   assert.match(build, /The previous root/);
 });
+
+
+test('posted split receipt/payment edits replace journals and allocations atomically', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261129230000_atomic_payment_batch_edit.sql', import.meta.url), 'utf8');
+  assert.match(bridge, /detectUpdates:\s*true/);
+  assert.match(bridge, /updated\.filter\(\(c\) => c\.key === 'vch'\)/);
+  assert.match(bridge, /json\('\/payments\/batch\/' \+ paymentId, 'PATCH', payload\)/);
+  assert.match(bridge, /allocations = rawAllocations\.map/);
+  assert.match(client, /rpc\('update_payment_batch'/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION private\.update_payment_batch_screen_internal/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_payment_batch/);
+  assert.match(migration, /DELETE FROM public\.payment_allocations/);
+  assert.match(migration, /DELETE FROM public\.journal_entries/);
+  assert.match(migration, /Manager\.io-imported payments are protected from editing/);
+  assert.match(migration, /closed accounting period cannot be edited/);
+  assert.match(migration, /payment\.update/);
+  assert.match(app, /cloudId:old\?\.cloudId/);
+});
