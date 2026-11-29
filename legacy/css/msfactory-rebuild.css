@@ -1502,3 +1502,49 @@ body.msfactory-production-readonly #cn::before{
   .factory-table-tools button{padding-inline:8px;font-size:12px}
   .factory-column-options{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Filter bars use the same compact control height as .fc-input. */
+#cn main .filter-card .filter-value-field>input,
+#cn main .filter-card .filter-value-field>select,
+#cn main .filter-card .filter-date-field>input,
+#m .filter-card .filter-value-field>input,
+#m .filter-card .filter-value-field>select,
+#m .filter-card .filter-date-field>input,
+#cn main .filter-card .fc,
+#cn main .filter-card .factory-search-select,
+#m .filter-card .fc,
+#m .filter-card .factory-search-select{
+  height:38px!important;
+  min-height:38px!important;
+  box-sizing:border-box;
+}
+#cn main .filter-card .fc>.fc-input,
+#cn main .filter-card .factory-search-select>input,
+#m .filter-card .fc>.fc-input,
+#m .filter-card .factory-search-select>input{
+  height:38px!important;
+  min-height:38px!important;
+}
+#cn main .filter-card [data-filter-key="cust"],
+#m .filter-card [data-filter-key="cust"]{height:38px!important;min-height:38px!important}
+@media(max-width:760px){
+  #cn main .filter-card .filter-value-field>input,
+  #cn main .filter-card .filter-value-field>select,
+  #cn main .filter-card .filter-date-field>input,
+  #m .filter-card .filter-value-field>input,
+  #m .filter-card .filter-value-field>select,
+  #m .filter-card .filter-date-field>input,
+  #cn main .filter-card .fc,
+  #cn main .filter-card .factory-search-select,
+  #m .filter-card .fc,
+  #m .filter-card .factory-search-select,
+  #cn main .filter-card .fc>.fc-input,
+  #cn main .filter-card .factory-search-select>input,
+  #m .filter-card .fc>.fc-input,
+  #m .filter-card .factory-search-select>input{
+    height:40px!important;
+    min-height:40px!important;
+  }
+  #cn main .filter-card [data-filter-key="cust"],#m .filter-card [data-filter-key="cust"]{height:40px!important;min-height:40px!important}
+}
