@@ -572,3 +572,14 @@ def test_first_sticky_header_cell_uses_the_same_offset_as_other_columns():
     assert "--factory-table-summary-height:48px" in css
     assert "top: var(--factory-table-summary-height, 0px) !important" in tables
     assert "top:46px!important" in css
+
+
+def test_inventory_statements_and_assistant_layouts_reflow_on_phone():
+    css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert "@media(max-width:640px){" in css
+    assert ".factory-stock-filter-main{grid-template-columns:minmax(0,1fr)}" in css
+    assert ".factory-stock-filter-extra{grid-template-columns:repeat(2,minmax(0,1fr))}" in css
+    assert ".factory-statements-grid{gap:var(--sp-4)}" in css
+    assert ".ai-prompts{grid-template-columns:minmax(0,1fr)}" in css
+    assert ".ai-partner-lookup{grid-template-columns:minmax(0,1fr)}" in css
+    assert ".ai-ask textarea,.ai-submit{grid-column:1}" in css
