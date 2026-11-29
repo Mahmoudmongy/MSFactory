@@ -554,3 +554,12 @@ def test_filter_fields_use_the_same_compact_height_as_fc_input():
     assert "#m .filter-card .fc>.fc-input" in css
     assert "height:38px!important" in css
     assert "height:40px!important" in css
+
+
+def test_first_sticky_header_cell_uses_the_same_offset_as_other_columns():
+    css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+    tables = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
+    assert "--factory-table-summary-height:46px" in css
+    assert "--factory-table-summary-height:48px" in css
+    assert "top: var(--factory-table-summary-height, 0px) !important" in tables
+    assert "top:46px!important" in css
