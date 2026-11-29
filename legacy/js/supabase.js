@@ -305,6 +305,7 @@ export function loadBootstrap({ fresh = false } = {}) {
       const ctx = await getCurrentContext({ fresh });
       const productionSessionResult = productionReadOnlyClient
         ? await productionReadOnlyClient.auth.getSession() : { data: { session: null } };
+      if (productionSessionResult?.error) throw productionSessionResult.error;
       const productionSession = productionSessionResult?.data?.session;
       if (productionSession?.access_token) {
         const rpcStartedAt = performance.now();
