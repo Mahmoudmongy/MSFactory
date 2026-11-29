@@ -815,7 +815,7 @@
         return { from: isoDay(start), to: isoDay(end) };
       }
       const first = new Date(now.getFullYear(), now.getMonth() - offset, 1);
-      const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+      const last = offset === 0 ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : new Date(first.getFullYear(), first.getMonth() + 1, 0);
       return { from: isoDay(first), to: isoDay(last) };
     }
     if (id === 'q') {
