@@ -331,3 +331,32 @@ def test_workspace_tabs_keep_natural_size_and_save_actions_receive_a_shared_icon
     assert 'root.querySelectorAll(".fpage button[onclick]")' in enhancements
     assert 'icon.innerHTML=ico("save")' in enhancements
     assert ".factory-save-icon svg" in CSS
+
+
+def test_custom_accent_is_persisted_and_applies_contrast_aware_design_tokens():
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    settings = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js").read_text(encoding="utf-8")
+    assert "function setFactoryCustomAccent(color)" in app
+    assert 'PRF.customAccent=value;PRF.accent="custom";savePref();applyPref()' in app
+    assert '["custom","لون مخصص",customColor]' in settings
+    assert 'type="color"' in settings
+    assert "--pr-fill" in app and "--on-pr" in app
+
+
+def test_row_action_glyphs_are_replaced_with_accessible_svg_icons():
+    enhancements = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
+    assert "function factoryEnhanceRowActionIcons(root)" in enhancements
+    assert 'root.querySelectorAll(".factory-icon-action,.factory-row-action,.factory-row-actions button")' in enhancements
+    assert "button.innerHTML=svg(name)" in enhancements
+    assert "factoryEnhanceRowActionIcons(root)" in enhancements
+
+
+def test_nested_modal_back_uses_the_existing_tab_history_to_restore_parent():
+    dialogs = (ROOT / "legacy" / "js" / "ui" / "dialogs.js").read_text(encoding="utf-8")
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'const t=newTab("page",0,title)' in dialogs
+    assert "hs=hs.slice(0,hi+1)" in app and "hs.push(t.id)" in app
+    start = app.index("function closeTab(")
+    close = app[start:app.index("\nfunction tryClose", start)]
+    assert "const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x))" in close
+    assert 'if(CUR&&CUR.kind==="page"){closeTab(CUR,1);return true}' in app
