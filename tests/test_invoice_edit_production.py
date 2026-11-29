@@ -337,16 +337,30 @@ class TestEditInvoice:
         )
         db.commit()
 
+        journal_before = client.get(
+            "/api/v1/journal", headers=auth(setup["token"])
+        ).json()
+        original_entry = next(
+            entry for entry in journal_before
+            if entry["source_type"] == "payment" and entry["source_id"] == payment["id"]
+        )
+
         reversed_response = client.post(
             f"/api/v1/payments/{payment['id']}/reverse",
             headers=auth(setup["token"]),
         )
         assert reversed_response.status_code == 422, reversed_response.text
-        journal = client.get("/api/v1/journal", headers=auth(setup["token"])).json()
+        journal_after = client.get(
+            "/api/v1/journal", headers=auth(setup["token"])
+        ).json()
+        unchanged_entry = next(
+            entry for entry in journal_after if entry["id"] == original_entry["id"]
+        )
+        assert unchanged_entry["reversed_by_entry_id"] is None
         assert not [
-            entry for entry in journal
+            entry for entry in journal_after
             if entry["source_type"] == "reversal"
-            and entry["source_id"] == payment["id"]
+            and entry["source_id"] == original_entry["id"]
         ]
 
     def test_purchase_invoice_can_be_repriced_when_its_fifo_layer_is_unused(self, client, setup):
