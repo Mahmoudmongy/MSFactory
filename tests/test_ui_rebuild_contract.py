@@ -269,3 +269,26 @@ def test_account_tree_and_trial_balance_keep_mobile_actions_readable():
     assert 'aria-label="' in dashboard
     assert ".factory-small-action{min-height:38px" in CSS
     assert ".factory-trial-balance table.l tfoot{display:none}" in CSS
+
+
+def test_filter_clear_buttons_share_period_button_contract_and_all_screens_use_shared_clear_action():
+    timeline = (ROOT / "legacy" / "js" / "ui" / "screens" / "timeline.js").read_text(encoding="utf-8")
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'class="g filter-clear"' in timeline
+    assert "clearFactoryFilters" in timeline
+    assert "function clearFactoryFilters(k)" in app
+    assert ".filter-card .filter-actions .filter-clear" in CSS
+    assert ".home-period-card .home-period-actions .filter-clear" in CSS
+    assert "min-height:32px;height:32px" in CSS
+
+
+def test_brand_palette_choices_are_persisted_and_accessible_in_light_and_dark_modes():
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    settings = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js").read_text(encoding="utf-8")
+    assert 'PRF={theme:"",accent:"blue",lang:"ar"}' in app
+    assert "function setFactoryAccent(accent)" in app
+    for accent in ("blue", "green", "purple", "teal", "orange", "rose"):
+        assert f'data-accent="{accent}"' in CSS or accent == "blue"
+        assert f'["{accent}"' in settings
+    assert "data-factory-accent" in settings
+    assert ':root[data-theme="dark"][data-accent="purple"]' in CSS

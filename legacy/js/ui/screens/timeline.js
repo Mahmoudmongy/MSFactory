@@ -23,7 +23,7 @@ function factoryRenderTimelineScreen(){
   const reverse=x.source!=="undo"&&can("del")?'<button type="button" class="d" title="تراجع آمن عن الحركة" aria-label="تراجع آمن عن الحركة" onclick="delRef('+jsArg(x.source)+','+Number(x.id)+')">↶</button>':'';
   return '<tr><td>'+factoryEsc(fts(x.ts))+'</td><td>'+factoryEsc(x.user||"—")+'</td><td>'+factoryEsc(x.type)+'</td><td>'+factoryEsc([x.ref,x.party,x.desc].filter(Boolean).join(" — "))+'</td><td><span class="factory-status-chip '+chipClass+'">'+chipLabel+'</span></td><td class="factory-row-actions">'+details+edit+reverse+'</td></tr>';
  });
- return ph(N.tl,'<button type="button" class="g" onclick="exportActiveTable()">تصدير السجل</button><button type="button" class="g" onclick="FL.timeline={};render()">× مسح الفلاتر</button>')+
+ return ph(N.tl,'<button type="button" class="g" onclick="exportActiveTable()">تصدير السجل</button><button type="button" class="g" onclick="clearFactoryFilters(\'timeline\')">مسح الفلاتر</button>')+
   fbar(key,[["q","text","المستخدم أو الإجراء أو المرجع أو البيان"],["from","date","من تاريخ"],["to","date","إلى تاريخ"],["kind","sel","نوع الحركة",[["","الكل"],["doc","الفواتير والمرتجعات"],["vch","السندات"],["po","أوامر الإنتاج"],["je","القيود"],["wo","الهالك"],["undo","التراجع الآمن"]]]])+
   '<div class="factory-table-scroll"><table class="l factory-custom-filtered"><thead><tr><th>التاريخ والوقت</th><th>المستخدم</th><th>الإجراء</th><th>البيان</th><th>النتيجة</th><th>التفاصيل</th></tr></thead><tbody>'+(html||'<tr><td colspan="6" class="mu">لا توجد حركات مطابقة</td></tr>')+'</tbody></table></div>';
 }
