@@ -1504,6 +1504,14 @@ body.msfactory-production-readonly #cn::before{
 }
 
 
+/* The first header cell is also pinned horizontally by tables.css.
+   Keep its top offset identical to the other header cells below the toolbar. */
+.factory-table-scroll,
+.factory-universal-table-scroll{--factory-table-summary-height:46px}
+@media(max-width:760px){
+  .factory-table-scroll,
+  .factory-universal-table-scroll{--factory-table-summary-height:48px}
+}
 /* Filter bars use the same compact control height as .fc-input. */
 #cn main .filter-card .filter-value-field>input,
 #cn main .filter-card .filter-value-field>select,
