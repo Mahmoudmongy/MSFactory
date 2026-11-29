@@ -405,7 +405,7 @@ def test_table_tools_and_first_header_cell_share_the_same_sticky_offset():
     enhancer = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
     assert "t.createTHead()" in enhancer
     assert "host.insertBefore(bar,t)" in enhancer
-    assert "host.insertBefore(chooser,t.nextSibling)" in enhancer
+    assert "scroll.parentNode.insertBefore(chooser,scroll.nextSibling)" in enhancer
     assert 'headers.filter(x=>x.dataset.columnDefaultHidden!=="true")' in enhancer
     css = CSS
     assert ".factory-table-scroll .factory-table-tools" in css
