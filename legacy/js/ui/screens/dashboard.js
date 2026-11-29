@@ -791,7 +791,7 @@
   const PRESETS = [
     { id: 'today', ar: 'اليوم', en: 'Today' },
     { id: 'week', ar: 'هذا الأسبوع', en: 'This week' },
-    { id: 'month', ar: 'هذا الشهر', en: 'This month' },
+    { id: 'month', ar: 'الشهر', en: 'Month' },
     { id: 'q', ar: 'هذا الربع', en: 'This quarter' },
     { id: 'year', ar: 'هذه السنة', en: 'This year' },
     { id: 'all', ar: 'كل الفترة', en: 'All time' },
@@ -800,17 +800,24 @@
   const isoDay = (d) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  function presetRange(id) {
+  function presetRange(id,offset=0) {
     const now = new Date(today() + 'T12:00:00');
     if (id === 'today') return { from: isoDay(now), to: isoDay(now) };
-    if (id === 'week') {
-      /* Rolling 7 days, matching rng() in app.js. A Saturday-start week
-         collapsed to a single day every Saturday. */
-      const start = new Date(now);
-      start.setDate(start.getDate() - 6);
-      return { from: isoDay(start), to: isoDay(now) };
+    if (id === 'week' || id === 'month') {
+      if (typeof window.factoryPeriodRange === 'function') {
+        const range = window.factoryPeriodRange(id === 'week' ? 'w' : 'm', offset);
+        return { from: range[0], to: range[1] };
+      }
+      if (id === 'week') {
+        const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset * 7);
+        const start = new Date(end);
+        start.setDate(start.getDate() - 6);
+        return { from: isoDay(start), to: isoDay(end) };
+      }
+      const first = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+      return { from: isoDay(first), to: isoDay(last) };
     }
-    if (id === 'month') return { from: isoDay(new Date(now.getFullYear(), now.getMonth(), 1)), to: isoDay(now) };
     if (id === 'q') {
       const q = Math.floor(now.getMonth() / 3) * 3;
       return { from: isoDay(new Date(now.getFullYear(), q, 1)), to: isoDay(now) };
@@ -824,7 +831,11 @@
      identically. wirePeriodBar() delegates on the data-* hooks below. */
   function periodBar() {
     const from=periodStart(),to=periodEnd(),open=DASH_PERIOD_OPEN;
-    const activePreset=PRESETS.find(p=>{const r=presetRange(p.id);return r.from===from&&r.to===to;});
+    const activePreset=PRESETS.find(p=>{
+      const key=p.id==="today"?"d":p.id==="week"?"w":p.id==="month"?"m":null;
+      const offset=key&&typeof window.factoryPeriodOffset==="function"?window.factoryPeriodOffset("shared",key):0;
+      const r=presetRange(p.id,offset);return r.from===from&&r.to===to;
+    });
     const chip=p=>{
       const on=activePreset&&activePreset.id===p.id;
       return `<button type="button" class="g filter-quick-period dash-period-chip${on?" is-on":""}" data-period-preset="${p.id}" aria-pressed="${on?"true":"false"}">${esc(L(p.ar,p.en))}</button>`;
@@ -884,6 +895,7 @@
             toggle.textContent = L('تحديد الفترة', 'Set period');
           }
         }
+        if(typeof window.factoryResetPeriodCycle==="function")window.factoryResetPeriodCycle("shared");
         setPeriod({
           from: next.from,
           to: next.to,
@@ -892,13 +904,21 @@
       }
       const preset = e.target.closest('[data-period-preset]');
       if (preset) {
-        setPeriod(presetRange(preset.dataset.periodPreset));
+        const id=preset.dataset.periodPreset,key=id==="today"?"d":id==="week"?"w":id==="month"?"m":null;
+        if(key&&typeof window.factoryCyclePeriod==="function"){
+          const range=window.factoryCyclePeriod("shared",key);
+          setPeriod({from:range[0],to:range[1]});
+        }else{
+          if(typeof window.factoryResetPeriodCycle==="function")window.factoryResetPeriodCycle("shared");
+          setPeriod(presetRange(id));
+        }
         return;
       }
       /* Clearing must reset the shared period, not just fold the panel: the
          button used to close the section and leave every figure filtered.
          The unfiltered state is the master reporting period, never a blank box. */
       if (e.target.closest('[data-period-reset]')) {
+        if(typeof window.factoryResetPeriodCycle==="function")window.factoryResetPeriodCycle("shared");
         DASH_PERIOD_OPEN=false;
         const rep = typeof factoryReportingPeriod === 'function'
           ? factoryReportingPeriod()
