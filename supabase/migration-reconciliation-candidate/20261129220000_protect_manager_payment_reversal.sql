@@ -2,6 +2,26 @@
 -- The legacy app uses this RPC directly; Python service guards alone are not
 -- sufficient. A split voucher is protected as one document if any leg is
 -- mapped to Manager.io.
+-- The screen-permission migration may not be present in a recovered/live schema.
+-- Preserve the original atomic reversal implementation as a private helper before
+-- replacing the public RPC with the Manager.io-protecting wrapper below.
+DO $
+BEGIN
+  IF to_regprocedure('private.reverse_payment_screen_internal(integer,integer,jsonb)') IS NULL THEN
+    IF to_regprocedure('private.reverse_payment(integer,integer,jsonb)') IS NOT NULL THEN
+      ALTER FUNCTION private.reverse_payment(integer,integer,jsonb)
+        RENAME TO reverse_payment_screen_internal;
+    ELSIF to_regprocedure('public.reverse_payment(integer,integer,jsonb)') IS NOT NULL THEN
+      ALTER FUNCTION public.reverse_payment(integer,integer,jsonb) SET SCHEMA private;
+      ALTER FUNCTION private.reverse_payment(integer,integer,jsonb)
+        RENAME TO reverse_payment_screen_internal;
+    ELSE
+      RAISE EXCEPTION 'Original atomic payment reversal RPC is unavailable';
+    END IF;
+  END IF;
+END
+$;
+
 CREATE OR REPLACE FUNCTION public.reverse_payment(
   p_company_id integer,
   p_payment_id integer,
