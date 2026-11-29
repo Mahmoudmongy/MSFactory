@@ -329,8 +329,8 @@ BEGIN
         v_take := LEAST(v_remaining,v_available);
         IF v_take>0 THEN
           INSERT INTO public.payment_allocations(
-            payment_id,invoice_id,amount,company_id,created_at
-          ) VALUES(v_leg.id,v_invoice_id,v_take,p_company_id,now());
+            payment_id,invoice_id,amount,company_id
+          ) VALUES(v_leg.id,v_invoice_id,v_take,p_company_id);
           v_remaining := v_remaining-v_take;
         END IF;
         EXIT WHEN v_remaining<=0;
