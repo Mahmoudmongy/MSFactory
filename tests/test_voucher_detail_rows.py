@@ -76,8 +76,14 @@ def test_voucher_accounts_use_the_resolved_rows_too():
 
 def test_imported_journal_entries_resolve_ledger_rows_by_their_actual_source():
     src = _app()
-    body = src.split("function refView(")[1].split("\\n}")[0]
+    body = src.split("function refView(")[1].split("\n}")[0]
     assert "entry?.src" in body
     assert "entrySource" in body
     assert "l.src===entrySource" in body
     assert "لا توجد سطور دفتر أستاذ مرتبطة" in body
+
+
+def test_manager_import_vouchers_resolve_their_journal_rows():
+    src = _app()
+    helper = src.split("function voucherLedgerRows(")[1].split("\n}")[0]
+    assert "v.manager_read_only&&l.src===\"manager_import\"" in helper
