@@ -33,6 +33,7 @@ from ..db.models import (
     RETURN_KINDS,
     SALES_CODE,
     VAT_PAYABLE_CODE,
+    ImportMapping,
     Invoice,
     InvoiceLine,
     JournalEntry,
@@ -373,6 +374,20 @@ class InvoiceService:
         )
         return invoice
 
+    def _ensure_not_manager_imported(self, entity: str, record_id: int) -> None:
+        mapped = self.db.scalar(
+            select(ImportMapping.id).where(
+                ImportMapping.company_id == self.company_id,
+                ImportMapping.source == "manager",
+                ImportMapping.entity == entity,
+                ImportMapping.local_id == record_id,
+            ).limit(1)
+        )
+        if mapped is not None:
+            raise ImmutableRecordError(
+                "هذا المستند مستورد من Manager.io ومحمي من التعديل أو الإلغاء المباشر"
+            )
+
     def update(
         self,
         invoice_id: int,
@@ -405,6 +420,7 @@ class InvoiceService:
         )
         if invoice is None:
             raise ImmutableRecordError("الفاتورة غير موجودة أو لا تخص الشركة")
+        self._ensure_not_manager_imported("invoice", invoice.id)
         if invoice.kind in RETURN_KINDS:
             raise ImmutableRecordError("لا يمكن تعديل مرتجع؛ ألغِه وأنشئ واحداً آخر")
         if invoice.status == "void":
@@ -708,6 +724,7 @@ class InvoiceService:
 
     def void(self, invoice_id: int, reason: str = "") -> Invoice:
         invoice = self.invoices.get(invoice_id)
+        self._ensure_not_manager_imported("invoice", invoice.id)
         if invoice.status == "void":
             raise ImmutableRecordError("Invoice is already void")
         if to_money(invoice.amount_paid) > ZERO:
