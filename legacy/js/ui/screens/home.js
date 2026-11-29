@@ -109,7 +109,7 @@ function factoryRenderHomeScreen(){
   ...(S.docs||[]).map(x=>({source:"doc",id:x.id,date:x.date||x.d||"",ts:x.ts,kind:TN[x.t]||"مستند",ref:x.no,party:pn(x.pid)||x.who||"—",amount:x.total})),
   ...(S.vch||[]).map(x=>({source:"vch",id:x.id,date:x.date||x.d||"",ts:x.ts,kind:x.title||(x.dir==="in"?"سند قبض":"سند دفع"),ref:x.no,party:x.who||pn(x.pid)||"—",amount:x.total})),
   ...(S.po||[]).map(x=>({source:"po",id:x.id,date:x.date||x.d||"",ts:x.ts,kind:"أمر إنتاج",ref:x.no,party:pnm(x)||"—",amount:poCost(x)})),
-  ...(S.je||[]).filter(x=>x.id).map(x=>({source:"je",id:x.id,date:x.date||x.d||"",ts:x.ts,kind:"قيد يومية",ref:x.no,party:"—",amount:(S.L||[]).filter(l=>String(l.rid)===String(x.id)&&l.src==="je").reduce((n,l)=>n+(Number(l.dr)||0),0)}))
+  ...(S.je||[]).filter(x=>x.id).map(x=>({source:"je",id:x.id,date:x.date||x.d||"",ts:x.ts,kind:"قيد يومية",ref:x.no,party:"—",amount:(S.L||[]).filter(l=>String(l.rid)===String(x.id)&&l.src===(x.src||"je")).reduce((n,l)=>n+(Number(l.dr)||0),0)}))
  ].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||(Number(b.ts)||0)-(Number(a.ts)||0)).slice(0,7);
  // Rows behave like the dashboard's: the whole row is the target, so a thumb
  // does not have to hit a small "عرض" button at the end of a scrolling table.
