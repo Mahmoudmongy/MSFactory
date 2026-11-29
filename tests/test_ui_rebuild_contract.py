@@ -387,7 +387,7 @@ def test_historical_manager_journal_details_resolve_the_actual_ledger_source():
     assert "l.src===entrySource" in ref_view
     assert "لا توجد سطور دفتر أستاذ مرتبطة" in ref_view
     journal = (ROOT / "legacy" / "js" / "ui" / "screens" / "journal.js").read_text(encoding="utf-8")
-    assert "const ledgerFor=j=>(S.L||[]).filter(l=>j.id?String(l.rid)===String(j.id):l.ref===j.no)" in journal
+    assert 'const ledgerFor=j=>(S.L||[]).filter(l=>(j.id?String(l.rid)===String(j.id):l.ref===j.no)&&l.src===(j.src||"je"))' in journal
     timeline = (ROOT / "legacy" / "js" / "ui" / "screens" / "timeline.js").read_text(encoding="utf-8")
     assert 'sourceRow?.src||"je"' in timeline
 
