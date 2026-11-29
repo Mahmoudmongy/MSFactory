@@ -503,10 +503,10 @@ function voucherLedgerRows(id){
  const v=S.vch.find(x=>String(x.id)===String(id));
  const rows=(S.L||[]).filter(l=>l&&String(l.rid)===String(id));
  if(!v)return rows;
- const byEntry=(S.L||[]).filter(l=>l&&l.src==="payment"&&v.jeId!=null&&String(l.rid)===String(v.jeId));
+ const byEntry=(S.L||[]).filter(l=>l&&v.jeId!=null&&String(l.rid)===String(v.jeId)&&(l.src==="payment"||(v.manager_read_only&&l.src==="manager_import")));
  if(byEntry.length)return byEntry;
  // Imported vouchers predate the journal link; fall back to the reference.
- return (S.L||[]).filter(l=>l&&l.src==="payment"&&l.ref&&v.no&&l.ref===v.no);
+ return (S.L||[]).filter(l=>l&&(l.src==="payment"||(v.manager_read_only&&l.src==="manager_import"))&&l.ref&&v.no&&l.ref===v.no);
 }
 function delRef(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}sh(`<h3>تأكيد الحذف</h3><p>سيتم حذف الحركة وعكس أثرها على الحسابات والمخزون. لا يمكن التراجع.</p><div class="row fpage-actions"><button class="rd" onclick="delGo('${src}',${id})">نعم، احذف</button>${bk}</div>`)}
 function queueCloudEffectTombstone(src,id){
