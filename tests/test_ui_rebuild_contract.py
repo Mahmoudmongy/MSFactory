@@ -479,7 +479,8 @@ def test_quick_period_controls_cycle_months_and_seven_day_weeks():
     assert ">الشهر</button>" in home
     assert "{ id: 'month', ar: 'الشهر', en: 'Month' }" in dashboard
     assert "factoryPeriodRange(id === 'week' ? 'w' : 'm', offset)" in dashboard
-    assert "factoryResetPeriodCycle('reports')" in reports
+    assert 'fbar("reports",[["from","date"' in reports
+    assert 'factoryCyclePeriod("filter:"+k,x)' in app
 
 
 def test_hidden_table_columns_hide_header_and_body_cells():
