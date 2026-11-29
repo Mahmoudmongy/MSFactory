@@ -299,6 +299,9 @@ def test_preview_filter_grid_recent_activity_mobile_rows_and_sidebar_are_palette
     assert '#m .filter-card .filter-controls{\n  display:grid!important' in CSS
     assert '#m .mf-home-recent .factory-table-scroll>table.l>tbody>tr{\n    display:grid!important' in CSS
     assert 'content:attr(data-label)' in CSS
+    assert '#m .filter-card .filter-value-field' in CSS
+    assert 'min-height:66px' in CSS
+    assert '#m .mf-home-recent .dash-table th:nth-child(1)' in CSS
     assert ':root[data-accent="white"]' in CSS
     assert '#sb a.on{' in CSS
     app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
