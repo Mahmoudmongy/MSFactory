@@ -31,7 +31,7 @@ supabase.rpc = (...args) => window.MSFACTORY_PRODUCTION_READ_ONLY === true
 const primaryStorageFrom = supabase.storage.from.bind(supabase.storage);
 supabase.storage.from = (bucket) => {
   const bucketClient = primaryStorageFrom(bucket);
-  const writeMethods = new Set(['upload','uploadToSignedUrl','update','remove','move','copy']);
+  const writeMethods = new Set(['upload','uploadToSignedUrl','createSignedUploadUrl','update','remove','move','copy']);
   return new Proxy(bucketClient, {
     get(target, property) {
       const value = Reflect.get(target, property, target);
