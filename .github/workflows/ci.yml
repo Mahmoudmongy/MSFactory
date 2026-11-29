@@ -87,6 +87,9 @@ jobs:
 
       - name: Test Supabase write-bridge reconciliation
         run: node --test scripts/test_write_bridge_queue.mjs
+      - name: Test unified transaction UI contracts
+        run: pytest -q tests/test_ui_rebuild_contract.py
+
       - name: Test legacy Arabic contains search
         run: node --test scripts/test_legacy_search.mjs
       - name: Test Manager import UI workflow
