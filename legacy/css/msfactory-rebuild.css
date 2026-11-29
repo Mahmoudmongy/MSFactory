@@ -1800,3 +1800,45 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
  #pr tfoot{display:table-footer-group!important}
  #pr tr{break-inside:avoid!important;page-break-inside:avoid!important}
 }
+
+
+/* Settings use independent columns so short groups rise into the open space
+   beside taller groups instead of leaving large empty grid cells. */
+.factory-settings-groups{
+ display:block;
+ columns:4 250px;
+ column-gap:12px;
+ direction:rtl;
+}
+.factory-settings-group{
+ display:inline-block;
+ width:100%;
+ margin:0 0 12px;
+ vertical-align:top;
+ break-inside:avoid;
+}
+.factory-settings-group .tiles{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:8px;
+}
+.factory-settings-group .tile{
+ min-width:0;
+ min-height:62px;
+ padding:8px;
+ gap:8px;
+ overflow-wrap:anywhere;
+}
+.factory-settings-group .tile>span:last-child{min-width:0;line-height:1.35}
+@media(max-width:1050px){
+ .factory-settings-groups{columns:3 220px}
+}
+@media(max-width:760px){
+ .factory-settings-groups{columns:2 180px;column-gap:10px}
+ .factory-settings-group{padding:10px;margin-bottom:10px}
+ .factory-settings-group .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .factory-settings-group .tile{min-height:60px;padding:7px;font-size:13px}
+}
+@media(max-width:520px){
+ .factory-settings-groups{columns:1 auto}
+}
