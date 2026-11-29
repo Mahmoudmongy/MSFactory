@@ -651,6 +651,18 @@ def main() -> None:
             # Create the dedicated settlement fixture only after the FIFO
             # receipt assertions above, so it cannot change their expected result.
             conn.execute("RESET ROLE")
+            conn.execute("SET LOCAL ROLE authenticated")
+            edit_contact = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "name":"عميل اختبار تعديل السند","kind":"customer",
+                    "phone":"01010000002","address":"عنوان اختبار منفصل",
+                    "governorate":"البحيرة","city":"دمنهور","trade_type":"r",
+                    "payment_terms_days":30
+                }))
+            ).fetchone()[0])
+            edit_contact_id = edit_contact["id"]
+            conn.execute("RESET ROLE")
             payment_invoice_edit = conn.execute("""
                 INSERT INTO public.invoices
                   (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
@@ -659,7 +671,7 @@ def main() -> None:
                 VALUES ('sales','PAYMENT-EDIT-TEST',%s,CURRENT_DATE,'issued','',
                         'EGP',40,0,0,40,0,NULL,%s,now(),%s,now(),now())
                 RETURNING id
-            """, (contact_id, profile_a, company_a)).fetchone()[0]
+            """, (edit_contact_id, profile_a, company_a)).fetchone()[0]
             conn.execute("SET LOCAL ROLE authenticated")
 
             # A split voucher is all-or-nothing: a bad second account must
@@ -805,7 +817,7 @@ def main() -> None:
             # Editing a posted split voucher replaces all legs and their own
             # journal/allocation effects atomically, then replays by the same key.
             editable_payload = {
-                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                "kind":"receive","contact_id":edit_contact_id,"date":date.today().isoformat(),
                 "reference":"EDITABLE-SPLIT","idempotency_key":"payment-edit-seed-0001",
                 "accounts":[
                     {"bank_account_id":cash_account,"amount":4},
@@ -827,7 +839,7 @@ def main() -> None:
             ).fetchone()[0] == 10
 
             bad_edit_payload = {
-                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                "kind":"receive","contact_id":edit_contact_id,"date":date.today().isoformat(),
                 "reference":"EDIT-ROLLBACK","idempotency_key":"payment-edit-rollback-0001",
                 "accounts":[{"bank_account_id":cash_account,"amount":10}],
                 "allocations":[{"invoice_id":payment_invoice_edit,"amount":50}]
@@ -856,7 +868,7 @@ def main() -> None:
             ).fetchone()[0] == 10, "Failed payment edit changed invoice settlement"
 
             edit_payload = {
-                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                "kind":"receive","contact_id":edit_contact_id,"date":date.today().isoformat(),
                 "reference":"EDITED-SPLIT","idempotency_key":"payment-edit-success-0001",
                 "accounts":[{"bank_account_id":cash_account,"amount":30}],
                 "allocations":[{"invoice_id":payment_invoice_edit,"amount":30}]
