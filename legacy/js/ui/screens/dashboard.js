@@ -1447,50 +1447,41 @@
   function recentPanel() {
     const rows = [
       ...docs().map((d) => ({
-        ts: d.ts || 0,
-        date: d.date,
+        ts: d.ts || 0, date: d.date,
         type: (typeof TN !== 'undefined' && TN[d.t]) || L('فاتورة', 'Invoice'),
-        ref: d.no,
-        party: typeof pn === 'function' ? pn(d.pid) : '',
-        amount: Number(d.total) || 0,
-        source: 'doc',
-        id: d.id,
+        ref: d.no, party: typeof pn === 'function' ? pn(d.pid) : '',
+        amount: Number(d.total) || 0, source: 'doc', id: d.id,
       })),
       ...((typeof S !== 'undefined' && S.vch) || []).map((v) => ({
-        ts: v.ts || 0,
-        date: v.date,
+        ts: v.ts || 0, date: v.date,
         type: v.title || (v.dir === 'in' ? L('سند قبض', 'Receipt') : L('سند دفع', 'Payment')),
-        ref: v.no,
-        party: v.who || '',
-        amount: Number(v.total) || 0,
-        source: 'vch',
-        id: v.id,
+        ref: v.no, party: v.who || '', amount: Number(v.total) || 0,
+        source: 'vch', id: v.id,
       })),
-    ]
-      .sort((a, b) => b.ts - a.ts)
-      .slice(0, 8);
+    ].sort((a, b) => b.ts - a.ts).slice(0, 8);
 
-    if (!rows.length) {
-      return panel(
-        L('أحدث الحركات', 'Latest activity'),
-        L('الأحدث أولاً', 'Newest first'),
-        `<p class="dash-empty">${esc(L('لا توجد حركات مسجلة بعد.', 'No activity recorded yet.'))}</p>`,
-      );
-    }
+    const body = rows.map((r) =>
+      '<tr role="button" tabindex="0" data-open-source="' + esc(r.source) +
+      '" data-open-id="' + esc(r.id) + '">' +
+      '<td data-label="' + esc(L('التاريخ','Date')) + '">' + esc(dayFmt(r.date)) + '</td>' +
+      '<td data-label="' + esc(L('النوع','Type')) + '">' + esc(r.type) + '</td>' +
+      '<td data-label="' + esc(L('المرجع','Reference')) + '" dir="ltr">' + esc(r.ref || '') + '</td>' +
+      '<td data-label="' + esc(L('الطرف','Party')) + '">' + esc(r.party || '—') + '</td>' +
+      '<td data-label="' + esc(L('المبلغ','Amount')) + '" dir="ltr" class="dash-amount">' +
+      (hideNumbers() ? '—' : mf(r.amount) + ' ج.م') + '</td>' +
+      '<td class="mf-home-recent-open" aria-hidden="true"></td></tr>'
+    ).join('');
 
-    const body =
-      '<div class="factory-table-scroll"><table class="l dash-table"><thead><tr>' +
-      `<th>${esc(L('التاريخ', 'Date'))}</th><th>${esc(L('النوع', 'Type'))}</th><th>${esc(L('المرجع', 'Reference'))}</th><th>${esc(L('الطرف', 'Party'))}</th><th>${esc(L('المبلغ', 'Amount'))}</th>` +
-      '</tr></thead><tbody>' +
-      rows
-        .map(
-          (r) =>
-            `<tr role="button" tabindex="0" data-open-source="${esc(r.source)}" data-open-id="${esc(r.id)}"><td data-label="${esc(L('التاريخ','Date'))}">${esc(dayFmt(r.date))}</td><td data-label="${esc(L('النوع','Type'))}">${esc(r.type)}</td><td data-label="${esc(L('المرجع','Ref'))}" dir="ltr">${esc(r.ref || '')}</td><td data-label="${esc(L('الطرف','Party'))}">${esc(r.party || '—')}</td><td dir="ltr" class="dash-amount">${hideNumbers() ? '—' : mf(r.amount) + ' ج.م'}</td></tr>`,
-        )
-        .join('') +
-      '</tbody></table></div>';
-
-    return panel(L('أحدث الحركات', 'Latest activity'), L('الأحدث أولاً', 'Newest first'), body);
+    const labels = {
+      date: L('التاريخ','Date'), type: L('النوع','Type'), ref: L('المرجع','Reference'),
+      party: L('الطرف','Party'), amount: L('المبلغ','Amount'), details: L('التفاصيل','Details'),
+    };
+    const table = window.factoryRecentActivityTable
+      ? window.factoryRecentActivityTable(body, L('لا توجد حركات مسجلة بعد.','No activity recorded yet.'), labels)
+      : '<div class="factory-table-scroll"><table class="l dash-table"><tbody>' + body + '</tbody></table></div>';
+    return '<section class="card dash-card mf-home-recent"><div class="factory-panel-head">' +
+      '<b>' + esc(L('أحدث الحركات','Latest activity')) + '</b><span>' +
+      esc(L('الأحدث أولاً','Newest first')) + '</span></div>' + table + '</section>';
   }
 
   function panel(title, subtitle, body) {
