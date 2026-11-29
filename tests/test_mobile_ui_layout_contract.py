@@ -120,14 +120,14 @@ def test_dashboard_period_fields_have_one_grid_definition() -> None:
     # Only the container rule counts: `.dash-period-fields .dash-period-field`
     # styles a child, not the editor itself.
     def container_rules(css: str) -> list[tuple[str, bool]]:
-        return [rule for rule in _rules(css, ".dash-period-fields")]
+        return list(_rules(css, ".dash-period-fields"))
 
     def is_container(body: str) -> bool:
         return "display:" in body
 
     found: list[tuple[str, str]] = []
     for sheet in sheets:
-        for body, in_media in container_rules(sheet.read_text(encoding="utf-8")):
+        for body, _ in container_rules(sheet.read_text(encoding="utf-8")):
             if is_container(body):
                 found.append((sheet.name, body))
 
@@ -275,9 +275,7 @@ def test_search_and_excel_share_one_row_with_matching_corners() -> None:
         assert at != -1
         assert "flex-wrap: wrap" not in sheet[at:][:200]
     # No rule targeting the toolbar may force the search field onto its own line.
-    toolbar = [
-        block for block in re.findall(r"[^{}]*\.factory-table-tools[^{}]*\{[^}]*\}", tables)
-    ]
+    toolbar = list(re.findall(r"[^{}]*\.factory-table-tools[^{}]*\{[^}]*\}", tables))
     assert toolbar, "no toolbar rule found"
     joined = "".join(toolbar)
     for bad in ("flex: 1 1 100%", "flex-basis: 100%", "flex: 1 1 240px", "min-width: min(220px, 100%)"):
