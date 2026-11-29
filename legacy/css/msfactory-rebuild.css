@@ -311,7 +311,7 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 .home-period-card .home-period-actions .home-period-apply{
   background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
 .home-period-card .home-period-actions .filter-quick-period[aria-pressed="true"]{
-  background:var(--info,#1565c0);color:#fff;border-color:var(--info,#1565c0);
+  background:var(--info,#1565c0);color:var(--on-pr,#fff);border-color:var(--info,#1565c0);
   box-shadow:0 0 0 2px color-mix(in srgb,var(--info,#1565c0) 17%,transparent)}
 .home-period-card .home-period-actions .home-period-export{font-weight:700}
 /* ---- Shared period editor ------------------------------------------------
@@ -967,7 +967,7 @@ button.factory-icon-action{
 .filter-card .filter-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px}
 .filter-card .filter-actions .g,.filter-card .filter-actions button{box-sizing:border-box;min-height:32px;height:32px;padding:5px 10px;border-radius:8px;font-size:12.5px;font-weight:600;line-height:1.5;white-space:nowrap}
 .filter-card .filter-actions .filter-quick-period{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
-.filter-card .filter-actions .filter-quick-period[aria-pressed="true"],.filter-card .filter-actions .filter-quick-period.on{background:var(--info);color:#fff;border-color:var(--info)}
+.filter-card .filter-actions .filter-quick-period[aria-pressed="true"],.filter-card .filter-actions .filter-quick-period.on{background:var(--info);color:var(--on-pr,#fff);border-color:var(--info)}
 .filter-card .filter-actions .filter-clear,.home-period-card .home-period-actions .filter-clear{background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
 .filter-card .filter-actions .filter-date-toggle,.filter-card .filter-actions .filter-export{background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
 .filter-card .filter-date-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));align-items:end;gap:9px 10px;padding-top:10px;margin-top:10px;border-top:1px solid var(--bd)}
