@@ -53,6 +53,18 @@ def test_rebuild_stylesheet_preserves_responsive_and_accessible_controls():
     assert '#sb.open' in CSS
     assert 'prefers-color-scheme:dark' in CSS
 
+def test_all_screens_share_dashboard_and_summary_layout_primitives():
+    """List, form, filter and panel screens inherit the same visual grammar."""
+    assert re.search(r"\.filter-card \.filter-controls\{display:grid;", CSS)
+    assert ".filter-card .filter-actions" in CSS
+    assert ".factory-panel-head" in CSS
+    assert ".tabs button.on" in CSS
+    assert "var(--card-radius,12px)" in CSS
+    assert re.search(
+        r"@media\(max-width:760px\)[\s\S]*?\.filter-controls\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)",
+        CSS,
+    )
+
 def test_rebuild_stylesheet_is_app_only_and_authentication_pages_keep_their_own_theme():
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     assert _ref(index, './css/msfactory-rebuild.css')
