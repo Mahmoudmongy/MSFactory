@@ -19,6 +19,8 @@ DECLARE
   v_status integer;
   v_body text;
   v_first public.payments%ROWTYPE;
+  v_new_kind text;
+  v_new_contact_id integer;
   v_payment_ids integer[];
   v_entry_ids integer[];
   v_old_invoice_ids integer[];
@@ -227,6 +229,8 @@ BEGIN
     WHERE i.company_id=p_company_id AND i.id=v_invoice_id;
   END LOOP;
 
+  v_new_kind := p_payload->>'kind';
+  v_new_contact_id := NULLIF(p_payload->>'contact_id','')::integer;
   v_new_batch_key := 'payment-edit:'||md5(v_key);
   v_create_payload := (p_payload-'idempotency_key'-'allocations')
     || jsonb_build_object('idempotency_key',v_new_batch_key);
@@ -302,8 +306,8 @@ BEGIN
       WHERE id=v_invoice_id AND company_id=p_company_id
       FOR UPDATE;
       IF NOT FOUND
-         OR v_invoice.contact_id<>v_first.contact_id
-         OR v_invoice.kind<>CASE v_first.kind WHEN 'receive' THEN 'sales' ELSE 'purchase' END
+         OR v_invoice.contact_id<>v_new_contact_id
+         OR v_invoice.kind<>CASE v_new_kind WHEN 'receive' THEN 'sales' ELSE 'purchase' END
          OR v_invoice.status NOT IN ('issued','partially_paid','paid') THEN
         RAISE EXCEPTION 'An allocated invoice is invalid for this payment or contact'
           USING ERRCODE='23503';
