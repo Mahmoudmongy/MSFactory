@@ -238,7 +238,7 @@ BEGIN
   SELECT array_agg((entry->>'id')::integer ORDER BY ordinality)
   INTO v_new_payment_ids
   FROM jsonb_array_elements(COALESCE(v_created->'payments','[]'::jsonb))
-    WITH ORDINALITY AS rows(entry,ordinality);
+    WITH ORDINALITY AS payment_items(entry,ordinality);
   IF COALESCE(cardinality(v_new_payment_ids),0)=0 THEN
     RAISE EXCEPTION 'Replacement payment batch did not create any payment rows'
       USING ERRCODE='55000';
