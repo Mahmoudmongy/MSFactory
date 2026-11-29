@@ -397,6 +397,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_kind text;
+  v_endpoint text;
   v_key text;
   v_status integer;
   v_body text;
@@ -419,11 +420,11 @@ BEGIN
   VALUES(v_key,'payment.batch.update',0,'',now(),p_company_id)
   ON CONFLICT(company_id,key) DO NOTHING;
   SELECT endpoint,response_status,response_body
-    INTO v_screen,v_status,v_body
+    INTO v_endpoint,v_status,v_body
   FROM public.idempotency_keys
   WHERE company_id=p_company_id AND key=v_key
   FOR UPDATE;
-  IF v_screen<>'payment.batch.update' THEN
+  IF v_endpoint<>'payment.batch.update' THEN
     RAISE EXCEPTION 'Payment edit idempotency key is already used by another operation'
       USING ERRCODE='23505';
   END IF;
