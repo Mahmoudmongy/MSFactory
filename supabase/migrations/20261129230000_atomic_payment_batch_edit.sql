@@ -397,7 +397,6 @@ SET search_path = ''
 AS $$
 DECLARE
   v_kind text;
-  v_screen text;
   v_key text;
   v_status integer;
   v_body text;
@@ -431,10 +430,8 @@ BEGIN
   IF v_status>0 THEN
     v_cached:=v_body::jsonb;
     v_kind:=v_cached->>'kind';
-    v_screen:=CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
-    IF v_screen IS NULL OR NOT private.has_screen_access(p_company_id,v_screen,'write') THEN
-      RAISE EXCEPTION 'Write permission for this receipt/payment screen is required'
-        USING ERRCODE='42501';
+    IF v_kind NOT IN ('receive','spend') THEN
+      RAISE EXCEPTION 'Cached payment edit response is invalid' USING ERRCODE='55000';
     END IF;
     RETURN v_cached;
   END IF;
@@ -445,10 +442,8 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Payment not found' USING ERRCODE='P0002';
   END IF;
-  v_screen:=CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
-  IF v_screen IS NULL OR NOT private.has_screen_access(p_company_id,v_screen,'write') THEN
-    RAISE EXCEPTION 'Write permission for this receipt/payment screen is required'
-      USING ERRCODE='42501';
+  IF v_kind NOT IN ('receive','spend') THEN
+    RAISE EXCEPTION 'Payment kind is invalid' USING ERRCODE='55000';
   END IF;
   RETURN private.update_payment_batch_screen_internal(p_company_id,p_payment_id,p_payload);
 END
