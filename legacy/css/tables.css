@@ -1003,7 +1003,7 @@ table.l td {
 .dash-period-chip.is-on {
   background: var(--pr, var(--pr));
   border-color: var(--pr, var(--pr));
-  color: #fff;
+  color: var(--on-pr,#fff);
 }
 
 .dash-period-field {
@@ -1327,7 +1327,7 @@ table.l td {
 table.l thead th,
 .factory-voucher-split th {
   background: var(--pr-fill) !important;
-  color: #fff !important;
+  color: var(--on-pr,#fff) !important;
   border-bottom-color: color-mix(in srgb, var(--pr-fill) 72%, #000 28%);
 }
 main button.g.on,
@@ -1339,7 +1339,7 @@ main button.filter-date-apply,
 main button.home-period-apply {
   background: var(--pr-fill) !important;
   border-color: var(--pr) !important;
-  color: #fff !important;
+  color: var(--on-pr,#fff) !important;
 }
 .factory-date-wrap > input[type="date"]:focus,
 .factory-date-wrap > input[type="date"]:focus-visible {
@@ -1352,7 +1352,7 @@ main button.home-period-apply {
 .filter-date-toggle[aria-expanded="true"] {
   background: var(--pr-fill) !important;
   border-color: var(--pr) !important;
-  color: #fff !important;
+  color: var(--on-pr,#fff) !important;
 }
 
 
@@ -1368,7 +1368,7 @@ table.l > thead > tr > th.factory-col-name:first-child,
 .factory-cash-movements thead th:first-child {
   background: var(--pr-fill) !important;
   background-color: var(--pr-fill) !important;
-  color: #fff !important;
+  color: var(--on-pr,#fff) !important;
 }
 
 
@@ -1382,7 +1382,7 @@ main .dash-period-bar button[aria-pressed="true"] {
   background: var(--pr-fill) !important;
   background-color: var(--pr-fill) !important;
   border-color: var(--pr) !important;
-  color: #fff !important;
+  color: var(--on-pr,#fff) !important;
 }
 
 
@@ -1407,7 +1407,7 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
   z-index: 16 !important;
   background: var(--pr-fill) !important;
   background-color: var(--pr-fill) !important;
-  color: #fff !important;
+  color: var(--on-pr,#fff) !important;
   box-shadow: 1px 1px 0 var(--bd, #ddd);
 }
 
@@ -1621,7 +1621,7 @@ body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines >
 #m .filter-card .filter-actions{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-inline-start:auto}
 #m .filter-card .filter-actions button{white-space:nowrap}
 #m button:not(.factory-icon-action):not(.factory-row-action):not(.factory-modal-close):not(.tile):not(.mf-home-card):not(.dash-kpi):not(.factory-kpi){box-sizing:border-box;min-height:34px;height:34px;padding:5px 10px;line-height:1.2}
-#m button.g.on,#m button.g[aria-pressed="true"],#m .filter-card button.on,#m .filter-card button[aria-pressed="true"],#m .dash-period-chip.is-on{background:var(--info,#1565c0)!important;color:#fff!important;border-color:var(--info,#1565c0)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--info,#1565c0) 17%,transparent)}
+#m button.g.on,#m button.g[aria-pressed="true"],#m .filter-card button.on,#m .filter-card button[aria-pressed="true"],#m .dash-period-chip.is-on{background:var(--info,#1565c0)!important;color:var(--on-pr,#fff)!important;border-color:var(--info,#1565c0)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--info,#1565c0) 17%,transparent)}
 #m .factory-icon-action,#m .factory-row-action{box-sizing:border-box;width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important;padding:0!important;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
 #m .factory-icon-action svg,#m .factory-row-action svg,#m .factory-action-icon,#m .factory-row-icon{width:75%!important;height:75%!important;max-width:19px;max-height:19px}
 .factory-layout-position{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
@@ -1654,6 +1654,6 @@ body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines >
 
 #toast{z-index:100300!important}
 
-#m .filter-date-toggle[aria-expanded="true"],#m .dash-period-actions [aria-expanded="true"]{background:var(--info,#1565c0)!important;color:#fff!important;border-color:var(--info,#1565c0)!important}
+#m .filter-date-toggle[aria-expanded="true"],#m .dash-period-actions [aria-expanded="true"]{background:var(--info,#1565c0)!important;color:var(--on-pr,#fff)!important;border-color:var(--info,#1565c0)!important}
 
 
