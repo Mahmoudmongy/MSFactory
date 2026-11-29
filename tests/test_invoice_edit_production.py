@@ -194,7 +194,7 @@ class TestEditInvoice:
         assert issued.status_code == 200, issued.text
         assert issued.json()["status"] == "issued"
 
-    def test_editing_an_issued_invoice_reverses_and_reposts(self, client, setup):
+    def test_editing_an_issued_invoice_replaces_effects_without_reversal_entry(self, client, setup):
         stock_jacket(client, setup, quantity="10", cost="600")
         invoice = make_sale(client, setup, quantity="2", price="1000")
 
@@ -211,10 +211,72 @@ class TestEditInvoice:
         assert body["status"] == "issued"
         assert Decimal(body["total"]) == Decimal("4500")
 
-        # The old entry is reversed, not deleted: both versions stay in the log.
+        # The old invoice effect is removed and replaced in the same request.
+        # No separate reversal journal entry is created.
         journal = client.get("/api/v1/journal", headers=auth(setup["token"])).json()
+        invoice_entries = [e for e in journal if e["source_type"] == "invoice" and e["source_id"] == invoice["id"]]
         reversals = [e for e in journal if e["source_type"] == "reversal"]
-        assert reversals, "editing an issued invoice must post a reversal"
+        assert len(invoice_entries) == 1
+        assert not reversals
+        assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("5.0000")
+
+
+
+    def test_purchase_invoice_can_be_repriced_when_its_fifo_layer_is_unused(self, client, setup):
+        purchase = buy_fabric(client, setup, quantity="10", price="50")
+        edited = client.patch(
+            f"/api/v1/invoices/{purchase['id']}",
+            headers=auth(setup["token"]),
+            json={"lines": [{
+                "description": "قماش معدل",
+                "quantity": "12",
+                "unit_price": "60",
+                "item_id": setup["fabric"]["id"],
+                "warehouse_id": setup["raw"]["id"],
+            }]},
+        )
+        assert edited.status_code == 200, edited.text
+        body = edited.json()
+        assert body["status"] == "issued"
+        assert Decimal(body["total"]) == Decimal("720")
+        assert stock_qty(client, setup, setup["fabric"]["id"]) == Decimal("12.0000")
+        journal = client.get("/api/v1/journal", headers=auth(setup["token"])).json()
+        invoice_entries = [e for e in journal if e["source_type"] == "invoice" and e["source_id"] == purchase["id"]]
+        assert len(invoice_entries) == 1
+        assert not [e for e in journal if e["source_type"] == "reversal"]
+
+    def test_purchase_invoice_edit_is_blocked_after_its_layer_was_consumed(self, client, setup):
+        purchase = buy_fabric(client, setup, quantity="10", price="50")
+        sale = client.post(
+            "/api/v1/invoices",
+            headers=auth(setup["token"]),
+            json={
+                "kind": "sales",
+                "contact_id": setup["customer"]["id"],
+                "issue_date": "2026-11-10",
+                "lines": [{
+                    "description": "بيع قماش",
+                    "quantity": "2",
+                    "unit_price": "100",
+                    "item_id": setup["fabric"]["id"],
+                    "warehouse_id": setup["raw"]["id"],
+                }],
+            },
+        )
+        assert sale.status_code == 201, sale.text
+        blocked = client.patch(
+            f"/api/v1/invoices/{purchase['id']}",
+            headers=auth(setup["token"]),
+            json={"lines": [{
+                "description": "تعديل غير آمن",
+                "quantity": "20",
+                "unit_price": "70",
+                "item_id": setup["fabric"]["id"],
+                "warehouse_id": setup["raw"]["id"],
+            }]},
+        )
+        assert blocked.status_code == 409
+        assert stock_qty(client, setup, setup["fabric"]["id"]) == Decimal("8.0000")
 
     def test_an_invoice_with_payments_cannot_be_edited(self, client, setup):
         stock_jacket(client, setup, quantity="10", cost="600")
