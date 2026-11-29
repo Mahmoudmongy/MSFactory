@@ -275,7 +275,7 @@
 ## الحالة التنفيذية بعد نشر المعاينة — 29 نوفمبر 2026
 
 - فرع العمل: `feature/msfactory-ui-rebuild-20261126`، آخر commit برمجي للواجهة وAPI في هذه الجولة: `fc1adaa9db56d629b35620c13690b0e9540b37d3`؛ التحديثات اللاحقة على الفرع في هذه النقطة توثيقية فقط. الفرع غير متأخر عن Main.
-- Worker المعاينة `msfactory-static-preview` نُشر بنجاح بالإصدار **814** بنسبة توزيع 100%، في 2026-11-29 11:34:25 UTC. هذا نشر Preview فقط.
+- Worker المعاينة `msfactory-static-preview` نُشر بنجاح بالإصدار **817** بنسبة توزيع 100%، في 2026-11-29 11:37:06 UTC (آخر نشر بعد تحديثات التوثيق؛ كود الواجهة الحالي من commit `fc1adaa9`). هذا نشر Preview فقط.
 - Edge Function `msfactory-readonly-bootstrap` في مشروع Production نشطة بالإصدار **2**، و`verify_jwt=true`.
 - أصول الواجهة الحالية: `msfactory-rebuild.css?v=73`، `app.js?v=1776`، `enhancements.js?v=9`، `settings.js?v=8`، وService Worker cache `factory-v389`.
 - اختبارات عقد الواجهة وProduction read-only API نجحت، وفحوص JavaScript وDeno type-check وRuff وبناء Worker نجحت في CI run `46257895297`.
