@@ -952,3 +952,8 @@ button.factory-icon-action{
   .factory-bank-balances{flex-wrap:wrap;gap:4px}
   .factory-party-panel .factory-row-actions{justify-content:flex-start}
 }
+
+@media(max-width:640px){
+  .factory-small-action{min-height:38px;padding:6px 9px}
+  .factory-trial-balance table.l tfoot{display:none}
+}
