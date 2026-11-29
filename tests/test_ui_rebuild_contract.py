@@ -232,3 +232,14 @@ def test_shared_buttons_and_transaction_tabs_have_one_visual_contract():
     assert "button," in CSS
     assert ".factory-screen-tabs" in CSS
     assert '[aria-selected="true"]' in CSS
+
+
+def test_dashboard_and_summary_share_the_same_recent_activity_table():
+    home = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
+    assert "function factoryRecentActivityTable(rows,emptyText,labels)" in home
+    assert "factoryRecentActivityTable(recentRows" in home
+    assert "window.factoryRecentActivityTable(body" in dashboard
+    assert 'class="mf-home-recent-open"' in dashboard
+    assert ".factory-screen-tabs [role=\"tab\"]" in CSS
+    assert "flex:0 0 auto;width:auto" in CSS
