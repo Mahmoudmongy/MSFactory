@@ -5,7 +5,7 @@
 -- The screen-permission migration may not be present in a recovered/live schema.
 -- Preserve the original atomic reversal implementation as a private helper before
 -- replacing the public RPC with the Manager.io-protecting wrapper below.
-DO $
+DO $migration$
 BEGIN
   IF to_regprocedure('private.reverse_payment_screen_internal(integer,integer,jsonb)') IS NULL THEN
     IF to_regprocedure('private.reverse_payment(integer,integer,jsonb)') IS NOT NULL THEN
@@ -20,7 +20,7 @@ BEGIN
     END IF;
   END IF;
 END
-$;
+$migration$;
 
 CREATE OR REPLACE FUNCTION public.reverse_payment(
   p_company_id integer,
