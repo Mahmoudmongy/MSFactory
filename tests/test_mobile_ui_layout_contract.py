@@ -546,3 +546,11 @@ def test_optional_columns_are_listed_without_becoming_visible_by_default():
     enhancer = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
     assert 'headers.filter(x=>x.dataset.columnDefaultHidden!=="true")' in enhancer
     assert 'headers[i].dataset.columnDefaultHidden!=="true"' in enhancer
+
+
+def test_filter_fields_use_the_same_compact_height_as_fc_input():
+    css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert "#m .filter-card .filter-value-field>input" in css
+    assert "#m .filter-card .fc>.fc-input" in css
+    assert "height:38px!important" in css
+    assert "height:40px!important" in css
