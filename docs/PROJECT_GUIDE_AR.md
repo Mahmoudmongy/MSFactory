@@ -357,12 +357,12 @@
 
 ### الاختبارات والنشر
 
-- أضيف `scripts/test_period_quick_filters.mjs` لاختبار الشهر الحالي، الأشهر السابقة، حدود السنة، فبراير الكبيس، وتسلسل فترات الأسبوع.
-- أضيفت عقود رجعية إلى `tests/test_ui_rebuild_contract.py` للأعمدة والأسهم والفلاتر.
-- CI على commit `db3c616aa6b7fae29fd22937708bb791e5bc7041`: بناء الأصول، فحوص JavaScript، اختبارات عقود الواجهة، واختبار الفترات الجديدة نجحت. توقف CI لاحقًا عند `Apply migrations` بسبب `DuplicateTable: accounts` في قاعدة الاختبار؛ لم تُنفذ أي ترحيلات على Production.
-- نُشرت المعاينة على Worker `msfactory-static-preview`، آخر إصدار مرصود رقم `937`، deployment `ac1166bd-acbd-4719-b23d-2f3fc9515913` بتاريخ 2026-11-29 15:12:18 UTC.
-- روابط الأصول المحدثة: `app.js?v=1779`، `home.js?v=18`، `dashboard.js?v=18`، `reports.js?v=3`، `enhancements.js?v=14`، `msfactory-rebuild.css?v=81`، وService Worker cache `factory-v402`.
-
+- أضيف `scripts/test_period_quick_filters.mjs` لاختبار الشهر الحالي، الأشهر السابقة، حدود السنة، فبراير الكبيس، وتسلسل فترات الأسبوع، بما في ذلك اختبار واجهة `window.factoryPeriodRange` دون اعتماد على تاريخ يوم التشغيل.
+- أضيفت عقود رجعية إلى `tests/test_ui_rebuild_contract.py` و`tests/test_mobile_ui_layout_contract.py` للأعمدة والأسهم والفلاتر ومكوّن الحركات المشتركة.
+- CI run `2301` على commit `1fb1f18`: **نجاح كامل**؛ `707 passed`، وتغطية `87.72%`، مع نجاح البناء وفحوص JavaScript وNode وDeno وRuff وترحيلات Alembic وSupabase وRLS وإعادة تشغيل سجل الترحيلات.
+- عولج فشل `DuplicateTable: accounts` بإعادة ترتيب CI: تنفذ `Apply migrations` قبل أول `pytest`؛ لأن `tests/conftest.py` يعيد إنشاء مخطط قاعدة الاختبار عند بدء جلسة pytest.
+- آخر نشر مؤكد قبل تحديث الكاش التالي كان Worker `msfactory-static-preview` بالإصدار `952`، deployment `5b577a93-aca8-47a1-9ba6-89cc2a472061` بتاريخ `2026-11-29 15:58:07 UTC`. Workflow المعاينة ينشر تلقائيًا بعد تحديث الفرع.
+- أرقام الأصول بعد تحديث الكاش: `app.js?v=1780`، `home.js?v=19`، `dashboard.js?v=18`، `reports.js?v=3`، `enhancements.js?v=14`، `msfactory-rebuild.css?v=81`، وService Worker cache `factory-v404`.
 ### حدود المراجعة البصرية وحالة التسليم
 
 - عنوان المعاينة يحول `/app/` إلى `/app/auth` ويعرض شاشة تسجيل الدخول؛ لذلك لم أتمكن من الوصول إلى الشاشات الداخلية دون جلسة مصادق عليها.
@@ -374,8 +374,8 @@
 - عولج تعارض اسم الدالة العامة factoryPeriodRange مع خاصية window.factoryPeriodRange في legacy/js/app.js. كان تصدير الغلاف العام يستبدل الربط العام للدالة الداخلية، فينشأ استدعاء ذاتي متكرر عبر rng وينتهي بـ Maximum call stack size exceeded.
 - أصبحت الدالة الداخلية باسم calculateFactoryPeriodRange، بينما بقيت واجهة window.factoryPeriodRange العامة متاحة للشاشات.
 - أضيف اختبار رجعي ينفذ مقطع التصدير في سياق JavaScript يحاكي الربط العام للمتصفح، ثم يستدعي واجهة window للشهر والأسبوع.
-- تم تحديث مرجع الحزمة في legacy/index.html إلى app.js?v=1780، وتحديث Service Worker إلى factory-v403 مع مفتاح app.js?v=1780 لإبطال النسخة المخزنة القديمة بعد النشر.
+- تم تحديث مرجع الحزمة في `legacy/index.html` إلى `app.js?v=1780`، ثم بعد تعديل تسمية إعدادات أزرار الملخص رُفع `home.js` إلى `v19` ورُفع Service Worker إلى `factory-v404` مع تضمين `home.js?v=19` في قائمة الأصول الأساسية.
 - التغيير محصور في فرع feature/msfactory-ui-rebuild-20261126 وPR #31؛ لم يحدث دمج إلى main أو نشر إلى Production أو كتابة/ترحيل على Supabase Production.
-- نشر Workflow المعاينة التلقائي التحديث إلى Worker المعزول msfactory-static-preview؛ آخر إصدار تحققنا منه أثناء المراجعة هو 948 بتاريخ 2026-11-29 15:39:06 UTC.
-- CI run 2293 (commit 6af77ea) نجح في البناء وفحوص JavaScript وعقود الواجهة واختبار quick periods وبقية اختبارات Node وDeno وRuff، ثم توقف عند Apply migrations بسبب DuplicateTable: relation accounts already exists في PostgreSQL الاختبارية المؤقتة. لا توجد ترحيلات على Production.
+- نشر Workflow المعاينة التلقائي التحديث إلى Worker المعزول `msfactory-static-preview`؛ وصل الإصدار المؤكد قبل تحديث الكاش إلى `952` بتاريخ `2026-11-29 15:58:07 UTC`، ويُعاد النشر تلقائيًا بعد تحديث الأصول.
+- CI run `2301` (commit `1fb1f18`) نجح بالكامل: `707 passed`، تغطية `87.72%`، ونجاح جميع اختبارات الترحيلات وRLS. أُصلح ترتيب CI حتى تسبق `Apply migrations` أول تشغيل لـ`pytest`؛ لم تُنفذ أي ترحيلات على Production.
 - التحقق البصري من الشاشات الداخلية ما زال معلقًا لعدم توفر جلسة متصفح مصادق عليها في جلسة العمل.
