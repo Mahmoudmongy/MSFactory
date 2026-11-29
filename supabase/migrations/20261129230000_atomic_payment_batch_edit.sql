@@ -370,7 +370,8 @@ BEGIN
   );
 
   v_response := v_created || jsonb_build_object(
-    'batch_key',v_new_batch_key,'updated',true,'previous_batch_key',v_first.batch_key
+    'batch_key',v_new_batch_key,'updated',true,'previous_batch_key',v_first.batch_key,
+    'kind',v_new_kind
   );
   UPDATE public.idempotency_keys
   SET response_status=201,response_body=v_response::text
@@ -424,7 +425,7 @@ BEGIN
   END IF;
   IF v_status>0 THEN
     v_cached:=v_body::jsonb;
-    v_kind:=v_cached->'payments'->0->>'kind';
+    v_kind:=v_cached->>'kind';
     v_screen:=CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
     IF v_screen IS NULL OR NOT private.has_screen_access(p_company_id,v_screen,'write') THEN
       RAISE EXCEPTION 'Write permission for this receipt/payment screen is required'
