@@ -1249,7 +1249,7 @@ function applyPref(){
  const customTokens=["--brand","--brand-ink","--brand-dark","--brand-soft","--accent","--pr","--pr2","--info","--info-bg","--info-bd","--pr-fill","--on-pr"];
  if(accent==="custom"){
   const rgb=customHex.slice(1).match(/.{2}/g).map(value=>parseInt(value,16)),luminance=(.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2])/255,foreground=luminance>.62?"#14202b":"#fff";
-  r.style.setProperty("--brand",customHex);r.style.setProperty("--brand-ink",customHex);
+  const brandInk=luminance>.62?`color-mix(in srgb,${customHex} 55%,#000)`:customHex;r.style.setProperty("--brand",customHex);r.style.setProperty("--brand-ink",brandInk);
   r.style.setProperty("--brand-dark",`color-mix(in srgb,${customHex} 78%,#000)`);
   r.style.setProperty("--brand-soft",`color-mix(in srgb,${customHex} 11%,var(--card))`);
   r.style.setProperty("--accent",customHex);r.style.setProperty("--pr",customHex);
@@ -1274,7 +1274,7 @@ function setFactoryAccent(accent){
 }
 function setFactoryCustomAccent(color){
  const value=String(color||"").trim().toLowerCase();if(!/^#[0-9a-f]{6}$/.test(value)){toast("اختر لونًا صالحًا");return false}
- PRF.customAccent=value;PRF.accent="custom";savePref();applyPref();toast("تم تطبيق اللون المخصص");return true;
+ PRF.customAccent=value;PRF.accent="custom";savePref();applyPref();document.querySelectorAll('[data-factory-accent="custom"] .factory-accent-swatch').forEach(swatch=>swatch.style.setProperty("--palette-color",value));toast("تم تطبيق اللون المخصص");return true;
 }
 function togTheme(){PRF.theme=PRF.theme===""?"light":PRF.theme==="light"?"dark":"";savePref();applyPref();toast(PRF.theme==="dark"?"الوضع الليلي":PRF.theme==="light"?"الوضع النهاري":"المظهر الافتراضي حسب الجهاز")}
 function togLang(){PRF.lang=LANGEN?"ar":"en";savePref();applyPref();nav();drawTabs()}
