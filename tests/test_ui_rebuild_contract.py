@@ -310,6 +310,7 @@ def test_preview_filter_grid_recent_activity_mobile_rows_and_sidebar_are_palette
     assert '#sb a.on{' in CSS
     app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'settings:"var(--chart-1)"' in app
+    assert 'white:"الأبيض"' in app
     settings = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js").read_text(encoding="utf-8")
     assert '["white","أبيض","#ffffff"]' in settings
 
