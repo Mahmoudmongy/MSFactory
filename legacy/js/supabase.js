@@ -22,6 +22,22 @@ export const supabase = createClient(config.supabaseUrl, config.supabasePublisha
   global: { headers: { 'X-Client-Info': 'msfactory-web/1.0' } },
 });
 
+// A separate Auth session is used only to obtain a Production JWT for the
+// isolated GET-only API. The ordinary Preview client remains attached to Test.
+const productionReadOnlyClient = config.productionReadOnlyUrl && config.productionReadOnlyPublishableKey
+  ? createClient(config.productionReadOnlyUrl, config.productionReadOnlyPublishableKey, {
+      auth: {
+        autoRefreshToken: true,
+        persistSession: true,
+        detectSessionInUrl: false,
+        flowType: 'pkce',
+        storageKey: 'msfactory-production-readonly-auth',
+      },
+      global: { headers: { 'X-Client-Info': 'msfactory-preview-readonly/1.0' } },
+    })
+  : null;
+
+
 const ROLE_PERMISSIONS = {
   owner: ['invoices','customers','suppliers','inventory','production','reports','settings','edit','delete','team'],
   admin: ['invoices','customers','suppliers','inventory','production','reports','settings','edit','delete','team'],
@@ -35,6 +51,77 @@ const ROLE_PERMISSIONS = {
 
 let contextPromise = null;
 let bootstrapPromise = null;
+
+async function productionReadOnlyRequest(resource = 'bootstrap', params = {}) {
+  if (!productionReadOnlyClient || !config.productionReadOnlyApiUrl) {
+    throw new Error('واجهة قراءة Production غير مهيأة في إعدادات المعاينة.');
+  }
+  const { data: { session }, error: sessionError } = await productionReadOnlyClient.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (!session?.access_token) throw new Error('سجّل الدخول إلى Production من إعدادات المعاينة أولاً.');
+
+  const endpoint = new URL(config.productionReadOnlyApiUrl);
+  if (resource && resource !== 'bootstrap') endpoint.searchParams.set('resource', resource);
+  for (const [key, value] of Object.entries(params || {})) {
+    if (value !== null && value !== undefined && String(value) !== '') endpoint.searchParams.set(key, String(value));
+  }
+  const preferredCompany = localStorage.getItem('msfactory.production-active-company');
+  if (preferredCompany && !endpoint.searchParams.has('company_id')) endpoint.searchParams.set('company_id', preferredCompany);
+
+  const response = await fetch(endpoint.toString(), {
+    method: 'GET',
+    headers: {
+      apikey: config.productionReadOnlyPublishableKey,
+      Authorization: 'Bearer ' + session.access_token,
+      Accept: 'application/json',
+    },
+    cache: 'no-store',
+  });
+  let payload = {};
+  try { payload = await response.json(); } catch (_) {}
+  if (!response.ok) throw new Error(payload.error || 'تعذر قراءة بيانات Production (' + response.status + ').');
+  return payload;
+}
+
+window.factoryProductionReadOnlyRequest = productionReadOnlyRequest;
+window.factoryConnectProductionReadOnly = async (username, password) => {
+  if (!productionReadOnlyClient || !config.productionUsernameLoginUrl) {
+    throw new Error('إعداد تسجيل الدخول إلى Production غير مكتمل.');
+  }
+  const cleanUsername = String(username || '').trim().toLowerCase();
+  if (!cleanUsername || !password) throw new Error('أدخل اسم المستخدم وكلمة المرور الخاصة بحساب Production.');
+  const login = await fetch(config.productionUsernameLoginUrl, {
+    method: 'POST',
+    headers: { apikey: config.productionReadOnlyPublishableKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: cleanUsername, password: String(password) }),
+    cache: 'no-store',
+  });
+  let loginPayload = {};
+  try { loginPayload = await login.json(); } catch (_) {}
+  if (!login.ok || !loginPayload.success || !loginPayload.session?.access_token || !loginPayload.session?.refresh_token) {
+    throw new Error(loginPayload.error || 'تعذر تسجيل الدخول إلى حساب Production.');
+  }
+  const { error } = await productionReadOnlyClient.auth.setSession(loginPayload.session);
+  if (error) throw error;
+  try {
+    const verified = await productionReadOnlyRequest('bootstrap');
+    if (!verified?.data || !Array.isArray(verified.data.accounts) || !verified.context?.membership) {
+      throw new Error('استجابة واجهة Production غير مكتملة.');
+    }
+    window.MSFACTORY_PRODUCTION_READ_ONLY = true;
+    window.__factoryProductionBootstrapData = verified.data;
+    return verified;
+  } catch (error) {
+    await productionReadOnlyClient.auth.signOut();
+    throw error;
+  }
+};
+window.factoryDisconnectProductionReadOnly = async () => {
+  if (productionReadOnlyClient) await productionReadOnlyClient.auth.signOut();
+  window.MSFACTORY_PRODUCTION_READ_ONLY = false;
+  window.__factoryProductionBootstrapData = null;
+  bootstrapPromise = null;
+};
 
 function legacyProfile(profile, membership, permissionRows = [], employeeProfile = null) {
   const role = membership.role || 'viewer';
@@ -216,6 +303,81 @@ export function loadBootstrap({ fresh = false } = {}) {
   if (!bootstrapPromise) {
     bootstrapPromise = (async () => {
       const ctx = await getCurrentContext({ fresh });
+      const productionSessionResult = productionReadOnlyClient
+        ? await productionReadOnlyClient.auth.getSession() : { data: { session: null } };
+      const productionSession = productionSessionResult?.data?.session;
+      if (productionSession?.access_token) {
+        const rpcStartedAt = performance.now();
+        const payload = await productionReadOnlyRequest('bootstrap');
+        const bootstrapData = payload.data;
+        const productionContext = payload.context;
+        if (!bootstrapData || !Array.isArray(bootstrapData.accounts) || !productionContext?.membership) {
+          throw new Error('استجابة تحميل بيانات Production غير مكتملة.');
+        }
+        const productionLegacyProfile = legacyProfile(
+          productionContext.profile,
+          productionContext.membership,
+          productionContext.permissionRows || [],
+          productionContext.employeeProfile || null,
+        );
+        const team = Array.isArray(bootstrapData.team) ? bootstrapData.team : [];
+        window.__factoryBootstrapRpcMs = Math.round(performance.now() - rpcStartedAt);
+        window.__factoryStorageSigningMs = 0;
+        if (productionLegacyProfile.is_admin) {
+          const signingStartedAt = performance.now();
+          await Promise.all(team.map(async (employee) => {
+            if (!employee.id_image_path) return;
+            const { data: signed } = await productionReadOnlyClient.storage
+              .from('employee-documents')
+              .createSignedUrl(employee.id_image_path, 3600);
+            employee.id_image_url = signed?.signedUrl || '';
+          }));
+          window.__factoryStorageSigningMs = Math.round(performance.now() - signingStartedAt);
+        }
+        window.MSFACTORY_PRODUCTION_READ_ONLY = true;
+        window.__factoryProductionBootstrapData = bootstrapData;
+        window.__factoryAuthProfile = productionLegacyProfile;
+        window.__factoryAuthUser = productionContext.user;
+        window.__factoryAuthEmail = productionContext.user?.email || productionContext.profile?.email || '';
+        window.__factoryCompany = productionContext.company;
+        window.__factoryMembership = productionContext.membership;
+        window.setFactoryAuthProfile?.(productionLegacyProfile);
+        document.body?.classList.add('msfactory-production-readonly');
+        console.info('[MSFactory preview] Production read-only bootstrap complete', {
+          rpcMs: window.__factoryBootstrapRpcMs,
+          records: {
+            accounts: bootstrapData.accounts.length,
+            contacts: bootstrapData.contacts?.length || 0,
+            invoices: bootstrapData.invoices?.length || 0,
+            items: bootstrapData.items?.length || 0,
+            stockMovements: bootstrapData.movements?.length || 0,
+            workOrders: bootstrapData.work_orders?.length || 0,
+          },
+        });
+        return {
+          ...bootstrapData,
+          team,
+          roles: Object.keys(ROLE_PERMISSIONS).filter((value) => value !== 'custom').map((value) => ({ value, label: value })),
+          session: {
+            user: {
+              id: productionContext.profile.id,
+              email: productionContext.profile.email,
+              full_name: productionContext.profile.full_name,
+            },
+            memberships: [{ company: productionContext.company, role: productionContext.membership.role }],
+          },
+        };
+      }
+
+      window.MSFACTORY_PRODUCTION_READ_ONLY = false;
+      window.__factoryProductionBootstrapData = null;
+      document.body?.classList.remove('msfactory-production-readonly');
+      window.__factoryAuthProfile = ctx.legacyProfile;
+      window.__factoryAuthUser = ctx.user;
+      window.__factoryAuthEmail = ctx.user?.email || '';
+      window.__factoryCompany = ctx.company;
+      window.__factoryMembership = ctx.membership;
+      window.setFactoryAuthProfile?.(ctx.legacyProfile);
       const rpcStartedAt = performance.now();
       const { data: bootstrapData, error } = await supabase.rpc('factory_load_bootstrap', {
         p_company_id: ctx.company.id,
@@ -309,6 +471,24 @@ export async function apiJson(path, options = {}) {
     let match;
     const routePath=String(path).split('?')[0];
     const queryParams=new URLSearchParams(String(path).split('?')[1]||'');
+    if (window.MSFACTORY_PRODUCTION_READ_ONLY === true) {
+      if (method !== 'GET') throw new Error('المعاينة متصلة ببيانات Production بوضع القراءة فقط؛ تم منع أي عملية تعديل.');
+      const resources = {
+        '/inventory/units': 'inventory/units',
+        '/inventory/groups': 'inventory/groups',
+        '/inventory/damage-events': 'inventory/damage-events',
+        '/employee-profiles': 'employee-profiles',
+        '/reports/trial-balance': 'reports/trial-balance',
+        '/reports/profit-loss': 'reports/profit-loss',
+        '/reports/balance-sheet': 'reports/balance-sheet',
+        '/reports/stock-valuation': 'reports/stock-valuation',
+      };
+      const resource = resources[routePath];
+      if (!resource) throw new Error('هذا المسار غير متاح عبر واجهة Production للقراءة فقط: ' + routePath);
+      const params = Object.fromEntries(queryParams.entries());
+      const payload = await productionReadOnlyRequest(resource, params);
+      return result(payload.data);
+    }
 
     if (path === '/contacts' && method === 'POST') {
       const {data,error}=await supabase.rpc('create_contact',{
