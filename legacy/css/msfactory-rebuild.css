@@ -1311,6 +1311,7 @@ body.msfactory-production-readonly #cn::before{
   :root:not([data-theme="light"])[data-accent="orange"]{--pr-fill:#9a3412;--on-pr:#fff}
   :root:not([data-theme="light"])[data-accent="rose"]{--pr-fill:#9f1239;--on-pr:#fff}
   :root:not([data-theme="light"])[data-accent="white"]{
+    --side:#fff;--side-base:#fff;--side-tx:#44515f;--side-active:#fff;
     --brand:#7db4ff;--brand-ink:#7db4ff;--brand-soft:#12263f;
     --accent:#7db4ff;--pr:#7db4ff;--pr2:#12263f;
     --info:#7db4ff;--info-bg:#12263f;--info-bd:#24425f;
@@ -1324,7 +1325,7 @@ body.msfactory-production-readonly #cn::before{
 .factory-custom-accent-control input[type="color"]{width:48px;height:34px;min-width:48px;padding:2px;border:1px solid var(--bd);border-radius:8px;background:var(--card);cursor:pointer}
 #m .factory-table-scroll:not(.factory-doc-lines),#m .factory-universal-table-scroll:not(.factory-doc-lines){height:clamp(260px,50vh,500px);max-height:calc(100dvh - 230px);overflow-x:auto!important;overflow-y:auto!important;overscroll-behavior:contain;scrollbar-gutter:stable}
 #m .factory-table-scroll:not(.factory-doc-lines) table.l,#m .factory-universal-table-scroll:not(.factory-doc-lines) table.l{width:100%;min-width:100%;table-layout:auto}
-#m .factory-table-scroll:not(.factory-doc-lines) table.l th,#m .factory-table-scroll:not(.factory-doc-lines) table.l td,#m .factory-universal-table-scroll:not(.factory-doc-lines) table.l th,#m .factory-universal-table-scroll:not(.factory-doc-lines) table.l td{max-width:34ch;overflow-wrap:anywhere;word-break:normal}
+#m .factory-table-scroll:not(.factory-doc-lines) table.l th,#m .factory-table-scroll:not(.factory-doc-lines) table.l td,#m .factory-universal-table-scroll:not(.factory-doc-lines) table.l th,#m .factory-universal-table-scroll:not(.factory-doc-lines) table.l td{max-width:34ch;white-space:normal;overflow-wrap:anywhere;word-break:normal}
 #m .factory-table-scroll:not(.factory-doc-lines) table.l td[dir="ltr"],#m .factory-table-scroll:not(.factory-doc-lines) table.l td.factory-ledger-number,#m .factory-universal-table-scroll:not(.factory-doc-lines) table.l td[dir="ltr"],#m .factory-universal-table-scroll:not(.factory-doc-lines) table.l td.factory-ledger-number{white-space:nowrap;max-width:none}
 #m .factory-table-scroll:not(.factory-doc-lines) table.l td.factory-row-actions,#m .factory-universal-table-scroll:not(.factory-doc-lines) table.l td.factory-row-actions{width:1%;max-width:none;white-space:nowrap}
 #m .factory-row-actions{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
