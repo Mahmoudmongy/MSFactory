@@ -1349,3 +1349,154 @@ body.msfactory-production-readonly #cn::before{
  #m input:not([type=checkbox]):not([type=radio]):not([type=hidden]),#m select,#m textarea{min-height:40px;height:40px;font-size:14px}
 }
 @media(max-width:420px){#m .factory-table-scroll:not(.factory-doc-lines):not(.mf-home-recent .factory-table-scroll)>table.l:has(>thead),#m .factory-universal-table-scroll:not(.factory-doc-lines)>table.l:has(>thead){min-width:600px!important}#m .factory-custom-accent-control{width:100%}}
+
+
+/* Shared table viewport: the search/Excel toolbar and complete header stay
+   together while the body scrolls. Header cells use one shared sticky offset. */
+.factory-table-scroll:not(.factory-doc-lines),
+.factory-universal-table-scroll:not(.factory-doc-lines){
+  position:relative;
+  height:clamp(280px,55vh,620px);
+  max-height:calc(100dvh - 250px);
+  overflow:auto!important;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
+.factory-table-scroll>.factory-table-tools,
+.factory-universal-table-scroll>.factory-table-tools{
+  position:sticky!important;
+  top:0;
+  z-index:12;
+  display:flex!important;
+  align-items:center;
+  gap:8px;
+  min-height:46px;
+  margin:0!important;
+  padding:4px 8px;
+  border-bottom:1px solid var(--bd);
+  background:var(--card);
+  box-shadow:0 2px 5px rgba(15,23,42,.06);
+}
+.factory-table-tools input{
+  flex:1 1 220px;
+  width:auto;
+  min-width:0;
+  height:36px;
+  min-height:36px;
+  margin:0;
+}
+.factory-table-tools button{
+  flex:0 0 auto;
+  height:36px;
+  min-height:36px;
+  padding:5px 12px;
+}
+.factory-table-scroll table.l,
+.factory-universal-table-scroll table.l{overflow:visible!important}
+.factory-table-scroll table.l thead th,
+.factory-universal-table-scroll table.l thead th{
+  position:sticky!important;
+  top:46px!important;
+  z-index:8!important;
+  vertical-align:middle;
+  transform:none!important;
+}
+.factory-table-scroll table.l thead,
+.factory-universal-table-scroll table.l thead{position:relative;z-index:8}
+.factory-table-scroll .factory-column-chooser,
+.factory-universal-table-scroll .factory-column-chooser{position:relative;z-index:1}
+.factory-column-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px 12px}
+.factory-column-options label{display:flex;align-items:center;gap:7px;min-width:0}
+.factory-column-options input{width:auto;min-width:16px;height:16px;min-height:16px;margin:0}
+#sb a .nav-ico{color:inherit!important;stroke:currentColor!important}
+#sb a.on .nav-ico{color:var(--side-active)!important}
+#cn main .fpage .row>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+#cn main .fpage .row>select,
+#cn main .fpage .row>div>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+#cn main .fpage .row>div>select,
+#cn main .fpage .field-pair>input,
+#cn main .fpage .field-pair>select,
+#cn main .fpage .row>div>.fc,
+#cn main .fpage .row>div>.factory-search-select,
+#cn main .fpage .field-pair>.fc,
+#cn main .fpage .field-pair>.factory-search-select,
+#m .fpage .row>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+#m .fpage .row>select,
+#m .fpage .row>div>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+#m .fpage .row>div>select,
+#m .fpage .field-pair>input,
+#m .fpage .field-pair>select,
+#m .fpage .row>div>.fc,
+#m .fpage .row>div>.factory-search-select,
+#m .fpage .field-pair>.fc,
+#m .fpage .field-pair>.factory-search-select{
+  height:38px!important;
+  min-height:38px!important;
+  box-sizing:border-box;
+}
+#cn main .fpage .fc>.fc-input,
+#cn main .fpage .factory-search-select>input,
+#m .fpage .fc>.fc-input,
+#m .fpage .factory-search-select>input{
+  height:38px!important;
+  min-height:38px!important;
+  line-height:1.35;
+}
+#cn main [data-filter-key="cust"],
+#m [data-filter-key="cust"]{height:38px!important;min-height:38px!important}
+#cn main .factory-kpi>span,#m .factory-kpi>span{font-size:12.5px;line-height:1.25;min-height:calc(2 * 1.25em)}
+#cn main .factory-kpi strong,#m .factory-kpi strong{font-size:clamp(14px,1.55vw,19px);line-height:1.2}
+.mf-home-label{
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  height:calc(2 * 1.4em);
+  min-height:calc(2 * 1.4em);
+  overflow:hidden;
+}
+.mf-home-card strong{font-size:clamp(14px,1.55vw,19px)}
+@media(max-width:760px){
+  .factory-table-scroll:not(.factory-doc-lines),
+  .factory-universal-table-scroll:not(.factory-doc-lines){
+    height:clamp(250px,48vh,430px);
+    max-height:calc(100dvh - 210px);
+  }
+  .factory-table-scroll>.factory-table-tools,
+  .factory-universal-table-scroll>.factory-table-tools{min-height:48px;padding:4px 6px;gap:6px}
+  .factory-table-tools input{height:40px;min-height:40px;font-size:14px}
+  .factory-table-tools button{height:40px;min-height:40px;padding:6px 10px}
+  .factory-table-scroll table.l thead th,
+  .factory-universal-table-scroll table.l thead th{top:48px!important}
+  #cn main .fpage .row>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+  #cn main .fpage .row>select,
+  #cn main .fpage .row>div>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+  #cn main .fpage .row>div>select,
+  #cn main .fpage .field-pair>input,
+  #cn main .fpage .field-pair>select,
+  #cn main .fpage .row>div>.fc,
+  #cn main .fpage .row>div>.factory-search-select,
+  #cn main .fpage .field-pair>.fc,
+  #cn main .fpage .field-pair>.factory-search-select,
+  #cn main .fpage .fc>.fc-input,
+  #cn main .fpage .factory-search-select>input,
+  #m .fpage .row>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+  #m .fpage .row>select,
+  #m .fpage .row>div>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+  #m .fpage .row>div>select,
+  #m .fpage .field-pair>input,
+  #m .fpage .field-pair>select,
+  #m .fpage .row>div>.fc,
+  #m .fpage .row>div>.factory-search-select,
+  #m .fpage .field-pair>.fc,
+  #m .fpage .field-pair>.factory-search-select,
+  #m .fpage .fc>.fc-input,
+  #m .fpage .factory-search-select>input{
+    height:40px!important;
+    min-height:40px!important;
+  }
+  #cn main [data-filter-key="cust"],#m [data-filter-key="cust"]{height:40px!important;min-height:40px!important}
+}
+@media(max-width:420px){
+  .factory-table-tools button{padding-inline:8px;font-size:12px}
+  .factory-column-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
