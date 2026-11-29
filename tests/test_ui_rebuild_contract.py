@@ -586,3 +586,14 @@ def test_issued_invoice_edit_is_not_issued_twice_by_write_bridge():
     assert "const isUpdate = existingIds.has(String(doc.id));" in bridge
     assert "return isUpdate ? saved : json(" in bridge
     assert "InvoiceService.update re-posts an already-issued invoice" in bridge
+
+
+def test_settings_groups_use_compact_masonry_columns_without_empty_grid_rows():
+    settings = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js").read_text(encoding="utf-8")
+    assert "function factoryRenderSettingsScreen()" in settings
+    assert ".factory-settings-groups{" in CSS
+    assert "display:block;" in CSS
+    assert "columns:4 250px;" in CSS
+    assert "break-inside:avoid;" in CSS
+    assert "@media(max-width:520px)" in CSS
+    assert "grid-template-columns:repeat(2,minmax(0,1fr))" in CSS
