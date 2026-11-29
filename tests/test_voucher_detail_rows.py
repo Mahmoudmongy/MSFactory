@@ -72,3 +72,12 @@ def test_voucher_accounts_use_the_resolved_rows_too():
     body = _app().split("function voucherAccounts(")[1].split("\n}")[0]
     assert "voucherLedgerRows" in body
     assert 'l.src==="vch"' not in body, "the old mismatched filter is back"
+
+
+def test_imported_journal_entries_resolve_ledger_rows_by_their_actual_source():
+    src = _app()
+    body = src.split("function refView(")[1].split("\\n}")[0]
+    assert "entry?.src" in body
+    assert "entrySource" in body
+    assert "l.src===entrySource" in body
+    assert "لا توجد سطور دفتر أستاذ مرتبطة" in body
