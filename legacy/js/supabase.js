@@ -109,6 +109,14 @@ async function productionReadOnlyRequest(resource = 'bootstrap', params = {}) {
   let payload = {};
   try { payload = await response.json(); } catch (_) {}
   if (!response.ok) throw new Error(payload.error || 'تعذر قراءة بيانات Production (' + response.status + ').');
+  if (resource === 'employee-profiles' && window.__factoryAuthProfile?.is_admin && Array.isArray(payload.data)) {
+    await Promise.all(payload.data.map(async (employee) => {
+      if (!employee.id_image_path) return;
+      const { data: signed } = await productionReadOnlyClient.storage
+        .from('employee-documents').createSignedUrl(employee.id_image_path, 3600);
+      employee.id_image_url = signed?.signedUrl || '';
+    }));
+  }
   return payload;
 }
 
