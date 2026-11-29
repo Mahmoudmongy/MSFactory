@@ -532,13 +532,18 @@ export function installWriteBridge() {
         return {
           entity: doc,
           request: async () => {
-            const draft = existingIds.has(String(doc.id))
+            const isUpdate = existingIds.has(String(doc.id));
+            const saved = isUpdate
               ? await json(`/invoices/${serverRef(doc)}`, 'PATCH', payload)
               : await json('/invoices', 'POST', payload);
-            if (draft.error) return draft;
-            const invoiceId = Number(draft.data?.id || serverRef(doc));
+            if (saved.error) return saved;
+            const invoiceId = Number(saved.data?.id || serverRef(doc));
             if (!invoiceId) return { data: null, error: new Error('تعذر تحديد رقم الفاتورة المحفوظة') };
-            return json(`/invoices/${invoiceId}/issue`, 'POST', {});
+            // InvoiceService.update re-posts an already-issued invoice inside
+            // the same database transaction. Calling /issue again here would
+            // fail after the PATCH had already committed, making the client
+            // roll back its cache while the server retained the edited invoice.
+            return isUpdate ? saved : json(`/invoices/${invoiceId}/issue`, 'POST', {});
           },
         };
       };
