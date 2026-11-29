@@ -212,10 +212,13 @@ def test_transaction_screens_are_combined_with_permission_aware_tabs():
     vouchers = (ROOT / "legacy" / "js" / "ui" / "screens" / "vouchers.js").read_text(encoding="utf-8")
     sidebar = (ROOT / "legacy" / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
     assert "factorySetDocumentTab" in docs
+    assert "allowed().some(item=>item[0]===kind)" in docs
+    assert "allowed().some(item=>item[0]===active)" in docs
     assert "permittedIds.has(returnKind)" in docs
     assert "permittedIds.has(base)" in docs
     assert 'data-document-kind=' in docs
     assert "factorySetVoucherTab" in vouchers
+    assert "allowed().some(item=>item[0]===" in vouchers
     assert 'permittedIds.has("py")' in vouchers
     assert 'permittedIds.has("rc")' in vouchers
     assert 'data-voucher-direction=' in vouchers
