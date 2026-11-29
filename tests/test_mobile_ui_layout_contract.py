@@ -583,3 +583,27 @@ def test_inventory_statements_and_assistant_layouts_reflow_on_phone():
     assert ".ai-prompts{grid-template-columns:minmax(0,1fr)}" in css
     assert ".ai-partner-lookup{grid-template-columns:minmax(0,1fr)}" in css
     assert ".ai-ask textarea,.ai-submit{grid-column:1}" in css
+
+
+def test_stock_and_production_action_icons_stay_horizontal_and_compact():
+    screens = ROOT / "legacy" / "js" / "ui" / "screens"
+    stock = (screens / "stock.js").read_text(encoding="utf-8")
+    production = (screens / "production.js").read_text(encoding="utf-8")
+    css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert 'class="factory-action-column"><span class="factory-row-actions">' in stock
+    assert 'class="factory-production-table"' in production
+    assert 'class="factory-action-column"' in production
+    assert production.count('factory-icon-action') >= 6
+    assert stock.count('factory-icon-action') >= 3
+    assert 'flex-flow:row nowrap' in css
+    assert 'factory-production-table td.factory-action-column{min-width:190px}' in css
+    assert 'factory-stock-table td.factory-action-column{min-width:112px}' in css
+
+
+def test_document_date_input_and_select_controls_share_aligned_dimensions():
+    css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert '#m .row.doc-row{display:grid;' in css
+    assert '#m .row.doc-row input,' in css
+    assert '#m .row.doc-row select' in css
+    assert 'height:var(--ctl-h,42px)' in css
+    assert '#m .row.doc-row input[type=date]{direction:ltr;text-align:left}' in css
