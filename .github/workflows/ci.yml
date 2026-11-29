@@ -89,6 +89,8 @@ jobs:
         run: node --test scripts/test_write_bridge_queue.mjs
       - name: Test unified transaction UI contracts
         run: pytest -q tests/test_ui_rebuild_contract.py
+      - name: Test quick period range navigation
+        run: node --test scripts/test_period_quick_filters.mjs
 
       - name: Test Production read-only API contract
         run: pytest -q tests/test_production_readonly_api_contract.py
