@@ -1,7 +1,7 @@
 /* MSFactory UI — journal entries screen renderer. */
 function factoryRenderJournalScreen(){
  const key="je",query=fv(key,"q"),from=fv(key,"from"),to=fv(key,"to");
- const ledgerFor=j=>(S.L||[]).filter(l=>j.id?String(l.rid)===String(j.id):l.ref===j.no);
+ const ledgerFor=j=>(S.L||[]).filter(l=>(j.id?String(l.rid)===String(j.id):l.ref===j.no)&&l.src===(j.src||"je"));
  const entries=[...(S.je||[])].filter(j=>{const ledger=ledgerFor(j),date=j.date||j.d||(j.ts?lday(new Date(j.ts)):""),search=[j.no,j.desc,...ledger.map(l=>an(l.a)),...ledger.map(l=>l.desc)].join(" ");const dr=ledger.reduce((n,l)=>n+(Number(l.dr)||0),0),cr=ledger.reduce((n,l)=>n+(Number(l.cr)||0),0),bal=Math.abs(dr-cr)<=.005;
   const balFilter=fv(key,"bal"),minAmt=fv(key,"amt1");
   return (!query||ci(search,query))&&(!from||date>=from)&&(!to||date<=to)&&(!balFilter||(balFilter==="ok"?bal:!bal))&&(!minAmt||dr>=Number(minAmt));}).sort((a,b)=>String(b.date||b.d||"").localeCompare(String(a.date||a.d||""))||(Number(b.ts)||0)-(Number(a.ts)||0));
