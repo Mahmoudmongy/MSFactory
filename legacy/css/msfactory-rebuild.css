@@ -847,3 +847,57 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
   #top #who{max-width:74px;font-size:12px}
   #top h1{font-size:13px}
 }
+
+
+/* One shared control language across every screen. Buttons are differentiated
+   only by semantic intent; identical actions therefore keep identical geometry,
+   typography, radius, focus and hover behaviour. */
+button,
+input[type="button"],
+input[type="submit"]{
+  font-family:var(--font);
+  font-size:var(--fs-md,14px);
+  font-weight:650;
+  line-height:1.25;
+  min-height:var(--ctl-h-sm,36px);
+  padding:7px 13px;
+  border:1px solid var(--brand-ink);
+  border-radius:9px;
+  box-shadow:none;
+  cursor:pointer;
+}
+button.g,
+input[type="button"].g{
+  background:var(--brand-soft);
+  color:var(--brand-ink);
+  border-color:var(--info-bd);
+}
+button.d,button.rd{
+  background:var(--err-bg);
+  color:var(--err);
+  border-color:var(--err-bd);
+}
+button.new{background:var(--brand-ink);color:#fff;border-color:var(--brand-ink)}
+button:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 35%,transparent);outline-offset:2px}
+.factory-screen-tabs{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  padding:5px;margin:0 0 14px;
+  border:1px solid var(--bd);border-radius:11px;
+  background:var(--card);box-shadow:var(--shadow-sm);
+}
+.factory-screen-tabs [role="tab"]{
+  flex:1 1 150px;min-height:40px;
+  background:transparent;color:var(--mu);
+  border:1px solid transparent;border-radius:8px;
+}
+.factory-screen-tabs [role="tab"].is-active,
+.factory-screen-tabs [role="tab"][aria-selected="true"]{
+  background:var(--brand-ink);color:#fff;border-color:var(--brand-ink);
+  box-shadow:0 2px 7px color-mix(in srgb,var(--brand-ink) 20%,transparent);
+}
+.factory-screen-tabs [role="tab"]:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 35%,transparent);outline-offset:2px}
+@media(max-width:640px){
+  button,input[type="button"],input[type="submit"]{min-height:42px;padding:8px 11px}
+  .factory-screen-tabs{gap:5px;padding:4px}
+  .factory-screen-tabs [role="tab"]{flex:1 1 120px;min-height:42px}
+}
