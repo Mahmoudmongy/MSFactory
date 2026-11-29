@@ -4,17 +4,20 @@ function factoryRenderTimelineScreen(){
  (S.docs||[]).forEach(d=>entries.push({ts:d.ts,source:"doc",id:d.id,type:TN[d.t]||"مستند",ref:d.no,party:pn(d.pid),user:d.userName||d.created_by||d.createdBy||"—",amount:d.total,desc:[d.note,...(d.lines||[]).map(x=>x.name+" × "+x.qty)].filter(Boolean).join(" — ")}));
  (S.vch||[]).forEach(v=>entries.push({ts:v.ts,source:"vch",id:v.id,type:v.title||(v.dir==="in"?"سند قبض":"سند دفع"),ref:v.no,party:v.who||pn(v.pid),user:v.userName||v.created_by||v.createdBy||"—",amount:v.total,desc:[v.title,v.who,v.desc].filter(Boolean).join(" — ")}));
  (S.po||[]).forEach(o=>entries.push({ts:o.ts,source:"po",id:o.id,type:"أمر إنتاج",ref:o.no,party:pnm(o),user:o.userName||o.created_by||o.createdBy||"—",amount:poCost(o),desc:o.desc||""}));
- (S.je||[]).filter(j=>j.id).forEach(j=>entries.push({ts:j.ts,source:"je",id:j.id,type:"قيد يومية",ref:j.no,party:"",user:j.userName||j.created_by||j.createdBy||"—",amount:(S.L||[]).filter(x=>String(x.rid)===String(j.id)&&x.src==="je").reduce((n,x)=>n+(Number(x.dr)||0),0),desc:j.desc||""}));
+ (S.je||[]).filter(j=>j.id).forEach(j=>entries.push({ts:j.ts,source:"je",id:j.id,type:"قيد يومية",ref:j.no,party:"",user:j.userName||j.created_by||j.createdBy||"—",amount:(S.L||[]).filter(x=>String(x.rid)===String(j.id)).reduce((n,x)=>n+(Number(x.dr)||0),0),desc:j.desc||""}));
  (S.wo||[]).forEach(w=>entries.push({ts:w.ts,source:"wo",id:w.id,type:"هالك مخزون",ref:w.ref,party:"",user:w.userName||w.created_by||w.createdBy||"—",amount:w.c,desc:w.desc||""}));
  const undoGroups=new Map();
  (S.L||[]).filter(x=>x.src==="undo"&&x.undoOf).forEach(x=>{const id=String(x.rid);let entry=undoGroups.get(id);if(!entry){entry={ts:x.ts,source:"undo",id:x.rid,type:"تراجع آمن",ref:x.ref,party:"",user:x.userName||x.created_by||"—",amount:0,desc:x.desc||"",originalSource:x.undoOf.src,originalId:x.undoOf.id};undoGroups.set(id,entry);}entry.amount+=Number(x.dr)||0;});
  entries.push(...undoGroups.values());
  const rows=entries.filter(x=>{const date=x.ts?lday(new Date(x.ts)):"";return !!x.ts&&(!from||date>=from)&&(!to||date<=to)&&(!kind||x.source===kind)&&(!query||[x.type,x.ref,x.party,x.user,x.desc].join(" ").toLocaleLowerCase("ar").includes(query.toLocaleLowerCase("ar")));}).sort((a,b)=>b.ts-a.ts);
  const html=U(rows,x=>{
-  const posted=x.source==="undo"||(S.L||[]).some(l=>String(l.rid)===String(x.id)&&l.src===(x.source==="doc"?"doc":x.source==="vch"?"vch":x.source==="je"?"je":"po"));
+  // Resolve the actual source type: imported journal entries keep manager_import
+  // on their ledger rows even though the timeline action is "je".
+  const sourceRow=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[x.source]?.find?.(r=>String(r.id)===String(x.id));
+  const ledgerSource=x.source==="je"?(sourceRow?.src||"je"):(x.source==="undo"?"undo":x.source==="doc"?"doc":x.source==="vch"?"vch":"po");
+  const posted=x.source==="undo"||(S.L||[]).some(l=>String(l.rid)===String(x.id)&&l.src===ledgerSource);
   // An imported Manager.io record is a kept historical record, not pending
   // work; showing "غير مرحّلة" misreported it as unposted.
-  const sourceRow=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[x.source]?.find?.(r=>String(r.id)===String(x.id));
   const historical=!!sourceRow?.manager_read_only;
   const chipClass=x.source==="undo"||historical?"is-paid":posted?"is-paid":"is-unpaid";
   const chipLabel=x.source==="undo"?"تم إنشاء عكس آمن":historical?"سجل تاريخي":posted?"مسجلة":"غير مرحّلة";
