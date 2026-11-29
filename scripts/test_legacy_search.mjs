@@ -186,7 +186,8 @@ test("zipper 15 cm entries resolve to the canonical zipper item", () => {
 test("financial date panels stay collapsed when hidden and stay open after applying", () => {
   // Applying a period must not force the panel shut: the user's chosen open
   // state is kept so the figures refresh in place. Closing is the user's call.
-  assert.match(source, /Keep the panel in the exact state selected by the user/);
+  // Applying the selected period updates the data and re-renders without changing the user's open/closed panel state.
+  assert.match(source, /function hpr\(k\)\{[^}]*HOME_PERIOD_OVERRIDE=null;render\(\);?\}/);
   assert.doesNotMatch(source, /HOME_PERIOD_OPEN=false;\s*closeHomePeriod\(card\)/);
   assert.match(homeScreen, /class="home-period-fields"[^>]*hidden/);
   assert.match(homeScreen, /class="home-period-actions"/);
