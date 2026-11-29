@@ -387,10 +387,10 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 .factory-report-chip,.factory-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:99px;background:var(--pr2);color:var(--pr);font-size:12px;font-weight:700;white-space:nowrap}
 .factory-report-chip.gray,.factory-chip.gray{background:color-mix(in srgb,var(--bd) 40%,var(--card));color:var(--mu)}
 .factory-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.factory-report-group{min-width:0;padding:14px 15px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 2px 8px #1126320d}
-.factory-report-group h3{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px;font-size:16px}
+.factory-report-group{min-width:0;padding:var(--card-pad);background:var(--card);border:1px solid var(--bd);border-radius:var(--card-radius);box-shadow:var(--el-1)}
+.factory-report-group h3{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3);margin:0 0 var(--sp-4);font-size:var(--fs-lg);line-height:var(--lh-tight)}
 .factory-report-group ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;margin:0;padding:0;list-style:none}
-.factory-report-group li{padding:8px 9px;border-radius:8px;background:color-mix(in srgb,var(--pr2) 45%,var(--card));font-size:13px;line-height:1.45;min-width:0}
+.factory-report-group li{padding:var(--sp-4) var(--sp-5);border-radius:var(--ctl-radius);background:color-mix(in srgb,var(--pr2) 45%,var(--card));font-size:var(--fs-sm);line-height:var(--lh-base);min-width:0}
 .factory-report-group li button{width:100%;padding:0;border:0;background:none;color:inherit;text-align:right;font:inherit;
   overflow-wrap:break-word;white-space:normal}
 @media(max-width:1000px){
@@ -432,7 +432,7 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 :root[data-theme="dark"] .factory-partner-status.inactive{color:#fca5a5}
 .factory-screens-summary,.factory-screens-group{margin-bottom:12px}
 .factory-screen-list{display:grid;gap:8px}
-.factory-screen-toggle{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid var(--bd);border-radius:12px;cursor:pointer;background:var(--cd);min-height:52px}
+.factory-screen-toggle{display:flex;align-items:center;gap:var(--sp-4);padding:var(--card-pad);border:1px solid var(--bd);border-radius:var(--card-radius);cursor:pointer;background:var(--card);min-height:52px;transition:border-color .14s,background-color .14s,box-shadow .14s}
 .factory-screen-toggle:hover{border-color:var(--pr)}
 .factory-screen-toggle input{width:20px;height:20px;flex:0 0 20px;accent-color:var(--pr);cursor:pointer}
 .factory-screen-toggle-text{display:grid;gap:2px;min-width:0}
@@ -1590,3 +1590,166 @@ body.msfactory-production-readonly #cn::before{
 
 /* Column visibility must override legacy table-cell display declarations. */
 table.l th[hidden],table.l td[hidden]{display:none!important}
+
+
+/* ---- Screen-family foundation -------------------------------------------
+   Screen renderers keep their business logic and markup. This shared layer
+   supplies the same token-driven surfaces, spacing and responsive grids to
+   the remaining screen families (inventory, statements and assistant). */
+.factory-stock-filter,
+.factory-stock-table-card,
+.factory-statements-grid>section,
+.ai-card{
+  min-width:0;
+  border:1px solid var(--bd);
+  border-radius:var(--card-radius);
+  background:var(--card);
+  color:var(--tx);
+  box-shadow:var(--el-1);
+}
+.factory-stock-filter{padding:var(--card-pad);margin-bottom:var(--sp-5)}
+.factory-stock-filter-main{
+  display:grid;
+  grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(150px,1fr)) auto;
+  align-items:end;
+  gap:var(--sp-4);
+  min-width:0;
+}
+.factory-stock-filter-main>label,
+.factory-stock-filter-extra>label{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-2);
+  min-width:0;
+  margin:0;
+  color:var(--mu);
+  font-size:var(--fs-sm);
+}
+.factory-stock-filter-main input,
+.factory-stock-filter-main select,
+.factory-stock-filter-extra input{width:100%;min-width:0;margin:0}
+.factory-stock-filter-main>button{align-self:end;white-space:nowrap}
+.factory-stock-advanced{
+  margin-top:var(--sp-5);
+  padding-top:var(--sp-4);
+  border-top:1px solid var(--bd);
+}
+.factory-stock-advanced>summary{
+  display:flex;
+  align-items:center;
+  min-height:var(--ctl-h);
+  color:var(--pr);
+  font-size:var(--fs-sm);
+  font-weight:700;
+  cursor:pointer;
+}
+.factory-stock-filter-extra{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:var(--sp-4);
+  padding-top:var(--sp-3);
+}
+.factory-stock-table-card{padding:var(--card-pad);margin-bottom:var(--sp-5)}
+.factory-stock-table-card>.factory-panel-head{margin-bottom:var(--sp-4)}
+.factory-statements-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;
+  gap:var(--sp-5);
+  min-width:0;
+}
+.factory-statements-grid>section{padding:var(--card-pad);overflow:hidden}
+.factory-statements-grid>section>h3{
+  margin:0 0 var(--sp-4);
+  padding-bottom:var(--sp-3);
+  border-bottom:1px solid var(--bd);
+  color:var(--tx);
+  font-size:var(--fs-lg);
+  line-height:var(--lh-tight);
+}
+.statement-note{
+  margin:0 0 var(--sp-5);
+  padding:var(--sp-4) var(--sp-5);
+  border:1px solid var(--info-bd);
+  border-radius:var(--ctl-radius);
+  background:var(--info-bg);
+  color:var(--tx);
+  font-size:var(--fs-sm);
+  line-height:var(--lh-loose);
+}
+.ai-card{padding:var(--card-pad)}
+.ai-card>p{margin:0 0 var(--sp-5);line-height:var(--lh-loose)}
+.ai-prompts-title{margin:0 0 var(--sp-3);font-size:var(--fs-lg);color:var(--tx)}
+.ai-prompts{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--sp-3);
+  min-width:0;
+  margin-bottom:var(--sp-5);
+}
+.ai-prompt{display:flex;align-items:center;justify-content:flex-start;min-width:0;white-space:normal;text-align:start}
+.ai-prompt span{overflow-wrap:anywhere}
+.ai-partner-lookup{
+  display:grid;
+  grid-template-columns:minmax(100px,.7fr) minmax(0,1.3fr) auto;
+  align-items:end;
+  gap:var(--sp-3);
+  min-width:0;
+  padding:var(--sp-5);
+  border:1px solid var(--bd);
+  border-radius:var(--ctl-radius);
+  background:var(--bg);
+}
+.ai-partner-lookup label{min-width:0;margin:0}
+.ai-partner-lookup select{min-width:0;margin:0}
+.ai-partner-lookup button{min-width:0;white-space:normal}
+.ai-ask{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:end;
+  gap:var(--sp-3);
+  min-width:0;
+  padding-top:var(--sp-5);
+  border-top:1px solid var(--bd);
+}
+.ai-ask-label{grid-column:1/-1;margin:0}
+.ai-ask textarea{grid-column:1;min-height:88px;margin:0;resize:vertical}
+.ai-submit{grid-column:2;min-width:92px}
+.ai-answer{
+  min-width:0;
+  margin-top:var(--sp-5);
+  padding:var(--sp-5);
+  border:1px solid var(--bd);
+  border-radius:var(--ctl-radius);
+  background:var(--bg);
+  color:var(--tx);
+  line-height:var(--lh-loose);
+  overflow-wrap:anywhere;
+}
+.ai-answer:empty{display:none}
+@media(max-width:900px){
+  .factory-stock-filter-main{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .factory-stock-filter-main>label:first-child{grid-column:1/-1}
+  .factory-stock-filter-main>button{justify-self:start}
+  .factory-stock-filter-extra{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .factory-statements-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px){
+  .factory-stock-filter-main{grid-template-columns:minmax(0,1fr)}
+  .factory-stock-filter-main>label:first-child{grid-column:auto}
+  .factory-stock-filter-main>button{width:100%}
+  .factory-stock-filter-extra{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .factory-stock-table-card{padding:var(--sp-4)}
+  .factory-statements-grid{gap:var(--sp-4)}
+  .statement-note{padding:var(--sp-4);line-height:var(--lh-base)}
+  .ai-prompts{grid-template-columns:minmax(0,1fr)}
+  .ai-partner-lookup{grid-template-columns:minmax(0,1fr)}
+  .ai-partner-lookup button{width:100%}
+  .ai-ask{grid-template-columns:minmax(0,1fr)}
+  .ai-ask textarea,.ai-submit{grid-column:1}
+  .ai-submit{width:100%}
+}
+@media(max-width:420px){
+  .factory-stock-filter-extra{grid-template-columns:minmax(0,1fr)}
+  .factory-report-group ul{grid-template-columns:minmax(0,1fr)}
+}
