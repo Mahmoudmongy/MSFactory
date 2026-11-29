@@ -147,7 +147,7 @@ function homeSectionBlocks(alerts,metrics,recentRows){
   alerts:alerts?'<section class="mf-home-alerts" aria-label="تنبيهات تحتاج إجراء">'+alerts+'</section>':"",
   grid:'<section class="mf-home-grid" aria-label="مؤشرات الأداء">'+metrics+'</section>',
   recent:'<section class="card mf-home-recent"><div class="factory-panel-head"><b>أحدث الحركات</b>'+
-    '<button type="button" class="g mf-home-recent-all" onclick="go(\\'tl\\')">السجل الكامل</button></div>'+
+    '<button type="button" class="g mf-home-recent-all" onclick="go(&#39;tl&#39;)">السجل الكامل</button></div>'+
     factoryRecentActivityTable(recentRows,"لا توجد حركات مسجلة حتى الآن")+'</section>'
  };
  const prefs=homeLayoutPrefs();
