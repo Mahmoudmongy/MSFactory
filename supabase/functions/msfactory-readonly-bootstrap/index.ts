@@ -103,20 +103,45 @@ Deno.serve(async (request: Request) => {
     const resource = url.searchParams.get("resource") || "bootstrap";
     let data: unknown;
 
-    if (resource === "bootstrap" || resource === "employee-profiles") {
+    if (resource === "bootstrap") {
       const { data: bootstrap, error } = await supabase.rpc("factory_load_bootstrap", { p_company_id: companyId });
       if (error) throw error;
       if (!bootstrap || !Array.isArray(bootstrap.accounts)) {
         return json({ error: "Production bootstrap response is incomplete." }, 502, headers);
       }
-      data = resource === "employee-profiles"
-        ? (bootstrap.team || []).map((row: any) => ({
-            ...row,
-            auth_user_id: row.profile?.auth_user_id || null,
-            email: row.profile?.email || "",
-            role: row.membership?.role || (row.profile_id ? "custom" : "employee"),
-          }))
-        : bootstrap;
+      data = bootstrap;
+    } else if (resource === "employee-profiles") {
+      const { data: employeeRows, error: employeeRowsError } = await supabase
+        .from("employee_profiles").select("*").eq("company_id", companyId).order("id", { ascending: true });
+      if (employeeRowsError) throw employeeRowsError;
+      const rows = employeeRows || [];
+      const profileIds = [...new Set(rows.map((row: any) => row.profile_id).filter(Boolean))];
+      let profiles: any[] = [];
+      let employeeMemberships: any[] = [];
+      if (profileIds.length) {
+        const [profileResult, membershipResult] = await Promise.all([
+          supabase.from("profiles").select("id,auth_user_id,email").in("id", profileIds),
+          supabase.from("memberships").select("user_id,role,is_active").eq("company_id", companyId).in("user_id", profileIds),
+        ]);
+        if (profileResult.error) throw profileResult.error;
+        if (membershipResult.error) throw membershipResult.error;
+        profiles = profileResult.data || [];
+        employeeMemberships = membershipResult.data || [];
+      }
+      const profileById = new Map(profiles.map((row: any) => [row.id, row]));
+      const membershipByUser = new Map(employeeMemberships.map((row: any) => [row.user_id, row]));
+      data = rows.map((row: any) => {
+        const profile = profileById.get(row.profile_id) || null;
+        const employeeMembership = membershipByUser.get(row.profile_id) || null;
+        return {
+          ...row,
+          profile,
+          membership: employeeMembership,
+          auth_user_id: profile?.auth_user_id || null,
+          email: profile?.email || "",
+          role: employeeMembership?.role || (row.profile_id ? "custom" : "employee"),
+        };
+      });
     } else if (resource === "inventory/units") {
       const result = await supabase.from("units_of_measure").select("*").eq("company_id", companyId).order("code", { ascending: true });
       if (result.error) throw result.error;
