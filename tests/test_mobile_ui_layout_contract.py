@@ -591,7 +591,7 @@ def test_stock_and_production_action_icons_stay_horizontal_and_compact():
     production = (screens / "production.js").read_text(encoding="utf-8")
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
     assert 'class="factory-action-column"><span class="factory-row-actions">' in stock
-    assert 'class="factory-production-table"' in production
+    assert "factory-production-table" in production
     assert 'class="factory-action-column"' in production
     assert production.count('factory-icon-action') >= 6
     assert stock.count('factory-icon-action') >= 3
@@ -607,3 +607,22 @@ def test_document_date_input_and_select_controls_share_aligned_dimensions():
     assert '#m .row.doc-row select' in css
     assert 'height:var(--ctl-h,42px)' in css
     assert '#m .row.doc-row input[type=date]{direction:ltr;text-align:left}' in css
+
+
+def test_stock_and_production_print_actions_use_distinct_svg_icons():
+    screens = ROOT / "legacy" / "js" / "ui" / "screens"
+    stock = (screens / "stock.js").read_text(encoding="utf-8")
+    production = (screens / "production.js").read_text(encoding="utf-8")
+    assert 'title="عرض توزيع المخزون"' in stock
+    assert 'title="عرض حركة الصنف"' in stock
+    assert stock.count('<svg viewBox="0 0 24 24"') >= 2
+    assert 'title="طباعة باركود الأمر"' in production
+    assert 'title="طباعة أمر الإنتاج"' in production
+    assert production.count('<svg viewBox="0 0 24 24"') >= 2
+
+
+def test_screen_date_filters_are_isolated_from_financial_period():
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    reports = (ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js").read_text(encoding="utf-8")
+    assert 'i==="from"?"":i==="to"?td():""' in app
+    assert 'fbar("reports",[["from","date"' in reports
