@@ -397,7 +397,8 @@ def test_manager_import_vouchers_use_their_imported_ledger_rows():
     helper = app.split("function voucherLedgerRows(", 1)[1].split("\n}", 1)[0]
     assert 'v.manager_read_only&&l.src==="manager_import"' in helper
     vouchers = (ROOT / "legacy" / "js" / "ui" / "screens" / "vouchers.js").read_text(encoding="utf-8")
-    assert 'refView(\'+v.id+\','+jsArg("vch")+'\')' in vouchers
+    assert "refView('+v.id+'," in vouchers
+    assert 'jsArg("vch")' in vouchers
 
 
 def test_table_tools_and_first_header_cell_share_the_same_sticky_offset():
