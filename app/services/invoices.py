@@ -31,16 +31,16 @@ from ..db.models import (
     COGS_CODE,
     ImportMapping,
     INVENTORY_CODE,
-    RETURN_KINDS,
-    SALES_CODE,
-    VAT_PAYABLE_CODE,
     Invoice,
     InvoiceLine,
     JournalEntry,
     PaymentAllocation,
+    RETURN_KINDS,
+    SALES_CODE,
     StockConsumption,
     StockLayer,
     StockMovement,
+    VAT_PAYABLE_CODE,
 )
 from ..domain.money import EntryLine, compute_line, summarize, to_money
 from ..repositories.core import AccountRepository, AuditRepository, ContactRepository, SequenceRepository
