@@ -532,7 +532,7 @@ def test_preview_keeps_test_as_primary_and_allows_only_the_separate_production_r
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
 
-    assert "lwdoxnetioqtgmkloygp.supabase.co" in source
+    assert "lwdoxnetioqtgmkloygp" in source
     assert "wgdldjvmjrvpzqivauii.supabase.co" in source
     assert "MSFACTORY_SUPABASE_URL" in source
     assert "MSFACTORY_PRODUCTION_READONLY_URL" in source

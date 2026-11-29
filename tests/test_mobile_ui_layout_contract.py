@@ -495,7 +495,7 @@ def test_both_screens_describe_a_movement_the_same_way() -> None:
 
     # The dashboard rows carry the labels its card layout prints.
     for label in ("التاريخ", "النوع", "المرجع", "الطرف"):
-        assert f'data-label="${{esc(L(\'{label}\'' in dash, label
+        assert f"data-label=\"' + esc(L('{label}'" in dash, label
 
     rebuild = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
     # 26px button + 7px padding + 1px border matches the dashboard's 34px head.

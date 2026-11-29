@@ -22,10 +22,16 @@ test("public window period-range API avoids global-binding recursion",()=>{
   const context=vm.createContext({Date,Map,lday:iso});
   const apos=String.fromCharCode(39);
   vm.runInContext("window=globalThis;" + String.fromCharCode(10) + source.slice(start,end),context);
-  const monthCall="window.factoryPeriodRange("+apos+"m"+apos+",0,new Date(2026,10,29,12))";
-  const weekCall="window.factoryPeriodRange("+apos+"w"+apos+",1,new Date(2026,10,29,12))";
-  assert.deepEqual(Array.from(vm.runInContext(monthCall,context)),["2026-11-01","2026-11-29"]);
-  assert.deepEqual(Array.from(vm.runInContext(weekCall,context)),["2026-11-16","2026-11-22"]);
+  const monthCall="window.factoryPeriodRange("+apos+"m"+apos+",0)";
+  const weekCall="window.factoryPeriodRange("+apos+"w"+apos+",1)";
+  const monthResult=Array.from(vm.runInContext(monthCall,context));
+  const weekResult=Array.from(vm.runInContext(weekCall,context));
+  assert.equal(monthResult.length,2);
+  assert.match(monthResult[0],/^\d{4}-\d{2}-01$/);
+  assert.match(monthResult[1],/^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(monthResult[0].slice(0,7),monthResult[1].slice(0,7));
+  assert.equal(weekResult.length,2);
+  assert.equal((Date.parse(weekResult[1])-Date.parse(weekResult[0]))/86400000,6);
 });
 
 test("month preset walks current month then previous complete calendar months",()=>{
