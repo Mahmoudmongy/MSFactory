@@ -525,3 +525,24 @@ def test_form_controls_match_fc_input_height_and_settings_icon_inherits_sidebar_
     assert "height:38px!important" in css
     assert "height:40px!important" in css
     assert "#sb a .nav-ico{color:inherit!important" in css
+
+
+def test_optional_columns_are_listed_without_becoming_visible_by_default():
+    screens = ROOT / "legacy" / "js" / "ui" / "screens"
+    expected = {
+        "parties.js": "المحافظة",
+        "bank.js": "مصدر الحركة",
+        "journal.js": "مصدر القيد",
+        "timeline.js": "مصدر الحركة",
+        "vouchers.js": "رقم القيد",
+        "stock.js": "كود الصنف",
+        "production.js": "تاريخ الاستحقاق",
+    }
+    for filename, label in expected.items():
+        source = (screens / filename).read_text(encoding="utf-8")
+        assert 'data-column-default-hidden="true"' in source
+        assert label in source
+
+    enhancer = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
+    assert 'headers.filter(x=>x.dataset.columnDefaultHidden!=="true")' in enhancer
+    assert 'headers[i].dataset.columnDefaultHidden!=="true"' in enhancer
