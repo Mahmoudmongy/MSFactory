@@ -572,3 +572,17 @@ def test_remaining_screen_families_use_the_shared_tokenized_foundation():
     assert "gap:var(--sp-4)" in css
     assert "font-size:var(--fs-sm)" in css
     assert "background:var(--cd)" not in css
+
+
+def test_filter_order_print_overflow_and_desktop_settings_compaction():
+    css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert ".filter-card .filter-actions{direction:ltr;justify-content:flex-start}" in css
+    assert "#app,#cn,main,#m,#tabs,#top{height:auto!important" in css
+    assert ".factory-settings-groups{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}" in css
+
+
+def test_issued_invoice_edit_is_not_issued_twice_by_write_bridge():
+    bridge = (ROOT / "legacy" / "js" / "write-bridge.js").read_text(encoding="utf-8")
+    assert "const isUpdate = existingIds.has(String(doc.id));" in bridge
+    assert "return isUpdate ? saved : json(" in bridge
+    assert "InvoiceService.update re-posts an already-issued invoice" in bridge
