@@ -29,18 +29,18 @@ from ..db.models import (
     AP_CONTROL_CODE,
     AR_CONTROL_CODE,
     COGS_CODE,
-    ImportMapping,
     INVENTORY_CODE,
+    RETURN_KINDS,
+    SALES_CODE,
+    VAT_PAYABLE_CODE,
+    ImportMapping,
     Invoice,
     InvoiceLine,
     JournalEntry,
     PaymentAllocation,
-    RETURN_KINDS,
-    SALES_CODE,
     StockConsumption,
     StockLayer,
     StockMovement,
-    VAT_PAYABLE_CODE,
 )
 from ..domain.money import EntryLine, compute_line, summarize, to_money
 from ..repositories.core import AccountRepository, AuditRepository, ContactRepository, SequenceRepository
