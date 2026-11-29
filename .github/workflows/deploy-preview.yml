@@ -31,11 +31,11 @@ jobs:
 
       - name: Require isolated Test data and the explicit Production read-only API
         run: |
-          if grep -Eq "MSFACTORY_SUPABASE_URL[[:space:]]*=[[:space:]]*['\\"]https://wgdldjvmjrvpzqivauii\\.supabase\\.co" legacy/api-config.js; then
+          if grep -Eq "MSFACTORY_SUPABASE_URL[[:space:]]*=[[:space:]]*'https://wgdldjvmjrvpzqivauii\\.supabase\\.co" legacy/api-config.js; then
             echo "::error::The Preview app's primary Supabase client must never point to Production."
             exit 1
           fi
-          if ! grep -Eq "MSFACTORY_SUPABASE_URL[[:space:]]*=[[:space:]]*['\\"]https://lwdoxnetioqtgmkloygp\\.supabase\\.co" legacy/api-config.js; then
+          if ! grep -Eq "MSFACTORY_SUPABASE_URL[[:space:]]*=[[:space:]]*'https://lwdoxnetioqtgmkloygp\\.supabase\\.co" legacy/api-config.js; then
             echo "::error::Preview must keep its primary data/auth client on the verified MSFactory-Testing project."
             exit 1
           fi
