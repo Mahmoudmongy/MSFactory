@@ -448,3 +448,12 @@ def test_dashboard_chart_labels_scale_with_card_width():
     dashboard_css = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
     assert ".dash-card{container-type:inline-size}" in dashboard_css
     assert "3cqw" in dashboard_css and "2.6cqw" in dashboard_css
+
+
+def test_home_customer_kpi_type_matches_dashboard_kpi_scale():
+    css = CSS
+    assert "#m .mf-home-card strong" in css
+    assert "font-size:14px" in css
+    assert "font-size:22px" in css
+    assert "font-size:17px" in css
+    assert "#m .mf-home-label" in css
