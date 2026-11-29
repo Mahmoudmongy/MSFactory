@@ -909,3 +909,7 @@ button.factory-icon-action{
   padding:0;border-radius:8px;line-height:1;
 }
 .factory-row-actions{display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+
+@media(max-width:640px){
+  button.factory-icon-action{width:38px;height:38px;min-width:38px;min-height:38px}
+}
