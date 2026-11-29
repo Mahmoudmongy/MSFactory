@@ -249,7 +249,7 @@ function factoryNormalizeFormActions(root){
   if(!save)return;
   row.classList.add("fpage-actions");
   const back=buttons.find(button=>button!==save&&(button.classList.contains("doc-back")||/^(?:رجوع|عودة|Back)$/i.test(button.textContent.trim())));
-  if(back){row.appendChild(save);row.appendChild(back);}
+  if(back)row.prepend(save,back);
   row.dataset.factoryActionsNormalized="1";
  });
 }
