@@ -26,6 +26,17 @@
  });
 })();
 
+/* One renderer owns the recent-activity table used by both the summary and dashboard.
+   Keeping the same six-column structure makes desktop and phone layouts identical. */
+function factoryRecentActivityTable(rows,emptyText,labels){
+ const names=Object.assign({date:"التاريخ",type:"النوع",ref:"المرجع",party:"الطرف",amount:"المبلغ",details:"التفاصيل"},labels||{});
+ const empty=emptyText||"لا توجد حركات مسجلة حتى الآن";
+ return '<div class="factory-table-scroll"><table class="l dash-table"><thead><tr>'+
+  '<th>'+factoryEsc(names.date)+'</th><th>'+factoryEsc(names.type)+'</th><th>'+factoryEsc(names.ref)+'</th><th>'+factoryEsc(names.party)+'</th><th>'+factoryEsc(names.amount)+'</th><th class="mf-home-recent-open-col">'+factoryEsc(names.details)+'</th>'+
+  '</tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="mu">'+factoryEsc(empty)+'</td></tr>')+'</tbody></table></div>';
+}
+window.factoryRecentActivityTable=factoryRecentActivityTable;
+
 function factoryRenderHomeScreen(){
  const p=HOME_PERIOD_OVERRIDE||S.per||{},from=p.from||"",to=p.to||td(),open=!!HOME_PERIOD_OPEN;
  const sumType=(type)=> (S.accts||[]).filter(a=>a.t===type).reduce((n,a)=>n+bal(a.id,from,to),0);
@@ -102,7 +113,7 @@ function factoryRenderHomeScreen(){
  ].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||(Number(b.ts)||0)-(Number(a.ts)||0)).slice(0,7);
  // Rows behave like the dashboard's: the whole row is the target, so a thumb
  // does not have to hit a small "عرض" button at the end of a scrolling table.
- const recentRows=recent.map(x=>'<tr role="button" tabindex="0" class="mf-home-recent-row" data-open-source="'+factoryEsc(x.source)+'" data-open-id="'+factoryEsc(String(x.id))+'" aria-label="'+factoryEsc(x.kind+' '+x.ref)+'"><td data-label="التاريخ">'+factoryEsc(dfm(x.date||""))+'</td><td data-label="النوع">'+factoryEsc(x.kind)+'</td><td data-label="المرجع">'+factoryEsc(x.ref||"—")+'</td><td data-label="الطرف">'+factoryEsc(x.party)+'</td><td data-label="المبلغ">'+f(x.amount)+'</td><td class="mf-home-recent-open" aria-hidden="true"></td></tr>').join("");
+ const recentRows=recent.map(x=>'<tr role="button" tabindex="0" class="mf-home-recent-row" data-open-source="'+factoryEsc(x.source)+'" data-open-id="'+factoryEsc(String(x.id))+'" aria-label="'+factoryEsc(x.kind+' '+x.ref)+'"><td data-label="التاريخ">'+factoryEsc(dfm(x.date||""))+'</td><td data-label="النوع">'+factoryEsc(x.kind)+'</td><td data-label="المرجع">'+factoryEsc(x.ref||"—")+'</td><td data-label="الطرف">'+factoryEsc(x.party)+'</td><td data-label="المبلغ">'+f(x.amount)+' ج.م</td><td class="mf-home-recent-open" aria-hidden="true"></td></tr>').join("");
  const alerts=typeof window.factoryAlertCards==="function"?window.factoryAlertCards().join(""):"";
  const panelId="home-period-fields-"+(CUR?.id||"main"),fromId=panelId+"-from",toId=panelId+"-to";
  return ph("الملخص")+
@@ -136,10 +147,8 @@ function homeSectionBlocks(alerts,metrics,recentRows){
   alerts:alerts?'<section class="mf-home-alerts" aria-label="تنبيهات تحتاج إجراء">'+alerts+'</section>':"",
   grid:'<section class="mf-home-grid" aria-label="مؤشرات الأداء">'+metrics+'</section>',
   recent:'<section class="card mf-home-recent"><div class="factory-panel-head"><b>أحدث الحركات</b>'+
-    '<button type="button" class="g mf-home-recent-all" onclick="go(\'tl\')">السجل الكامل</button></div>'+
-    '<div class="factory-table-scroll"><table class="l dash-table"><thead><tr><th>التاريخ</th><th>النوع</th>'+
-    '<th>المرجع</th><th>الطرف</th><th>المبلغ</th><th class="mf-home-recent-open-col">التفاصيل</th></tr></thead><tbody>'+
-    (recentRows||'<tr><td colspan="6" class="mu">لا توجد حركات مسجلة حتى الآن</td></tr>')+'</tbody></table></div></section>'
+    '<button type="button" class="g mf-home-recent-all" onclick="go(\\'tl\\')">السجل الكامل</button></div>'+
+    factoryRecentActivityTable(recentRows,"لا توجد حركات مسجلة حتى الآن")+'</section>'
  };
  const prefs=homeLayoutPrefs();
  return prefs.order.filter(k=>!prefs.hidden[k]).map(k=>blocks[k]||"").join("");
