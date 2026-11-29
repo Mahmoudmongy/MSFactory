@@ -348,6 +348,7 @@ def test_row_action_glyphs_are_replaced_with_accessible_svg_icons():
     assert "function factoryEnhanceRowActionIcons(root)" in enhancements
     assert 'root.querySelectorAll(".factory-icon-action,.factory-row-action,.factory-row-actions button")' in enhancements
     assert "button.innerHTML=svg(name)" in enhancements
+    assert 'button.classList.add("factory-icon-action")' in enhancements
     assert "factoryEnhanceRowActionIcons(root)" in enhancements
 
 
