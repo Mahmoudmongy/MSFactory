@@ -309,6 +309,7 @@ BEGIN
          OR v_invoice.contact_id<>v_new_contact_id
          OR (v_new_kind='receive' AND v_invoice.kind<>'sales')
          OR (v_new_kind='spend' AND v_invoice.kind<>'purchase')
+         OR v_invoice.issue_date>(p_payload->>'date')::date
          OR v_invoice.status NOT IN ('issued','partially_paid','paid') THEN
         RAISE EXCEPTION 'An allocated invoice is invalid for this payment or contact'
           USING ERRCODE='23503';
