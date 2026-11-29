@@ -386,7 +386,7 @@ def test_period_buttons_read_right_to_left_and_sit_on_the_left_edge() -> None:
     js = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
     order = [
         js.index('>اليوم<'),
-        js.index('>هذا الأسبوع<'),
+        js.index('>الأسبوع<'),
         js.index('>الشهر<'),
         js.index("تحديد الفترة"),
         js.index('>مسح الفلاتر<'),
