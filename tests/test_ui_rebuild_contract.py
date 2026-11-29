@@ -292,3 +292,12 @@ def test_brand_palette_choices_are_persisted_and_accessible_in_light_and_dark_mo
         assert f'["{accent}"' in settings
     assert "data-factory-accent" in settings
     assert ':root[data-theme="dark"][data-accent="purple"]' in CSS
+
+
+def test_workspace_tabs_keep_natural_size_and_save_actions_receive_a_shared_icon():
+    enhancements = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
+    assert "#tabs .tb{flex:0 0 auto;width:auto" in CSS
+    assert "#tabs .tb-group:only-child .tb{flex:0 0 auto" in CSS
+    assert 'root.querySelectorAll(".fpage button[onclick]")' in enhancements
+    assert 'icon.innerHTML=ico("save")' in enhancements
+    assert ".factory-save-icon svg" in CSS

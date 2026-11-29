@@ -1003,3 +1003,13 @@ button.factory-icon-action{
 :root:not([data-theme="light"])[data-accent="rose"]{--brand:#fda4af;--brand-ink:#fda4af;--brand-soft:#3b1722;--accent:#fda4af;--pr:#fda4af;--pr2:#3b1722;--info:#fda4af;--info-bg:#3b1722;--info-bd:#652b3a}}
 @media(max-width:760px){.filter-card{padding:10px}.filter-card .filter-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.filter-card .filter-actions{grid-column:1/-1;justify-content:flex-start}.filter-card .filter-actions>*{flex:0 0 auto}.filter-card .filter-date-panel{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.fpage{padding:12px}}
 @media(max-width:420px){.filter-card .filter-controls{grid-template-columns:minmax(0,1fr)}.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Keep workspace tabs at their content width; active state must not stretch the tab. */
+#tabs .tb{flex:0 0 auto;width:auto;max-width:min(220px,28vw)}
+#tabs .tb-group{flex:0 0 auto;min-width:0;max-width:100%}
+#tabs .tb-group:only-child{flex:0 0 auto;width:auto;max-width:100%;justify-content:flex-start}
+#tabs .tb-group:only-child .tb{flex:0 0 auto;width:auto;max-width:min(220px,28vw)}
+.filter-card .filter-date-panel{grid-column:1/-1}
+.fpage .factory-save-button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.factory-save-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 16px;width:16px;height:16px}
+.factory-save-icon svg{display:block;width:16px;height:16px}
