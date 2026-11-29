@@ -278,6 +278,24 @@ class TestEditInvoice:
         assert blocked.status_code == 409
         assert stock_qty(client, setup, setup["fabric"]["id"]) == Decimal("8.0000")
 
+
+
+    def test_sales_invoice_edit_is_blocked_when_later_sale_consumed_same_fifo_layers(self, client, setup):
+        stock_jacket(client, setup, quantity="10", cost="600")
+        first = make_sale(client, setup, quantity="2", price="1000", date="2026-11-10")
+        second = make_sale(client, setup, quantity="2", price="1100", date="2026-11-11")
+        assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("6.0000")
+        blocked = client.patch(
+            f"/api/v1/invoices/{first['id']}",
+            headers=auth(setup["token"]),
+            json={"lines": [{"description": "تعديل قديم", "quantity": "1", "unit_price": "900"}]},
+        )
+        assert blocked.status_code == 409
+        assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("6.0000")
+        unchanged = client.get(f"/api/v1/invoices/{first['id']}", headers=auth(setup["token"]))
+        assert unchanged.status_code == 200
+        assert Decimal(unchanged.json()["total"]) == Decimal("2000")
+
     def test_an_invoice_with_payments_cannot_be_edited(self, client, setup):
         stock_jacket(client, setup, quantity="10", cost="600")
         invoice = make_sale(client, setup)
