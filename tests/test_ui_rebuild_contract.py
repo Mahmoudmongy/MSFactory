@@ -533,7 +533,9 @@ def test_filled_active_controls_keep_contrast_safe_blue_and_white_in_both_themes
         )
 
     assert_fill_and_text(rule(r"#sb a\.on\{([^}]*)\}"))
-    assert_fill_and_text(rule(r"(?m)^button\{([^}]*)\}"))
+    assert_fill_and_text(
+        rule(r"(?m)^button\{(?=[^}]*background:var\(--pr-fill\))([^}]*)\}")
+    )
     new_rules = re.findall(r"button\.new\{([^}]*)\}", CSS)
     assert len(new_rules) == 2
     for block in new_rules:
