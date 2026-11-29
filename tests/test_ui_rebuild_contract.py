@@ -80,6 +80,10 @@ def test_manifest_uses_the_rebuilt_brand_color():
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert re.search(r'factory-v\d+', SW)
     assert _ref(SW, "./css/msfactory-rebuild.css")
+    index_asset = re.search(r'css/msfactory-rebuild\.css\?v=(\d+)', INDEX)
+    worker_asset = re.search(r'css/msfactory-rebuild\.css\?v=(\d+)', SW)
+    assert index_asset and worker_asset
+    assert index_asset.group(1) == worker_asset.group(1)
     assert _ref(SW, "./css/dialogs.css")
     assert _ref(INDEX, './css/dialogs.css')
     assert _ref(SW, "./js/ui/dialogs.js")
