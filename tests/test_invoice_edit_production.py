@@ -15,6 +15,7 @@ from decimal import Decimal
 
 import pytest
 
+from app.db.models import ImportMapping, Invoice, Payment
 from app.services.invoices import InvoiceService
 from tests.test_api import auth, register
 
@@ -269,6 +270,84 @@ class TestEditInvoice:
         ]
         assert len(entries_after) == 1
         assert entries_after[0]["id"] == original_entries[0]["id"]
+
+    def test_manager_imported_invoice_is_protected_from_edit_and_void(
+        self, client, setup, db
+    ):
+        invoice = make_sale(client, setup)
+        record = db.get(Invoice, invoice["id"])
+        db.add(
+            ImportMapping(
+                company_id=record.company_id,
+                source="manager",
+                entity="invoice",
+                external_key="manager-invoice-protected",
+                local_id=record.id,
+                label=record.number,
+            )
+        )
+        db.commit()
+
+        edited = client.patch(
+            f"/api/v1/invoices/{invoice['id']}",
+            headers=auth(setup["token"]),
+            json={"lines": [{"description": "تعديل ممنوع", "quantity": "1", "unit_price": "1"}]},
+        )
+        assert edited.status_code == 409, edited.text
+
+        voided = client.post(
+            f"/api/v1/invoices/{invoice['id']}/void",
+            headers=auth(setup["token"]),
+            json={"reason": "محاولة إلغاء سجل مستورد"},
+        )
+        assert voided.status_code == 409, voided.text
+
+        unchanged = client.get(
+            f"/api/v1/invoices/{invoice['id']}", headers=auth(setup["token"])
+        )
+        assert unchanged.status_code == 200
+        assert Decimal(unchanged.json()["total"]) == Decimal("2000")
+
+    def test_manager_imported_payment_is_protected_from_reversal(
+        self, client, setup, db
+    ):
+        created = client.post(
+            "/api/v1/payments",
+            headers=auth(setup["token"]),
+            json={
+                "kind": "receive",
+                "contact_id": setup["customer"]["id"],
+                "date": "2026-11-12",
+                "amount": "100",
+                "bank_account_id": setup["accounts"]["1010"],
+            },
+        )
+        assert created.status_code == 201, created.text
+        payment = created.json()
+        record = db.get(Payment, payment["id"])
+        db.add(
+            ImportMapping(
+                company_id=record.company_id,
+                source="manager",
+                entity="payment",
+                external_key="manager-payment-protected",
+                local_id=record.id,
+                label=record.number,
+            )
+        )
+        db.commit()
+
+        reversed_response = client.post(
+            f"/api/v1/payments/{payment['id']}/reverse",
+            headers=auth(setup["token"]),
+        )
+        assert reversed_response.status_code == 422, reversed_response.text
+        journal = client.get("/api/v1/journal", headers=auth(setup["token"])).json()
+        assert not [
+            entry for entry in journal
+            if entry["source_type"] == "reversal"
+            and entry["source_id"] == payment["id"]
+        ]
 
     def test_purchase_invoice_can_be_repriced_when_its_fifo_layer_is_unused(self, client, setup):
         purchase = buy_fabric(client, setup, quantity="10", price="50")
