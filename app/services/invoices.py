@@ -34,6 +34,7 @@ from ..db.models import (
     Invoice,
     InvoiceLine,
     JournalEntry,
+    PaymentAllocation,
     StockConsumption,
     StockLayer,
     StockMovement,
@@ -409,6 +410,24 @@ class InvoiceService:
             raise ImmutableRecordError(
                 "لا يمكن تعديل فاتورة عليها مدفوعات؛ اعمل مرتجعاً أو اعكس الدفعة أولاً"
             )
+        if invoice.status != "draft":
+            linked_return = self.db.scalar(
+                select(Invoice.id).where(
+                    Invoice.company_id == self.company_id,
+                    Invoice.return_of_id == invoice.id,
+                    Invoice.status != "void",
+                ).limit(1)
+            )
+            allocation = self.db.scalar(
+                select(PaymentAllocation.id).where(
+                    PaymentAllocation.company_id == self.company_id,
+                    PaymentAllocation.invoice_id == invoice.id,
+                ).limit(1)
+            )
+            if linked_return is not None or allocation is not None:
+                raise ConflictError(
+                    "لا يمكن تعديل فاتورة مرتبطة بمرتجع أو تسوية؛ عالج المستندات المرتبطة أولًا"
+                )
 
         if kind is not None and kind not in ("sales", "purchase"):
             raise ValidationError("Invoice kind must be sales or purchase")
@@ -585,6 +604,10 @@ class InvoiceService:
                             StockConsumption.layer_id.in_(layer_ids),
                             StockMovement.id != movement.id,
                             StockMovement.id > movement.id,
+                            ~(
+                                (StockMovement.source_type == "invoice")
+                                & (StockMovement.source_id == invoice.id)
+                            ),
                         )
                         .limit(1)
                     )
