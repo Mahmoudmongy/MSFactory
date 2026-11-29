@@ -499,3 +499,29 @@ def test_both_screens_describe_a_movement_the_same_way() -> None:
     dashboard_css = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
     assert "table.dash-table>tbody>tr{" in dashboard_css
     assert "repeat(2,minmax(0,1fr))" in dashboard_css
+
+
+def test_table_toolbar_and_header_share_one_sticky_scroll_container():
+    source = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
+    assert "t.createTHead()" in source
+    assert "data-factory-table-tools-for" in source
+    assert "scroll.insertBefore(bar,t)" in source
+    assert "columnDefaultHidden" in source
+    css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert ".factory-table-scroll>.factory-table-tools" in css
+    assert "position:sticky!important" in css
+    assert "top:46px!important" in css
+
+
+def test_dashboard_chart_labels_scale_with_their_card_width():
+    css = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
+    assert "container-type:inline-size" in css
+    assert "3cqw" in css and "2.6cqw" in css
+
+
+def test_form_controls_match_fc_input_height_and_settings_icon_inherits_sidebar_color():
+    css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert "#m .fpage .fc>.fc-input" in css
+    assert "height:38px!important" in css
+    assert "height:40px!important" in css
+    assert "#sb a .nav-ico{color:inherit!important" in css
