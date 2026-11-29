@@ -87,13 +87,9 @@ jobs:
 
       - name: Test Supabase write-bridge reconciliation
         run: node --test scripts/test_write_bridge_queue.mjs
-      - name: Test unified transaction UI contracts
-        run: pytest -q tests/test_ui_rebuild_contract.py
       - name: Test quick period range navigation
         run: node --test scripts/test_period_quick_filters.mjs
 
-      - name: Test Production read-only API contract
-        run: pytest -q tests/test_production_readonly_api_contract.py
 
       - name: Test legacy Arabic contains search
         run: node --test scripts/test_legacy_search.mjs
@@ -128,8 +124,15 @@ jobs:
       - name: Prevent contact PII in public SQL migrations
         run: python scripts/test_migration_privacy.py
 
+# Run Alembic against the fresh CI database before pytest: tests/conftest.py
+# rebuilds the application schema from SQLAlchemy metadata at pytest session start.
+# Running pytest first creates tables such as accounts and makes this migration check fail.
       - name: Apply migrations
         run: python -m alembic upgrade head
+      - name: Test unified transaction UI contracts
+        run: pytest -q tests/test_ui_rebuild_contract.py
+      - name: Test Production read-only API contract
+        run: pytest -q tests/test_production_readonly_api_contract.py
 
       - name: Export complete Alembic schema for Supabase migration conversion
         run: python -m alembic upgrade head --sql > alembic-schema.sql
