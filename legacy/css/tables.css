@@ -1192,8 +1192,8 @@ table.l td {
   .dash-period-presets .dash-period-chip,
   .home-period-card .home-period-actions .g,
   .home-period-card .home-period-actions button {
-    min-height: 32px !important;
-    height: 32px !important;
+    min-height: 40px !important;
+    height: 40px !important;
     /* One label size for both screens: the dashboard chips render at 12.5px,
        so the home row matches instead of running 0.5px smaller. */
     font-size: 12.5px !important;
@@ -1622,21 +1622,21 @@ body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines >
 #m .filter-card .filter-actions button{white-space:nowrap}
 #m button:not(.factory-icon-action):not(.factory-row-action):not(.factory-modal-close):not(.tile):not(.mf-home-card):not(.dash-kpi):not(.factory-kpi){box-sizing:border-box;min-height:34px;height:34px;padding:5px 10px;line-height:1.2}
 #m button.g.on,#m button.g[aria-pressed="true"],#m .filter-card button.on,#m .filter-card button[aria-pressed="true"],#m .dash-period-chip.is-on{background:var(--info,#1565c0)!important;color:#fff!important;border-color:var(--info,#1565c0)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--info,#1565c0) 17%,transparent)}
-#m .factory-icon-action,#m .factory-row-action{box-sizing:border-box;width:24px!important;min-width:24px!important;height:24px!important;min-height:24px!important;padding:0!important;display:inline-flex;align-items:center;justify-content:center;border-radius:7px}
-#m .factory-icon-action svg,#m .factory-row-action svg,#m .factory-action-icon,#m .factory-row-icon{width:75%!important;height:75%!important;max-width:15px;max-height:15px}
+#m .factory-icon-action,#m .factory-row-action{box-sizing:border-box;width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important;padding:0!important;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+#m .factory-icon-action svg,#m .factory-row-action svg,#m .factory-action-icon,#m .factory-row-icon{width:75%!important;height:75%!important;max-width:19px;max-height:19px}
 .factory-layout-position{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .factory-layout-position select{width:62px;min-width:62px;margin:0}
 @media(max-width:760px){
- #m button:not(.factory-icon-action):not(.factory-row-action):not(.factory-modal-close):not(.tile):not(.mf-home-card):not(.dash-kpi):not(.factory-kpi){min-height:32px;height:32px;padding:4px 8px;font-size:12.5px}
- #m input:not([type=checkbox]):not([type=radio]):not([type=hidden]),#m select,#m textarea{min-height:32px;font-size:13px}
- #m .factory-icon-action,#m .factory-row-action{width:22px!important;min-width:22px!important;height:22px!important;min-height:22px!important}
- #m .factory-icon-action svg,#m .factory-row-action svg,#m .factory-action-icon,#m .factory-row-icon{max-width:13px;max-height:13px}
+ #m button:not(.factory-icon-action):not(.factory-row-action):not(.factory-modal-close):not(.tile):not(.mf-home-card):not(.dash-kpi):not(.factory-kpi){min-height:40px;height:40px;padding:7px 10px;font-size:13px}
+ #m input:not([type=checkbox]):not([type=radio]):not([type=hidden]),#m select,#m textarea{min-height:40px;height:40px;font-size:14px}
+ #m .factory-icon-action,#m .factory-row-action{width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important}
+ #m .factory-icon-action svg,#m .factory-row-action svg,#m .factory-action-icon,#m .factory-row-icon{max-width:20px;max-height:20px}
  #m .filter-card .filter-actions{width:100%;justify-content:flex-start}
  #m .filter-card .filter-actions button{flex:0 1 auto}
 }
 @media(max-width:420px){
  #m .filter-card .filter-actions{gap:4px}
- #m .filter-card .filter-actions button{padding-inline:6px;font-size:11.5px}
+ #m .filter-card .filter-actions button{padding-inline:8px;font-size:12.5px}
 }
 
 
