@@ -1,8 +1,9 @@
 """Invoice service: create, issue and void sales/purchase invoices.
 
 An invoice becomes an accounting fact when issued: at that moment a balanced
-journal entry is posted and linked back to the document. Voiding posts a
-reversal instead of deleting anything.
+journal entry is posted and linked back to the document. Voiding preserves
+history through a reversal; a safe edit atomically replaces only the invoice's
+own effects and retains an audit snapshot.
 
 When a line names a stocked item the invoice also moves stock:
 
@@ -386,11 +387,12 @@ class InvoiceService:
         """Edit an invoice, whether it is a draft or already issued.
 
         A draft has no accounting footprint, so it is rewritten in place. An
-        issued invoice is an accounting fact: changing it means reversing its
-        journal entry and its stock moves, then posting the new figures, so the
-        books stay balanced and the audit trail keeps both versions. Editing is
-        refused once money has been received against it or if its period is
-        closed — those are corrected with a return or a reversal, not an edit.
+        issued invoice can be replaced only when its own ledger and stock effects
+        can be removed without changing dependent historical costs. The old
+        effects are deleted and the new ones are posted in the same request
+        transaction; no standalone reversal journal entry is created. Edits
+        with payments, allocations, returns, closed periods, weighted-average
+        inventory, or downstream FIFO dependencies are refused.
         """
         # Serialize edits to the same invoice. The API commits only after this
         # service returns, so all document, journal and stock changes below are
@@ -568,7 +570,7 @@ class InvoiceService:
         # Validate every movement before changing anything.
         movement_rows = []
         for movement in movements:
-            if movement.reversed_by_movement_id is not None:
+            if movement.reversed_by_movement_id is not None or movement.reverses_movement_id is not None:
                 raise ConflictError("حركة مخزون الفاتورة سبق عكسها ولا يمكن استبدالها")
             consumptions = list(
                 self.db.scalars(
