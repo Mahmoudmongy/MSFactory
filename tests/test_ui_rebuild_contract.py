@@ -303,6 +303,8 @@ def test_preview_filter_grid_recent_activity_mobile_rows_and_sidebar_are_palette
     assert 'min-height:66px' in CSS
     assert '#m .mf-home-recent .dash-table th:nth-child(1)' in CSS
     assert ':root[data-accent="white"]' in CSS
+    assert ':root[data-accent="green"]{--pr-fill:#15803d;--on-pr:#fff}' in CSS
+    assert ':root[data-theme="dark"][data-accent="purple"]{--pr-fill:#5b21b6;--on-pr:#fff}' in CSS
     assert '#sb a.on{' in CSS
     app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'settings:"var(--chart-1)"' in app
