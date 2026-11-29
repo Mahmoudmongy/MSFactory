@@ -450,7 +450,7 @@ BEGIN
   END IF;
   RETURN private.update_payment_batch_screen_internal(p_company_id,p_payment_id,p_payload);
 END
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.update_payment_batch(integer,integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.update_payment_batch(integer,integer,jsonb) TO authenticated;
