@@ -11,6 +11,8 @@ AUTH = (ROOT / "legacy" / "auth.html").read_text(encoding="utf-8")
 CHANGE = (ROOT / "legacy" / "change-password.html").read_text(encoding="utf-8")
 MANIFEST = (ROOT / "legacy" / "manifest.json").read_text(encoding="utf-8")
 CSS = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+DASH_CSS = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
+TOKENS = (ROOT / "legacy" / "css" / "design-tokens.css").read_text(encoding="utf-8")
 SW = (ROOT / "legacy" / "sw.js").read_text(encoding="utf-8")
 
 def _asset_pos(html: str, path: str) -> int:
@@ -509,3 +511,39 @@ def test_shared_screen_foundation_reads_the_design_tokens():
     assert "body{font-size:var(--fs-md);line-height:var(--lh-base)}" in css
     assert "padding:var(--card-pad);border-radius:var(--card-radius)" in css
     assert "#cn main,#m{padding:var(--sp-7) 10px 28px}" in css
+
+
+def test_filled_active_controls_keep_contrast_safe_blue_and_white_in_both_themes():
+    """Filled controls must use the dedicated surface/text token pair."""
+    assert "--pr-fill:#1565c0" in TOKENS
+    assert "--pr-fill:#1c5fa8" in TOKENS
+    assert "--on-pr:#ffffff" in TOKENS
+
+    def rule(pattern, source=CSS):
+        match = re.search(pattern, source)
+        assert match, f"Missing filled-control rule: {pattern}"
+        return match.group(1)
+
+    def assert_fill_and_text(block):
+        assert "background:var(--pr-fill" in block
+        assert "color:var(--on-pr" in block
+        assert (
+            "border-color:var(--pr-fill" in block
+            or "border:1px solid var(--pr-fill" in block
+        )
+
+    assert_fill_and_text(rule(r"#sb a\.on\{([^}]*)\}"))
+    assert_fill_and_text(rule(r"(?m)^button\{([^}]*)\}"))
+    new_rules = re.findall(r"button\.new\{([^}]*)\}", CSS)
+    assert len(new_rules) == 2
+    for block in new_rules:
+        assert_fill_and_text(block)
+    assert_fill_and_text(rule(r"\.tabs button\.on\{([^}]*)\}"))
+    assert_fill_and_text(
+        rule(
+            r'\.factory-screen-tabs \[role="tab"\]\.is-active,[^{]*\{([^}]*)\}'
+        )
+    )
+    assert_fill_and_text(
+        rule(r"\.dash-period-chip\.is-on\{([^}]*)\}", DASH_CSS)
+    )
