@@ -6,8 +6,9 @@ function factoryRenderBankScreen(){
  const accounts=S.accts||[],accountById=new Map(accounts.map(a=>[String(a.id),a])),childrenByParent=new Map();
  accounts.forEach(a=>{const parent=String(a.parentId??"");if(!childrenByParent.has(parent))childrenByParent.set(parent,[]);childrenByParent.get(parent).push(a);});
  const cash=accounts.filter(a=>a.cash);
- const cashChildren=id=>{const out=[],seen=new Set([String(id)]);const walk=parent=>(childrenByParent.get(String(parent))||[]).forEach(a=>{const aid=String(a.id);if(seen.has(aid))return;seen.add(aid);out.push(a);walk(a.id);});walk(id);return out;};
- const cashIds=new Set();cash.forEach(a=>{cashIds.add(String(a.id));cashChildren(a.id).forEach(child=>cashIds.add(String(child.id)));});
+ const cashChildren=id=>childrenByParent.get(String(id))||[];
+ const cashDescendants=id=>{const out=[],seen=new Set([String(id)]);const walk=parent=>cashChildren(parent).forEach(a=>{const aid=String(a.id);if(seen.has(aid))return;seen.add(aid);out.push(a);walk(a.id);});walk(id);return out;};
+ const cashIds=new Set();cash.forEach(a=>{cashIds.add(String(a.id));cashDescendants(a.id).forEach(child=>cashIds.add(String(child.id)));});
  const ledgerDate=l=>String(l.d||(l.ts?lday(new Date(l.ts)):""));
  const ownMatch=a=>!query||ci(a.name,query)||ci(a.code,query)||ci(accountLabel(a),query);
  const hasMatch=(a,seen)=>{seen=seen||new Set();const id=String(a.id);if(seen.has(id))return false;seen.add(id);return ownMatch(a)||cashChildren(id).some(ch=>hasMatch(ch,seen));};
@@ -36,7 +37,7 @@ function factoryRenderBankScreen(){
  };
  const from=fv(key,"from")||"",to=fv(key,"to")||S.per.to||td();
  const selectedIds=new Set();
- if(accountFilter){const root=cash.find(a=>String(a.id)===accountFilter);if(root){selectedIds.add(String(root.id));cashChildren(root.id).forEach(child=>selectedIds.add(String(child.id)));}}
+ if(accountFilter){const root=cash.find(a=>String(a.id)===accountFilter);if(root){selectedIds.add(String(root.id));cashDescendants(root.id).forEach(child=>selectedIds.add(String(child.id)));}}
  const beforeDate=from?(()=>{const d=new Date(from+"T12:00:00");d.setDate(d.getDate()-1);return lday(d);})():"";
  const allPeriodRows=(S.L||[]).filter(l=>cashIds.has(String(l.a))&&(!accountFilter||selectedIds.has(String(l.a)))&&(!currency||cur_(ac_(l.a))===currency)&&(!from||ledgerDate(l)>=from)&&(!to||ledgerDate(l)<=to));
  const matchesMovement=(l)=>{const net=(Number(l.dr)||0)-(Number(l.cr)||0);
