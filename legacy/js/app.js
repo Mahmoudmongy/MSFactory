@@ -29,7 +29,7 @@ function factoryPeriodRange(k,offset=0,base=new Date()){
   start.setDate(start.getDate()-6);
   return [lday(start),lday(end)];
  }
- const first=new Date(base.getFullYear(),base.getMonth()-steps,1),last=new Date(first.getFullYear(),first.getMonth()+1,0);
+ const first=new Date(base.getFullYear(),base.getMonth()-steps,1),last=steps===0?new Date(base.getFullYear(),base.getMonth(),base.getDate()):new Date(first.getFullYear(),first.getMonth()+1,0);
  return [lday(first),lday(last)];
 }
 const rng=(k,offset=0)=>factoryPeriodRange(k,offset);
