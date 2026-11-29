@@ -2,7 +2,7 @@ function factoryAppearance(){
  const dark=document.documentElement.getAttribute("data-theme")==="dark";
  const active=document.documentElement.getAttribute("data-accent")||"blue";
  const palettes=[["blue","أزرق","#1877f2"],["green","أخضر","#15803d"],["purple","بنفسجي","#7c3aed"],["teal","تركواز","#0e7490"],["orange","برتقالي","#c2410c"],["rose","وردي","#be123c"]];
- const choices=palettes.map(([id,label,color])=>'<button type="button" class="factory-accent-choice" data-factory-accent="'+id+'" aria-pressed="'+(active===id)+'" onclick="setFactoryAccent(\' '+id+'\')"><span class="factory-accent-swatch" style="--palette-color:'+color+'" aria-hidden="true"></span><span>'+label+'</span></button>').join("");
+ const choices=palettes.map(([id,label,color])=>'<button type="button" class="factory-accent-choice" data-factory-accent="'+id+'" aria-pressed="'+(active===id)+'" onclick="setFactoryAccent(\''+id+'\')"><span class="factory-accent-swatch" style="--palette-color:'+color+'" aria-hidden="true"></span><span>'+label+'</span></button>').join("");
  sh('<h3>الألوان والمظهر</h3><p class="mu">اختر لون الهوية المناسب للبرنامج. يتم حفظ اختيارك على هذا الجهاز ويمكن تغييره في أي وقت.</p><div class="factory-accent-choices" aria-label="ألوان البرنامج">'+choices+'</div><div class="row"><button type="button" class="g" onclick="togTheme();cl()">التبديل إلى الوضع '+(dark?'الفاتح':'الداكن')+'</button></div>');
 }
 /* MSFactory UI — settings and configuration screen renderer. */
