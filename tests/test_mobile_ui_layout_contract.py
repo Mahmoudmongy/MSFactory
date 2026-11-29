@@ -406,8 +406,8 @@ def test_same_function_buttons_share_one_size_on_both_screens() -> None:
     at = tables.index(".dash-period-actions button,\n  .dash-period-presets .dash-period-chip,")
     exempt = tables[at:tables.index("}", at) + 1]
     for prop in (
-        "min-height: 32px !important",
-        "height: 32px !important",
+        "min-height: 40px !important",
+        "height: 40px !important",
         "font-size: 12.5px !important",
         "padding: 5px 10px !important",
         "border-radius: 8px !important",
