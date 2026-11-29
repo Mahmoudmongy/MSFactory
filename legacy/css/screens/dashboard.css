@@ -283,7 +283,7 @@ main .dash-period-field input[type="date"]:focus-visible {
 .dash-period-actions .dash-period-presets>*{direction:rtl}
 .dash-period-actions button{box-sizing:border-box;min-height:34px;height:34px;padding:5px 10px;
   border-radius:8px;font-size:12.5px;white-space:nowrap}
-.dash-period-chip.is-on{background:var(--info,#1565c0)!important;color:#fff!important;border-color:var(--info,#1565c0)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--info,#1565c0) 17%,transparent)}
+.dash-period-chip.is-on{background:var(--pr-fill,#1565c0)!important;color:var(--on-pr,#fff)!important;border-color:var(--pr-fill,#1565c0)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--pr-fill,#1565c0) 17%,transparent)}
 /* The editor itself is defined once, as a shared component, in
    msfactory-rebuild.css (see "Shared period editor"). These selectors only
    style its parts; they must not restate the container layout, because a
