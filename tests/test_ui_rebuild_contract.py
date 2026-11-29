@@ -493,3 +493,19 @@ def test_top_navigation_chevrons_follow_rtl_history_direction():
     assert 'onclick="bkw(1)"' in INDEX
     assert '<path d="m9 18 6-6-6-6"/></svg></button>' in INDEX
     assert '<path d="m15 18-6-6 6-6"/></svg></button>' in INDEX
+
+def test_week_quick_filter_uses_the_short_label_everywhere():
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    home = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
+    assert '["w","الأسبوع"]' in app
+    assert 'week:"الأسبوع"' in home
+    assert "ar: 'الأسبوع'" in dashboard
+    assert "هذا الأسبوع" not in app + home + dashboard
+
+
+def test_shared_screen_foundation_reads_the_design_tokens():
+    css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert "body{font-size:var(--fs-md);line-height:var(--lh-base)}" in css
+    assert "padding:var(--card-pad);border-radius:var(--card-radius)" in css
+    assert "#cn main,#m{padding:var(--sp-7) 10px 28px}" in css

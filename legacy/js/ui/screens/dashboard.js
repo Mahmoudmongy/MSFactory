@@ -790,7 +790,7 @@
   /** Preset ranges offered above the dashboard, keyed to a day count. */
   const PRESETS = [
     { id: 'today', ar: 'اليوم', en: 'Today' },
-    { id: 'week', ar: 'هذا الأسبوع', en: 'This week' },
+    { id: 'week', ar: 'الأسبوع', en: 'This week' },
     { id: 'month', ar: 'الشهر', en: 'Month' },
     { id: 'q', ar: 'هذا الربع', en: 'This quarter' },
     { id: 'year', ar: 'هذه السنة', en: 'This year' },
