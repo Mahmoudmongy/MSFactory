@@ -2,9 +2,9 @@
 
 Two questions the client asked directly drive these tests:
 
-* "Can I fix an invoice after saving it?" — yes. A draft is free to change; an
-  issued invoice is edited by reversing its entry and stock, then reposting, so
-  the books never hold two contradictory versions.
+* "Can I fix an invoice after saving it?" — yes when safe. A draft is free to
+  change; an issued invoice has its own effects removed and reposted atomically,
+  without a separate reversal entry. Dependent stock history is protected.
 * "Can I run production?" — yes. A work order consumes materials, accumulates
   their true FIFO cost, and receives the finished good so a later sale reports
   that cost as *manufactured*.
