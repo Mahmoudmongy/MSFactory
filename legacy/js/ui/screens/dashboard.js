@@ -1462,7 +1462,7 @@
 
     const body = rows.map((r) =>
       '<tr role="button" tabindex="0" data-open-source="' + esc(r.source) +
-      '" data-open-id="' + esc(r.id) + '">' +
+      '" data-open-id="' + esc(r.id) + '" aria-label="' + esc(r.type + " " + (r.ref || "")) + '">' +
       '<td data-label="' + esc(L('التاريخ','Date')) + '">' + esc(dayFmt(r.date)) + '</td>' +
       '<td data-label="' + esc(L('النوع','Type')) + '">' + esc(r.type) + '</td>' +
       '<td data-label="' + esc(L('المرجع','Reference')) + '" dir="ltr">' + esc(r.ref || '') + '</td>' +
