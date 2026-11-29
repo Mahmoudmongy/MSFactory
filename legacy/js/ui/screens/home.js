@@ -127,11 +127,11 @@ function factoryRenderHomeScreen(){
    The default order is the reading order the user asked for: export, period,
    clear, then month/week/today. */
 function homeActionButtons(from,to,open){
- const pressed=k=>rng(k)[0]===from&&rng(k)[1]===to?"true":"false";
+ const pressed=k=>{const range=rng(k,factoryPeriodOffset("shared",k));return range[0]===from&&range[1]===to?"true":"false"};
  const html={
   today:'<button type="button" class="g filter-quick-period" data-home-period="d" aria-pressed="'+pressed("d")+'" onclick="hpr(\'d\')">اليوم</button>',
   week:'<button type="button" class="g filter-quick-period" data-home-period="w" aria-pressed="'+pressed("w")+'" onclick="hpr(\'w\')">هذا الأسبوع</button>',
-  month:'<button type="button" class="g filter-quick-period" data-home-period="m" aria-pressed="'+pressed("m")+'" onclick="hpr(\'m\')">هذا الشهر</button>',
+  month:'<button type="button" class="g filter-quick-period" data-home-period="m" aria-pressed="'+pressed("m")+'" onclick="hpr(\'m\')">الشهر</button>',
   period:'<button type="button" class="g home-period-toggle filter-date-toggle" aria-expanded="'+(open?'true':'false')+'" onclick="toggleHomePeriod(this)">'+(open?'إخفاء الفترة':'تحديد الفترة')+'</button>',
   clear:'<button type="button" class="g filter-clear" onclick="clearHomeFilters()">مسح الفلاتر</button>',
   export:'<button type="button" class="g home-period-export" onclick="exportHomePeriod()">تصدير (Excel)</button>'
