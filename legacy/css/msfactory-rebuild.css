@@ -1037,6 +1037,7 @@ button.factory-icon-action{
   color:#fff!important;
   border-inline-start-color:#1565c0!important;
 }
+#sb a:hover:not(.on){background:transparent!important;color:var(--side-tx)!important}
 
 /* The old table stylesheet has a more specific flex rule for filter rows.
    Override it at the application root so every filter uses a stable grid. */
