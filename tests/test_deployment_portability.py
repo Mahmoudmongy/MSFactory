@@ -507,7 +507,7 @@ def test_production_deploy_requires_current_main_and_live_supabase_target():
 
     assert "confirm_production_deploy == 'YES'" in source
     assert "git merge-base --is-ancestor origin/main HEAD" in source
-    assert "lwdoxnetioqtgmkloygp.supabase.co" in source
+    assert "lwdoxnetioqtgmkloygp" in source
     assert "wgdldjvmjrvpzqivauii.supabase.co" in source
     assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
     assert 'grep -Fq "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt' in source

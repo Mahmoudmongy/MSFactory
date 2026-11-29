@@ -68,9 +68,15 @@ def test_home_summary_fits_two_rows_on_standard_phones() -> None:
     # label is clipped instead of wrapping to its second line.
     assert "white-space:normal" in css, "tile labels must be allowed to wrap"
 
-    # Arabic words must never be split in the middle.
-    assert "overflow-wrap:anywhere" not in css
-    assert "overflow-wrap:break-word" in css
+    # Check only the home-tile rules; unrelated components may wrap long identifiers.
+    home_tile_rules = (
+        _base(css, ".mf-home-card")
+        + _base(css, ".mf-home-label")
+        + _base(css, ".mf-home-card strong")
+    )
+    assert home_tile_rules, "home tile typography rules must exist"
+    assert all("overflow-wrap:anywhere" not in body for body in home_tile_rules)
+    assert any("overflow-wrap:break-word" in body for body in home_tile_rules)
 
 
 def test_dashboard_kpis_fit_two_rows_and_match_the_summary_tiles() -> None:
@@ -381,7 +387,7 @@ def test_period_buttons_read_right_to_left_and_sit_on_the_left_edge() -> None:
     order = [
         js.index('>اليوم<'),
         js.index('>هذا الأسبوع<'),
-        js.index('>هذا الشهر<'),
+        js.index('>الشهر<'),
         js.index("تحديد الفترة"),
         js.index('>مسح الفلاتر<'),
         js.index('>تصدير (Excel)<'),
@@ -482,7 +488,10 @@ def test_both_screens_describe_a_movement_the_same_way() -> None:
     # Same header component and same table class on both screens.
     assert '<div class="factory-panel-head"><b>أحدث الحركات</b>' in home
     assert 'class="l dash-table"' in home
-    assert "panel(L('أحدث الحركات'" in dash
+    assert "function recentPanel()" in dash
+    assert "factory-panel-head" in dash
+    assert "window.factoryRecentActivityTable" in dash
+    assert "factoryRecentActivityTable(recentRows" in home
 
     # The dashboard rows carry the labels its card layout prints.
     for label in ("التاريخ", "النوع", "المرجع", "الطرف"):

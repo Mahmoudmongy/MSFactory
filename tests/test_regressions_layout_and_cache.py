@@ -69,7 +69,7 @@ def test_the_summary_period_row_reads_left_to_right_on_the_user_left_edge():
     # physical left edge. In an LTR flex container that means row-reverse: the
     # first button sits rightmost, so the eye still starts at "today".
     # The DOM order below is that reading order, first to last.
-    labels = ["اليوم", "هذا الأسبوع", "هذا الشهر", "تحديد الفترة", "مسح الفلاتر", "تصدير (Excel)"]
+    labels = ["اليوم", "هذا الأسبوع", "الشهر", "تحديد الفترة", "مسح الفلاتر", "تصدير (Excel)"]
     block = home.split("function homeActionButtons(", 1)[1].split("\n}", 1)[0]
     positions = [block.find(w) for w in labels]
     assert all(p >= 0 for p in positions), f"missing button label in {labels}"

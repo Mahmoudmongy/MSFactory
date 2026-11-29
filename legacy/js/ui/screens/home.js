@@ -184,7 +184,7 @@ const HOME_METRIC_ORDER=Object.keys(HOME_METRIC_TITLES);
 /* The six period/action buttons are configurable too, so the layout screen
    lists them beside the tiles. Keys match the DOM order the reader sees. */
 const HOME_ACTION_TITLES={
- today:"اليوم",week:"هذا الأسبوع",month:"هذا الشهر",
+ today:"اليوم",week:"هذا الأسبوع",month:"الشهر",
  period:"تحديد الفترة",clear:"مسح الفلاتر",export:"تصدير (Excel)"
 };
 const HOME_ACTION_ORDER=Object.keys(HOME_ACTION_TITLES);
