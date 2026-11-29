@@ -597,3 +597,12 @@ def test_settings_groups_use_compact_masonry_columns_without_empty_grid_rows():
     assert "break-inside:avoid;" in CSS
     assert "@media(max-width:520px)" in CSS
     assert "grid-template-columns:repeat(2,minmax(0,1fr))" in CSS
+
+
+def test_invoice_actions_match_shared_stock_and_production_icon_contract():
+    docs = (ROOT / "legacy" / "js" / "ui" / "screens" / "documents.js").read_text(encoding="utf-8")
+    assert '<td class="factory-action-column"><span class="factory-row-actions">' in docs
+    assert docs.count('<svg viewBox="0 0 24 24" aria-hidden="true">') >= 5
+    for title in ("إنشاء مرتجع", "عرض وطباعة PDF", "طباعة ملصق الصنف", "تعديل", "حذف"):
+        assert title in docs
+    assert "factory-icon-action" in docs
