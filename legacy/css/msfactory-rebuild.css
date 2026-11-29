@@ -925,3 +925,30 @@ button.factory-icon-action{
     padding:7px 11px;font-size:13px;white-space:nowrap;
   }
 }
+
+/* First screen group: accounts, customers, suppliers and banks share the same
+   panel hierarchy and readable touch behavior as Dashboard and Summary. */
+.factory-data-panel{min-width:0;max-width:100%;overflow:visible}
+.factory-data-panel>.factory-panel-head{margin-bottom:10px}
+.factory-party-panel .factory-table-scroll,
+.factory-cash-movements .factory-table-scroll,
+.factory-coa-section .factory-table-scroll,
+.factory-trial-balance .factory-table-scroll{margin-bottom:0}
+.factory-party-panel table.l td.factory-row-actions,
+.factory-coa-section table.l td.factory-row-actions{white-space:nowrap}
+.factory-small-action{min-height:30px;padding:4px 8px;font-size:12px;line-height:1.2}
+.factory-coa-section{margin:0 0 12px}
+.factory-coa-section h3{margin:0}
+.factory-trial-totals{justify-content:flex-start}
+.factory-cash-tree .factory-bank-tree{padding:2px 4px}
+.factory-bank-account-row{min-height:44px}
+.factory-bank-account-title{overflow-wrap:anywhere}
+@media(max-width:600px){
+  .factory-bank-account-row{align-items:flex-start;flex-wrap:wrap;gap:5px;padding:8px 2px}
+  .factory-bank-account-name{flex:1 1 100%;min-width:0}
+  .factory-bank-account-title{white-space:normal;overflow:visible;flex-wrap:wrap}
+  .factory-bank-account-title small{white-space:normal;overflow:visible}
+  .factory-bank-account-end{flex:1 1 100%;justify-content:flex-start;flex-wrap:wrap;padding-inline-start:30px}
+  .factory-bank-balances{flex-wrap:wrap;gap:4px}
+  .factory-party-panel .factory-row-actions{justify-content:flex-start}
+}
