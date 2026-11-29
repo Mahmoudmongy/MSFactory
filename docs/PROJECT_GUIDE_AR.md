@@ -375,4 +375,7 @@
 - أصبحت الدالة الداخلية باسم calculateFactoryPeriodRange، بينما بقيت واجهة window.factoryPeriodRange العامة متاحة للشاشات.
 - أضيف اختبار رجعي ينفذ مقطع التصدير في سياق JavaScript يحاكي الربط العام للمتصفح، ثم يستدعي واجهة window للشهر والأسبوع.
 - تم تحديث مرجع الحزمة في legacy/index.html إلى app.js?v=1780، وتحديث Service Worker إلى factory-v403 مع مفتاح app.js?v=1780 لإبطال النسخة المخزنة القديمة بعد النشر.
-- الإصلاح والاختبار على فرع feature/msfactory-ui-rebuild-20261126 فقط. لا تعديل على main أو Supabase Production، ولا نشر إلى Cloudflare ضمن هذا الإصلاح.
+- التغيير محصور في فرع feature/msfactory-ui-rebuild-20261126 وPR #31؛ لم يحدث دمج إلى main أو نشر إلى Production أو كتابة/ترحيل على Supabase Production.
+- نشر Workflow المعاينة التلقائي التحديث إلى Worker المعزول msfactory-static-preview؛ آخر إصدار تحققنا منه أثناء المراجعة هو 948 بتاريخ 2026-11-29 15:39:06 UTC.
+- CI run 2293 (commit 6af77ea) نجح في البناء وفحوص JavaScript وعقود الواجهة واختبار quick periods وبقية اختبارات Node وDeno وRuff، ثم توقف عند Apply migrations بسبب DuplicateTable: relation accounts already exists في PostgreSQL الاختبارية المؤقتة. لا توجد ترحيلات على Production.
+- التحقق البصري من الشاشات الداخلية ما زال معلقًا لعدم توفر جلسة متصفح مصادق عليها في جلسة العمل.
