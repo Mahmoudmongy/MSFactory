@@ -39,8 +39,9 @@ function factoryRenderSidebar(){
  // never win over a screen that is actually open: doing that marked one entry in
  // the sidebar and a different screen in the tab strip.
  const openSid=CUR&&CUR.kind=="screen"?CUR.sid:null;
- if(openSid&&items.some(t=>t[0]===openSid)){SB_LAST=openSid;try{localStorage.setItem("factory-sidebar-last",SB_LAST)}catch(e){}}
- const cs=openSid&&items.some(t=>t[0]===openSid)?openSid:(items.some(t=>t[0]===SB_LAST)?SB_LAST:tab);
+ const sidebarSid=({sret:"sale",pret:"pur",py:"rc"})[openSid]||openSid;
+ if(sidebarSid&&items.some(t=>t[0]===sidebarSid)){SB_LAST=sidebarSid;try{localStorage.setItem("factory-sidebar-last",SB_LAST)}catch(e){}}
+ const cs=sidebarSid&&items.some(t=>t[0]===sidebarSid)?sidebarSid:(items.some(t=>t[0]===SB_LAST)?SB_LAST:tab);
  const renderLink=t=>`<a href="#" class="${t[0]==cs?"on":""}" ${t[0]==cs?'aria-current="page"':""}
   onclick="handleNavClick(event, '${t[0]}')"
   ondblclick="event.preventDefault(); go('${t[0]}',0,true);"
