@@ -50,6 +50,9 @@ def test_preview_keeps_test_database_separate_and_uses_production_publishable_ke
     assert "productionReadOnlyRequest" in SUPABASE
     assert "factoryConnectProductionReadOnly" in SUPABASE
     assert "window.MSFACTORY_PRODUCTION_READ_ONLY" in SUPABASE
+    assert "primaryRpc = supabase.rpc.bind(supabase)" in SUPABASE
+    assert "primaryStorageFrom = supabase.storage.from.bind(supabase.storage)" in SUPABASE
+    assert "primaryFunctionInvoke = supabase.functions.invoke.bind(supabase.functions)" in SUPABASE
 
 
 def test_production_preview_disables_all_legacy_writes_and_edit_permissions():
