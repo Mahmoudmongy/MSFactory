@@ -50,25 +50,41 @@ const writeQueue = createWriteQueue({
  * depends on the form's DOM. ``plan`` turns the added rows (and the edited row,
  * when ``args[0]`` is an id) into API calls.
  */
-function wrapSave(name, { watch, plan }) {
+function wrapSave(name, { watch, plan, detectUpdates = false }) {
   const original = window[name];
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
   const wrapped = function (...args) {
     const state = window.__factoryGetState?.() || {};
     const before = Object.fromEntries(watch.map((key) => [key, [...(state[key] || [])]]));
+    const beforeValues = detectUpdates
+      ? Object.fromEntries(watch.map((key) => [
+          key,
+          new Map((state[key] || []).map((row) => [String(row.id), JSON.stringify(row)])),
+        ]))
+      : null;
 
     const result = original.apply(this, args);
 
     const created = [];
+    const updated = [];
     for (const key of watch) {
-      const seen = new Set(before[key]);
-      for (const row of state[key] || []) {
-        if (!seen.has(row)) created.push({ key, row });
+      if (detectUpdates) {
+        const previous = beforeValues[key];
+        for (const row of state[key] || []) {
+          const id = String(row.id);
+          if (!previous.has(id)) created.push({ key, row });
+          else if (previous.get(id) !== JSON.stringify(row)) updated.push({ key, row });
+        }
+      } else {
+        const seen = new Set(before[key]);
+        for (const row of state[key] || []) {
+          if (!seen.has(row)) created.push({ key, row });
+        }
       }
     }
 
-    const work = plan({ state, created, args, before });
+    const work = plan({ state, created, updated, args, before });
     if (work && work.length) {
       // Keep the legacy handler synchronous for its current callers, but
       // serialize persistence and restore the last committed state on failure.
@@ -87,6 +103,9 @@ async function runWork(name, work) {
       throw error instanceof Error ? error : new Error(error.message || 'تعذر حفظ التغييرات في قاعدة البيانات');
     }
     if (data && entity && data.id != null) entity.cloudId = String(data.id);
+    const firstPayment = data?.payments?.[0];
+    if (entity && firstPayment?.id != null) entity.cloudId = String(firstPayment.id);
+    if (entity && data?.batch_key) entity.batchKey = String(data.batch_key);
   }
   // The legacy handler has already updated the in-memory state, and the
   // server response above supplies the canonical id. Re-hydrating the entire
@@ -920,39 +939,71 @@ export function installWriteBridge() {
   // split voucher atomic across all of those payment rows.
   wrapSave('saveV', {
     watch: ['vch'],
-    plan: ({ state, created }) => {
+    detectUpdates: true,
+    plan: ({ state, created, updated }) => {
       const accts = state.accts || [];
       const partners = state.partners || [];
+      const makePayload = (row, idempotencyKey) => {
+        const kind = row.dir === 'in' ? 'receive' : 'spend';
+        const contactId = serverIdOf(partners, row.pid);
+        const cashAccounts = (row.ac || [])
+          .map((a) => ({ id: serverIdOf(accts, a.a), amount: Number(a.m) || 0 }))
+          .filter((a) => a.id && a.amount > 0);
+        if (!contactId || !cashAccounts.length) {
+          notify('السند يحتاج طرفًا وحسابًا نقديًا محفوظين في قاعدة البيانات');
+          return null;
+        }
+        return {
+          kind,
+          contact_id: contactId,
+          date: day(row.date),
+          accounts: cashAccounts.map((account) => ({
+            bank_account_id: account.id,
+            amount: account.amount,
+          })),
+          reference: row.no || '',
+          idempotency_key: idempotencyKey,
+        };
+      };
 
-      return created
+      const work = created
         .filter((c) => c.key === 'vch')
         .map(({ row }) => {
-          const kind = row.dir === 'in' ? 'receive' : 'spend';
-          const contactId = serverIdOf(partners, row.pid);
-          const cashAccounts = (row.ac || [])
-            .map((a) => ({ id: serverIdOf(accts, a.a), amount: Number(a.m) || 0 }))
-            .filter((a) => a.id && a.amount > 0);
-
-          if (!contactId || !cashAccounts.length) {
-            notify('السند يحتاج طرفًا وحسابًا نقديًا محفوظين في قاعدة البيانات');
-            return null;
-          }
+          const key = 'payment-batch:' + String(row.id);
+          const payload = makePayload(row, key);
+          if (!payload) return null;
+          row.batchKey = key;
           return {
             entity: row,
-            request: () => json('/payments/batch', 'POST', {
-              kind,
-              contact_id: contactId,
-              date: day(row.date),
-              accounts: cashAccounts.map((account) => ({
-                bank_account_id: account.id,
-                amount: account.amount,
-              })),
-              reference: row.no || '',
-              idempotency_key: 'payment-batch:' + String(row.id),
-            }),
+            request: () => json('/payments/batch', 'POST', payload),
           };
-        })
-        .filter(Boolean);
+        });
+
+      for (const { key, row } of updated.filter((c) => c.key === 'vch')) {
+        if (row.manager_read_only) {
+          notify('السندات المستوردة من Manager.io محفوظة ولا يمكن تعديلها');
+          continue;
+        }
+        const paymentId = Number(row.cloudId) || 0;
+        if (!paymentId) {
+          notify('لا يمكن تعديل سند غير مرتبط بسجل محفوظ في قاعدة البيانات');
+          continue;
+        }
+        const idempotencyKey = 'payment-edit:' + String(row.id) + ':' + crypto.randomUUID();
+        const payload = makePayload(row, idempotencyKey);
+        if (!payload) continue;
+        payload.allocations = Object.entries(row.alloc || {})
+          .map(([invoiceId, amount]) => ({
+            invoice_id: serverIdOf(state.docs || [], invoiceId) || Number(invoiceId),
+            amount: Number(amount) || 0,
+          }))
+          .filter((allocation) => allocation.invoice_id && allocation.amount > 0);
+        work.push({
+          entity: row,
+          request: () => json('/payments/batch/' + paymentId, 'PATCH', payload),
+        });
+      }
+      return work.filter(Boolean);
     },
   });
 
