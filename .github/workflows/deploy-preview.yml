@@ -29,14 +29,22 @@ jobs:
             exit 1
           fi
 
-      - name: Require the isolated Preview Supabase project
+      - name: Require isolated Test data and the explicit Production read-only API
         run: |
-          if grep -Fq "wgdldjvmjrvpzqivauii.supabase.co" legacy/api-config.js; then
-            echo "::error::Preview is configured for the Production Supabase project. Use MSFactory-Testing instead."
+          if grep -Eq "MSFACTORY_SUPABASE_URL[[:space:]]*=[[:space:]]*['\\"]https://wgdldjvmjrvpzqivauii\\.supabase\\.co" legacy/api-config.js; then
+            echo "::error::The Preview app's primary Supabase client must never point to Production."
             exit 1
           fi
-          if ! grep -Fq "lwdoxnetioqtgmkloygp.supabase.co" legacy/api-config.js; then
-            echo "::error::Preview must target the verified MSFactory-Testing Supabase project."
+          if ! grep -Eq "MSFACTORY_SUPABASE_URL[[:space:]]*=[[:space:]]*['\\"]https://lwdoxnetioqtgmkloygp\\.supabase\\.co" legacy/api-config.js; then
+            echo "::error::Preview must keep its primary data/auth client on the verified MSFactory-Testing project."
+            exit 1
+          fi
+          if ! grep -Fq "MSFACTORY_PRODUCTION_READONLY_URL = 'https://wgdldjvmjrvpzqivauii.supabase.co'" legacy/api-config.js; then
+            echo "::error::The separate Production read-only API project is not configured."
+            exit 1
+          fi
+          if ! grep -Fq "functions/v1/msfactory-readonly-bootstrap" legacy/api-config.js; then
+            echo "::error::Preview must use the isolated msfactory-readonly-bootstrap endpoint."
             exit 1
           fi
 
