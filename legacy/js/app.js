@@ -479,8 +479,22 @@ function editRef(src,id){if(!can("edit"))return;if(src=="doc")editDoc(id);else i
 // voucher that happened to share the id. Match both when the caller knows the
 // source, and fall back to the id only for legacy callers that do not.
 function refView(id,src){
- const rows=src==="vch"?voucherLedgerRows(id):(S.L||[]).filter(l=>l.rid==id&&(!src||l.src==src));
- sh(`<div class="ph"><h3>تفاصيل الحركة</h3>${bk}</div>${lgTbl(srt(rows),1)}`);
+ const key=String(id);
+ let rows=[];
+ if(src==="vch")rows=voucherLedgerRows(id);
+ else if(src==="payment"){
+  const voucher=S.vch.find(v=>String(v.jeId)===key||String(v.id)===key);
+  rows=voucher?voucherLedgerRows(voucher.id):(S.L||[]).filter(l=>String(l.rid)===key&&l.src==="payment");
+ }else{
+  rows=(S.L||[]).filter(l=>String(l.rid)===key&&(!src||l.src===src));
+  if(!rows.length&&(src==="je"||src==="manager_import")){
+   const entry=(S.je||[]).find(j=>String(j.id)===key);
+   const entrySource=entry?.src||(entry?.manager_read_only?"manager_import":"");
+   if(entrySource)rows=(S.L||[]).filter(l=>String(l.rid)===key&&l.src===entrySource);
+  }
+ }
+ const detail=rows.length?lgTbl(srt(rows),1):'<div class="card mu">لا توجد سطور دفتر أستاذ مرتبطة بهذه الحركة. قد تكون الحركة تاريخية أو غير مرحّلة إلى دفتر الأستاذ.</div>';
+ sh(`<div class="ph"><h3>تفاصيل الحركة</h3>${bk}</div>${detail}`);
 }
 // A voucher posts a journal entry, and the ledger rows carry that entry's id and
 // src="payment". Matching on the voucher id alone finds nothing, which left the
