@@ -1586,3 +1586,7 @@ body.msfactory-production-readonly #cn::before{
   #cn main .factory-kpi strong.fit-sm,#m .factory-kpi strong.fit-sm{font-size:17px}
   #cn main .factory-kpi>span,#m .factory-kpi>span{font-size:13px}
 }
+
+
+/* Column visibility must override legacy table-cell display declarations. */
+table.l th[hidden],table.l td[hidden]{display:none!important}
