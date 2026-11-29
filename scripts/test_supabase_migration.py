@@ -912,6 +912,9 @@ def main() -> None:
                 (company_a,editable_ids[0])
             ).fetchone()[0] == 1, "Payment edit did not write one audit snapshot"
 
+            payments_before_invalid = conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
+            ).fetchone()[0]
             bad_payment = dict(payment_payload)
             bad_payment["idempotency_key"] = "payment-invalid-bank-0001"
             bad_payment["bank_account_id"] = capital_account
@@ -927,7 +930,7 @@ def main() -> None:
                 raise AssertionError("Payment with a non-cash equity account was accepted")
             assert conn.execute(
                 "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
-            ).fetchone()[0] == 3, "Rejected payment left a partial voucher"
+            ).fetchone()[0] == payments_before_invalid, "Rejected payment left a partial voucher"
 
         conn.execute(
             "INSERT INTO public.memberships(user_id,company_id,role,is_active) VALUES (%s,%s,'viewer',TRUE)",
