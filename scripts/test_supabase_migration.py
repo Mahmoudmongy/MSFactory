@@ -656,7 +656,7 @@ def main() -> None:
                 "SELECT public.create_contact(%s,%s::jsonb)",
                 (company_a,json.dumps({
                     "name":"عميل اختبار تعديل السند","kind":"customer",
-                    "phone":"01010000002","address":"عنوان اختبار منفصل",
+                    "phone":"01019999999","address":"عنوان اختبار منفصل",
                     "governorate":"البحيرة","city":"دمنهور","trade_type":"r",
                     "payment_terms_days":30
                 }))
