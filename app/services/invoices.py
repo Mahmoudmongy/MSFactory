@@ -18,9 +18,10 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
 
-from ..core.errors import ImmutableRecordError, ValidationError
+from ..core.errors import ConflictError, ImmutableRecordError, ValidationError
 from ..db.base import utcnow
 from ..db.models import (
     AP_CONTROL_CODE,
@@ -32,6 +33,10 @@ from ..db.models import (
     VAT_PAYABLE_CODE,
     Invoice,
     InvoiceLine,
+    JournalEntry,
+    StockConsumption,
+    StockLayer,
+    StockMovement,
 )
 from ..domain.money import EntryLine, compute_line, summarize, to_money
 from ..repositories.core import AccountRepository, AuditRepository, ContactRepository, SequenceRepository
@@ -385,7 +390,17 @@ class InvoiceService:
         refused once money has been received against it or if its period is
         closed — those are corrected with a return or a reversal, not an edit.
         """
-        invoice = self.invoices.get(invoice_id)
+        # Serialize edits to the same invoice. The API commits only after this
+        # service returns, so all document, journal and stock changes below are
+        # one database transaction.
+        invoice = self.db.scalar(
+            select(Invoice)
+            .options(selectinload(Invoice.lines), selectinload(Invoice.contact))
+            .where(Invoice.company_id == self.company_id, Invoice.id == invoice_id)
+            .with_for_update()
+        )
+        if invoice is None:
+            raise ImmutableRecordError("الفاتورة غير موجودة أو لا تخص الشركة")
         if invoice.kind in RETURN_KINDS:
             raise ImmutableRecordError("لا يمكن تعديل مرتجع؛ ألغِه وأنشئ واحداً آخر")
         if invoice.status == "void":
@@ -402,11 +417,7 @@ class InvoiceService:
 
         was_issued = invoice.status != "draft"
         if was_issued:
-            # Undo the old fact before writing the new one.
-            if invoice.journal_entry_id:
-                self.accounting.reverse(invoice.journal_entry_id, reason=f"تعديل الفاتورة {invoice.number}")
-                invoice.journal_entry_id = None
-            self._reverse_stock(invoice, reason=f"تعديل الفاتورة {invoice.number}")
+            self._remove_issued_effects_for_edit(invoice)
             invoice.status = "draft"
 
         if contact_id is not None:
@@ -468,6 +479,151 @@ class InvoiceService:
         )
         self.db.flush()
         return invoice
+
+
+    def _remove_issued_effects_for_edit(self, invoice: Invoice) -> None:
+        """Remove an invoice's own posted effects before rebuilding it.
+
+        This deliberately does not create a separate reversal journal entry.
+        It is safe only where the original inventory cost allocations can be
+        restored without changing later issues. Dependent or weighted-average
+        histories are rejected rather than silently restated incorrectly.
+        The caller's request transaction makes removal + re-post atomic.
+        """
+        period = self.accounting.periods.for_date(invoice.issue_date)
+        if period.status == "closed":
+            raise ConflictError("لا يمكن تعديل فاتورة في فترة محاسبية مغلقة")
+
+        entry = None
+        if invoice.journal_entry_id:
+            entry = self.db.scalar(
+                select(JournalEntry)
+                .where(
+                    JournalEntry.company_id == self.company_id,
+                    JournalEntry.id == invoice.journal_entry_id,
+                )
+                .with_for_update()
+            )
+            if (
+                entry is None
+                or entry.source_type != "invoice"
+                or entry.source_id != invoice.id
+                or entry.reversed_by_entry_id is not None
+                or entry.reverses_entry_id is not None
+            ):
+                raise ConflictError("القيد المرتبط ليس قيد فاتورة قابلًا للاستبدال بأمان")
+        else:
+            raise ConflictError("الفاتورة الصادرة لا تحتوي على قيد محاسبي مرتبط")
+
+        movements = list(
+            self.db.scalars(
+                select(StockMovement)
+                .where(
+                    StockMovement.company_id == self.company_id,
+                    StockMovement.source_type == "invoice",
+                    StockMovement.source_id == invoice.id,
+                )
+                .order_by(StockMovement.id)
+                .with_for_update()
+            )
+        )
+        if movements and self.inventory.costing_method() != "fifo":
+            raise ConflictError(
+                "تعديل فاتورة لها حركات مخزون بطريقة المتوسط المرجح غير متاح قبل إعادة بناء سجل التكلفة"
+            )
+
+        # Validate every movement before changing anything.
+        movement_rows = []
+        for movement in movements:
+            if movement.reversed_by_movement_id is not None:
+                raise ConflictError("حركة مخزون الفاتورة سبق عكسها ولا يمكن استبدالها")
+            consumptions = list(
+                self.db.scalars(
+                    select(StockConsumption)
+                    .where(
+                        StockConsumption.company_id == self.company_id,
+                        StockConsumption.movement_id == movement.id,
+                    )
+                    .with_for_update()
+                )
+            )
+            if movement.quantity > ZERO:
+                layer = self.db.scalar(
+                    select(StockLayer)
+                    .where(
+                        StockLayer.company_id == self.company_id,
+                        StockLayer.movement_id == movement.id,
+                    )
+                    .with_for_update()
+                )
+                if layer is None:
+                    raise ConflictError("طبقة تكلفة فاتورة الشراء غير موجودة")
+                used = self.db.scalar(
+                    select(StockConsumption.id)
+                    .where(
+                        StockConsumption.company_id == self.company_id,
+                        StockConsumption.layer_id == layer.id,
+                    )
+                    .limit(1)
+                )
+                if used is not None:
+                    raise ConflictError(
+                        "لا يمكن تعديل فاتورة الشراء لأن جزءًا من مخزونها استُهلك في حركات لاحقة؛ يلزم إعادة بناء تكلفة الحركات التابعة أولًا"
+                    )
+                movement_rows.append((movement, consumptions, layer))
+            else:
+                layer_ids = [row.layer_id for row in consumptions]
+                if layer_ids:
+                    later_use = self.db.scalar(
+                        select(StockConsumption.id)
+                        .join(
+                            StockMovement,
+                            StockMovement.id == StockConsumption.movement_id,
+                        )
+                        .where(
+                            StockConsumption.company_id == self.company_id,
+                            StockConsumption.layer_id.in_(layer_ids),
+                            StockMovement.id != movement.id,
+                            StockMovement.id > movement.id,
+                        )
+                        .limit(1)
+                    )
+                    if later_use is not None:
+                        raise ConflictError(
+                            "لا يمكن تعديل فاتورة البيع لأن حركات صرف لاحقة استهلكت نفس طبقات التكلفة؛ يلزم إعادة بناء تكلفة الحركات التابعة أولًا"
+                        )
+                movement_rows.append((movement, consumptions, None))
+
+        # Remove the invoice's own stock effects and restore FIFO layers for
+        # its outbound issue. Purchase receipt layers must be completely unused.
+        for movement, consumptions, layer in movement_rows:
+            if movement.quantity < ZERO:
+                for consumption in consumptions:
+                    consumed_layer = self.db.scalar(
+                        select(StockLayer)
+                        .where(
+                            StockLayer.company_id == self.company_id,
+                            StockLayer.id == consumption.layer_id,
+                        )
+                        .with_for_update()
+                    )
+                    if consumed_layer is None:
+                        raise ConflictError("طبقة مخزون مرتبطة بالفاتورة غير موجودة")
+                    consumed_layer.quantity_remaining = (
+                        Decimal(str(consumed_layer.quantity_remaining))
+                        + Decimal(str(consumption.quantity))
+                    )
+                for consumption in consumptions:
+                    self.db.delete(consumption)
+            elif layer is not None:
+                self.db.delete(layer)
+            self.db.flush()
+            self.db.delete(movement)
+
+        invoice.journal_entry_id = None
+        self.db.flush()
+        self.db.delete(entry)
+        self.db.flush()
 
     def issue(self, invoice_id: int) -> Invoice:
         """Turn a draft into an accounting fact (post journal + move stock)."""
