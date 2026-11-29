@@ -1770,3 +1770,6 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 #m .row.doc-row input[type=date]{direction:ltr;text-align:left}
 @media(max-width:760px){#m .row.doc-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3)}#m .row.doc-row input,#m .row.doc-row select{height:44px;min-height:44px}}
 @media(max-width:480px){#m .row.doc-row{grid-template-columns:minmax(0,1fr)}.factory-table-scroll table.factory-production-table td.factory-action-column{min-width:190px}}
+
+/* SVG action glyphs keep a consistent optical size and inherit accessible contrast. */
+.factory-icon-action svg{display:block;width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
