@@ -205,3 +205,24 @@ def test_classic_scripts_share_one_valid_global_lexical_scope():
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_transaction_screens_are_combined_with_permission_aware_tabs():
+    docs = (ROOT / "legacy" / "js" / "ui" / "screens" / "documents.js").read_text(encoding="utf-8")
+    vouchers = (ROOT / "legacy" / "js" / "ui" / "screens" / "vouchers.js").read_text(encoding="utf-8")
+    sidebar = (ROOT / "legacy" / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
+    assert "factorySetDocumentTab" in docs
+    assert "permittedIds.has(returnKind)" in docs
+    assert 'data-document-kind="'+active+'"' in docs
+    assert "factorySetVoucherTab" in vouchers
+    assert 'permittedIds.has("py")' in vouchers
+    assert 'data-voucher-direction="'+active+'"' in vouchers
+    assert 'item[0]==="sret"' in sidebar
+    assert 'item[0]==="pret"' in sidebar
+    assert 'item[0]==="py"' in sidebar
+
+
+def test_shared_buttons_and_transaction_tabs_have_one_visual_contract():
+    assert "button," in CSS
+    assert ".factory-screen-tabs" in CSS
+    assert '[aria-selected="true"]' in CSS
