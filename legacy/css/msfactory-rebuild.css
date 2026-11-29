@@ -1174,3 +1174,34 @@ button.factory-icon-action{
   --accent:#7db4ff;--pr:#7db4ff;--pr2:#12263f;
   --info:#7db4ff;--info-bg:#12263f;--info-bd:#24425f;
 }
+
+
+/* Read-only Production mode is explicit in the Preview UI. */
+body.msfactory-production-readonly #cn::before{
+  content:"بيانات Production — قراءة فقط";
+  display:block;
+  position:sticky;
+  top:0;
+  z-index:60;
+  padding:5px 14px;
+  border-bottom:1px solid #e7c97d;
+  background:#fff7df;
+  color:#76520a;
+  font-size:12px;
+  font-weight:800;
+  text-align:center;
+}
+.factory-readonly-status{
+  display:flex;flex-direction:column;gap:4px;
+  margin:12px 0;padding:12px 14px;
+  border:1px solid var(--ok-bd);border-radius:10px;
+  background:var(--ok-bg);color:var(--tx);
+}
+.factory-readonly-status b{color:var(--ok)}
+.factory-readonly-status span{font-size:12.5px;color:var(--mu)}
+.factory-production-error{
+  margin-top:10px;padding:9px 11px;border:1px solid var(--err-bd);
+  border-radius:9px;background:var(--err-bg);color:var(--err);
+  font-size:12.5px;line-height:1.6;overflow-wrap:anywhere;
+}
+.factory-production-error[hidden]{display:none!important}
