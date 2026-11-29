@@ -327,3 +327,8 @@ main .dash-period-field input[type="date"]:focus-visible {
   }
   .dash-card .factory-table-scroll>table.dash-table>tbody>tr>td:last-child::before{font-weight:400}
 }
+
+/* SVG chart labels scale with the chart card width, not the viewport. */
+.dash-card{container-type:inline-size}
+.dash-tick{font-size:clamp(8px,3cqw,12px)}
+.dash-val{font-size:clamp(8px,2.6cqw,10px)}
