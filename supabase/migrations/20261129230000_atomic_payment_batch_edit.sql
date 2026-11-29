@@ -395,10 +395,44 @@ AS $$
 DECLARE
   v_kind text;
   v_screen text;
+  v_key text;
+  v_status integer;
+  v_body text;
+  v_cached jsonb;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
   END IF;
+  v_key:=COALESCE(p_payload->>'idempotency_key','');
+  IF length(v_key)<8 OR length(v_key)>80 THEN
+    RAISE EXCEPTION 'A stable payment-edit idempotency key is required' USING ERRCODE='22023';
+  END IF;
+
+  -- Serialize retries before looking up the original payment row: a successful
+  -- edit replaces that row set, so a retry must replay even after old IDs vanish.
+  INSERT INTO public.idempotency_keys(key,endpoint,response_status,response_body,created_at,company_id)
+  VALUES(v_key,'payment.batch.update',0,'',now(),p_company_id)
+  ON CONFLICT(company_id,key) DO NOTHING;
+  SELECT endpoint,response_status,response_body
+    INTO v_screen,v_status,v_body
+  FROM public.idempotency_keys
+  WHERE company_id=p_company_id AND key=v_key
+  FOR UPDATE;
+  IF v_screen<>'payment.batch.update' THEN
+    RAISE EXCEPTION 'Payment edit idempotency key is already used by another operation'
+      USING ERRCODE='23505';
+  END IF;
+  IF v_status>0 THEN
+    v_cached:=v_body::jsonb;
+    v_kind:=v_cached->'payments'->0->>'kind';
+    v_screen:=CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
+    IF v_screen IS NULL OR NOT private.has_screen_access(p_company_id,v_screen,'write') THEN
+      RAISE EXCEPTION 'Write permission for this receipt/payment screen is required'
+        USING ERRCODE='42501';
+    END IF;
+    RETURN v_cached;
+  END IF;
+
   SELECT kind INTO v_kind
   FROM public.payments
   WHERE id=p_payment_id AND company_id=p_company_id;
@@ -412,7 +446,7 @@ BEGIN
   END IF;
   RETURN private.update_payment_batch_screen_internal(p_company_id,p_payment_id,p_payload);
 END
-$$;
+$;
 
 REVOKE ALL ON FUNCTION public.update_payment_batch(integer,integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.update_payment_batch(integer,integer,jsonb) TO authenticated;
