@@ -404,6 +404,9 @@ BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
   END IF;
+  IF NOT private.has_permission(p_company_id,'payment:manage') THEN
+    RAISE EXCEPTION 'Payment management permission required' USING ERRCODE='42501';
+  END IF;
   v_key:=COALESCE(p_payload->>'idempotency_key','');
   IF length(v_key)<8 OR length(v_key)>80 THEN
     RAISE EXCEPTION 'A stable payment-edit idempotency key is required' USING ERRCODE='22023';
