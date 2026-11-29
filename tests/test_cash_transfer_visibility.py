@@ -53,6 +53,8 @@ def test_transfer_still_balances_and_keeps_the_fee():
 
 def test_cash_screen_includes_all_descendants_of_cash_roots_in_movements():
     source = (APP.parent / "ui" / "screens" / "bank.js").read_text(encoding="utf-8")
-    assert "cashChildren(a.id).forEach(child=>cashIds.add(String(child.id)))" in source
+    assert "cashDescendants(a.id).forEach(child=>cashIds.add(String(child.id)))" in source
     assert "cashIds.has(String(l.a))" in source
     assert "ledgerDate(l)>=from" in source
+    assert "const cashChildren=id=>childrenByParent.get(String(id))||[]" in source
+    assert "cashDescendants(root.id).forEach(child=>selectedIds.add(String(child.id)))" in source
