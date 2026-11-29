@@ -1362,8 +1362,8 @@ body.msfactory-production-readonly #cn::before{
   overscroll-behavior:contain;
   scrollbar-gutter:stable;
 }
-.factory-table-scroll>.factory-table-tools,
-.factory-universal-table-scroll>.factory-table-tools{
+.factory-table-scroll .factory-table-tools,
+.factory-universal-table-scroll .factory-table-tools{
   position:sticky!important;
   top:0;
   z-index:12;
@@ -1463,8 +1463,8 @@ body.msfactory-production-readonly #cn::before{
     height:clamp(250px,48vh,430px);
     max-height:calc(100dvh - 210px);
   }
-  .factory-table-scroll>.factory-table-tools,
-  .factory-universal-table-scroll>.factory-table-tools{height:48px;min-height:48px;box-sizing:border-box;padding:4px 6px;gap:6px}
+  .factory-table-scroll .factory-table-tools,
+  .factory-universal-table-scroll .factory-table-tools{height:48px;min-height:48px;box-sizing:border-box;padding:4px 6px;gap:6px}
   .factory-table-tools input{height:40px;min-height:40px;font-size:14px}
   .factory-table-tools button{height:40px;min-height:40px;padding:6px 10px}
   .factory-table-scroll table.l thead th,
