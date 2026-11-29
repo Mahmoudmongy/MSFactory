@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+import json
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -523,12 +524,25 @@ class InvoiceService:
                 )
                 .with_for_update()
             )
+            linked_reversal = (
+                self.db.scalar(
+                    select(JournalEntry.id)
+                    .where(
+                        JournalEntry.company_id == self.company_id,
+                        JournalEntry.reverses_entry_id == entry.id,
+                    )
+                    .limit(1)
+                )
+                if entry is not None
+                else None
+            )
             if (
                 entry is None
                 or entry.source_type != "invoice"
                 or entry.source_id != invoice.id
                 or entry.reversed_by_entry_id is not None
                 or entry.reverses_entry_id is not None
+                or linked_reversal is not None
             ):
                 raise ConflictError("القيد المرتبط ليس قيد فاتورة قابلًا للاستبدال بأمان")
         else:
@@ -643,6 +657,23 @@ class InvoiceService:
             self.db.flush()
             self.db.delete(movement)
 
+        self.audit.record(
+            action="invoice.effects.replace",
+            entity_type="invoice",
+            entity_id=invoice.id,
+            user_id=self.user_id,
+            summary=f"إزالة آثار الإصدار السابق لإعادة ترحيل الفاتورة {invoice.number}",
+            payload=json.dumps(
+                {
+                    "old_journal_entry_id": entry.id,
+                    "old_total": str(invoice.total),
+                    "old_issue_date": invoice.issue_date.isoformat(),
+                    "removed_stock_movement_ids": [row[0].id for row in movement_rows],
+                    "replacement_mode": "atomic_delete_and_repost",
+                },
+                ensure_ascii=False,
+            ),
+        )
         invoice.journal_entry_id = None
         self.db.flush()
         self.db.delete(entry)
