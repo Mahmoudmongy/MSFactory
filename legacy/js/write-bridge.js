@@ -992,12 +992,18 @@ export function installWriteBridge() {
         const idempotencyKey = 'payment-edit:' + String(row.id) + ':' + crypto.randomUUID();
         const payload = makePayload(row, idempotencyKey);
         if (!payload) continue;
-        payload.allocations = Object.entries(row.alloc || {})
+        const rawAllocations = Object.entries(row.alloc || {})
           .map(([invoiceId, amount]) => ({
-            invoice_id: serverIdOf(state.docs || [], invoiceId) || Number(invoiceId),
+            invoiceId,
+            invoice_id: serverIdOf(state.docs || [], invoiceId),
             amount: Number(amount) || 0,
           }))
-          .filter((allocation) => allocation.invoice_id && allocation.amount > 0);
+          .filter((allocation) => allocation.amount > 0);
+        if (rawAllocations.some((allocation) => !allocation.invoice_id)) {
+          notify('تعذر ربط أحد الفواتير المحددة بسجل محفوظ؛ لم يتم إرسال تعديل السند');
+          continue;
+        }
+        payload.allocations = rawAllocations.map(({ invoice_id, amount }) => ({ invoice_id, amount }));
         work.push({
           entity: row,
           request: () => json('/payments/batch/' + paymentId, 'PATCH', payload),
