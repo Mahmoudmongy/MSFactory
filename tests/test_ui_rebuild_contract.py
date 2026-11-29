@@ -260,3 +260,12 @@ def test_first_screen_group_uses_shared_panels_and_mobile_table_labels():
     assert "factory-icon-action" in coa
     assert ".factory-data-panel" in CSS
     assert ".factory-bank-account-end" in CSS
+
+
+def test_account_tree_and_trial_balance_keep_mobile_actions_readable():
+    coa = (ROOT / "legacy" / "js" / "ui" / "screens" / "chart-of-accounts.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
+    assert "account-tree-toggle factory-icon-action" in coa
+    assert 'aria-label="' in dashboard
+    assert ".factory-small-action{min-height:38px" in CSS
+    assert ".factory-trial-balance table.l tfoot{display:none}" in CSS
