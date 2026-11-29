@@ -508,7 +508,7 @@ def test_table_toolbar_and_header_share_one_sticky_scroll_container():
     assert "scroll.insertBefore(bar,t)" in source
     assert "columnDefaultHidden" in source
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
-    assert ".factory-table-scroll>.factory-table-tools" in css
+    assert ".factory-table-scroll .factory-table-tools" in css
     assert "position:sticky!important" in css
     assert "top:46px!important" in css
 
