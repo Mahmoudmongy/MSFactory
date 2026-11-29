@@ -21,7 +21,35 @@ const fts=t=>{const d=new Date(t);let h=d.getHours();const ap=h>=12?"PM":"AM";h=
 /* "This week" is the last seven days ending today, not a Saturday-start week.
    With a Saturday-start week the range collapsed to a single day every
    Saturday, so the week button highlighted "today" and appeared to do nothing. */
-const rng=k=>{const t=td(),d=new Date();d.setDate(d.getDate()-6);return k=="d"?[t,t]:k=="w"?[lday(d),t]:[t.slice(0,8)+"01",t]},prs=fn=>U([["d","اليوم"],["w","هذا الأسبوع"],["m","هذا الشهر"]],x=>`<button class="g" onclick="${fn}('${x[0]}')">${x[1]}</button>`);
+function factoryPeriodRange(k,offset=0,base=new Date()){
+ const day=lday(base),steps=Math.max(0,Math.trunc(Number(offset)||0));
+ if(k==="d")return [day,day];
+ if(k==="w"){
+  const end=new Date(base.getFullYear(),base.getMonth(),base.getDate()-steps*7),start=new Date(end);
+  start.setDate(start.getDate()-6);
+  return [lday(start),lday(end)];
+ }
+ const first=new Date(base.getFullYear(),base.getMonth()-steps,1),last=new Date(first.getFullYear(),first.getMonth()+1,0);
+ return [lday(first),lday(last)];
+}
+const rng=(k,offset=0)=>factoryPeriodRange(k,offset);
+const FACTORY_PERIOD_CYCLES=new Map();
+function factoryCyclePeriod(scope,k){
+ const key=String(scope||"shared"),current=FACTORY_PERIOD_CYCLES.get(key);
+ const offset=(k==="w"||k==="m")&&current?.kind===k?current.offset+1:0;
+ FACTORY_PERIOD_CYCLES.set(key,{kind:k,offset});
+ return rng(k,offset);
+}
+function factoryPeriodOffset(scope,k){
+ const current=FACTORY_PERIOD_CYCLES.get(String(scope||"shared"));
+ return current?.kind===k?current.offset:0;
+}
+function factoryResetPeriodCycle(scope){FACTORY_PERIOD_CYCLES.delete(String(scope||"shared"));}
+window.factoryPeriodRange=(k,offset=0)=>rng(k,offset);
+window.factoryCyclePeriod=factoryCyclePeriod;
+window.factoryPeriodOffset=factoryPeriodOffset;
+window.factoryResetPeriodCycle=factoryResetPeriodCycle;
+const prs=fn=>U([["d","اليوم"],["w","هذا الأسبوع"],["m","الشهر"]],x=>'<button class="g" onclick="'+fn+"(\'"+x[0]+"\')"+'">'+x[1]+'</button>');
 const GEO0={"القاهرة":["القاهرة الجديدة","مدينة نصر","المعادي","شبرا","مصر الجديدة"],"الجيزة":["الدقي","6 أكتوبر","الشيخ زايد","الهرم","إمبابة"],"الإسكندرية":["المنتزه","سموحة","العجمي","برج العرب"],"الدقهلية":["المنصورة","ميت غمر","السنبلاوين","طلخا"],"الشرقية":["الزقازيق","العاشر من رمضان","بلبيس","فاقوس"],"القليوبية":["بنها","شبرا الخيمة","قليوب","العبور"],"الغربية":["طنطا","المحلة الكبرى","كفر الزيات"],"المنوفية":["شبين الكوم","السادات","منوف"],"البحيرة":["دمنهور","كفر الدوار","رشيد"],"كفر الشيخ":["كفر الشيخ","دسوق"],"دمياط":["دمياط","دمياط الجديدة","رأس البر"],"بورسعيد":["بورسعيد","بورفؤاد"],"الإسماعيلية":["الإسماعيلية","التل الكبير"],"السويس":["السويس"],"الفيوم":["الفيوم","سنورس"],"بني سويف":["بني سويف","الواسطي"],"المنيا":["المنيا","ملوي","مغاغة"],"أسيوط":["أسيوط","ديروط"],"سوهاج":["سوهاج","جرجا"],"قنا":["قنا","نجع حمادي"],"الأقصر":["الأقصر","إسنا"],"أسوان":["أسوان","كوم أمبو"],"البحر الأحمر":["الغردقة","سفاجا"],"الوادي الجديد":["الخارجة","الداخلة"],"مطروح":["مرسى مطروح","العلمين"],"شمال سيناء":["العريش"],"جنوب سيناء":["شرم الشيخ","الطور"]};
 const mk=(id,code,name,t,k,cash)=>({id,code,name,t,k:k||"",cash:cash||0,cur:"EGP"});
 function seed(){const d0=td(),n0=Date.now(),op=(a,dr,cr)=>({d:d0,ts:n0,ref:"JE-0001",desc:"رصيد افتتاحي",a,dr,cr,pid:0,src:"je"});
@@ -402,7 +430,7 @@ const card=(t,tot,rows)=>`<div class="sc"><div class="row sp sh"><b>${t}</b><b>$
 function isHtml(fr,to){const B=a=>bal(a.id,fr,to),I_=S.accts.filter(a=>a.t=="I"&&factoryStatementAccountVisible(a,B(a),fr,to)),X_=S.accts.filter(a=>a.t=="X"&&factoryStatementAccountVisible(a,B(a),fr,to)),row=a=>lr(accountLabel(a),B(a),`drillAcct(${a.id},'${fr}','${to}')`),iT=I_.reduce((s,a)=>s+B(a),0),xT=X_.reduce((s,a)=>s+B(a),0);
  return `<h4 class="mu">قائمة الدخل — للفترة من ${fr?dfm(fr):"البداية"} إلى ${dfm(to)}</h4>`+card("الدخل",iT,U(I_,row))+card("يخصم المصروفات",xT,U(X_,row))+card("صافي الربح (الخسارة)",iT-xT,"")}
 let HOME_PERIOD_OVERRIDE=null;
-function hpr(k){const [from,to]=rng(k);if(window.factorySetFinancialPeriod)window.factorySetFinancialPeriod(from,to);else{S.per={...(S.per||{}),from,to};}HOME_PERIOD_OVERRIDE=null;render()}
+function hpr(k){const [from,to]=factoryCyclePeriod("shared",k);if(window.factorySetFinancialPeriod)window.factorySetFinancialPeriod(from,to);else{S.per={...(S.per||{}),from,to};}HOME_PERIOD_OVERRIDE=null;render()}
 // The period panel always starts collapsed. Persisting "open" meant a reload
 // could show a panel the user never opened in that session.
 let HOME_PERIOD_OPEN=false,HOME_PERIOD_PENDING=null;
@@ -436,7 +464,7 @@ function factoryReportingPeriod(){
  return {from:(rep&&rep.from)||fallback.from||"",to:(rep&&rep.to)||fallback.to||td()};
 }
 function clearHomeFilters(){
- HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=false;
+ factoryResetPeriodCycle("shared");HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=false;
  const rep=factoryReportingPeriod();
  S.per={...(S.per||{}),from:rep.from,to:rep.to};
  render();
@@ -450,6 +478,7 @@ function commitHomePeriod(card){
  const from=card?.querySelector('[data-home-period-field="from"]')?.value??HOME_PERIOD_PENDING?.from??base.from;
  const to=card?.querySelector('[data-home-period-field="to"]')?.value??HOME_PERIOD_PENDING?.to??base.to;
  if(from&&to&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
+ factoryResetPeriodCycle("shared");
  if(window.factorySetFinancialPeriod){if(!window.factorySetFinancialPeriod(from,to))return;}else{S.per={...(S.per||{}),from,to};}
  HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;
  // Applying ends the edit, so the panel folds away and the figures get their
@@ -518,8 +547,8 @@ function queueCloudEffectTombstone(src,id){
  }catch(e){console.error("Could not queue cloud effect tombstone",e)}
 }
 function delGo(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}const cp=cloudProfile(),effectPermission=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];if(cp&&!cp.is_admin&&((src!=="vch"&&cp.permissions?.inventory!==true)||cp.permissions?.[effectPermission]!==true)){toast("حذف الحركة يتطلب صلاحية القسم المرتبط بها"+(src==="vch"?"":" وصلاحية المخزون"));return}queueCloudEffectTombstone(src,id);rev(id,src);if(src=="doc")S.docs=S.docs.filter(x=>x.id!=id);else if(src=="vch")S.vch=S.vch.filter(x=>x.id!=id);else if(src=="po")S.po=S.po.filter(x=>x.id!=id);else if(src=="je")S.je=S.je.filter(x=>x.id!=id);else if(src=="wo"){const w=S.wo.find(x=>x.id==id);if(w&&w.po){const o=S.po.find(x=>x.id==w.po);if(o)o.wc-=w.c}S.wo=S.wo.filter(x=>x.id!=id)}sv();toast("تم الحذف");cl()}
-function tpr(k){[TL.from,TL.to]=rng(k);render()}
-function setTimelinePeriod(period){[TL.from,TL.to]=rng(period);render();}
+function tpr(k){[TL.from,TL.to]=factoryCyclePeriod("timeline",k);render()}
+function setTimelinePeriod(period){[TL.from,TL.to]=factoryCyclePeriod("timeline",period);render();}
 function vTl(){return factoryRenderTimelineScreen();}
 
 function vJe(){return factoryRenderJournalScreen();}
@@ -1189,7 +1218,7 @@ function ask(){const q=$("#aq").value.trim(),out=$("#aa");if(!q)return;out.textC
 /* ===== reports ===== */
 const RL=[["is","قائمة الدخل"],["bs","المركز المالي"],["tb","ميزان المراجعة"],["gl","دفتر الأستاذ (حساب)"],["jl","كل الحركات المحاسبية"],["sale","فواتير البيع"],["sret","مرتجعات البيع"],["pur","فواتير الشراء"],["pret","مرتجعات الشراء"],["rc","المقبوضات"],["py","المدفوعات"],["mv","سجل حركات المخزون (تفصيلي)"],["im","حركة الأصناف"],["wo","الهالك"],["po","تكلفة أوامر الإنتاج"],["st","كشف حساب عميل / مورد (مدمج)"],["bl","أرصدة العملاء والموردين"],["cash","أرصدة الخزائن والبنوك"],["ar","أعمار مديونية العملاء"],["ap","أعمار مديونية الموردين"],["sv","تقييم المخزون"],["sc","مبيعات حسب العميل"],["si","مبيعات حسب الصنف"],["ps","مشتريات حسب المورد"],["ex","المصروفات حسب الحساب"],["pf","الأرباح: تصنيع / مشتريات"],["pv","تقرير مخصص (Pivot)"]];
 const inR=d=>(!R.from||d>=R.from)&&(!R.to||d<=R.to),fdoc=t=>S.docs.filter(d=>d.t==t&&inR(d.date)&&(R.cat=="all"||d.cat==R.cat)),tb2=(h,rows,foot)=>`<table class="l"><tr>${U(h,x=>`<th>${x}</th>`)}</tr>${U(rows,r=>`<tr>${U(r,c=>`<td>${c}</td>`)}</tr>`)||`<tr><td colspan="${h.length}" class="mu">لا توجد حركات</td></tr>`}${foot?`<tr>${U(foot,c=>`<th>${c}</th>`)}</tr>`:""}</table>`;
-function rpr(k){[R.from,R.to]=rng(k);render()}
+function rpr(k){[R.from,R.to]=factoryCyclePeriod("reports",k);render()}
 function vRep(){return factoryRenderReportsScreen();}
 
 async function loadSqlReport(key){
@@ -1570,7 +1599,7 @@ function resetPeriodFiltersForScreen(sid){
  // navigating; signOutNow clears them so the next session starts from S.per.
 }
 const fv=(k,i)=>{const state=FL[k]||{};if(Object.prototype.hasOwnProperty.call(state,i))return state[i]||"";return i==="from"?(S.per?.from||""):i==="to"?(S.per?.to||td()):"";},ci=(s,q)=>!q||String(s||"").toLowerCase().includes(String(q).toLowerCase()),fin=(k,d)=>(!fv(k,"from")||d>=fv(k,"from"))&&(!fv(k,"to")||d<=fv(k,"to"));
-function fpr(k,x){FL[k]=FL[k]||{};[FL[k].from,FL[k].to]=rng(x);FL[k]._quickPeriod=x;render()}
+function fpr(k,x){FL[k]=FL[k]||{};[FL[k].from,FL[k].to]=factoryCyclePeriod("filter:"+k,x);FL[k]._quickPeriod=x;render()}
 function fbar(k,cfg){
  FL[k]=FL[k]||{};const hasD=cfg.some(c=>c[0]==="from"),dateOpen=!!FL[k]._dateOpen;
  const renderField=c=>{const id=c[0],ty=c[1],lb=c[2],op=c[3],hideLabel=!!c[4]||ty==="text",v=fv(k,id);
@@ -1617,6 +1646,7 @@ function stageFilterDateField(el){
  if(!key||!id)return;
  if(!FILTER_DATE_PENDING[key])FILTER_DATE_PENDING[key]={};
  FILTER_DATE_PENDING[key][id]=el.value;
+ factoryResetPeriodCycle("filter:"+key);
  if(FL[key])delete FL[key]._quickPeriod;
 }
 function commitFilterDateGroup(key){
@@ -2960,6 +2990,7 @@ function factoryHandleGlobalSearchEvent(event){
  factorySearchApply(input);
 }
 function clearFactoryFilters(k){
+ factoryResetPeriodCycle("filter:"+k);
  const dateOpen=FL[k]?._dateOpen,advOpen=FL[k]?._advOpen;FL[k]={};if(typeof dateOpen==="boolean")FL[k]._dateOpen=dateOpen;if(typeof advOpen==="boolean")FL[k]._advOpen=advOpen;if(typeof FILTER_DATE_PENDING!=="undefined")delete FILTER_DATE_PENDING[k];
  const sid=String((CUR&&CUR.sid)||tab||"");
  try{for(let i=sessionStorage.length-1;i>=0;i--){const key=sessionStorage.key(i);if(key&&(key.startsWith("factory-search:"+sid+":")||key.startsWith("factory-table-search:"+sid+"|")))sessionStorage.removeItem(key);}}catch(_){}
