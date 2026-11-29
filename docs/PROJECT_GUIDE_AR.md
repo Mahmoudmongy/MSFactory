@@ -270,3 +270,25 @@
 - يلزم نشر Preview من رأس الفرع الحالي، ثم تسجيل الدخول بحساب Production ومراجعة جميع الشاشات بصريًا على Desktop وMobile.
 - يلزم اختبار API بحساب Production فعلي؛ لا يُعد اختبار 401 دون جلسة بديلًا عن اختبار القراءة المصرح بها.
 - CI الكامل ما زال يحتاج معالجة عطل التهيئة السابق في PostgreSQL الاختباري `DuplicateTable: relation "accounts" already exists`. لا يُنسب هذا العطل إلى تغييرات الواجهة أو API دون دليل.
+
+
+## الحالة التنفيذية بعد نشر المعاينة — 29 نوفمبر 2026
+
+- فرع العمل: `feature/msfactory-ui-rebuild-20261126`، رأسه الحالي وقت التحديث: `fc1adaa9db56d629b35620c13690b0e9540b37d3`. الفرع غير متأخر عن Main.
+- Worker المعاينة `msfactory-static-preview` نُشر بنجاح بالإصدار **814** بنسبة توزيع 100%، في 2026-11-29 11:34:25 UTC. هذا نشر Preview فقط.
+- Edge Function `msfactory-readonly-bootstrap` في مشروع Production نشطة بالإصدار **2**، و`verify_jwt=true`.
+- أصول الواجهة الحالية: `msfactory-rebuild.css?v=73`، `app.js?v=1776`، `enhancements.js?v=9`، `settings.js?v=8`، وService Worker cache `factory-v389`.
+- اختبارات عقد الواجهة وProduction read-only API نجحت، وفحوص JavaScript وDeno type-check وRuff وبناء Worker نجحت في CI run `46257895297`.
+- CI ما زال يفشل عند خطوة `alembic upgrade head` فقط بسبب `psycopg.errors.DuplicateTable: relation "accounts" already exists` في PostgreSQL الاختباري المؤقت؛ الخطوات اللاحقة تخطّاها GitHub Actions بسبب فشل التهيئة. لا يوجد دليل أن هذا سببه تغييرات الواجهة أو API.
+- PR #31 ما زال مفتوحًا كمسودة، ولم يُدمج إلى Main. لم يُنشر تطبيق Production.
+- لا توجد كتابة أو migration أو تعديل بيانات على Production. نشر Edge Function للقراءة فقط هو التغيير الوحيد في بيئة Production، وقد تم بناءً على طلب المستخدم.
+
+### طريقة تشغيل بيانات Production في المعاينة
+1. افتح Worker المعاينة وسجّل الدخول للمعاينة كالمعتاد.
+2. افتح الإعدادات ثم مجموعة «مصدر البيانات» ثم «بيانات Production (قراءة فقط)».
+3. أدخل اسم المستخدم وكلمة المرور الخاصة بحساب Production داخل النموذج فقط؛ لا ترسل كلمة المرور في المحادثة.
+4. بعد نجاح الاتصال تظهر علامة «بيانات Production — قراءة فقط»، وتتحول البيانات إلى Production وتُعطّل عمليات الكتابة.
+5. «قطع الاتصال والعودة لبيانات الاختبار» يعيد المعاينة إلى مشروع Test.
+
+### ما لم يُقبل بصريًا بعد
+تم تأكيد نشر Worker المعاينة، لكن لم يتم تسجيل قبول بصري نهائي للشاشات على Desktop وMobile. يلزم فتح المعاينة بعد تسجيل الدخول إلى Production لمراجعة المحاذاة والألوان فعليًا، ثم تسجيل أي فروق متبقية قبل طلب دمج PR.
