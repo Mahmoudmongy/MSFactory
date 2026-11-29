@@ -283,7 +283,7 @@ class TestEditInvoice:
     def test_sales_invoice_edit_is_blocked_when_later_sale_consumed_same_fifo_layers(self, client, setup):
         stock_jacket(client, setup, quantity="10", cost="600")
         first = make_sale(client, setup, quantity="2", price="1000", date="2026-11-10")
-        second = make_sale(client, setup, quantity="2", price="1100", date="2026-11-11")
+        make_sale(client, setup, quantity="2", price="1100", date="2026-11-11")
         assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("6.0000")
         blocked = client.patch(
             f"/api/v1/invoices/{first['id']}",
