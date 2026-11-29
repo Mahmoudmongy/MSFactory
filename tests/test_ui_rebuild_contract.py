@@ -243,3 +243,20 @@ def test_dashboard_and_summary_share_the_same_recent_activity_table():
     assert 'class="mf-home-recent-open"' in dashboard
     assert ".factory-screen-tabs [role=\"tab\"]" in CSS
     assert "flex:0 0 auto;width:auto" in CSS
+
+
+def test_first_screen_group_uses_shared_panels_and_mobile_table_labels():
+    parties = (ROOT / "legacy" / "js" / "ui" / "screens" / "parties.js").read_text(encoding="utf-8")
+    bank = (ROOT / "legacy" / "js" / "ui" / "screens" / "bank.js").read_text(encoding="utf-8")
+    coa = (ROOT / "legacy" / "js" / "ui" / "screens" / "chart-of-accounts.js").read_text(encoding="utf-8")
+    assert "factory-data-panel factory-party-panel" in parties
+    assert 'data-label="الاسم"' in parties and 'data-label="الرصيد"' in parties
+    assert "factory-icon-action" in parties
+    assert "factory-data-panel" in bank
+    assert 'data-label="التاريخ"' in bank and 'data-label="الرصيد"' in bank
+    assert "factory-icon-action" in bank
+    assert "factory-data-panel" in coa
+    assert 'data-label="اسم الحساب"' in coa and 'data-label="مدين"' in coa
+    assert "factory-icon-action" in coa
+    assert ".factory-data-panel" in CSS
+    assert ".factory-bank-account-end" in CSS
