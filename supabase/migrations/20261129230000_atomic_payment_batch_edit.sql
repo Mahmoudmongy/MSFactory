@@ -125,7 +125,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM public.payment_allocations
     WHERE company_id=p_company_id AND payment_id=ANY(v_payment_ids)
-      AND reversed_at IS NOT NULL
+      AND (reversed_at IS NOT NULL OR reversal_journal_id IS NOT NULL)
   ) THEN
     RAISE EXCEPTION 'Payment batch contains reversed allocations and requires reconciliation'
       USING ERRCODE='55000';
