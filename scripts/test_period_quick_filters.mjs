@@ -24,8 +24,8 @@ test("public window period-range API avoids global-binding recursion",()=>{
   vm.runInContext("window=globalThis;" + String.fromCharCode(10) + source.slice(start,end),context);
   const monthCall="window.factoryPeriodRange("+apos+"m"+apos+",0,new Date(2026,10,29,12))";
   const weekCall="window.factoryPeriodRange("+apos+"w"+apos+",1,new Date(2026,10,29,12))";
-  assert.deepEqual(vm.runInContext(monthCall,context),["2026-11-01","2026-11-29"]);
-  assert.deepEqual(vm.runInContext(weekCall,context),["2026-11-16","2026-11-22"]);
+  assert.deepEqual(Array.from(vm.runInContext(monthCall,context)),["2026-11-01","2026-11-29"]);
+  assert.deepEqual(Array.from(vm.runInContext(weekCall,context)),["2026-11-16","2026-11-22"]);
 });
 
 test("month preset walks current month then previous complete calendar months",()=>{
