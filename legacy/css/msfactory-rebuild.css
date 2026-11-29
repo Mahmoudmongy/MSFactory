@@ -16,7 +16,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #sb .br img{width:38px;height:38px;max-width:38px;object-fit:contain;display:block;margin:0;background:var(--brand-soft);border-radius:10px;padding:4px;flex:none}
 #sb a{display:flex;align-items:center;gap:10px;min-height:42px;margin:3px 0;padding:8px 11px;border:1px solid transparent;border-radius:8px;color:var(--side-tx);font-size:14px;line-height:1.35;text-decoration:none;transition:background .14s,color .14s,border-color .14s}
 #sb a:hover{background:var(--brand-soft);color:var(--brand-ink)}
-#sb a.on{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff;font-weight:700;box-shadow:0 2px 5px rgba(15,92,80,.14)}
+#sb a.on{background:var(--pr-fill);border-color:var(--pr-fill);color:var(--on-pr);font-weight:700;box-shadow:0 2px 5px color-mix(in srgb,var(--pr-fill) 18%,transparent)}
 #sb a svg{width:22px;height:22px;flex:0 0 22px}
 #sb-overlay{background:var(--overlay);backdrop-filter:blur(2px);z-index:29}
 #cn{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
@@ -40,11 +40,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .card,.factory-settings-group,.factory-modal-panel,.filter-card{background:var(--card);border:1px solid var(--bd);border-radius:var(--card-radius,12px);box-shadow:var(--shadow-sm);padding:var(--card-pad,15px);margin-bottom:var(--sp-5,13px);color:var(--tx);min-width:0}
 .card{overflow:visible}.mu{color:var(--mu);font-size:var(--fs-sm,13px)}.row{display:flex;align-items:center;gap:var(--sp-3,8px);flex-wrap:wrap;min-width:0}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-6,18px);align-items:start}
-button{font-size:var(--fs-md,14px);min-height:var(--ctl-h-sm,36px);padding:7px var(--ctl-pad-x,13px);background:var(--brand-ink);border:1px solid var(--brand-ink);border-radius:var(--ctl-radius,9px);color:#fff;font-weight:600}
+button{font-size:var(--fs-md,14px);min-height:var(--ctl-h-sm,36px);padding:7px var(--ctl-pad-x,13px);background:var(--pr-fill);border:1px solid var(--pr-fill);border-radius:var(--ctl-radius,9px);color:var(--on-pr);font-weight:600}
 button:hover{filter:brightness(.97);box-shadow:0 2px 8px rgba(28,36,48,.08)}
 button.g{background:var(--brand-soft);border-color:var(--info-bd);color:var(--brand-ink)}
 button.g:hover{background:color-mix(in srgb,var(--brand-soft) 72%,var(--card))}
-button.new{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff}
+button.new{background:var(--pr-fill);border-color:var(--pr-fill);color:var(--on-pr)}
 button.d,button.rd{background:var(--err-bg);border-color:var(--err-bd);color:var(--err)}
 button:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
 input,select,textarea{width:100%;max-width:100%;min-width:0;min-height:var(--ctl-h,44px);margin:3px 0 8px;padding:8px var(--ctl-pad-x,12px);border:1px solid var(--bd);border-radius:var(--ctl-radius,9px);background:var(--card);color:var(--tx);font-size:var(--fs-md,14px)}
@@ -75,7 +75,7 @@ table.l tr:last-child td{border-bottom:0}
 .filter-card button{white-space:nowrap}
 .tabs{display:flex;align-items:center;gap:var(--sp-2,6px);flex-wrap:wrap;margin:0 0 var(--sp-5,13px);padding:4px;border:1px solid var(--bd);border-radius:var(--card-radius,12px);background:var(--bg);width:max-content;max-width:100%}
 .tabs button{min-height:var(--ctl-h-sm,36px);padding:6px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--mu);font-weight:600}
-.tabs button.on{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff;box-shadow:var(--shadow-sm)}
+.tabs button.on{background:var(--pr-fill);border-color:var(--pr-fill);color:var(--on-pr);box-shadow:var(--shadow-sm)}
 .factory-panel-head{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4,10px);padding-bottom:var(--sp-3,8px);border-bottom:1px solid var(--bd);margin-bottom:var(--sp-3,8px);min-width:0}
 .factory-panel-head b{font-size:var(--fs-md,14px);font-weight:800;color:var(--tx)}
 .sc{background:var(--card);border:1px solid var(--bd);border-radius:var(--card-radius,12px);margin-bottom:var(--sp-5,13px);overflow:hidden}
@@ -877,7 +877,7 @@ button.d,button.rd{
   color:var(--err);
   border-color:var(--err-bd);
 }
-button.new{background:var(--brand-ink);color:#fff;border-color:var(--brand-ink)}
+button.new{background:var(--pr-fill);color:var(--on-pr);border-color:var(--pr-fill)}
 button:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 35%,transparent);outline-offset:2px}
 .factory-screen-tabs{
   display:flex;align-items:center;gap:7px;flex-wrap:wrap;
@@ -892,8 +892,8 @@ button:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 35%,transp
 }
 .factory-screen-tabs [role="tab"].is-active,
 .factory-screen-tabs [role="tab"][aria-selected="true"]{
-  background:var(--brand-ink);color:#fff;border-color:var(--brand-ink);
-  box-shadow:0 2px 7px color-mix(in srgb,var(--brand-ink) 20%,transparent);
+  background:var(--pr-fill);color:var(--on-pr);border-color:var(--pr-fill);
+  box-shadow:0 2px 7px color-mix(in srgb,var(--pr-fill) 20%,transparent);
 }
 .factory-screen-tabs [role="tab"]:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 35%,transparent);outline-offset:2px}
 @media(max-width:640px){
