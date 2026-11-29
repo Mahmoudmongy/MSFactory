@@ -22,6 +22,35 @@ export const supabase = createClient(config.supabaseUrl, config.supabasePublisha
   global: { headers: { 'X-Client-Info': 'msfactory-web/1.0' } },
 });
 
+const readonlyWriteError = () => new Error('معاينة Production للقراءة فقط؛ تم منع عملية الكتابة.');
+const primaryRpc = supabase.rpc.bind(supabase);
+supabase.rpc = (...args) => window.MSFACTORY_PRODUCTION_READ_ONLY === true
+  ? Promise.resolve({ data: null, error: readonlyWriteError() })
+  : primaryRpc(...args);
+
+const primaryStorageFrom = supabase.storage.from.bind(supabase.storage);
+supabase.storage.from = (bucket) => {
+  const bucketClient = primaryStorageFrom(bucket);
+  const writeMethods = new Set(['upload','uploadToSignedUrl','update','remove','move','copy']);
+  return new Proxy(bucketClient, {
+    get(target, property) {
+      const value = Reflect.get(target, property, target);
+      if (writeMethods.has(String(property))) {
+        return (...args) => window.MSFACTORY_PRODUCTION_READ_ONLY === true
+          ? Promise.resolve({ data: null, error: readonlyWriteError() })
+          : value.apply(target, args);
+      }
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+};
+
+const primaryFunctionInvoke = supabase.functions.invoke.bind(supabase.functions);
+supabase.functions.invoke = (...args) => window.MSFACTORY_PRODUCTION_READ_ONLY === true
+  ? Promise.resolve({ data: null, error: readonlyWriteError() })
+  : primaryFunctionInvoke(...args);
+
+
 // A separate Auth session is used only to obtain a Production JWT for the
 // isolated GET-only API. The ordinary Preview client remains attached to Test.
 const productionReadOnlyClient = config.productionReadOnlyUrl && config.productionReadOnlyPublishableKey
