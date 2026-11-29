@@ -28,7 +28,18 @@ BEGIN
     RAISE EXCEPTION 'Payment not found' USING ERRCODE='P0002';
   END IF;
 
-  -- Lock every leg before deciding whether the logical voucher is protected.
+  IF v_kind NOT IN ('receive','spend')
+     OR NOT private.has_screen_access(
+       p_company_id,
+       CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE '' END,
+       'write'
+     )
+     OR NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Payment screen write and separate delete permissions are required'
+      USING ERRCODE='42501';
+  END IF;
+
+  -- Lock every leg after authorization and protect the voucher as one unit.
   IF v_batch_key IS NOT NULL THEN
     PERFORM 1
     FROM public.payments
@@ -52,17 +63,6 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Manager.io-imported payments are protected from reversal'
       USING ERRCODE='55000';
-  END IF;
-
-  IF v_kind NOT IN ('receive','spend')
-     OR NOT private.has_screen_access(
-       p_company_id,
-       CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE '' END,
-       'write'
-     )
-     OR NOT private.has_permission(p_company_id,'document:delete') THEN
-    RAISE EXCEPTION 'Payment screen write and separate delete permissions are required'
-      USING ERRCODE='42501';
   END IF;
 
   RETURN private.reverse_payment_screen_internal(p_company_id,p_payment_id,p_payload);
