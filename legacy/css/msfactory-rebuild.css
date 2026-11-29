@@ -1286,3 +1286,22 @@ body.msfactory-production-readonly #cn::before{
 }
 #m .mf-home-recent .dash-table th:nth-child(6),
 #m .mf-home-recent .dash-table td:nth-child(6){width:12%}
+
+
+/* Every palette updates both accent ink and the solid surface token used by
+   primary buttons, tabs, selected filters and table headers. Keep sufficient
+   white-text contrast in light and dark themes. */
+:root[data-accent="blue"]{--pr-fill:#1565c0;--on-pr:#fff}
+:root[data-accent="green"]{--pr-fill:#15803d;--on-pr:#fff}
+:root[data-accent="purple"]{--pr-fill:#6d28d9;--on-pr:#fff}
+:root[data-accent="teal"]{--pr-fill:#0e7490;--on-pr:#fff}
+:root[data-accent="orange"]{--pr-fill:#c2410c;--on-pr:#fff}
+:root[data-accent="rose"]{--pr-fill:#be123c;--on-pr:#fff}
+:root[data-accent="white"]{--pr-fill:#1565c0;--on-pr:#fff}
+:root[data-theme="dark"][data-accent="blue"]{--pr-fill:#1c5fa8;--on-pr:#fff}
+:root[data-theme="dark"][data-accent="green"]{--pr-fill:#166534;--on-pr:#fff}
+:root[data-theme="dark"][data-accent="purple"]{--pr-fill:#5b21b6;--on-pr:#fff}
+:root[data-theme="dark"][data-accent="teal"]{--pr-fill:#155e75;--on-pr:#fff}
+:root[data-theme="dark"][data-accent="orange"]{--pr-fill:#9a3412;--on-pr:#fff}
+:root[data-theme="dark"][data-accent="rose"]{--pr-fill:#9f1239;--on-pr:#fff}
+:root[data-theme="dark"][data-accent="white"]{--pr-fill:#1c5fa8;--on-pr:#fff}
