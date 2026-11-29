@@ -505,7 +505,7 @@ def test_table_toolbar_and_header_share_one_sticky_scroll_container():
     source = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
     assert "t.createTHead()" in source
     assert "data-factory-table-tools-for" in source
-    assert "scroll.insertBefore(bar,t)" in source
+    assert "host.insertBefore(bar,t)" in source
     assert "columnDefaultHidden" in source
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
     assert ".factory-table-scroll .factory-table-tools" in css
