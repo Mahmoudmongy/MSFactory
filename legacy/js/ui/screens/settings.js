@@ -34,11 +34,12 @@ async function factoryDisconnectProductionReadOnlyFromForm(){
  }catch(error){toast(error?.message||"تعذر قطع الاتصال");}
 }
 function factoryAppearance(){
- const dark=document.documentElement.getAttribute("data-theme")==="dark";
- const active=document.documentElement.getAttribute("data-accent")||"blue";
- const palettes=[["blue","أزرق","#1877f2"],["green","أخضر","#15803d"],["purple","بنفسجي","#7c3aed"],["teal","تركواز","#0e7490"],["orange","برتقالي","#c2410c"],["rose","وردي","#be123c"],["white","أبيض","#ffffff"]];
- const choices=palettes.map(([id,label,color])=>'<button type="button" class="factory-accent-choice" data-factory-accent="'+id+'" aria-pressed="'+(active===id)+'" onclick="setFactoryAccent(\''+id+'\')"><span class="factory-accent-swatch" style="--palette-color:'+color+'" aria-hidden="true"></span><span>'+label+'</span></button>').join("");
- sh('<h3>الألوان والمظهر</h3><p class="mu">اختر لون الهوية المناسب للبرنامج. يتم حفظ اختيارك على هذا الجهاز ويمكن تغييره في أي وقت.</p><div class="factory-accent-choices" aria-label="ألوان البرنامج">'+choices+'</div><div class="row"><button type="button" class="g" onclick="togTheme();cl()">التبديل إلى الوضع '+(dark?'الفاتح':'الداكن')+'</button></div>');
+ const dark=document.documentElement.getAttribute("data-theme")==="dark",active=document.documentElement.getAttribute("data-accent")||"blue";
+ const customColor=/^#[0-9a-f]{6}$/i.test(String(PRF.customAccent||""))?PRF.customAccent:"#1565c0";
+ const palettes=[["blue","أزرق","#1877f2"],["green","أخضر","#15803d"],["purple","بنفسجي","#7c3aed"],["teal","تركواز","#0e7490"],["orange","برتقالي","#c2410c"],["rose","وردي","#be123c"],["white","أبيض","#ffffff"],["custom","لون مخصص",customColor]];
+ const choices=palettes.map(([id,label,color])=>'<button type="button" class="factory-accent-choice" data-factory-accent="'+id+'" aria-pressed="'+(active===id)+'" onclick="setFactoryAccent(\\''+id+'\\')"><span class="factory-accent-swatch" style="--palette-color:'+color+'" aria-hidden="true"></span><span>'+label+'</span></button>').join("");
+ const picker='<label class="factory-custom-accent-control"><span>اختيار درجة اللون المخصص</span><input type="color" aria-label="اختيار درجة اللون المخصص" value="'+customColor+'" onchange="setFactoryCustomAccent(this.value)"></label>';
+ sh('<h3>الألوان والمظهر</h3><p class="mu">اختر لون الهوية المناسب للبرنامج. يتم حفظ اختيارك على هذا الجهاز ويمكن تغييره في أي وقت.</p><div class="factory-accent-choices" aria-label="ألوان البرنامج">'+choices+'</div>'+picker+'<div class="row"><button type="button" class="g" onclick="togTheme();cl()">التبديل إلى الوضع '+(dark?'الفاتح':'الداكن')+'</button></div>');
 }
 /* MSFactory UI — settings and configuration screen renderer. */
 function factoryRenderSettingsScreen(){
