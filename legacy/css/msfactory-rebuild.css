@@ -1775,10 +1775,9 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-icon-action svg{display:block;width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 
-/* Consistent physical button order across all screen-local filter toolbars.
-   The toolbar itself is LTR; labels remain RTL for Arabic. */
-.filter-card .filter-actions{direction:ltr;justify-content:flex-start}
-.filter-card .filter-actions>button{direction:rtl}
+/* Filter toolbars follow the same RTL order as every screen header, so the
+   first control sits on the right on every screen. */
+.filter-card .filter-actions{direction:rtl;justify-content:flex-start}
 
 /* Use desktop width for settings content instead of leaving unused columns. */
 @media(min-width:1200px){
@@ -1802,20 +1801,13 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 }
 
 
-/* Settings use independent columns so short groups rise into the open space
-   beside taller groups instead of leaving large empty grid cells. */
-.factory-settings-groups{
- display:block;
- columns:4 250px;
- column-gap:12px;
- direction:rtl;
-}
+/* One grid owns the settings layout. The previous column flow let each group
+   rise independently, so cards in the same row ended on different lines. */
+.factory-settings-groups{direction:rtl}
 .factory-settings-group{
- display:inline-block;
- width:100%;
- margin:0 0 12px;
+ min-width:0;
+ margin:0;
  vertical-align:top;
- break-inside:avoid;
 }
 .factory-settings-group .tiles{
  display:grid;
@@ -1831,14 +1823,14 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 }
 .factory-settings-group .tile>span:last-child{min-width:0;line-height:1.35}
 @media(max-width:1050px){
- .factory-settings-groups{columns:3 220px}
+ .factory-settings-groups{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:760px){
- .factory-settings-groups{columns:2 180px;column-gap:10px}
+ .factory-settings-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .factory-settings-group{padding:10px;margin-bottom:10px}
  .factory-settings-group .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
  .factory-settings-group .tile{min-height:60px;padding:7px;font-size:13px}
 }
 @media(max-width:520px){
- .factory-settings-groups{columns:1 auto}
+ .factory-settings-groups{grid-template-columns:minmax(0,1fr)}
 }

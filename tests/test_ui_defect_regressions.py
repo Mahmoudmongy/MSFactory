@@ -1,0 +1,134 @@
+"""Guards the four UI defects reported from the live screenshots.
+
+Each test pins one measured root cause, so a later refactor that reintroduces
+the regression fails here instead of in a screenshot review:
+
+1. Icon-only row buttons rendered blank because the decorator classified
+   labels against a fixed list and returned early for anything unmatched.
+2. The action cell stacked its buttons vertically because a blanket
+   ``white-space: normal !important`` beat the cell's own ``nowrap``.
+3. Settings cards drifted out of line because the container used CSS columns
+   with ``inline-block`` children, letting each card rise on its own.
+4. The export action appeared twice, in the screen header and again in the
+   filter toolbar.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LEGACY = ROOT / "legacy"
+APP_JS = LEGACY / "js" / "app.js"
+ENHANCEMENTS = LEGACY / "js" / "ui" / "enhancements.js"
+STYLE_CSS = LEGACY / "css" / "style.css"
+TABLES_CSS = LEGACY / "css" / "tables.css"
+REBUILD_CSS = LEGACY / "css" / "msfactory-rebuild.css"
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _blocks(css: str, selector: str) -> list[str]:
+    return [m.group(2) for m in re.finditer(r"([^{}]*)\{([^}]*)\}", css) if selector in m.group(1)]
+
+
+# --- 1. every icon-only action gets artwork -------------------------------
+
+def test_icon_decorator_never_leaves_a_button_empty():
+    """An unmatched label must fall back to a glyph, not return early."""
+    src = _read(ENHANCEMENTS)
+    start = src.index("function factoryEnhanceRowActionIcons")
+    body = src[start : src.index("function factoryEnh()", start)]
+
+    assert "if(!name)return;" not in body, (
+        "the decorator must not skip a button it cannot classify: that leaves "
+        "an icon-only action rendering as an empty square"
+    )
+    assert re.search(r'if\s*\(\s*!name\s*\)\s*name\s*=', body), (
+        "unclassified labels need a fallback glyph"
+    )
+
+
+def test_production_actions_have_a_dedicated_glyph():
+    """The three production-order actions that shipped blank must be mapped."""
+    src = _read(ENHANCEMENTS)
+    for glyph in ("start:", "deliver:", "cost:", "restore:"):
+        assert glyph in src, f"missing icon path {glyph}"
+
+
+def test_safe_reversal_reads_as_undo_not_delete():
+    """`تراجع آمن` reverses a transaction; it must not be styled as deletion."""
+    src = _read(ENHANCEMENTS)
+    delete_line = next(l for l in src.splitlines() if 'name="delete"' in l)
+    assert "تراجع" not in delete_line and "delRef" not in delete_line, (
+        "a safe reversal must not borrow the destructive delete glyph"
+    )
+
+
+# --- 2. the action cell keeps its buttons on one line ---------------------
+
+def test_action_cell_is_excluded_from_the_blanket_normal_wrapping():
+    """The blanket `white-space: normal !important` must skip action cells."""
+    css = _read(STYLE_CSS).replace(" ", "")
+    blanket = [m for m in re.finditer(r"([^{}]*)\{([^}]*)\}", css)
+               if "white-space:normal!important" in m.group(2)]
+    assert blanket, "expected the shared table-cell wrapping rule"
+    for match in blanket:
+        selectors = match.group(1)
+        if "table.l" not in selectors:
+            continue
+        assert "td:not(.factory-row-actions)" in selectors, (
+            "action cells must be excluded from the blanket wrapping rule, "
+            "otherwise two 32px buttons wrap inside a 60px cell"
+        )
+
+
+def test_action_cell_nowrap_outranks_the_blanket_rule():
+    css = _read(TABLES_CSS).replace(" ", "")
+    bodies = _blocks(css, "td.factory-row-actions")
+    assert bodies, "missing the row-action cell rule"
+    assert any("white-space:nowrap!important" in b for b in bodies), (
+        "the action cell needs `nowrap !important` to beat style.css's blanket "
+        "`white-space: normal !important`"
+    )
+
+
+# --- 3. settings cards share a grid, not a column flow --------------------
+
+def test_settings_groups_use_one_grid_not_column_flow():
+    css = _read(REBUILD_CSS).replace(" ", "")
+    for body in _blocks(css, ".factory-settings-groups"):
+        # `grid-template-columns` also contains the substring "columns:"
+        assert not re.search(r"(?:^|[;{])columns:", body), (
+            "CSS columns let each card rise independently, so rows end on "
+            "different lines; keep a single grid"
+        )
+        assert "display:block" not in body, (
+            "the container must stay a grid"
+        )
+    assert "display:grid" in "".join(_blocks(css, ".factory-settings-groups"))
+
+
+def test_settings_group_children_are_not_inline_blocks():
+    css = _read(REBUILD_CSS).replace(" ", "")
+    for body in _blocks(css, ".factory-settings-group{"):
+        assert "display:inline-block" not in body, (
+            "inline-block children are what the column flow staggered"
+        )
+
+
+# --- 4. the export action appears exactly once per screen ----------------
+
+def test_filter_toolbar_does_not_repeat_the_header_export():
+    src = _read(APP_JS)
+    toolbar = src[src.index("function factoryFbar") :]
+    toolbar = toolbar[: toolbar.index("fbar=factoryFbar")]
+    actions = re.search(r"const actions=periods\+.*?;", toolbar, re.S)
+    assert actions, "could not locate the filter toolbar action list"
+    assert "تصدير Excel" not in actions.group(0), (
+        "the filter toolbar must not add a second export button; the screen "
+        "header already owns that action"
+    )

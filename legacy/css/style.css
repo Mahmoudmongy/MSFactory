@@ -650,7 +650,7 @@ button,input,select,table,textarea{font-family:inherit}
 .factory-table-scroll{max-width:100%;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;max-height:none}
 /* Table display/width/table-layout are owned by tables.css and the column
    sizing in app.js; leaving them unset here avoids three systems fighting. */
-.factory-table-scroll table.l th,.factory-table-scroll table.l td{white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;hyphens:auto;vertical-align:middle;line-height:1.32;padding:5px 6px;min-width:0!important;font-size:12px}
+.factory-table-scroll table.l th,.factory-table-scroll table.l td:not(.factory-row-actions):not(.factory-action-column){white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;hyphens:auto;vertical-align:middle;line-height:1.32;padding:5px 6px;min-width:0!important;font-size:12px}
 .factory-table-scroll table.l thead th{position:sticky;top:25px;z-index:4;background:var(--pr2,var(--card,#fff));box-shadow:0 1px 0 var(--bd,#ddd);font-size:12px;font-weight:700}
 .factory-table-scroll .factory-table-count{position:sticky;top:0;z-index:6;background:var(--bg,#f7f8fa);padding:3px 5px;font-size:12px}
 .factory-table-scroll .factory-table-total{position:sticky;bottom:0;z-index:6;background:var(--card,#fff);padding:5px 7px;font-size:12px}
@@ -923,9 +923,8 @@ table.l tr[hidden]{display:none!important}
 }
 .filter-card>.filter-controls>.filter-actions{
  grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;
- justify-content:flex-start;gap:7px;min-width:0;direction:ltr;
+ justify-content:flex-start;gap:7px;min-width:0;
 }
-.filter-card>.filter-controls>.filter-actions button{direction:rtl;flex:0 0 auto}
 .filter-card>.filter-controls>.filter-actions .filter-date-toggle{min-width:124px}
 .filter-card .filter-date-panel[hidden]{display:none!important}
 .filter-card .filter-date-panel:not([hidden]){

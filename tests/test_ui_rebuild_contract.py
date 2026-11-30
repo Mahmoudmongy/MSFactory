@@ -576,7 +576,10 @@ def test_remaining_screen_families_use_the_shared_tokenized_foundation():
 
 def test_filter_order_print_overflow_and_desktop_settings_compaction():
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
-    assert ".filter-card .filter-actions{direction:ltr;justify-content:flex-start}" in css
+    # Filter toolbars follow the page direction like every screen header, so the
+    # first control sits on the right on every screen instead of reversing.
+    assert ".filter-card .filter-actions{direction:rtl;justify-content:flex-start}" in css
+    assert "direction:ltr;justify-content:flex-start}" not in css
     assert "#app,#cn,main,#m,#tabs,#top{height:auto!important" in css
     assert ".factory-settings-groups{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}" in css
 
@@ -588,13 +591,16 @@ def test_issued_invoice_edit_is_not_issued_twice_by_write_bridge():
     assert "InvoiceService.update re-posts an already-issued invoice" in bridge
 
 
-def test_settings_groups_use_compact_masonry_columns_without_empty_grid_rows():
+def test_settings_groups_use_a_shared_grid_not_a_column_flow():
     settings = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js").read_text(encoding="utf-8")
     assert "function factoryRenderSettingsScreen()" in settings
     assert ".factory-settings-groups{" in CSS
-    assert "display:block;" in CSS
-    assert "columns:4 250px;" in CSS
-    assert "break-inside:avoid;" in CSS
+    # A column flow let short cards rise beside tall ones, so each row ended on
+    # a different line. One grid keeps every row aligned.
+    assert "columns:4 250px;" not in CSS
+    group_rule = CSS.split(".factory-settings-group{")[1].split("}")[0]
+    assert "display:inline-block;" not in group_rule
+    assert "break-inside:avoid;" not in group_rule
     assert "@media(max-width:520px)" in CSS
     assert "grid-template-columns:repeat(2,minmax(0,1fr))" in CSS
 

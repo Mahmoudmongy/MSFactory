@@ -927,7 +927,7 @@ table.l td {
 .factory-table-scroll table.l th.factory-row-actions,
 .factory-universal-table-scroll table.l th.factory-row-actions {
   display: table-cell !important;
-  white-space: nowrap;
+  white-space: nowrap !important;
   text-align: center;
   vertical-align: middle;
   min-width: 0;
