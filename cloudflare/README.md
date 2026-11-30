@@ -32,3 +32,11 @@ From the repository root:
 - PR #21 was merged into Main on 26 November 2026. It adds workflow guards for stale branches, the Preview/Production Supabase project split, and Cloudflare account verification. The account ID is verified as b104119c82a95a362525a2c1467cf7e0; keep the GitHub repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID aligned with it. The workflow blocks deployment if the token resolves to a different account. These protections are active in Main, but they do not deploy anything by themselves.
 
 An isolated Preview Worker was previously deployed from `audit/stability-performance-20261126` at commit `4fcf3682068d2abf99672ffe876eb3c727b15040`. That preview predates the later PR #24, #25, #26, and #27 merges and is not proof that the final Main build has been visually accepted or deployed. No Production deployment was performed, and no deployment was run after these merges. The account ID was verified on 30 November 2026; the latest Production deployment still requires post-merge workflow confirmation. See docs/PROJECT_GUIDE_AR.md and ../DEPLOY-AR.md for the current release checklist.
+
+
+## Post-merge release status — 30 November 2026
+
+- PR #35 was merged to Main at merge commit 76456bb6f032f18841d42a0d95b0c6d19677495a.
+- Supabase migrations and the 21 RPC/helper signature and privilege checks were completed before the merge.
+- The verified account is b104119c82a95a362525a2c1467cf7e0. The Production Worker msfactory exists, but the latest deployment currently recorded by Cloudflare is 2026-11-30 21:46:04 UTC (version 13), before the PR #35 merge at 22:05 UTC. Do not claim PR #35 is deployed until a newer Production deployment is confirmed.
+- Verify Main CI and the protected Production deployment workflow after the merge. Do not bypass account matching or CI checks.
