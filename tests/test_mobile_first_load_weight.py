@@ -206,6 +206,7 @@ def test_startup_does_not_read_legacy_local_factory_workspace():
     for stale_key in ("mgr6-sync-pending", "mgr6-cloud-", "mgr6-backup-", "mgr6-legacy-owner", "mgr6-legacy-unassigned"):
         assert stale_key in storage
     assert "mgr6pref" in storage
+    assert "String(profile.id).trim()" in storage
     assert "legacy workspace" in storage
 
 
