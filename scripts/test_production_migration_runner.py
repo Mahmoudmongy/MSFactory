@@ -1,0 +1,88 @@
+"""Guard the manual Production migration runner against list/history drift."""
+import ast
+import pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+APPLY_PATH = ROOT / "scripts/apply_migrations.py"
+VERIFY_PATH = ROOT / "scripts/verify_migrations.py"
+WORKFLOW_PATH = ROOT / ".github/workflows/apply-pending-migrations.yml"
+
+EXPECTED_VERSIONS = (
+    "20261129220000",
+    "20261129230000",
+    "20261130180000",
+    "20261130190000",
+    "20261130200000",
+    "20261130210000",
+    "20261130220000",
+)
+
+EXPECTED_FUNCTIONS = {
+    ("public", "reverse_payment"),
+    ("public", "update_payment_batch"),
+    ("private", "reverse_payment_screen_internal"),
+    ("private", "update_payment_batch_screen_internal"),
+    ("private", "is_manager_imported_record"),
+    ("public", "update_invoice_draft"),
+    ("public", "delete_invoice_draft"),
+    ("public", "issue_invoice"),
+    ("public", "void_invoice"),
+    ("public", "reverse_journal_entry"),
+    ("private", "assert_manager_work_order_mutable"),
+    ("private", "start_work_order_manager_atomic_internal"),
+    ("private", "complete_work_order_manager_atomic_internal"),
+    ("private", "add_work_order_cost_manager_atomic_internal"),
+    ("private", "cancel_work_order_manager_atomic_internal"),
+    ("public", "start_work_order"),
+    ("public", "complete_work_order"),
+    ("public", "add_work_order_cost"),
+    ("public", "cancel_work_order"),
+    ("public", "allocate_manager_import_payments"),
+    ("public", "reconcile_manager_import_stock"),
+}
+
+
+def assigned_literal(source, name):
+    tree = ast.parse(source)
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == name for target in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"Missing literal assignment: {name}")
+
+
+apply_source = APPLY_PATH.read_text(encoding="utf-8")
+verify_source = VERIFY_PATH.read_text(encoding="utf-8")
+workflow_source = WORKFLOW_PATH.read_text(encoding="utf-8")
+
+compile(apply_source, str(APPLY_PATH), "exec")
+compile(verify_source, str(VERIFY_PATH), "exec")
+
+migration_paths = assigned_literal(apply_source, "MIGRATIONS")
+apply_versions = tuple(pathlib.Path(path).name.split("_")[0] for path in migration_paths)
+verify_versions = assigned_literal(verify_source, "MIGRATION_VERSIONS")
+expected_versions = EXPECTED_VERSIONS
+
+assert apply_versions == expected_versions, (apply_versions, expected_versions)
+assert tuple(verify_versions) == expected_versions, (verify_versions, expected_versions)
+
+expected_functions = assigned_literal(verify_source, "EXPECTED")
+assert set(expected_functions) == EXPECTED_FUNCTIONS, (
+    set(expected_functions) ^ EXPECTED_FUNCTIONS
+)
+
+assert "workflow_dispatch:" in workflow_source
+assert "if: inputs.confirm == 'APPLY'" in workflow_source
+assert "python3 scripts/apply_migrations.py" in workflow_source
+assert "python3 scripts/verify_migrations.py" in workflow_source
+assert "on:\n  push:" not in workflow_source
+
+assert "on conflict do nothing" in apply_source.lower()
+assert "already_versions" in apply_source
+assert "has_function_privilege" in verify_source
+
+print(
+    f"Production migration runner verified: {len(expected_versions)} ordered migrations, "
+    f"{len(expected_functions)} function signatures, manual-only workflow."
+)
