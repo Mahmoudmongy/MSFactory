@@ -331,6 +331,7 @@ class StockLayerRepository:
         quantity: Decimal,
         method: str = "fifo",
         warehouse_id: int | None = None,
+        source_layer_ids: list[int] | None = None,
     ) -> tuple[list[tuple[StockLayer, Decimal, Decimal]], Decimal]:
         """Draw ``quantity`` from the pool, priced by the company's costing method.
 
@@ -364,6 +365,12 @@ class StockLayerRepository:
             stmt = stmt.where(StockLayer.variant_id == variant_id)
         if warehouse_id is not None:
             stmt = stmt.where(StockLayer.warehouse_id == warehouse_id)
+        if source_layer_ids is not None:
+            if method != "fifo":
+                raise ConflictError("المرتجع من طبقة الشراء الأصلية يتطلب طريقة FIFO")
+            if not source_layer_ids:
+                raise ConflictError("لا توجد طبقة تكلفة من فاتورة الشراء الأصلية")
+            stmt = stmt.where(StockLayer.id.in_(source_layer_ids))
 
         layers = list(self.db.scalars(stmt))
         total_qty = sum((Decimal(str(layer.quantity_remaining)) for layer in layers), ZERO)
