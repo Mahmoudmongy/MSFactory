@@ -117,6 +117,7 @@ if __name__ == "__main__":
     main()
 
 
+
 def test_github_output_values_use_real_line_terminators():
-    assert r'output.write(f"{name}={value}\\n")' in IMPORTER
-    assert r'output.write(f"{name}={value}\\\\n")' not in IMPORTER
+    assert r'output.write(f"{name}={value}\n")' in IMPORTER
+    assert r'output.write(f"{name}={value}\\n")' not in IMPORTER
