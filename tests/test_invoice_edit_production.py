@@ -206,7 +206,7 @@ class TestEditInvoice:
         edited = client.patch(
             f"/api/v1/invoices/{invoice['id']}",
             headers=auth(setup["token"]),
-            json={"lines": [{"description": "جاكت", "quantity": "5", "unit_price": "900"}]},
+            json={"lines": [{"description": "جاكت", "quantity": "5", "unit_price": "900", "item_id": setup["jacket"]["id"], "warehouse_id": setup["finished"]["id"]}]},
         )
         assert edited.status_code == 200, edited.text
         body = edited.json()
@@ -274,6 +274,7 @@ class TestEditInvoice:
     def test_manager_imported_invoice_is_protected_from_edit_and_void(
         self, client, setup, db
     ):
+        stock_jacket(client, setup)
         invoice = make_sale(client, setup)
         record = db.get(Invoice, invoice["id"])
         db.add(
