@@ -997,9 +997,8 @@ class InvoiceService:
         # is refused: a mistaken return is corrected by another return instead.
         if invoice.kind in RETURN_KINDS and invoice.status != "draft":
             raise ImmutableRecordError("لا يمكن إلغاء مرتجع مُصدَر؛ أنشئ مرتجعاً معاكساً")
-        if invoice.journal_entry_id:
-            self.accounting.reverse(invoice.journal_entry_id, reason=reason or f"void {invoice.number}")
-        self._reverse_stock(invoice, reason)
+        if invoice.status != "draft":
+            self._remove_issued_effects_for_edit(invoice, operation="void")
         invoice.status = "void"
         self.audit.record(
             action="invoice.void",
@@ -1010,118 +1009,6 @@ class InvoiceService:
         )
         self.db.flush()
         return invoice
-
-    def _reverse_stock(self, invoice: Invoice, reason: str) -> None:
-        """Undo the stock a voided document moved, preserving its origin.
-
-        Draft documents have no stock effects to reverse. Issued sales restore
-        each origin bucket separately so a later sale still distinguishes
-        manufactured goods from purchased goods.
-        """
-        if invoice.status == "draft":
-            return
-
-        is_return = invoice.kind in RETURN_KINDS
-        issue_on_void = invoice.kind in ("purchase", "sales_return")
-        for line in invoice.lines:
-            if not line.item_id:
-                continue
-            item = self.inventory.items.get(line.item_id)
-            if not item.track_inventory:
-                continue
-            warehouse_id = self.inventory.resolve_warehouse(item, line.warehouse_id)
-            quantity = Decimal(str(line.quantity or 0))
-            if quantity <= 0:
-                continue
-
-            if issue_on_void:
-                self.inventory.issue(
-                    item_id=item.id,
-                    warehouse_id=warehouse_id,
-                    quantity=quantity,
-                    movement_date=invoice.issue_date,
-                    variant_id=line.variant_id,
-                    kind="adjustment_out",
-                    source_type="invoice_void",
-                    source_id=invoice.id,
-                    reference=invoice.number,
-                    notes=reason,
-                    post_journal=False,
-                )
-            elif invoice.kind == "sales":
-                manufactured_quantity = min(
-                    quantity,
-                    max(ZERO, Decimal(str(line.quantity_manufactured or 0))),
-                )
-                purchased_quantity = quantity - manufactured_quantity
-                total_cost = to_money(line.cost_amount)
-                manufactured_cost = to_money(line.cost_manufactured)
-                purchased_cost = to_money(total_cost - manufactured_cost)
-
-                if manufactured_quantity > 0:
-                    manufactured_unit_cost = (
-                        manufactured_cost / manufactured_quantity
-                    ).quantize(Decimal("0.000001"))
-                    self.inventory.receive(
-                        item_id=item.id,
-                        warehouse_id=warehouse_id,
-                        quantity=manufactured_quantity,
-                        unit_cost=manufactured_unit_cost,
-                        movement_date=invoice.issue_date,
-                        variant_id=line.variant_id,
-                        kind="adjustment_in",
-                        source_type="invoice_void",
-                        source_id=invoice.id,
-                        reference=invoice.number,
-                        notes=reason,
-                        post_journal=False,
-                        layer_source_type=MANUFACTURED_RESTOCK_SOURCE,
-                    )
-                if purchased_quantity > 0:
-                    purchased_unit_cost = (
-                        purchased_cost / purchased_quantity
-                    ).quantize(Decimal("0.000001"))
-                    self.inventory.receive(
-                        item_id=item.id,
-                        warehouse_id=warehouse_id,
-                        quantity=purchased_quantity,
-                        unit_cost=purchased_unit_cost,
-                        movement_date=invoice.issue_date,
-                        variant_id=line.variant_id,
-                        kind="adjustment_in",
-                        source_type="invoice_void",
-                        source_id=invoice.id,
-                        reference=invoice.number,
-                        notes=reason,
-                        post_journal=False,
-                    )
-            else:
-                source_line = (
-                    self.db.get(InvoiceLine, line.source_line_id) if line.source_line_id else None
-                )
-                if is_return and source_line and Decimal(str(source_line.quantity or 0)) > 0:
-                    unit_cost = (
-                        Decimal(str(source_line.cost_amount)) / Decimal(str(source_line.quantity))
-                        if invoice.kind == "sales_return"
-                        else Decimal(str(source_line.unit_price))
-                    )
-                else:
-                    unit_cost = Decimal(str(line.cost_amount)) / quantity if quantity else ZERO
-                self.inventory.receive(
-                    item_id=item.id,
-                    warehouse_id=warehouse_id,
-                    quantity=quantity,
-                    unit_cost=unit_cost,
-                    movement_date=invoice.issue_date,
-                    variant_id=line.variant_id,
-                    kind="adjustment_in",
-                    source_type="invoice_void",
-                    source_id=invoice.id,
-                    reference=invoice.number,
-                    notes=reason,
-                    post_journal=False,
-                )
-        self.db.flush()
 
     def _move_stock(self, invoice: Invoice) -> None:
         """Move stock for every line that names an item, and freeze its cost.
