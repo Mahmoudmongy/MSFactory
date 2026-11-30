@@ -351,7 +351,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $link$
 DECLARE
   v_items integer:=0;
   v_contacts integer:=0;
@@ -422,7 +422,7 @@ BEGIN
     'success',true,'items_linked',v_items,'contacts_linked',v_contacts,'accounts_linked',v_accounts
   );
 END
-$;
+$link$;
 
 CREATE OR REPLACE FUNCTION public.apply_manager_import_source_object(
   p_company_id integer,
@@ -434,7 +434,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $apply$
 DECLARE
   v_object public.manager_import_source_objects%ROWTYPE;
   v_item public.items%ROWTYPE;
@@ -585,7 +585,7 @@ BEGIN
     'record',v_result
   );
 END
-$;
+$apply$;
 
 REVOKE ALL ON FUNCTION public.get_manager_import_source_object_types(integer,integer) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.get_manager_import_source_objects(integer,integer,text,text,integer,integer) FROM PUBLIC,anon;
