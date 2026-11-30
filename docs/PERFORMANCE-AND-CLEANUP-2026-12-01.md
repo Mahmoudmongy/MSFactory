@@ -19,7 +19,7 @@
 - إضافة attachEmployeeDocumentUrls في legacy/js/supabase.js.
 - توقيع روابط الموظفين في طلب batch واحد باستخدام createSignedUrls.
 - إزالة المسارات المكررة قبل الطلب.
-- تطبيق الدالة على bootstrap المباشر، وProduction read-only bootstrap، ومسار employee-profiles.
+- تطبيق الدالة على bootstrap العادي، وProduction read-only bootstrap، وقراءة employee-profiles في كلا المسارين.
 - عند فشل التوقيع، تستمر الشاشة كما كان السلوك السابق دون كسر تحميل البيانات.
 
 ## جرد الملفات
