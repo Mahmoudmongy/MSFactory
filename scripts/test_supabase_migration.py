@@ -2414,10 +2414,10 @@ def main() -> None:
         # Current local-file provenance must protect imported invoices,
         # journals and work orders at their RPC boundaries, not only in the UI.
         manager_doc_job_id=999996
-        issue_journal_id=conn.execute(
-            "SELECT journal_entry_id FROM public.invoices WHERE id=%s",
+        issue_journal_id,issue_status_before=conn.execute(
+            "SELECT journal_entry_id,status FROM public.invoices WHERE id=%s",
             (issue_draft["id"],),
-        ).fetchone()[0]
+        ).fetchone()
         assert issue_journal_id is not None
         with conn.transaction():
             conn.execute("SET LOCAL ROLE service_role")
@@ -2478,7 +2478,7 @@ def main() -> None:
                     raise AssertionError(f"Manager-imported {label} was not protected")
             assert conn.execute(
                 "SELECT status FROM public.invoices WHERE id=%s",(issue_draft["id"],)
-            ).fetchone()[0]=="issued", "Rejected imported invoice void changed invoice status"
+            ).fetchone()[0]==issue_status_before, "Rejected imported invoice void changed invoice status"
             assert conn.execute(
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
                 (issue_journal_id,),
