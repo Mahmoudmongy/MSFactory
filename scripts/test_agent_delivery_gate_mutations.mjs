@@ -66,6 +66,11 @@ const PROBES = [
     input: { pr: pr({ body: BODY.replace("- [x] التغييرات داخل النطاق المعلن", "* [ ] التغييرات داخل النطاق المعلن") }) },
   },
   {
+    label: "unchecked optional checklist item",
+    expected: "BLOCKED",
+    input: { pr: pr({ body: BODY.replace("**حالة التسليم النهائية:**", "- [ ] additional unchecked note\n**حالة التسليم النهائية:**") }) },
+  },
+  {
     label: "deleted checklist item",
     expected: "BLOCKED",
     input: { pr: pr({ body: BODY.replace(/^- \[x\] .*قاعدة 6.*$/m, "") }) },
