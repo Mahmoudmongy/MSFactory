@@ -284,6 +284,52 @@ class TestReturnAccountMapping:
 
 
 class TestReturnStock:
+    def test_reselling_returned_mixed_goods_preserves_their_original_origin(self, client, setup):
+        from tests.test_invoice_stock import seed_layer
+
+        seed_layer(
+            setup["item"]["id"],
+            setup["warehouse"]["id"],
+            quantity=2,
+            unit_cost=100,
+            source_type="production_receipt",
+            received_at="2026-10-01",
+        )
+        sale = make_invoice(
+            client,
+            setup,
+            kind="sales",
+            contact=setup["customer"],
+            lines=[{
+                "description": "بيع مختلط",
+                "quantity": "22",
+                "unit_price": "150",
+                "item_id": setup["item"]["id"],
+            }],
+        )
+        assert Decimal(sale["lines"][0]["cost_manufactured"]) == Decimal("200.00")
+        assert Decimal(sale["lines"][0]["cost_purchased"]) == Decimal("1600.00")
+
+        line_id = returnable(client, setup, sale["id"])[0]["line_id"]
+        response = make_return(client, setup, sale["id"], [{"line_id": line_id, "quantity": "2"}])
+        assert response.status_code == 201, response.text
+
+        resale = make_invoice(
+            client,
+            setup,
+            kind="sales",
+            contact=setup["customer"],
+            issue_date="2026-11-21",
+            lines=[{
+                "description": "إعادة بيع المرتجع",
+                "quantity": "2",
+                "unit_price": "150",
+                "item_id": setup["item"]["id"],
+            }],
+        )
+        assert Decimal(resale["lines"][0]["cost_manufactured"]) == Decimal("18.18")
+        assert Decimal(resale["lines"][0]["cost_purchased"]) == Decimal("145.46")
+
     def test_a_sales_return_puts_goods_back_at_their_original_cost(self, client, setup):
         invoice = make_invoice(
             client,
