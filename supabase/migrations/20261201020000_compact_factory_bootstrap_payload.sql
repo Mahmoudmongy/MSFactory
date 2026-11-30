@@ -1,5 +1,5 @@
 -- Keep the bootstrap contract aligned with legacy/js/read-bridge.js.
--- Returning whole table rows with to_jsonb() included unused audit/metadata columns
+-- Returning whole table rows as JSON included unused audit/metadata columns
 -- in every invoice, payment, journal line and stock movement. Build only the fields
 -- consumed by the current client mapping to reduce JSON transfer and parsing cost.
 CREATE OR REPLACE FUNCTION public.factory_load_bootstrap(p_company_id integer)
