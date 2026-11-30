@@ -627,13 +627,15 @@ class InvoiceService:
         return invoice
 
 
-    def _remove_issued_effects_for_edit(self, invoice: Invoice) -> None:
+    def _remove_issued_effects_for_edit(
+        self, invoice: Invoice, *, operation: str = "edit"
+    ) -> None:
         """Reverse an issued invoice's effects without deleting ledger history.
 
-        Only FIFO histories with no downstream consumption can be replaced
-        safely. Original journal entries, stock movements, layers and
-        consumptions remain immutable; their reversal records preserve the
-        audit trail while the caller atomically posts the edited invoice.
+        Only FIFO histories with no downstream consumption can be replaced or
+        voided safely. Original journal entries, stock movements, layers and
+        consumptions remain available; reversal records preserve the audit
+        trail while the caller atomically edits or voids the document.
         """
         period = self.accounting.periods.for_date(invoice.issue_date)
         if period.status == "closed":
@@ -931,11 +933,15 @@ class InvoiceService:
             reason=f"تعديل الفاتورة {invoice.number}",
         )
         self.audit.record(
-            action="invoice.effects.replace",
+            action="invoice.effects.replace" if operation == "edit" else "invoice.effects.reverse",
             entity_type="invoice",
             entity_id=invoice.id,
             user_id=self.user_id,
-            summary=f"عكس آثار الإصدار السابق لإعادة ترحيل الفاتورة {invoice.number}",
+            summary=(
+                f"عكس آثار الإصدار السابق لإعادة ترحيل الفاتورة {invoice.number}"
+                if operation == "edit"
+                else f"عكس آثار الفاتورة {invoice.number} قبل الإلغاء"
+            ),
             payload=json.dumps(
                 {
                     "old_invoice": invoice_snapshot,
@@ -943,7 +949,12 @@ class InvoiceService:
                     "old_stock_movements": stock_snapshot,
                     "reversal_journal_entry_id": reversal_entry.id,
                     "reversal_stock_movement_ids": reversal_movement_ids,
-                    "replacement_mode": "append_only_reverse_and_repost",
+                    "operation": operation,
+                    "replacement_mode": (
+                        "append_only_reverse_and_repost"
+                        if operation == "edit"
+                        else "append_only_reverse_for_void"
+                    ),
                 },
                 ensure_ascii=False,
                 default=str,
