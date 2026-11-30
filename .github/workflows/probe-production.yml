@@ -9,20 +9,22 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Verify the database URL reaches production, read-only
+      - name: Diagnose the database URL shape
         env:
           DB: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          set -u
-          echo "url shape: $(echo "$DB" | sed -E 's#(postgres(ql)?://)[^@]*@#\1***@#')"
-          which psql || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
-          psql "$DB" -v ON_ERROR_STOP=1 -At <<'SQL'
-          select 'current_user=' || current_user;
-          select 'database=' || current_database();
-          select 'server=' || version();
-          select 'is_superuser=' || (select rolsuper from pg_roles where rolname = current_user);
-          select 'migrations_table=' || to_regclass('supabase_migrations.schema_migrations');
-          select 'update_payment_batch=' || coalesce((select 'present' from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='update_payment_batch' limit 1),'absent');
-          select 'protect_fn=' || coalesce((select 'present' from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='protect_manager_payment_reversal' limit 1),'absent');
-          SQL
+          python3 - <<'PY'
+          import os, urllib.parse
+          raw = os.environ.get("DB", "")
+          print("length:", len(raw))
+          print("starts_with_postgres:", raw.startswith(("postgres://", "postgresql://")))
+          u = urllib.parse.urlparse(raw)
+          print("scheme:", u.scheme)
+          print("host_present:", bool(u.hostname))
+          print("host_suffix:", (u.hostname or "")[-22:] if u.hostname else None)
+          print("port:", u.port)
+          print("user:", u.username)
+          print("has_password:", bool(u.password))
+          print("dbname:", (u.path or "").lstrip("/"))
+          print("query_keys:", sorted(urllib.parse.parse_qs(u.query)))
+          PY
