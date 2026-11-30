@@ -342,6 +342,4 @@ module.exports = {
   evaluate,
   stripFencedBlocks,
   parseSections,
-  latestReviewsByUser,
-  protectsFile,
 };
