@@ -412,6 +412,7 @@ BEGIN
     AND (
       lower(btrim(o.source_label))=m.source_key
       OR lower(btrim(o.source_code))=m.source_key
+      OR lower(btrim(o.payload->>'Name'))=m.source_key
       OR lower(btrim(concat_ws(' - ',NULLIF(o.source_code,''),NULLIF(o.payload->>'Name',''))))=m.source_key
     )
     AND (
@@ -433,6 +434,7 @@ BEGIN
         AND (
           lower(btrim(o2.source_label))=m.source_key
           OR lower(btrim(o2.source_code))=m.source_key
+          OR lower(btrim(o2.payload->>'Name'))=m.source_key
           OR lower(btrim(concat_ws(' - ',NULLIF(o2.source_code,''),NULLIF(o2.payload->>'Name',''))))=m.source_key
         )
         AND (
