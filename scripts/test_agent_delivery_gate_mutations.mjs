@@ -96,6 +96,11 @@ const PROBES = [
     input: { pr: pr({ body: BODY.replace("| AC-01 | معيار قابل للقياس | اختبار آلي | PASS |", "| AC-01 | معيار قابل للقياس | اختبار آلي | FAIL |") }) },
   },
   {
+    label: "acceptance criterion missing from traceability matrix",
+    expected: "BLOCKED",
+    input: { pr: pr({ body: BODY.replace("| AC-01 | الملف | التغيير | الاختبار | PASS |", "| AC-02 | الملف | التغيير | الاختبار | PASS |") }) },
+  },
+  {
     label: "stale evidence SHA",
     expected: "BLOCKED",
     input: { pr: pr({ body: BODY.replace(`sha: ${HEAD.slice(0, 10)}`, `sha: ${OLD.slice(0, 10)}`) }) },
