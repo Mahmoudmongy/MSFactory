@@ -1,0 +1,75 @@
+name: Import Manager source database into Postgres
+
+on:
+  workflow_run:
+    workflows: ["Deploy MSFactory Production"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      company_id:
+        description: MSFactory company ID
+        required: true
+        default: "1"
+        type: string
+      job_id:
+        description: Manager local import job ID
+        required: true
+        default: "5"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manager-source-archive-${{ inputs.job_id || '5' }}
+  cancel-in-progress: false
+
+jobs:
+  decode-and-stage:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == 'Mahmoudmongy/MSFactory') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      COMPANY_ID: ${{ inputs.company_id || '1' }}
+      JOB_ID: ${{ inputs.job_id || '5' }}
+      MANAGER_SOURCE_COMMIT: 9d7dee5a3843bca190356ddfe519cec826f6f7fc
+    steps:
+      - name: Checkout MSFactory Main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      # ManagerServer is used only as a pinned, build-time decoder for the
+      # user's own .manager backup. Its source is not copied into MSFactory.
+      - name: Checkout pinned ManagerServer decoder dependency
+        uses: actions/checkout@v4
+        with:
+          repository: managerhq/Manager
+          ref: 9d7dee5a3843bca190356ddfe519cec826f6f7fc
+          path: manager-source
+          persist-credentials: false
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build isolated decoder
+        run: |
+          dotnet build tools/manager-source-decoder/ManagerSourceDecoder.csproj \
+            --configuration Release \
+            -p:ManagerServerProject="$GITHUB_WORKSPACE/manager-source/ManagerServer/ManagerServer.csproj"
+
+      - name: Verify protobuf decoding against a synthetic Manager database
+        run: dotnet tools/manager-source-decoder/bin/Release/net10.0/ManagerSourceDecoder.dll --self-test
+
+      - name: Decode and persist the private Manager database
+        run: |
+          python scripts/import_manager_source_objects.py \
+            --company-id "$COMPANY_ID" \
+            --job-id "$JOB_ID" \
+            --decoder-dll "$GITHUB_WORKSPACE/tools/manager-source-decoder/bin/Release/net10.0/ManagerSourceDecoder.dll"
