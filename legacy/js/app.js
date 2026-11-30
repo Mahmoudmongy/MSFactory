@@ -683,7 +683,18 @@ function returnSourceSummary(source){return source?(LANGEN?`Original invoice: <b
 function returnSourcePanel(type,selectedId){const sourceType=type==="sret"?"sale":"pur",label=LANGEN?(sourceType==="sale"?"Original sales invoice":"Original purchase invoice"):(sourceType==="sale"?"فاتورة البيع الأصلية":"فاتورة الشراء الأصلية"),choose=LANGEN?"Choose":"اختر",sources=S.docs.filter(doc=>doc.t===sourceType).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||Number(b.ts||0)-Number(a.ts||0));return `<div class="card factory-return-source"><label for="return-invoice">${label} *</label><select id="return-invoice" required onchange="returnInvoiceChanged(this.value)"><option value="">${choose} ${label}</option>${U(sources,doc=>`<option value="${factoryEsc(doc.id)}" ${String(doc.id)===String(selectedId||"")?"selected":""}>${factoryEsc(doc.no||"—")} · ${factoryEsc(pn(doc.pid)||doc.who||"—")} · ${dfm(doc.date)}</option>`)}</select><div id="return-source-summary" class="mu">${returnSourceSummary(returnSourceFor(type,selectedId))}</div></div>`}
 function returnInvoiceChanged(id){const source=returnSourceFor(D.t,id);D.originalId=source?.id||0;D.ref=source?.no||"";D.dest=source?.dest||"";D.warehouseId=Number(source?.warehouseId)||0;D.lines=source?returnLinesFor(source):[];if(source){$("#pt").value=String(source.pid);$("#ct").value=source.cat||"mfg"}if($("#return-source-summary"))$("#return-source-summary").innerHTML=returnSourceSummary(source);drawL()}
 function retFrom(id){const d=S.docs.find(x=>String(x.id)===String(id));if(!d||!['sale','pur'].includes(d.t))return;docForm(d.t==="sale"?"sret":"pret",{pid:d.pid,cat:d.cat,ref:d.no,originalId:d.id,who:pn(d.pid),idate:d.date,warehouseId:d.warehouseId,dest:d.dest,lines:returnLinesFor(d)})}
-function editDoc(id){if(!can("edit"))return;const d=S.docs.find(x=>x.id==id);if(!d)return;if(d.manager_read_only&&(d.t==="sret"||d.t==="pret")){toast("مرتجعات Manager تُصحح بمستند عكسي مستقل حتى لا تتكرر حركة المخزون أو القيد");return}const source=returnSourceFor(d.t,d.originalId);docForm(d.t,{edit:id,pid:d.pid,cat:d.cat,date:d.date,warehouseId:d.warehouseId,ref:d.ref||"",originalId:d.originalId||0,lines:d.t==="sret"||d.t==="pret"?returnLinesFor(source,id,d.lines):d.lines.map(l=>({...l})),disc:d.disc,note:d.note,img:d.img,dest:d.dest})}
+function editDoc(id){
+ if(!can("edit"))return;
+ const d=S.docs.find(x=>x.id==id);if(!d)return;
+ if(d.manager_read_only){
+  toast(d.t==="sret"||d.t==="pret"
+   ?"مرتجعات Manager تُصحح بمستند عكسي مستقل حتى لا تتكرر حركة المخزون أو القيد"
+   :"فواتير Manager.io محفوظة كسجل تاريخي ولا يمكن تعديلها مباشرة");
+  return;
+ }
+ const source=returnSourceFor(d.t,d.originalId);
+ docForm(d.t,{edit:id,pid:d.pid,cat:d.cat,date:d.date,warehouseId:d.warehouseId,ref:d.ref||"",originalId:d.originalId||0,lines:d.t==="sret"||d.t==="pret"?returnLinesFor(source,id,d.lines):d.lines.map(l=>({...l})),disc:d.disc,note:d.note,img:d.img,dest:d.dest})
+}
 function docForm(t,p){p=p||{};D={t,lines:p.lines||[],img:p.img||"",edit:p.edit||0,disc:p.disc||0,warehouseId:+(p.warehouseId||p.wh||0),dest:p.dest||"",ref:p.ref||"",originalId:p.originalId||0};const s=t=="sale"||t=="sret",rt=t=="sret"||t=="pret",pur=t=="pur";
  sh(`<h3>${TN[t]}${p.edit?" — تعديل":""}</h3>${rt?returnSourcePanel(t,D.originalId):""}
  <div class="row doc-row doc-row-head"><div><label>التاريخ</label><input id="dd" type="date" value="${p.date||td()}"></div><div><label>${s?"العميل":"المورد"}</label><select id="pt"><option value="">${LANGEN?"— Select customer/supplier —":"— اختر عميلًا أو موردًا —"}</option>${U(S.partners.filter(x=>(s?x.c:x.s)&&x.active!==false),x=>`<option value="${x.id}">${x.name}${x.type=="w"?" — جملة":""}</option>`)}</select></div></div>
