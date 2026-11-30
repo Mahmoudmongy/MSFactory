@@ -67,11 +67,20 @@ I probed production with the service role key rather than trusting the repo.
 
 ### What is actually true
 
-`update_payment_batch` and `protect_manager_payment_reversal` are **absent from
-production**. The PostgREST spec lists 60 RPCs; the repo defines 63. The gap is
-exactly those two, plus one false positive (`private`, a schema name my regex
-caught, and `handle_new_auth_user`, a trigger function that is correctly not
-exposed).
+`public.update_payment_batch` is **absent from production**. The PostgREST spec
+lists 60 RPCs; the repo defines 63. The real gap is that one function; the other
+two names my first pass flagged were false positives (`private` is a schema, and
+`handle_new_auth_user` is a trigger function that is correctly not exposed).
+
+Note the migration filenames are misleading. `20261129220000_protect_manager_
+payment_reversal.sql` does **not** create a function of that name — it replaces
+`public.reverse_payment`. The second file creates `public.update_payment_batch`
+plus `private.update_payment_batch_screen_internal`.
+
+Dependency check: `public.reverse_payment` already exists in production (calling
+it returns 403 / SQLSTATE 42501, which is a permission error on an existing
+function, not a 404). So the first migration's precondition holds and the second
+one, which calls the first, will apply cleanly.
 
 Calling the RPC returns `PGRST202` with `"hint":"Perhaps you meant to call the
 function public.create_payment_batch"` — so `create_payment_batch` exists and
@@ -103,8 +112,11 @@ Refresh the token, then run the workflow:
 
 `scripts/apply_migrations.py` applies both files in order, records each version
 in `supabase_migrations.schema_migrations` only after its SQL succeeds, and
-skips anything already applied. `scripts/verify_migrations.py` then proves both
-functions exist and fails the job if not.
+skips anything already applied. `scripts/verify_migrations.py` then checks the
+four functions the migrations actually create — `public.reverse_payment`,
+`public.update_payment_batch`, `private.reverse_payment_screen_internal`, and
+`private.update_payment_batch_screen_internal` — and fails the job if any is
+missing.
 
 If you prefer the dashboard: paste each file into the SQL editor in the order
 listed above. The second one calls the first.
