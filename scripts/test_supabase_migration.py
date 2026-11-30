@@ -874,11 +874,33 @@ def main() -> None:
             assert conn.execute(
                 "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s)",
                 (company_a,editable_ids)
-            ).fetchone()[0] == 0, "Successful edit retained old payment rows"
+            ).fetchone()[0] == 2, "Successful edit deleted original payment history"
+            assert conn.execute(
+                """SELECT count(*) FROM public.payments
+                   WHERE company_id=%s AND id=ANY(%s)
+                     AND reversed_at IS NOT NULL AND reversal_journal_id IS NOT NULL""",
+                (company_a,editable_ids)
+            ).fetchone()[0] == 2, "Original payment legs were not marked reversed"
             assert conn.execute(
                 "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND id=ANY(%s)",
                 (company_a,editable_entry_ids)
-            ).fetchone()[0] == 0, "Successful edit retained old payment journals"
+            ).fetchone()[0] == 2, "Successful edit deleted original payment journals"
+            assert conn.execute(
+                """SELECT count(*) FROM public.journal_entries
+                   WHERE company_id=%s AND id=ANY(%s) AND reversed_by_entry_id IS NOT NULL""",
+                (company_a,editable_entry_ids)
+            ).fetchone()[0] == 2, "Original payment journals were not linked to reversals"
+            assert conn.execute(
+                """SELECT count(*) FROM public.journal_entries
+                   WHERE company_id=%s AND source_type='reversal'
+                     AND source_id=ANY(%s)""",
+                (company_a,editable_entry_ids)
+            ).fetchone()[0] == 2, "Payment edit did not preserve linked reversal entries"
+            assert conn.execute(
+                """SELECT count(*) FROM public.payment_allocations
+                   WHERE company_id=%s AND payment_id=ANY(%s) AND reversed_at IS NULL""",
+                (company_a,editable_ids)
+            ).fetchone()[0] == 0, "Original payment allocations remain active"
             edited_payment = edited["payments"][0]
             assert float(edited_payment["amount"])==30
             edited_totals = conn.execute(
@@ -904,9 +926,10 @@ def main() -> None:
                 (company_a,edited["batch_key"])
             ).fetchone()[0] == 1, "Payment edit retry created duplicate replacement rows"
             assert conn.execute(
-                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND source_type='payment_reversal' AND source_id=ANY(%s)",
-                (company_a,editable_ids)
-            ).fetchone()[0] == 0, "Payment edit incorrectly created standalone reversal journals"
+                """SELECT count(*) FROM public.journal_entries
+                   WHERE company_id=%s AND source_type='reversal' AND source_id=ANY(%s)""",
+                (company_a,editable_entry_ids)
+            ).fetchone()[0] == 2, "Payment edit did not create one linked reversal per old journal"
             assert conn.execute(
                 "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND action='payment.update' AND entity_id=%s",
                 (company_a,editable_ids[0])
