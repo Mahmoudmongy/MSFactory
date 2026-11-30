@@ -6,7 +6,7 @@ on:
     paths:
       - "tools/manager-source-decoder/**"
       - "scripts/import_manager_source_objects.py"
-      - "supabase/migrations/20261201010000_manager_source_objects.sql"
+      - "supabase/migrations/20261130230356_manager_source_objects.sql"
       - "legacy/js/manager-history.js"
       - "tests/test_manager_source_archive.py"
       - ".github/workflows/test-manager-source-decoder.yml"
