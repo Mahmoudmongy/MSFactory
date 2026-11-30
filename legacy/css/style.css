@@ -1156,18 +1156,25 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
 .fpage .row.doc-row>div{display:flex;flex-direction:column;justify-content:flex-end;align-self:stretch;min-width:0}
 .fpage .row.doc-row>div>input,
 .fpage .row.doc-row>div>select{width:100%;min-width:0}
-/* Date + party: the date is a fixed, small track and the party takes the rest. */
-.fpage .row.doc-row-head{grid-template-columns:minmax(132px,150px) minmax(0,1fr)}
-/* Tab + warehouse + item: the two pickers are sized to their own labels and the
-   item picker absorbs the slack, so the item name is never the narrowest field. */
-.fpage .row.doc-row-triad{grid-template-columns:minmax(78px,104px) minmax(96px,132px) minmax(0,1fr)}
+/* Date + party: the date is a fixed, small track and the party is capped so the
+   customer field never eats the line. At 1023px the party used to take 823px,
+   four fifths of the row, while every other field sat under 200px. Half of that
+   is the ceiling now; the slack is left empty on purpose rather than given to
+   the date, which never needs it. */
+.fpage .row.doc-row-head{grid-template-columns:minmax(132px,150px) minmax(0,411px)}
+/* Tab + warehouse + item: the tab keeps its short fixed track, and the warehouse
+   and the item now share the rest at roughly equal weight. The warehouse used to
+   be capped at 132px while the item absorbed everything left, so a 132px picker
+   sat beside a 727px one. `1fr 1fr` keeps them close at every width; the item
+   still wins slightly at the top end because its names are longer. */
+.fpage .row.doc-row-triad{grid-template-columns:minmax(78px,104px) minmax(120px,1fr) minmax(120px,1.05fr)}
 .fpage .row.doc-row-triad>div>select,
 .fpage .row.doc-row-triad>div>input{width:100%;min-width:0}
 .fpage .doc-item-field{min-width:0}
 /* Model image + discount share a row; the note below takes the full width. */
 .fpage .row.doc-row-media{grid-template-columns:minmax(0,1fr) minmax(124px,180px)}
 .fpage .row.doc-row-media>div{min-width:0}
-.fpage .row.doc-row-media .doc-media-field{display:flex;flex-direction:column;gap:2px}
+.fpage .row.doc-row-media .doc-media-field{display:flex;flex-direction:column;gap:0}
 .fpage .row.doc-row-media input[type="file"]{height:auto;min-height:38px;padding:5px 8px;font-size:13px!important}
 .fpage .row.doc-row-media img{max-height:60px;width:auto;object-fit:contain;align-self:flex-start;border-radius:6px}
 .fpage .row.doc-row>.doc-note-field{min-width:0}

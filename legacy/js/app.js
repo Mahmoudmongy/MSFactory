@@ -696,7 +696,12 @@ function docForm(t,p){p=p||{};D={t,lines:p.lines||[],img:p.img||"",edit:p.edit||
  <div class="row doc-row doc-row-media"><div class="doc-media-field"><label>صورة الموديل</label><input type="file" accept="image/*" onchange="pick(this,v=>D.img=v)">${D.img?`<img src="${D.img}" width="60">`:""}</div>${rt?"":`<div><label>${s?"خصم مبيعات":"خصم مشتريات"} (في نهاية الفاتورة)</label><input id="dsc" type="number" placeholder="المبلغ: 100" value="${D.disc||""}" oninput="D.disc=+this.value||0;drawL()"></div>`}</div><div id="ls"></div>
  <div class="row doc-row"><div class="doc-note-field"><label>بيان الفاتورة</label><input id="dn" placeholder="ملاحظات على الفاتورة" value="${p.note||""}"></div></div><div class="row fpage-actions doc-actions"><button class="doc-save" onclick="saveDoc()">${ico("save")}<span>حفظ</span></button>${bk}</div>`);
  if(p.pid)$("#pt").value=p.pid;if(p.cat)$("#ct").value=p.cat;if(p.dest&&$("#ds"))$("#ds").value=p.dest;fillIt();drawL()}
-function fillIt(){const l=S.items;if($("#it"))$("#it").innerHTML=`<option value="">${LANGEN?"— Select item —":"— اختر صنفًا —"}</option>`+U(l,i=>`<option value="${i.id}">${i.name}</option>`);if($("#itl"))$("#itl").innerHTML=U(l,i=>`<option value="${i.name}">`);unitSet()}
+/* The item picker opens with nothing chosen. The prompt is the search field's
+   placeholder, so this leading option must carry no text: a visible "— اختر
+   صنفًا —" label read as a real value, yet dropping the option entirely made the
+   browser auto-select the first item, which then went into the invoice on the
+   next "+" press without the user picking anything. */
+function fillIt(){const l=S.items;if($("#it"))$("#it").innerHTML=`<option value=""></option>`+U(l,i=>`<option value="${i.id}">${i.name}</option>`);if($("#itl"))$("#itl").innerHTML=U(l,i=>`<option value="${i.name}">`);unitSet()}
 function curIt(){if($("#it")){const v=$("#it").value;return{i:v?it_(+v):null,n:""}};const n=$("#in").value.trim(),ty=+$("#ty").value;return{i:S.items.find(x=>x.name==n&&(!ty||x.wh==ty)),n}}
 function dp(i){const t=D.t,pid=+$("#pt").value,p=S.partners.find(x=>x.id==pid)||{},last=tt=>{const d=[...S.docs].reverse().find(d=>d.t==tt&&d.pid==pid&&d.lines.some(l=>l.iid==i.id));return d&&d.lines.find(l=>l.iid==i.id).price},k=p.type=="w"?"w":"r",tier=(k=="w"?i.wholesale:i.retail)||sug(i,k);return t=="sale"?tier:t=="sret"?(last("sale")??tier):t=="pret"?(last("pur")??i.buy):i.buy}
 const clr=ks=>ks.forEach(k=>{if($("#"+k))$("#"+k).value=""});

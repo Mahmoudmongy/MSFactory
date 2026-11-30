@@ -1438,6 +1438,8 @@ body.msfactory-production-readonly #cn::before{
 #m .fpage .row>div>.factory-search-select,
 #m .fpage .field-pair>.fc,
 #m .fpage .field-pair>.factory-search-select,
+#m .fpage .row>div>.factory-date-box,
+#m .fpage .row>div>.factory-date-box>input,
 #m .fpage .row:not(.fpage-actions)>button,
 #m .fpage .row:not(.fpage-actions)>div>button{
   height:38px!important;
@@ -1460,7 +1462,7 @@ body.msfactory-production-readonly #cn::before{
 #cn main .fpage .fc>.fc-input,
 #cn main .fpage .factory-search-select>input,
 #m .fpage .fc>.fc-input,
-#m .fpage .factory-search-select>input{
+#m .fpage .row>div>.factory-search-select>input{
   height:38px!important;
   min-height:38px!important;
   line-height:1.35;
@@ -1513,7 +1515,9 @@ body.msfactory-production-readonly #cn::before{
   #m .fpage .field-pair>.fc,
   #m .fpage .field-pair>.factory-search-select,
   #m .fpage .fc>.fc-input,
-  #m .fpage .factory-search-select>input,
+  #m .fpage .row>div>.factory-search-select>input,
+  #m .fpage .row>div>.factory-date-box,
+  #m .fpage .row>div>.factory-date-box>input,
   #m .fpage .row:not(.fpage-actions)>button,
   #m .fpage .row:not(.fpage-actions)>div>button{
     /* 44px, not 40: the WCAG touch-target block above pins every form control
@@ -1807,6 +1811,36 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 #m .row.doc-row select,
 #m .row.doc-row input[type=date]{width:100%;min-width:0;max-width:100%;height:var(--ctl-h,42px);min-height:var(--ctl-h,42px);margin:0;padding-inline:var(--sp-3);border-radius:var(--ctl-radius);font:inherit}
 #m .row.doc-row input[type=date]{direction:ltr;text-align:left}
+
+/* Vertical rhythm inside a document form.
+   `.fpage` is `display:block`, so nothing spaces its children: every gap came
+   from a different source (a 12px margin on the empty `p#bmsg`, a 3px margin on
+   the free-line caption, a 16px margin on the action row). The same visual
+   distance between two rows therefore measured 0, 12, 23 and 41px down the
+   form. Give the page a single flex column with one gap, and strip the stray
+   margins that used to add to it. */
+#m .fpage:has(> .doc-row){display:flex;flex-direction:column;gap:var(--doc-gap,12px)}
+#m .fpage>h3{margin:0}
+#m .fpage>.row.doc-row,
+#m .fpage>.row.fpage-actions{margin-block:0}
+/* The return-source card ships with a 14px bottom margin for standalone use.
+   Inside the form column that margin added to the 12px gap and pushed the first
+   row 26px away while every other row sat at 12px. */
+#m .fpage>.factory-return-source{margin-bottom:0}
+/* `#bmsg` and `#info` are filled on demand. While empty they still carry a
+   12px top and bottom margin, which opened a 24px hole under the barcode row;
+   once filled, that margin added to the column gap and doubled it. The column
+   gap owns the spacing in both states. */
+#m .fpage>p.mu:empty,
+#m .fpage>div:empty{margin-block:0;display:none}
+#m .fpage>p.mu{margin-block:0}
+/* The free-line caption is a bare label between two rows, so it is not inside a
+   `.doc-row` and missed the shared `min-height`/margin that every other caption
+   gets. It measured 19.5px against 18.6px with a 3px gap instead of 6px. The
+   caption's own 6px bottom margin then added to the 12px column gap, so the row
+   under it sat 18px away while every other row sat 12px away. Fold that margin
+   into the gap instead of adding to it. */
+#m .fpage>.row.doc-row+label{display:block;min-height:1.55em;margin:0;line-height:var(--lh-base);font-size:12px;font-weight:600;color:var(--mu)}
 
 /* A field group inside a form row must not carry its own vertical margin.
    `.fc` ships with `margin:3px 0 7px` for standalone use; inside a row that
