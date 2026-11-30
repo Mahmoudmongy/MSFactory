@@ -43,6 +43,9 @@ jobs:
           ref: main
           persist-credentials: false
 
+      - name: Install exact-decimal JSON support
+        run: python -m pip install --disable-pip-version-check simplejson==3.20.1
+
       - name: Check whether this source archive is already complete
         id: archive-check
         run: |
