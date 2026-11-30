@@ -18,6 +18,12 @@
 7. **حجم الأصول:** تقرير 26 نوفمبر وثق نحو 1.16 MB JavaScript source غير مضغوط و284 KB CSS source في لقطة سابقة. هذه ليست قياسات نقل gzip/Brotli ولا قياسات جديدة بعد تحديثات Main. توجد اختبارات حدود source size ونسخ cache.
 8. **تنفيذ الواجهة:** app.js لا يزال ملف runtime كبيراً، وتُحمّل وحدات متعددة ضمن مسار بدء التشغيل. تقليل الحجم يحتاج نقل تحميل الشاشات غير المطلوبة إلى dynamic imports مع الحفاظ على ترتيب التسجيل والوظائف. لم يتم ذلك في هذا التغيير لأن أثره على التهيئة واسع ويحتاج اختبارات تشغيلية لكل شاشة.
 
+## فحص Supabase Advisors
+
+- قبل التغيير، رصد Advisor تحذيرين من نوع auth_rls_initplan في سياسات profiles_update_self وmanager_import_account_maps_select_owner_admin. أضيفت إعادة كتابة مكافئة تستخدم (SELECT auth.uid()) مرة واحدة لكل statement.
+- Advisor أظهر 69 foreign key دون فهرس تغطية، و32 فهرساً لم يُستخدم في نافذة الإحصاء، و11 حالة multiple permissive policies. لم تُحذف أو تُنشأ هذه الفهارس عشوائياً؛ معظمها ليس على مسار bootstrap المقاس، وإزالة الفهارس غير المستخدمة من نافذة قصيرة قد تبطئ عمليات نادرة أو FK checks.
+- Advisor أظهر 59 دالة SECURITY DEFINER قابلة للاستدعاء من authenticated؛ هذا فحص عام، وكثير منها RPCs مقصودة ذات تحقق tenant/permission داخل الدالة. لم يتم تغييرها ضمن تحسين القراءة، وتحتاج مراجعة أمنية مستقلة لكل دالة قبل تغيير الصلاحيات.
+
 ## التغيير المنفذ
 
 - إصلاح خطأ في scripts/import_manager_source_objects.py كان يكتب \`\\\\n\` حرفياً إلى GITHUB_OUTPUT بدلاً من فاصل سطر فعلي؛ كان ذلك قد يمنع Workflow من تخطي إعادة فك قاعدة Manager بعد اكتمال الأرشيف. أضيف اختبار regression يمنع عودة الخطأ. كما أصبح الإكمال يحدّث أعلام semantic_decode القديمة في report.source وreport.financial_import حتى لا تعرض الشاشة حالة جزئية بعد نجاح الأرشفة.
