@@ -1,4 +1,5 @@
 name: Test Manager source decoder
+# Covers archive schema, importer idempotency, UI editing, and Manager protobuf decoding.
 
 on:
   pull_request:
