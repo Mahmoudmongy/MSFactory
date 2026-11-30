@@ -3,8 +3,8 @@
 Two questions the client asked directly drive these tests:
 
 * "Can I fix an invoice after saving it?" — yes when safe. A draft is free to
-  change; an issued invoice has its own effects removed and reposted atomically,
-  without a separate reversal entry. Dependent stock history is protected.
+  change; an issued invoice's ledger effects are reversed and reposted atomically.
+  Original journal and stock history remains available for audit.
 * "Can I run production?" — yes. A work order consumes materials, accumulates
   their true FIFO cost, and receives the finished good so a later sale reports
   that cost as *manufactured*.
@@ -196,13 +196,29 @@ class TestEditInvoice:
         assert issued.status_code == 200, issued.text
         assert issued.json()["status"] == "issued"
 
-    def test_editing_an_issued_invoice_replaces_effects_without_reversal_entry(self, client, setup):
+    def test_editing_an_issued_invoice_reverses_and_reposts_without_deleting_history(
+        self, client, setup, db
+    ):
+        from sqlalchemy import select
+        from app.db.models import StockMovement
+
         stock_jacket(client, setup, quantity="10", cost="600")
         invoice = make_sale(client, setup, quantity="2", price="1000")
+        journal_before = client.get(
+            "/api/v1/journal", headers=auth(setup["token"])
+        ).json()
+        original_entry = next(
+            e for e in journal_before
+            if e["source_type"] == "invoice" and e["source_id"] == invoice["id"]
+        )
+        original_movement = db.scalar(
+            select(StockMovement).where(
+                StockMovement.source_type == "invoice",
+                StockMovement.source_id == invoice["id"],
+            )
+        )
 
-        # Two jackets left the warehouse for the sale.
         assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("8.0000")
-
         edited = client.patch(
             f"/api/v1/invoices/{invoice['id']}",
             headers=auth(setup["token"]),
@@ -213,13 +229,30 @@ class TestEditInvoice:
         assert body["status"] == "issued"
         assert Decimal(body["total"]) == Decimal("4500")
 
-        # The old invoice effect is removed and replaced in the same request.
-        # No separate reversal journal entry is created.
         journal = client.get("/api/v1/journal", headers=auth(setup["token"])).json()
-        invoice_entries = [e for e in journal if e["source_type"] == "invoice" and e["source_id"] == invoice["id"]]
-        reversals = [e for e in journal if e["source_type"] == "reversal"]
-        assert len(invoice_entries) == 1
-        assert not reversals
+        invoice_entries = [
+            e for e in journal
+            if e["source_type"] == "invoice" and e["source_id"] == invoice["id"]
+        ]
+        original_after = next(e for e in invoice_entries if e["id"] == original_entry["id"])
+        active_entries = [e for e in invoice_entries if e["reversed_by_entry_id"] is None]
+        reversals = [
+            e for e in journal
+            if e["source_type"] == "reversal" and e["source_id"] == original_entry["id"]
+        ]
+        assert len(invoice_entries) == 2
+        assert original_after["reversed_by_entry_id"] is not None
+        assert len(active_entries) == 1
+        assert len(reversals) == 1
+
+        db.refresh(original_movement)
+        assert original_movement.reversed_by_movement_id is not None
+        reverse_movement = db.scalar(
+            select(StockMovement).where(
+                StockMovement.reverses_movement_id == original_movement.id
+            )
+        )
+        assert reverse_movement is not None
         assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("5.0000")
 
 
@@ -383,9 +416,17 @@ class TestEditInvoice:
         assert Decimal(body["total"]) == Decimal("720")
         assert stock_qty(client, setup, setup["fabric"]["id"]) == Decimal("12.0000")
         journal = client.get("/api/v1/journal", headers=auth(setup["token"])).json()
-        invoice_entries = [e for e in journal if e["source_type"] == "invoice" and e["source_id"] == purchase["id"]]
-        assert len(invoice_entries) == 1
-        assert not [e for e in journal if e["source_type"] == "reversal"]
+        invoice_entries = [
+            e for e in journal
+            if e["source_type"] == "invoice" and e["source_id"] == purchase["id"]
+        ]
+        assert len(invoice_entries) == 2
+        assert sum(e["reversed_by_entry_id"] is None for e in invoice_entries) == 1
+        assert len([
+            e for e in journal
+            if e["source_type"] == "reversal"
+            and e["source_id"] == invoice_entries[0]["id"]
+        ]) == 1
 
     def test_purchase_invoice_edit_is_blocked_after_its_layer_was_consumed(self, client, setup):
         purchase = buy_fabric(client, setup, quantity="10", price="50")
