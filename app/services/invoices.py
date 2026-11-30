@@ -46,7 +46,7 @@ from ..domain.money import EntryLine, compute_line, summarize, to_money
 from ..repositories.core import AccountRepository, AuditRepository, ContactRepository, SequenceRepository
 from ..repositories.documents import InvoiceRepository
 from .accounting import AccountingService
-from .inventory import InventoryService, MANUFACTURED_RETURN_SOURCE
+from .inventory import MANUFACTURED_RETURN_SOURCE, InventoryService
 
 ZERO = Decimal("0.00")
 
