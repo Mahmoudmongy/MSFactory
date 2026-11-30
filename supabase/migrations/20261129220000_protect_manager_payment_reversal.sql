@@ -22,6 +22,41 @@ BEGIN
 END
 $migration$;
 
+-- One provenance check shared by payment, invoice and journal guards.
+-- Current local-file imports are tracked in manager_import_postings; retain
+-- import_mappings for the legacy Manager API importer.
+CREATE OR REPLACE FUNCTION private.is_manager_imported_record(
+  p_company_id integer,
+  p_record_type text,
+  p_record_id integer
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT
+    EXISTS (
+      SELECT 1
+      FROM public.manager_import_postings mip
+      WHERE mip.company_id=p_company_id
+        AND mip.record_type=p_record_type
+        AND mip.record_id=p_record_id
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM public.import_mappings im
+      WHERE im.company_id=p_company_id
+        AND im.source='manager'
+        AND im.entity=p_record_type
+        AND im.local_id=p_record_id
+    )
+$;
+
+REVOKE ALL ON FUNCTION private.is_manager_imported_record(integer,text,integer)
+  FROM PUBLIC,anon,authenticated;
+
 CREATE OR REPLACE FUNCTION public.reverse_payment(
   p_company_id integer,
   p_payment_id integer,
@@ -71,28 +106,13 @@ BEGIN
   IF (v_batch_key IS NOT NULL AND v_batch_key LIKE 'manager-import:%')
      OR EXISTS (
        SELECT 1
-       FROM public.manager_import_postings mip
-       JOIN public.payments p
-         ON p.id=mip.record_id AND p.company_id=mip.company_id
-       WHERE mip.company_id=p_company_id
-         AND mip.record_type='payment'
+       FROM public.payments p
+       WHERE p.company_id=p_company_id
          AND (
            p.id=p_payment_id
            OR (v_batch_key IS NOT NULL AND p.batch_key=v_batch_key)
          )
-     )
-     OR EXISTS (
-       SELECT 1
-       FROM public.import_mappings im
-       JOIN public.payments p
-         ON p.id=im.local_id AND p.company_id=im.company_id
-       WHERE im.company_id=p_company_id
-         AND im.source='manager'
-         AND im.entity='payment'
-         AND (
-           p.id=p_payment_id
-           OR (v_batch_key IS NOT NULL AND p.batch_key=v_batch_key)
-         )
+         AND private.is_manager_imported_record(p_company_id,'payment',p.id)
      ) THEN
     RAISE EXCEPTION 'Manager.io-imported payments are protected from reversal'
       USING ERRCODE='55000';
