@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 RULES = REPO_ROOT / "AGENTS.md"
 PR_TEMPLATE = REPO_ROOT / ".github" / "pull_request_template.md"
 
-EXPECTED_VERSION = "2.2"
+EXPECTED_VERSION = "2.3"
 EXPECTED_SECTIONS = set(range(1, 18))
 
 
@@ -61,9 +61,9 @@ CHECKLIST_GUARDS = [
     "CI وBuild نجحا على آخر SHA",
     "لم تتعطل الوظائف السابقة ذات الصلة",
     "مراجعة diff والتكرار والأمان والبيانات",
-    "المراجعة المستقلة Approved على آخر SHA",
+    "فحص فني ذاتي للكود والاختبارات والأمان",
     "لا توجد ملاحظات مانعة",
-    "لم يحدث دمج أو نشر أو تعديل Production",
+    "حالة الدمج والنشر وMigrations موثقة",
     "لا يوجد تنفيذ جديد بجانب تنفيذ قديم",
     "لم تُحذف ملفات أو مكونات قبل التحقق من عدم استخدامها",
     "لم تتغير الواجهة المعتمدة",
