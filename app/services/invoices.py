@@ -136,15 +136,28 @@ class InvoiceService:
         again) at the cost frozen on the original line. Nothing about the
         original invoice is changed, so the history stays intact.
         """
-        original = self.invoices.get(invoice_id)
+        # Lock the source invoice for the whole return transaction. Without
+        # this lock two concurrent requests can both observe the same remaining
+        # quantity and return more than was originally sold or purchased.
+        original = self.db.scalar(
+            select(Invoice)
+            .options(selectinload(Invoice.lines), selectinload(Invoice.contact))
+            .where(Invoice.company_id == self.company_id, Invoice.id == invoice_id)
+            .with_for_update()
+        )
+        if original is None:
+            raise ImmutableRecordError("الفاتورة الأصلية غير موجودة أو لا تخص الشركة")
         if original.kind not in ("sales", "purchase"):
             raise ValidationError("لا يمكن عمل مرتجع لمرتجع")
         if original.status not in ("issued", "partially_paid", "paid"):
             raise ValidationError("يمكن عمل مرتجع لفاتورة مُصدَرة فقط")
+        if issue_date < original.issue_date:
+            raise ValidationError("تاريخ المرتجع لا يمكن أن يسبق تاريخ الفاتورة الأصلية")
 
         if not lines:
             raise ValidationError("المرتجع يحتاج بنداً واحداً على الأقل")
 
+        # Re-read returnable quantities only after acquiring the source lock.
         remaining = {row["line_id"]: row for row in self.returnable(invoice_id)}
         computed: list = []
         prepared: list[dict] = []
@@ -160,6 +173,10 @@ class InvoiceService:
                 raise ValidationError(
                     f"الكمية المرتجعة {quantity} أكبر من المتاح {row['remaining']} للبند «{row['description']}»"
                 )
+            # A request may contain the same source line more than once. Consume
+            # its in-request balance immediately so duplicates cannot bypass
+            # the returnable-quantity limit.
+            row["remaining"] -= quantity
             amounts = compute_line(
                 quantity, row["unit_price"], row["discount_rate"], row["tax_rate"]
             )
