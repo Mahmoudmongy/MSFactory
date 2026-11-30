@@ -4,7 +4,7 @@ The active deployment target is **Cloudflare Workers Static Assets**. The applic
 
 ## Workers and account
 
-- The MSFactory Cloudflare account ID has **not been verified**. The Cloudflare connection currently available in this session lists Garment Factory Workers only and does not show an MSFactory Worker. Do not use that account for MSFactory deployment.
+- Verified account: b104119c82a95a362525a2c1467cf7e0 (the connected mahmoud.mongi86@outlook.com Cloudflare account). The account currently contains Production Worker msfactory and Preview Worker msfactory-static-preview.
 - Configured Preview Worker name: msfactory-static-preview
 - Configured Production Worker name: msfactory
 
@@ -29,6 +29,6 @@ From the repository root:
 - preview/msfactory-mainline-2026-11-23 was 41 commits behind Main at the last comparison.
 - legacy/api-config.js currently points to the Supabase testing project MSFactory-Testing (lwdoxnetioqtgmkloygp), not the production project MSFactory (wgdldjvmjrvpzqivauii).
 - Do not deploy Production until the selected branch contains current Main and the built API config points to the verified production project.
-- PR #21 was merged into Main on 26 November 2026. It adds workflow guards for stale branches, the Preview/Production Supabase project split, and Cloudflare account verification. No Cloudflare account ID is hardcoded or currently confirmed for MSFactory. Set the GitHub repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID only after verifying the account in the MSFactory Cloudflare dashboard; the workflow blocks deployment if the token resolves to a different account. These protections are active in Main, but they do not deploy anything by themselves.
+- PR #21 was merged into Main on 26 November 2026. It adds workflow guards for stale branches, the Preview/Production Supabase project split, and Cloudflare account verification. The account ID is verified as b104119c82a95a362525a2c1467cf7e0; keep the GitHub repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID aligned with it. The workflow blocks deployment if the token resolves to a different account. These protections are active in Main, but they do not deploy anything by themselves.
 
-An isolated Preview Worker was previously deployed from `audit/stability-performance-20261126` at commit `4fcf3682068d2abf99672ffe876eb3c727b15040`. That preview predates the later PR #24, #25, #26, and #27 merges and is not proof that the final Main build has been visually accepted or deployed. No Production deployment was performed, and no deployment was run after these merges. The MSFactory Cloudflare account ID remains unverified. See docs/PROJECT_GUIDE_AR.md and ../DEPLOY-AR.md for the current release checklist.
+An isolated Preview Worker was previously deployed from `audit/stability-performance-20261126` at commit `4fcf3682068d2abf99672ffe876eb3c727b15040`. That preview predates the later PR #24, #25, #26, and #27 merges and is not proof that the final Main build has been visually accepted or deployed. No Production deployment was performed, and no deployment was run after these merges. The account ID was verified on 30 November 2026; the latest Production deployment still requires post-merge workflow confirmation. See docs/PROJECT_GUIDE_AR.md and ../DEPLOY-AR.md for the current release checklist.

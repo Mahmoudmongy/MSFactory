@@ -105,14 +105,16 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'A reversed payment voucher cannot be edited' USING ERRCODE='55000';
   END IF;
+  -- Protect every leg when any payment row in the logical voucher has
+  -- current local-file or legacy Manager.io import provenance.
   IF EXISTS (
     SELECT 1
-    FROM public.import_mappings im
-    JOIN public.payments p
-      ON p.id=im.local_id AND p.company_id=im.company_id
-    WHERE im.company_id=p_company_id
-      AND im.source='manager' AND im.entity='payment'
-      AND p.id=ANY(v_payment_ids)
+    FROM public.payments p
+    WHERE p.company_id=p_company_id AND p.id=ANY(v_payment_ids)
+      AND (
+        p.batch_key LIKE 'manager-import:%'
+        OR private.is_manager_imported_record(p_company_id,'payment',p.id)
+      )
   ) THEN
     RAISE EXCEPTION 'Manager.io-imported payments are protected from editing'
       USING ERRCODE='55000';
@@ -418,7 +420,8 @@ BEGIN
 
   v_response := v_created || jsonb_build_object(
     'batch_key',v_new_batch_key,'updated',true,'previous_batch_key',v_first.batch_key,
-    'kind',v_new_kind
+    'kind',v_new_kind,'original_kind',v_first.kind,
+    'original_payment_id',p_payment_id
   );
   UPDATE public.idempotency_keys
   SET response_status=201,response_body=v_response::text
@@ -442,6 +445,9 @@ SET search_path = ''
 AS $$
 DECLARE
   v_kind text;
+  v_original_kind text;
+  v_screen text;
+  v_original_screen text;
   v_endpoint text;
   v_key text;
   v_status integer;
@@ -476,8 +482,35 @@ BEGIN
   IF v_status>0 THEN
     v_cached:=v_body::jsonb;
     v_kind:=v_cached->>'kind';
-    IF v_kind NOT IN ('receive','spend') THEN
-      RAISE EXCEPTION 'Cached payment edit response is invalid' USING ERRCODE='55000';
+    v_screen:=CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
+
+    IF v_cached ? 'original_payment_id'
+       AND (v_cached->>'original_payment_id')::integer<>p_payment_id THEN
+      RAISE EXCEPTION 'Payment edit idempotency key is already bound to another source payment'
+        USING ERRCODE='23505';
+    END IF;
+
+    -- Replays must retain the source-screen authorization as well as the
+    -- replacement-screen authorization. Older cached responses predate
+    -- original_kind, so resolve it from the immutable original payment row.
+    v_original_kind:=v_cached->>'original_kind';
+    IF v_original_kind IS NULL THEN
+      SELECT kind INTO v_original_kind
+      FROM public.payments
+      WHERE id=p_payment_id AND company_id=p_company_id;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Original payment is unavailable for retry authorization'
+          USING ERRCODE='42501';
+      END IF;
+    END IF;
+    v_original_screen:=CASE v_original_kind
+      WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
+
+    IF v_screen IS NULL OR NOT private.has_screen_access(p_company_id,v_screen,'write')
+       OR v_original_screen IS NULL
+       OR NOT private.has_screen_access(p_company_id,v_original_screen,'write') THEN
+      RAISE EXCEPTION 'Write permission for both original and replacement payment screens is required'
+        USING ERRCODE='42501';
     END IF;
     RETURN v_cached;
   END IF;
@@ -488,8 +521,9 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Payment not found' USING ERRCODE='P0002';
   END IF;
-  IF v_kind NOT IN ('receive','spend') THEN
-    RAISE EXCEPTION 'Payment kind is invalid' USING ERRCODE='55000';
+  v_screen:=CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
+  IF v_screen IS NULL OR NOT private.has_screen_access(p_company_id,v_screen,'write') THEN
+    RAISE EXCEPTION 'Payment screen write permission is required' USING ERRCODE='42501';
   END IF;
   RETURN private.update_payment_batch_screen_internal(p_company_id,p_payment_id,p_payload);
 END

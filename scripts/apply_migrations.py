@@ -1,7 +1,7 @@
-"""Apply the migrations production is missing, in order, via the Supabase API.
+"""Apply the forward Manager.io protection migrations to the selected Supabase project.
 
-Each file is sent as one statement batch so a failure rolls back that file.
-The version is recorded only after the SQL succeeds.
+Each migration is sent as one statement batch. Its exact repository version is
+recorded only after the SQL succeeds; already-recorded versions are skipped.
 """
 import json
 import os
@@ -17,6 +17,11 @@ API = f"https://api.supabase.com/v1/projects/{REF}/database/query"
 MIGRATIONS = [
     "supabase/migrations/20261129220000_protect_manager_payment_reversal.sql",
     "supabase/migrations/20261129230000_atomic_payment_batch_edit.sql",
+    "supabase/migrations/20261130180000_protect_manager_imported_documents.sql",
+    "supabase/migrations/20261130190000_repair_manager_payment_batch_guards.sql",
+    "supabase/migrations/20261130200000_correct_manager_stock_reconciliation_item_mapping.sql",
+    "supabase/migrations/20261130210000_sync_manager_invoice_payment_status.sql",
+    "supabase/migrations/20261130220000_guard_payment_batch_idempotency_source_screen.sql",
 ]
 
 
@@ -35,28 +40,44 @@ def run(sql):
         return e.code, e.read().decode("utf-8", "ignore")
 
 
-already = run(
+versions = [pathlib.Path(path).name.split("_")[0] for path in MIGRATIONS]
+if len(set(versions)) != len(versions):
+    raise SystemExit("Duplicate migration version in MIGRATIONS")
+
+version_list = ",".join(f"'{version}'" for version in versions)
+status, already_body = run(
     "select version from supabase_migrations.schema_migrations "
-    "where version in ('20261129220000','20261129230000');"
+    f"where version in ({version_list});"
 )
-print("already applied:", already[1][:200])
+if status not in (200, 201):
+    print(f"Could not read migration history (HTTP {status}): {already_body[:1500]}")
+    sys.exit(1)
+
+already_versions = {version for version in versions if version in already_body}
+print("already applied:", ", ".join(sorted(already_versions)) or "none")
 
 for path in MIGRATIONS:
     version = pathlib.Path(path).name.split("_")[0]
-    if version in already[1]:
+    if version in already_versions:
         print(f"{version}: already applied, skipping")
         continue
+
     sql = pathlib.Path(path).read_text(encoding="utf-8")
-    print(f"{version}: applying ({len(sql)} chars)")
+    print(f"{version}: applying {path} ({len(sql)} chars)")
     status, body = run(sql)
-    print(f"{version}: HTTP {status}")
+    print(f"{version}: SQL HTTP {status}")
     if status not in (200, 201):
-        print(body[:1500])
+        print(body[:2000])
         sys.exit(1)
+
     status, body = run(
         "insert into supabase_migrations.schema_migrations (version) "
         f"values ('{version}') on conflict do nothing;"
     )
-    print(f"{version}: recorded HTTP {status}")
+    print(f"{version}: record HTTP {status}")
+    if status not in (200, 201):
+        print(body[:2000])
+        sys.exit(1)
+    already_versions.add(version)
 
-print("done")
+print("All requested migrations are applied and recorded.")

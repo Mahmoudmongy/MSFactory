@@ -213,9 +213,7 @@ def main() -> None:
             "update_item": "a27bf2742e2655456bdb44473210245e",
             "factory_load_bootstrap": "118607c3f060b8bf6954f378f44ae3a2",
             "archive_manager_import_copy": "d803923786a78dc75c76ed582eb52038",
-            "allocate_manager_import_payments": "c135f32824262c2dcdeef78bb0228a2f",
             "import_manager_transactions": "1fe5501c71a40c82bdd01373d02e88dd",
-            "reconcile_manager_import_stock": "b6c28db78f7a3f25646a80dbc362c081",
             "value_manager_import_stock": "ccef9b93bd3bd4ba7655c1b8934f1831",
             "record_manual_stock_movement": "5e995f7db8acc6cc0391f97de0f30bb1",
             "record_inventory_damage": "98f2f48f4c72644dbd5d2357aa313825",
@@ -231,6 +229,56 @@ def main() -> None:
             raise RuntimeError(
                 f"Canonical RPC definition hashes differ from the verified replay: {actual_rpc_hashes}"
             )
+        stock_reconcile_definition = conn.execute(
+            "SELECT pg_get_functiondef('public.reconcile_manager_import_stock(integer)'::regprocedure)"
+        ).fetchone()[0]
+        for required_fragment in ("manager_import_item_master", "source_code", "regexp_match", "p.record_type='stock_movement'"):
+            if required_fragment not in stock_reconcile_definition:
+                raise RuntimeError(
+                    f"Stock reconciliation is missing code-aware item matching: {required_fragment}"
+                )
+        payment_batch_internal = conn.execute(
+            "SELECT pg_get_functiondef('private.update_payment_batch_screen_internal(integer,integer,jsonb)'::regprocedure)"
+        ).fetchone()[0]
+        manager_allocation_definition = conn.execute(
+            "SELECT lower(pg_get_functiondef('public.allocate_manager_import_payments(integer)'::regprocedure))"
+        ).fetchone()[0]
+        for required_fragment in ("pa.reversed_at is null", "sum(pa.amount)", "status=case", "record_type='invoice'", "i.status in ('issued','partially_paid','paid')"):
+            if required_fragment not in manager_allocation_definition:
+                raise RuntimeError(
+                    f"Manager invoice allocation is missing status reconciliation: {required_fragment}"
+                )
+        for required_fragment in (
+            "private.has_screen_access(p_company_id,v_screen",
+            "p_payload->>'kind'",
+            "v_screen := CASE p_payload->>",
+            "private.is_manager_imported_record(p_company_id,'payment',p.id)",
+            "manager-import:%",
+        ):
+            if required_fragment not in payment_batch_internal:
+                raise RuntimeError(
+                    f"Payment batch internal guard is missing required check: {required_fragment}"
+                )
+        payment_batch_wrapper = conn.execute(
+            "SELECT pg_get_functiondef('public.update_payment_batch(integer,integer,jsonb)'::regprocedure)"
+        ).fetchone()[0]
+        for required_fragment in (
+            "v_cached->>'original_kind'",
+            "v_cached ? 'original_payment_id'",
+            "v_original_screen",
+            "private.has_screen_access(p_company_id,v_original_screen,'write')",
+            "original_kind',v_first.kind",
+            "Original payment is unavailable for retry authorization",
+        ):
+            if required_fragment not in payment_batch_wrapper and required_fragment != "original_kind',v_first.kind":
+                raise RuntimeError(
+                    f"Payment batch retry wrapper is missing source-screen authorization: {required_fragment}"
+                )
+        for required_fragment in ("original_kind',v_first.kind", "original_payment_id',p_payment_id"):
+            if required_fragment not in payment_batch_internal:
+                raise RuntimeError(
+                    f"Payment batch response does not preserve original source identity: {required_fragment}"
+                )
         for rpc_name, service_exec_expected in reconciled_rpc_specs.items():
             security_definer, config, auth_exec, anon_exec, service_exec = reconciled_by_name[rpc_name]
             if "search_path=" not in config or not auth_exec or anon_exec:
@@ -290,6 +338,52 @@ def main() -> None:
             "service_role is missing SELECT grants for auth lookups: "
             + ", ".join(missing_service_reads)
         )
+
+        # All mutating RPCs must expose only the guarded SECURITY DEFINER
+        # wrappers; internal implementations and provenance helpers stay private.
+        protected_rpc_signatures = [
+            "public.update_invoice_draft(integer,integer,jsonb)",
+            "public.delete_invoice_draft(integer,integer)",
+            "public.issue_invoice(integer,integer)",
+            "public.void_invoice(integer,integer,jsonb)",
+            "public.reverse_journal_entry(integer,integer,date,text)",
+            "public.reverse_payment(integer,integer,jsonb)",
+            "public.update_payment_batch(integer,integer,jsonb)",
+            "public.start_work_order(integer,integer)",
+            "public.complete_work_order(integer,integer,jsonb)",
+            "public.add_work_order_cost(integer,integer,jsonb)",
+            "public.cancel_work_order(integer,integer,text)",
+        ]
+        for signature in protected_rpc_signatures:
+            rpc = conn.execute(
+                """SELECT p.prosecdef,COALESCE(array_to_string(p.proconfig,','),''),
+                          has_function_privilege('authenticated',p.oid,'EXECUTE'),
+                          has_function_privilege('anon',p.oid,'EXECUTE')
+                   FROM pg_proc p WHERE p.oid=to_regprocedure(%s)""",
+                (signature,),
+            ).fetchone()
+            assert rpc is not None, f"Guarded RPC is missing: {signature}"
+            assert rpc[0] is True and 'search_path=""' in rpc[1], (
+                f"Guarded RPC must be SECURITY DEFINER with an empty search_path: {signature}"
+            )
+            assert rpc[2] is True and rpc[3] is False, (
+                f"Guarded RPC execute grants are incorrect: {signature} -> {rpc}"
+            )
+
+        private_guard_signatures = [
+            "private.is_manager_imported_record(integer,text,integer)",
+            "private.update_payment_batch_screen_internal(integer,integer,jsonb)",
+            "private.assert_manager_work_order_mutable(integer,integer)",
+            "private.start_work_order_manager_atomic_internal(integer,integer)",
+            "private.complete_work_order_manager_atomic_internal(integer,integer,jsonb)",
+            "private.add_work_order_cost_manager_atomic_internal(integer,integer,jsonb)",
+            "private.cancel_work_order_manager_atomic_internal(integer,integer,text)",
+        ]
+        for signature in private_guard_signatures:
+            assert conn.execute(
+                "SELECT to_regprocedure(%s) IS NOT NULL AND NOT has_function_privilege('authenticated',to_regprocedure(%s),'EXECUTE')",
+                (signature,signature),
+            ).fetchone()[0], f"Private Manager guard/internal RPC is exposed or missing: {signature}"
 
         user_a, user_b, user_c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
         conn.execute(
@@ -773,6 +867,84 @@ def main() -> None:
                    WHERE company_id=%s AND source='manager' AND entity='payment'
                      AND external_key=%s""",
                 (company_a,"manager-payment-batch-protection-test"),
+            )
+            conn.execute(
+                """INSERT INTO public.import_jobs
+                   (id,company_id,source,business_key,business_name,status,dry_run,
+                    started_at,finished_at,created_by_id,report,error)
+                   VALUES (999997,%s,'manager_local_file','payment-provenance-test',
+                    'Payment Provenance Test','completed',false,now(),now(),%s,'{}'::jsonb,'')""",
+                (company_a,profile_a),
+            )
+            payment_staging_id=conn.execute(
+                """INSERT INTO public.manager_import_staging
+                   (company_id,job_id,entity,external_key,label,payload)
+                   VALUES (%s,999997,'transaction','payment-provenance-1','Imported payment',%s::jsonb)
+                   RETURNING id""",
+                (company_a,json.dumps({"reference":"MGR-PAYMENT-PROVENANCE"})),
+            ).fetchone()[0]
+            conn.execute(
+                """INSERT INTO public.manager_import_postings
+                   (company_id,job_id,staging_id,source_line_no,record_type,record_id)
+                   VALUES (%s,999997,%s,1,'payment',%s)""",
+                (company_a,payment_staging_id,batch_ids[0]),
+            )
+            conn.execute("SET LOCAL ROLE authenticated")
+
+            # Current local-file provenance must protect the entire split
+            # voucher even when the legacy import_mappings table is empty.
+            for statement,label in [
+                ("SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)","edit"),
+                ("SELECT public.reverse_payment(%s,%s,%s::jsonb)","reverse"),
+            ]:
+                try:
+                    with conn.transaction():
+                        if label=="edit":
+                            conn.execute(statement,(company_a,batch_ids[0],json.dumps(manager_edit_payload)))
+                        else:
+                            conn.execute(statement,(company_a,batch_ids[0],json.dumps({"reason":"local Manager posting guard"})))
+                except psycopg.Error as exc:
+                    assert exc.sqlstate=="55000", (label,exc.sqlstate)
+                else:
+                    raise AssertionError(f"Manager posting provenance did not block payment {label}")
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s) AND reversed_at IS NULL",
+                (company_a,batch_ids)
+            ).fetchone()[0]==2, "Rejected Manager posting operation changed split payments"
+
+            conn.execute("RESET ROLE")
+            conn.execute("DELETE FROM public.manager_import_postings WHERE job_id=999997")
+            conn.execute("DELETE FROM public.import_jobs WHERE id=999997")
+            conn.execute(
+                "UPDATE public.payments SET batch_key='manager-import:payment-batch-protection-test' "
+                "WHERE company_id=%s AND id=ANY(%s)",
+                (company_a,batch_ids),
+            )
+            conn.execute("SET LOCAL ROLE authenticated")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
+                        (company_a,batch_ids[0],json.dumps(manager_edit_payload))
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="55000", exc.sqlstate
+            else:
+                raise AssertionError("Manager-import batch_key did not block payment editing")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                        (company_a,batch_ids[0],json.dumps({"reason":"Manager batch-key guard"}))
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="55000", exc.sqlstate
+            else:
+                raise AssertionError("Manager-import batch_key did not block payment reversal")
+            conn.execute("RESET ROLE")
+            conn.execute(
+                "UPDATE public.payments SET batch_key=%s WHERE company_id=%s AND id=ANY(%s)",
+                (batch_payload["idempotency_key"],company_a,batch_ids),
             )
             conn.execute("SET LOCAL ROLE authenticated")
 
@@ -2333,6 +2505,148 @@ def main() -> None:
             conn.execute("SET LOCAL ROLE service_role")
             conn.execute("DELETE FROM public.import_jobs WHERE id=999999")
 
+        if conn.execute(
+            "SELECT to_regprocedure('private.cancel_work_order_manager_atomic_internal(integer,integer,text)') IS NOT NULL"
+        ).fetchone()[0]:
+            # Keep a cancellable draft work order for the imported-provenance guard:
+            # the ordinary production cancellation tests above already cancelled
+            # their own in-progress work order and must remain independent.
+            manager_cancel_payload=dict(cancel_payload)
+            manager_cancel_payload["idempotency_key"]="manager-provenance-cancel-create-0001"
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                manager_cancel_order=unpack_json(conn.execute(
+                    "SELECT public.create_work_order(%s,%s::jsonb)",
+                    (company_a,json.dumps(manager_cancel_payload)),
+                ).fetchone()[0])
+            assert manager_cancel_order["status"]=="draft"
+
+            # Current local-file provenance must protect imported invoices,
+            # journals and work orders at their RPC boundaries, not only in the UI.
+            manager_doc_job_id=999996
+            issue_journal_id,issue_status_before=conn.execute(
+                "SELECT journal_entry_id,status FROM public.invoices WHERE id=%s",
+                (issue_draft["id"],),
+            ).fetchone()
+            assert issue_journal_id is not None
+            with conn.transaction():
+                conn.execute("RESET ROLE")
+                conn.execute(
+                    """INSERT INTO public.import_jobs
+                       (id,company_id,source,business_key,business_name,status,dry_run,
+                        started_at,finished_at,created_by_id,report,error)
+                       VALUES (%s,%s,'manager_local_file','document-provenance-test',
+                        'Document Provenance Test','completed',false,now(),now(),%s,'{}'::jsonb,'')""",
+                    (manager_doc_job_id,company_a,profile_a),
+                )
+                for record_type,record_id,external_key in (
+                    ("invoice",issue_draft["id"],"manager-invoice-provenance-1"),
+                    ("journal",issue_journal_id,"manager-journal-provenance-1"),
+                    ("work_order",manager_cancel_order["id"],"manager-work-order-provenance-1"),
+                ):
+                    staging_id=conn.execute(
+                        """INSERT INTO public.manager_import_staging
+                           (company_id,job_id,entity,external_key,label,payload)
+                           VALUES (%s,%s,'transaction',%s,%s,%s::jsonb)
+                           RETURNING id""",
+                        (company_a,manager_doc_job_id,external_key,record_type,json.dumps({"source":"Manager.io"})),
+                    ).fetchone()[0]
+                    conn.execute(
+                        """INSERT INTO public.manager_import_postings
+                           (company_id,job_id,staging_id,source_line_no,record_type,record_id)
+                           VALUES (%s,%s,%s,1,%s,%s)""",
+                        (company_a,manager_doc_job_id,staging_id,record_type,record_id),
+                    )
+
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                attempts = [
+                    (
+                        "invoice draft edit",
+                        "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                        (company_a,issue_draft["id"],json.dumps({})),
+                    ),
+                    (
+                        "invoice draft delete",
+                        "SELECT public.delete_invoice_draft(%s,%s)",
+                        (company_a,issue_draft["id"]),
+                    ),
+                    (
+                        "invoice re-issue",
+                        "SELECT public.issue_invoice(%s,%s)",
+                        (company_a,issue_draft["id"]),
+                    ),
+                    (
+                        "invoice void",
+                        "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                        (company_a,issue_draft["id"],json.dumps({"reason":"Manager provenance test"})),
+                    ),
+                    (
+                        "journal reversal",
+                        "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
+                        (company_a,issue_journal_id,date.today(),"manager-journal-protection-0001"),
+                    ),
+                    (
+                        "work-order start",
+                        "SELECT public.start_work_order(%s,%s)",
+                        (company_a,manager_cancel_order["id"]),
+                    ),
+                    (
+                        "work-order completion",
+                        "SELECT public.complete_work_order(%s,%s,%s::jsonb)",
+                        (company_a,manager_cancel_order["id"],json.dumps({})),
+                    ),
+                    (
+                        "work-order extra cost",
+                        "SELECT public.add_work_order_cost(%s,%s,%s::jsonb)",
+                        (company_a,manager_cancel_order["id"],json.dumps({"idempotency_key":"manager-cost-protection-0001"})),
+                    ),
+                    (
+                        "work-order cancellation",
+                        "SELECT public.cancel_work_order(%s,%s,%s)",
+                        (company_a,manager_cancel_order["id"],"Manager provenance test"),
+                    ),
+                ]
+                for label,statement,params in attempts:
+                    try:
+                        with conn.transaction():
+                            conn.execute(statement,params)
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate=="55000", (label,exc.sqlstate)
+                        expected_message = {
+                            "invoice draft edit": "Manager.io-imported invoices",
+                            "invoice draft delete": "Manager.io-imported invoices",
+                            "invoice re-issue": "Manager.io-imported invoices",
+                            "invoice void": "Manager.io-imported invoices",
+                            "journal reversal": "Manager.io-imported journal entries",
+                            "work-order start": "Manager.io-imported work orders",
+                            "work-order completion": "Manager.io-imported work orders",
+                            "work-order extra cost": "Manager.io-imported work orders",
+                            "work-order cancellation": "Manager.io-imported work orders",
+                        }[label]
+                        assert expected_message in (exc.diag.message_primary or ""), (
+                            label, exc.diag.message_primary
+                        )
+                    else:
+                        raise AssertionError(f"Manager-imported {label} was not protected")
+                assert conn.execute(
+                    "SELECT status FROM public.invoices WHERE id=%s",(issue_draft["id"],)
+                ).fetchone()[0]==issue_status_before, "Rejected imported invoice void changed invoice status"
+                assert conn.execute(
+                    "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                    (issue_journal_id,),
+                ).fetchone()[0] is None, "Rejected imported journal reversal changed its original entry"
+                assert conn.execute(
+                    "SELECT status FROM public.work_orders WHERE id=%s",(manager_cancel_order["id"],)
+                ).fetchone()[0]=="draft", "Rejected imported work-order cancellation changed its status"
+
+            with conn.transaction():
+                conn.execute("RESET ROLE")
+                conn.execute("DELETE FROM public.manager_import_postings WHERE job_id=%s",(manager_doc_job_id,))
+                conn.execute("DELETE FROM public.import_jobs WHERE id=%s",(manager_doc_job_id,))
+
         # Manager.io zero-value invoices and vouchers are valid historical
         # source records. Keep their zero journal lines, but do not create
         # zero-total operational invoices/payments or abort the whole import.
@@ -2889,6 +3203,11 @@ def main() -> None:
             else:
                 raise AssertionError("Direct invoice writes must be blocked; only atomic RPCs may write invoices")
 
+        # SET LOCAL ROLE inside nested savepoints remains active until the
+        # outer test transaction ends. Restore the migration-test owner before
+        # the following cross-tenant integrity assertions.
+        conn.execute("RESET ROLE")
+
         # Tenant integrity: a row cannot be moved to another company, a
         # cross-company item-group parent is rejected, and inactive companies
         # become inaccessible even while their membership row remains active.
@@ -3177,6 +3496,135 @@ def main() -> None:
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
             conn.execute("SELECT public.delete_contact(%s,%s)",(company_a,new_customer["id"]))
+
+        # A successful payment edit retry must re-check the original screen,
+        # not only the replacement screen, and the idempotency key is bound
+        # to the original payment ID.
+        payment_write_permissions = {
+            "invoices": True, "inventory": False, "customers": True,
+            "suppliers": True, "production": False, "reports": False,
+            "settings": False, "edit": True, "delete": False,
+            "selected": ["sale", "cust", "supp", "rc", "py", "edit"],
+            "screen_access": {
+                "sale": "read", "cust": "read", "supp": "read",
+                "rc": "write", "py": "write"
+            },
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute(
+                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                (company_a, user_c, json.dumps(payment_write_permissions)),
+            )
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            retry_supplier = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a, json.dumps({
+                    "name": "مورد اختبار صلاحية إعادة السند",
+                    "kind": "supplier",
+                    "phone": "01010000009",
+                })),
+            ).fetchone()[0])
+
+        retry_source_id = None
+        retry_payload = {
+            "kind": "receive", "contact_id": contact_id,
+            "date": date.today().isoformat(), "reference": "RETRY-SOURCE-AUTH",
+            "idempotency_key": "payment-retry-source-create-0001",
+            "accounts": [{"bank_account_id": cash_account, "amount": 7}],
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            retry_source = unpack_json(conn.execute(
+                "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                (company_a, json.dumps(retry_payload)),
+            ).fetchone()[0])
+            retry_source_id = retry_source["payments"][0]["id"]
+            retry_edit_payload = {
+                "kind": "spend", "contact_id": retry_supplier["id"],
+                "date": (date.today()+timedelta(days=1)).isoformat(),
+                "reference": "RETRY-SCREEN-AUTH",
+                "idempotency_key": "payment-retry-screen-guard-0001",
+                "accounts": [{"bank_account_id": cash_account, "amount": 7}],
+                "allocations": [],
+            }
+            retry_edit = unpack_json(conn.execute(
+                "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
+                (company_a, retry_source_id, json.dumps(retry_edit_payload)),
+            ).fetchone()[0])
+            assert retry_edit["original_kind"] == "receive"
+            assert retry_edit["original_payment_id"] == retry_source_id
+            retry_edit_replay = unpack_json(conn.execute(
+                "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
+                (company_a, retry_source_id, json.dumps(retry_edit_payload)),
+            ).fetchone()[0])
+            assert retry_edit_replay["payments"][0]["id"] == retry_edit["payments"][0]["id"]
+
+        payment_py_only_permissions = {
+            **payment_write_permissions,
+            "selected": ["sale", "cust", "supp", "rc", "py", "edit"],
+            "screen_access": {
+                "sale": "read", "cust": "read", "supp": "read",
+                "rc": "read", "py": "write"
+            },
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute(
+                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                (company_a, user_c, json.dumps(payment_py_only_permissions)),
+            )
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
+                        (company_a, retry_source_id, json.dumps(retry_edit_payload)),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate == "42501", (
+                    f"Retry without original-screen write access should be denied, got {exc.sqlstate}"
+                )
+            else:
+                raise AssertionError("Cached payment edit bypassed original-screen write permission")
+
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
+                        (company_a, payment["id"], json.dumps(retry_edit_payload)),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate == "23505", (
+                    f"Reusing a payment edit key for another source must fail, got {exc.sqlstate}"
+                )
+            else:
+                raise AssertionError("Payment edit idempotency key was reused for another source payment")
+
+        # Restore the test viewer to no write permissions for later isolation checks.
+        no_write_permissions = {
+            "invoices": False, "inventory": False, "customers": False,
+            "suppliers": False, "production": False, "reports": False,
+            "settings": False, "edit": False, "delete": False,
+            "selected": [], "screen_access": {},
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute(
+                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                (company_a, user_c, json.dumps(no_write_permissions)),
+            )
+
 
         rls_rows = conn.execute("""
             SELECT c.relname,c.relrowsecurity

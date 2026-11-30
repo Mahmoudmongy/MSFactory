@@ -105,3 +105,16 @@ test("Manager account mappings are read through an owner/admin-guarded RPC", () 
   assert.match(accountMapsDirectSelect, /REVOKE ALL ON public\.manager_import_account_maps FROM anon, authenticated/);
   assert.match(accountMapsDirectSelect, /GRANT SELECT ON public\.manager_import_account_maps TO service_role/);
 });
+
+test("Imported Manager invoices and returns are blocked before opening the editor", () => {
+  const editStart = legacyApp.indexOf("function editDoc(");
+  const editEnd = legacyApp.indexOf("function docForm(", editStart);
+  assert.ok(editStart >= 0 && editEnd > editStart, "Invoice editor handler is missing");
+  const editHandler = legacyApp.slice(editStart, editEnd);
+  const provenanceGuard = editHandler.indexOf("if(d.manager_read_only)");
+  const editorOpen = editHandler.indexOf("docForm(");
+  assert.ok(provenanceGuard >= 0 && editorOpen > provenanceGuard, "Imported documents must be blocked before docForm");
+  assert.match(editHandler.slice(provenanceGuard, editorOpen), /فواتير Manager\.io محفوظة كسجل تاريخي ولا يمكن تعديلها مباشرة/);
+  assert.match(editHandler.slice(provenanceGuard, editorOpen), /مرتجعات Manager تُصحح بمستند عكسي مستقل/);
+  assert.match(editHandler.slice(provenanceGuard, editorOpen), /return;/);
+});
