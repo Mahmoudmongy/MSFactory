@@ -12,7 +12,7 @@ const gate = require("./agent_delivery_gate.cjs");
 function resolvePullRequest({ context, core }) {
   const pr = context.payload && context.payload.pull_request;
   if (!pr) {
-    core.setFailed("No pull_request payload: the delivery gate only evaluates pull request and review events.");
+    core.setFailed("No pull_request payload: the delivery gate only evaluates pull request events.");
     return null;
   }
   return pr;
@@ -60,9 +60,6 @@ async function run(options) {
     core.setOutput("gate-outcome", draft.outcome);
     return draft;
   }
-
-  const { owner, repo } = context.repo;
-  const pull_number = pr.number;
 
   const checks = await collectChecks({ github, context, head: pr.head && pr.head.sha, cfg, sleep });
 
