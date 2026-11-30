@@ -129,10 +129,37 @@ BEGIN
 END
 $$;
 
--- Imported work orders are historical records. Keep the existing atomic
--- cancellation implementation private and expose one authorized guarded RPC.
+-- Imported work orders are historical records. Keep every mutating workflow
+-- private and expose authorized wrappers with one provenance guard.
 DO $migration$
 BEGIN
+  IF to_regprocedure('private.start_work_order_manager_atomic_internal(integer,integer)') IS NULL THEN
+    IF to_regprocedure('public.start_work_order(integer,integer)') IS NULL THEN
+      RAISE EXCEPTION 'Original start_work_order RPC is unavailable';
+    END IF;
+    ALTER FUNCTION public.start_work_order(integer,integer) SET SCHEMA private;
+    ALTER FUNCTION private.start_work_order(integer,integer)
+      RENAME TO start_work_order_manager_atomic_internal;
+  END IF;
+
+  IF to_regprocedure('private.complete_work_order_manager_atomic_internal(integer,integer,jsonb)') IS NULL THEN
+    IF to_regprocedure('public.complete_work_order(integer,integer,jsonb)') IS NULL THEN
+      RAISE EXCEPTION 'Original complete_work_order RPC is unavailable';
+    END IF;
+    ALTER FUNCTION public.complete_work_order(integer,integer,jsonb) SET SCHEMA private;
+    ALTER FUNCTION private.complete_work_order(integer,integer,jsonb)
+      RENAME TO complete_work_order_manager_atomic_internal;
+  END IF;
+
+  IF to_regprocedure('private.add_work_order_cost_manager_atomic_internal(integer,integer,jsonb)') IS NULL THEN
+    IF to_regprocedure('public.add_work_order_cost(integer,integer,jsonb)') IS NULL THEN
+      RAISE EXCEPTION 'Original add_work_order_cost RPC is unavailable';
+    END IF;
+    ALTER FUNCTION public.add_work_order_cost(integer,integer,jsonb) SET SCHEMA private;
+    ALTER FUNCTION private.add_work_order_cost(integer,integer,jsonb)
+      RENAME TO add_work_order_cost_manager_atomic_internal;
+  END IF;
+
   IF to_regprocedure('private.cancel_work_order_manager_atomic_internal(integer,integer,text)') IS NULL THEN
     IF to_regprocedure('public.cancel_work_order(integer,integer,text)') IS NULL THEN
       RAISE EXCEPTION 'Original cancel_work_order RPC is unavailable';
@@ -144,15 +171,20 @@ BEGIN
 END
 $migration$;
 
+REVOKE ALL ON FUNCTION private.start_work_order_manager_atomic_internal(integer,integer)
+  FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.complete_work_order_manager_atomic_internal(integer,integer,jsonb)
+  FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.add_work_order_cost_manager_atomic_internal(integer,integer,jsonb)
+  FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION private.cancel_work_order_manager_atomic_internal(integer,integer,text)
   FROM PUBLIC,anon,authenticated;
 
-CREATE OR REPLACE FUNCTION public.cancel_work_order(
+CREATE OR REPLACE FUNCTION private.assert_manager_work_order_mutable(
   p_company_id integer,
-  p_work_order_id integer,
-  p_reason text DEFAULT ''
+  p_work_order_id integer
 )
-RETURNS jsonb
+RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
@@ -180,19 +212,83 @@ BEGIN
 
   IF COALESCE(v_number,'') LIKE 'MGR-WO-%'
      OR private.is_manager_imported_record(p_company_id,'work_order',p_work_order_id) THEN
-    RAISE EXCEPTION 'Manager.io-imported work orders are protected from cancellation'
+    RAISE EXCEPTION 'Manager.io-imported work orders are protected from modification'
       USING ERRCODE='55000';
   END IF;
-
-  RETURN private.cancel_work_order_manager_atomic_internal(
-    p_company_id,p_work_order_id,p_reason
-  );
 END
 $$;
 
-REVOKE ALL ON FUNCTION public.void_invoice(integer,integer,jsonb) FROM PUBLIC,anon;
-REVOKE ALL ON FUNCTION public.reverse_journal_entry(integer,integer,date,text) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION private.assert_manager_work_order_mutable(integer,integer)
+  FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION public.start_work_order(
+  p_company_id integer,
+  p_work_order_id integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM private.assert_manager_work_order_mutable(p_company_id,p_work_order_id);
+  RETURN private.start_work_order_manager_atomic_internal(p_company_id,p_work_order_id);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.complete_work_order(
+  p_company_id integer,
+  p_work_order_id integer,
+  p_payload jsonb DEFAULT '{}'::jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM private.assert_manager_work_order_mutable(p_company_id,p_work_order_id);
+  RETURN private.complete_work_order_manager_atomic_internal(p_company_id,p_work_order_id,p_payload);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.add_work_order_cost(
+  p_company_id integer,
+  p_work_order_id integer,
+  p_payload jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM private.assert_manager_work_order_mutable(p_company_id,p_work_order_id);
+  RETURN private.add_work_order_cost_manager_atomic_internal(p_company_id,p_work_order_id,p_payload);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.cancel_work_order(
+  p_company_id integer,
+  p_work_order_id integer,
+  p_reason text DEFAULT ''
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM private.assert_manager_work_order_mutable(p_company_id,p_work_order_id);
+  RETURN private.cancel_work_order_manager_atomic_internal(p_company_id,p_work_order_id,p_reason);
+END
+$$;
+
+REVOKE ALL ON FUNCTION public.start_work_order(integer,integer) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.complete_work_order(integer,integer,jsonb) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.add_work_order_cost(integer,integer,jsonb) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.cancel_work_order(integer,integer,text) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.void_invoice(integer,integer,jsonb) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.reverse_journal_entry(integer,integer,date,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.start_work_order(integer,integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.complete_work_order(integer,integer,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.add_work_order_cost(integer,integer,jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.cancel_work_order(integer,integer,text) TO authenticated;
