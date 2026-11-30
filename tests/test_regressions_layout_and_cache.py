@@ -21,9 +21,35 @@ def test_every_page_asset_is_in_the_offline_precache():
     sw = _src("sw.js")
     page = set(re.findall(r'(?:src|href)="\./([^"]+\.(?:js|css))\?v=\d+"', index))
     cached = set(re.findall(r"'\./([^']+\.(?:js|css))\?v=\d+'", sw))
+
+    # CORE must also contain versioned static-module dependencies that are not
+    # referenced directly by index.html (for example, supabase.js). Walk the
+    # active page module graph and include only dependencies present in CORE;
+    # this avoids treating required offline dependencies as stale extras.
+    pending = []
+    for source in re.findall(r'<script\b[^>]*\bsrc=["\']([^"\']+)["\']', index):
+        path = source.split("?", 1)[0]
+        if path.endswith((".js", ".mjs")):
+            pending.append(LEGACY / path.removeprefix("./"))
+    seen = set()
+    import_pattern = re.compile(r"""(?:from\s+|import\s*(?:\(\s*)?)["'](\.{1,2}/[^"']+)["']""")
+    while pending:
+        source_path = pending.pop()
+        if source_path in seen or not source_path.is_file():
+            continue
+        seen.add(source_path)
+        source = source_path.read_text(encoding="utf-8")
+        for specifier in import_pattern.findall(source):
+            target = (source_path.parent / specifier.split("?", 1)[0]).resolve()
+            if target.suffix not in (".js", ".mjs") or not target.is_file():
+                continue
+            pending.append(target)
+            relative = target.relative_to(LEGACY.resolve()).as_posix()
+            if relative in cached:
+                page.add(relative)
+
     assert not page - cached, f"not precached: {sorted(page - cached)}"
     assert not cached - page, f"stale in precache: {sorted(cached - page)}"
-
 
 def test_the_layout_rows_have_a_card_style():
     css = _src("css", "msfactory-rebuild.css")
