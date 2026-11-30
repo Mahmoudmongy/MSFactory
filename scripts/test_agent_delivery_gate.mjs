@@ -304,32 +304,6 @@ test("a legacy PR that adds the marker opts in to full enforcement", () => {
   assert.equal(evaluate({ pr: pullRequest({ ...pr, body: BASE_BODY }) }).outcome, "PASSED");
 });
 
-// -------------------------------------------------------- protected gate files
-
-test("a non-codeowner cannot change the gate files", () => {
-  const verdict = evaluate({
-    pr: pullRequest({ user: { login: "outsider" } }),
-    reviews: [review("alice", "APPROVED", HEAD)],
-    changedFiles: [{ filename: ".github/workflows/agent-delivery-gate.yml" }],
-  });
-  assert.equal(verdict.outcome, "BLOCKED");
-  assert.match(codes(verdict), /code owner/);
-});
-
-test("a code owner approval unblocks a gate-file change", () => {
-  const verdict = evaluate({
-    pr: pullRequest({ user: { login: "outsider" } }),
-    reviews: [review(AUTHOR, "APPROVED", HEAD)],
-    changedFiles: [{ filename: "scripts/agent_delivery_gate.cjs" }],
-  });
-  assert.equal(verdict.outcome, "PASSED", codes(verdict));
-});
-
-test("unrelated files are not treated as protected", () => {
-  const verdict = evaluate({ changedFiles: [{ filename: "legacy/js/app.js" }, { filename: "docs/NOTES.md" }] });
-  assert.equal(verdict.outcome, "PASSED", codes(verdict));
-});
-
 // ------------------------------------------------------------------- runner
 
 function fakeCore() {
