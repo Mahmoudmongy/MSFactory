@@ -424,6 +424,22 @@ BEGIN
       FROM public.manager_import_account_maps a2
       WHERE a2.company_id=p_company_id AND a2.job_id=p_job_id
         AND a2.account_id=m.account_id
+    )=1
+    AND (
+      SELECT count(*)
+      FROM public.manager_import_source_objects o2
+      WHERE o2.company_id=p_company_id AND o2.job_id=p_job_id
+        AND o2.source_type IN ('BalanceSheetAccount','ProfitAndLossStatementAccount','BankOrCashAccount')
+        AND (
+          lower(btrim(o2.source_label))=m.source_key
+          OR lower(btrim(o2.source_code))=m.source_key
+          OR lower(btrim(concat_ws(' - ',NULLIF(o2.source_code,''),NULLIF(o2.payload->>'Name',''))))=m.source_key
+        )
+        AND (
+          (o2.source_type='BankOrCashAccount' AND m.account_class='asset')
+          OR (o2.source_type='BalanceSheetAccount' AND m.account_class IN ('asset','liability','equity'))
+          OR (o2.source_type='ProfitAndLossStatementAccount' AND m.account_class IN ('income','expense'))
+        )
     )=1;
   GET DIAGNOSTICS v_accounts=ROW_COUNT;
 
