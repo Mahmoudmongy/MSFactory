@@ -233,11 +233,11 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             })
 
         object_path = (
-            "/rest/v1/manager_import_source_objects?select=id,source_file_sha256"
+            "/rest/v1/manager_import_source_objects?select=source_object_key,source_file_sha256"
             f"&company_id=eq.{company_id}&job_id=eq.{job_id}"
         )
         change_path = (
-            "/rest/v1/manager_import_source_changes?select=id,source_file_sha256"
+            "/rest/v1/manager_import_source_changes?select=source_change_key,source_file_sha256"
             f"&company_id=eq.{company_id}&job_id=eq.{job_id}"
         )
         existing_object_keys = {row["source_object_key"] for row in existing_objects}
