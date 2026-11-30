@@ -74,7 +74,7 @@ def main() -> None:
         )
         require(decimal_payload["price"] == Decimal("12345678901234567890.123456789"),
                 "Manager monetary decimals must not be rounded through binary floats")
-        require(simplejson.dumps(decimal_payload, use_decimal=True) == '{"price":12345678901234567890.123456789}',
+        require(simplejson.dumps(decimal_payload, use_decimal=True, separators=(",", ":")) == '{"price":12345678901234567890.123456789}',
                 "Manager monetary decimals must round-trip as exact JSON numbers")
     else:
         require("simplejson==3.20.1" in WORKFLOW,
