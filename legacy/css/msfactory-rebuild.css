@@ -1444,6 +1444,19 @@ body.msfactory-production-readonly #cn::before{
   min-height:38px!important;
   box-sizing:border-box;
 }
+/* The searchable picker is declared `flex:1 1 180px` in style.css, where 180px
+   is a width: it shares a horizontal row with its neighbours there. Inside a
+   form field group the container is a column, so that same basis became a
+   height and won over the 38px height above — the item picker in an invoice
+   measured 180px tall and stretched its row to 205px while the two pickers
+   beside it stayed at 63px. In a column the picker must not grow on the main
+   axis at all. */
+#m .fpage .row>div>.factory-search-select,
+#m .fpage .field-pair>.factory-search-select,
+#m .fpage .fc>.factory-search-select{
+  flex:0 0 auto;
+  align-self:stretch;
+}
 #cn main .fpage .fc>.fc-input,
 #cn main .fpage .factory-search-select>input,
 #m .fpage .fc>.fc-input,
@@ -1829,6 +1842,14 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
    taller than the text field beside them on the same line. */
 @media(max-width:760px){#m .row.doc-row:not([class*="doc-row-"]){grid-template-columns:repeat(2,minmax(0,1fr))}#m .row.doc-row{gap:var(--sp-3)}}
 @media(max-width:480px){#m .row.doc-row:not([class*="doc-row-"]){grid-template-columns:minmax(0,1fr)}.factory-table-scroll table.factory-production-table td.factory-action-column{min-width:190px}}
+/* The field-row button rule above pins buttons to `justify-self:start` so a
+   one-character "+" keeps its intrinsic width beside its fields. Once the row
+   wraps the button onto a line of its own, that same pin leaves it as a 30px
+   square floating at the edge, so on a phone it spans the row instead. */
+@media(max-width:560px){
+  #m .fpage .row.doc-row-line>button,
+  #m .fpage .row.doc-row-barcode>button{grid-column:1/-1;width:100%;justify-self:stretch}
+}
 
 /* SVG action glyphs keep a consistent optical size and inherit accessible contrast. */
 .factory-icon-action svg{display:block;width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

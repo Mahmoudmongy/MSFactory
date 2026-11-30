@@ -216,3 +216,49 @@ def test_phone_rows_do_not_declare_a_second_control_height() -> None:
     phone = REBUILD_CSS.split('@media(max-width:760px){#m .row.doc-row')[1].split('\n')[0]
     assert 'height:' not in phone
     assert 'grid-template-columns' in phone
+
+
+# --- The item picker must not stretch its row --------------------------------
+# Measured in the rendered invoice: the picker was 180px tall and its row 205px,
+# while the two pickers beside it were 63px. The cause was a width-oriented flex
+# basis inherited into a column container.
+
+STYLE_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
+
+
+def test_the_searchable_picker_does_not_stretch_a_field_group() -> None:
+    """`.factory-search-select{flex:1 1 180px}` states a width, not a height.
+
+    In a form field group the container is a column, so that basis became the
+    main-axis size and beat the 38px height: the invoice item picker measured
+    180px tall and dragged its row to 205px. It must not flex in a column.
+    """
+    rule = REBUILD_CSS.split('#m .fpage .fc>.factory-search-select{')[1].split('}')[0]
+    assert 'flex:0 0 auto' in rule
+    # The width-oriented basis must still be there for horizontal rows.
+    assert '.factory-search-select{position:relative;display:block;min-width:0;flex:1 1 180px}' in STYLE_CSS
+
+
+def test_the_free_line_item_row_uses_the_same_template_as_the_item_row() -> None:
+    """The free-text line sat in a bare `.row` while its sibling used doc-row-line.
+
+    Same fields, same purpose, different layout: the two rows wrapped
+    differently and the button beside them was sized by a different rule.
+    """
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    assert '<div class="row doc-row doc-row-line"><input id="nm"' in app
+    assert '<div class="row"><input id="nm"' not in app
+
+
+def test_the_add_button_spans_the_row_once_it_wraps_on_a_phone() -> None:
+    """Desktop keeps the button at its intrinsic width beside the fields.
+
+    When the row wraps it onto a line of its own, the same `justify-self:start`
+    left a 30px square floating at the edge. On a phone it spans the row.
+    """
+    phone = REBUILD_CSS.split('@media(max-width:560px){\n  #m .fpage .row.doc-row-line>button')[1].split('}')[0]
+    assert 'grid-column:1/-1' in phone
+    assert 'justify-self:stretch' in phone
+    # And the same restatement has to exist for the narrow two-column template.
+    narrow = STYLE_CSS.split('@media(max-width:400px){')[1].split('\n}')[0]
+    assert 'justify-self:stretch' in narrow

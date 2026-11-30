@@ -1213,6 +1213,11 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
 @media(max-width:400px){
  .fpage .row.doc-row-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .fpage .row.doc-row-line>#ln{grid-column:1/-1}
+ /* The two-column template above re-flows the row, so the add button has to be
+    re-stated at full width. Without this it inherited a single 30px track and
+    sat alone on its own line as a tiny square; `justify-self` has to be
+    restated too, because the desktop field-row rule pins buttons to `start`. */
+ .fpage .row.doc-row-line>button{grid-column:1/-1;width:100%;justify-self:stretch}
 }
 
 /* Under ~560px a phone cannot hold the three-field rows side by side without
