@@ -34,6 +34,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_kind text;
+  v_screen text;
   v_batch_key text;
 BEGIN
   IF auth.uid() IS NULL THEN
@@ -48,14 +49,15 @@ BEGIN
     RAISE EXCEPTION 'Payment not found' USING ERRCODE='P0002';
   END IF;
 
-  IF v_kind NOT IN ('receive','spend')
-     OR NOT private.has_permission(p_company_id,'payment:manage')
+  v_screen := CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
+  IF v_screen IS NULL
+     OR NOT private.has_screen_access(p_company_id,v_screen,'write')
      OR NOT private.has_permission(p_company_id,'document:delete') THEN
     RAISE EXCEPTION 'Payment screen write and separate delete permissions are required'
       USING ERRCODE='42501';
   END IF;
 
-  -- Lock every leg after authorization and protect the voucher as one unit.
+  -- A split voucher is one document: serialize and protect every leg together.
   IF v_batch_key IS NOT NULL THEN
     PERFORM 1
     FROM public.payments
@@ -64,19 +66,34 @@ BEGIN
     FOR UPDATE;
   END IF;
 
-  IF EXISTS (
-    SELECT 1
-    FROM public.import_mappings im
-    JOIN public.payments p
-      ON p.id=im.local_id AND p.company_id=im.company_id
-    WHERE im.company_id=p_company_id
-      AND im.source='manager'
-      AND im.entity='payment'
-      AND (
-        (v_batch_key IS NULL AND p.id=p_payment_id)
-        OR (v_batch_key IS NOT NULL AND p.batch_key=v_batch_key)
-      )
-  ) THEN
+  -- Current local-file imports are linked through manager_import_postings and
+  -- carry manager-import batch keys. Keep legacy API mappings protected too.
+  IF (v_batch_key IS NOT NULL AND v_batch_key LIKE 'manager-import:%')
+     OR EXISTS (
+       SELECT 1
+       FROM public.manager_import_postings mip
+       JOIN public.payments p
+         ON p.id=mip.record_id AND p.company_id=mip.company_id
+       WHERE mip.company_id=p_company_id
+         AND mip.record_type='payment'
+         AND (
+           p.id=p_payment_id
+           OR (v_batch_key IS NOT NULL AND p.batch_key=v_batch_key)
+         )
+     )
+     OR EXISTS (
+       SELECT 1
+       FROM public.import_mappings im
+       JOIN public.payments p
+         ON p.id=im.local_id AND p.company_id=im.company_id
+       WHERE im.company_id=p_company_id
+         AND im.source='manager'
+         AND im.entity='payment'
+         AND (
+           p.id=p_payment_id
+           OR (v_batch_key IS NOT NULL AND p.batch_key=v_batch_key)
+         )
+     ) THEN
     RAISE EXCEPTION 'Manager.io-imported payments are protected from reversal'
       USING ERRCODE='55000';
   END IF;
