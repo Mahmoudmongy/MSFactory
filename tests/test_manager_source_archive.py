@@ -121,3 +121,11 @@ if __name__ == "__main__":
 def test_github_output_values_use_real_line_terminators():
     assert r'output.write(f"{name}={value}\n")' in IMPORTER
     assert r'output.write(f"{name}={value}\\n")' not in IMPORTER
+
+
+def test_manager_archive_pagination_uses_query_offsets_without_conflicting_range_headers():
+    start = IMPORTER.index("def get_all(")
+    end = IMPORTER.index("\n\ndef read_jsonl", start)
+    get_all_source = IMPORTER[start:end]
+    assert 'limit={page_size}&offset={start}' in get_all_source
+    assert '"Range":' not in get_all_source
