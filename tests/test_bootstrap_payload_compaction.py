@@ -36,6 +36,8 @@ def test_bootstrap_payload_contains_all_fields_consumed_by_read_bridge():
         assert f"'{field}'" in MIGRATION, f"missing item variant field: {field}"
     for field in ("account_id", "amount", "notes", "cost_amount", "planned_quantity", "produced_quantity"):
         assert f"'{field}'" in MIGRATION, f"missing work order child field: {field}"
+    for setting in ("company_name", "logo", "currency", "profit_margin_wholesale", "profit_margin_retail", "sidebar_hidden_screens", "tax_number", "phone", "address", "report_period_from", "report_period_to"):
+        assert f"''{setting}''" in MIGRATION, f"missing setting: {setting}"
     assert "SECURITY INVOKER" in MIGRATION
     assert "auth.uid()" in MIGRATION
     assert "p.is_active IS TRUE" in MIGRATION
