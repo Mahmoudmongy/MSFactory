@@ -129,3 +129,9 @@ def test_manager_archive_pagination_uses_query_offsets_without_conflicting_range
     get_all_source = IMPORTER[start:end]
     assert 'limit={page_size}&offset={start}' in get_all_source
     assert '"Range":' not in get_all_source
+
+
+def test_manager_archive_completion_reconciles_legacy_report_flags():
+    assert 'source_report["manager_semantic_decode"] = "complete"' in IMPORTER
+    assert 'financial_report["manager_database_semantic_decode"] = "complete"' in IMPORTER
+    assert 'report["manager_database_semantic_decode"] = "complete"' in IMPORTER
