@@ -1,0 +1,25 @@
+name: probe-production
+on:
+  push:
+    paths:
+      - 'probe-trigger.txt'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the reversal RPC the migration depends on
+        env:
+          SR: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -u
+          for fn in reverse_payment create_payment_batch; do
+            code=$(curl -sS -o /tmp/o.json -w '%{http_code}' -X POST \
+              "https://wgdldjvmjrvpzqivauii.supabase.co/rest/v1/rpc/$fn" \
+              -H "apikey: $SR" -H "Authorization: Bearer $SR" \
+              -H "Content-Type: application/json" \
+              -d '{"p_company_id":0,"p_payment_id":0}')
+            msg=$(python3 -c "import json;d=json.load(open('/tmp/o.json'));print(d.get('code','ok') if isinstance(d,dict) else 'ok')" 2>/dev/null)
+            echo "$fn -> HTTP $code $msg"
+          done
