@@ -216,6 +216,7 @@ class InvoiceService:
                     company_id=self.company_id,
                     description=row["description"],
                     quantity=entry["quantity"],
+                    account_id=source_line.account_id if source_line else None,
                     unit_price=row["unit_price"],
                     discount_rate=row["discount_rate"],
                     tax_rate=row["tax_rate"],
