@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS public.manager_import_source_objects (
   mapped_local_id bigint,
   version integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   is_modified boolean NOT NULL DEFAULT false,
+  applied_version integer NOT NULL DEFAULT 0 CHECK (applied_version >= 0),
+  applied_at timestamptz,
+  applied_by_profile_id integer REFERENCES public.profiles(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   updated_by_profile_id integer REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -128,7 +131,9 @@ RETURNS TABLE(
   source_type_guid uuid,
   records bigint,
   decoded bigint,
-  modified bigint
+  modified bigint,
+  linked bigint,
+  pending_apply bigint
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -148,7 +153,9 @@ BEGIN
   RETURN QUERY
   SELECT o.source_type,o.source_type_guid,count(*)::bigint,
          count(*) FILTER (WHERE o.decode_status='decoded')::bigint,
-         count(*) FILTER (WHERE o.is_modified)::bigint
+         count(*) FILTER (WHERE o.is_modified)::bigint,
+         count(*) FILTER (WHERE o.mapped_entity IS NOT NULL)::bigint,
+         count(*) FILTER (WHERE o.mapped_entity IN ('items','contacts') AND o.version>o.applied_version)::bigint
   FROM public.manager_import_source_objects o
   WHERE o.company_id=p_company_id AND o.job_id=p_job_id
   GROUP BY o.source_type,o.source_type_guid
@@ -177,7 +184,11 @@ RETURNS TABLE(
   mapping_status text,
   version integer,
   is_modified boolean,
-  updated_at timestamptz
+  updated_at timestamptz,
+  mapped_entity text,
+  mapped_local_id bigint,
+  applied_version integer,
+  applied_at timestamptz
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -201,7 +212,8 @@ BEGIN
   RETURN QUERY
   SELECT o.id,o.source_object_key,o.source_type,o.source_label,o.source_code,
          o.source_timestamp,o.payload,o.decode_status,o.decode_error,
-         o.mapping_status,o.version,o.is_modified,o.updated_at
+         o.mapping_status,o.version,o.is_modified,o.updated_at,
+         o.mapped_entity,o.mapped_local_id,o.applied_version,o.applied_at
   FROM public.manager_import_source_objects o
   WHERE o.company_id=p_company_id AND o.job_id=p_job_id
     AND (p_source_type IS NULL OR o.source_type=p_source_type)
@@ -331,14 +343,207 @@ BEGIN
 END
 $$;
 
+CREATE OR REPLACE FUNCTION public.link_manager_import_source_objects_to_masters(
+  p_company_id integer,
+  p_job_id integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_items integer:=0;
+  v_contacts integer:=0;
+BEGIN
+  IF coalesce(auth.role(),'') <> 'service_role' THEN
+    RAISE EXCEPTION 'Service role required for source-object linking' USING ERRCODE='42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.import_jobs
+    WHERE id=p_job_id AND company_id=p_company_id AND source='manager_local_file'
+  ) THEN
+    RAISE EXCEPTION 'Manager import job not found' USING ERRCODE='P0002';
+  END IF;
+
+  UPDATE public.manager_import_source_objects o
+  SET mapped_entity='items',mapped_local_id=m.item_id,mapping_status='matched'
+  FROM public.manager_import_item_master m
+  WHERE m.company_id=p_company_id AND m.job_id=p_job_id
+    AND m.item_id IS NOT NULL
+    AND o.company_id=p_company_id AND o.job_id=p_job_id
+    AND o.source_type='InventoryItem'
+    AND o.source_object_key::text=m.source_object_key;
+  GET DIAGNOSTICS v_items=ROW_COUNT;
+
+  UPDATE public.manager_import_source_objects o
+  SET mapped_entity='contacts',mapped_local_id=m.contact_id,mapping_status='matched'
+  FROM public.manager_import_contact_master m
+  WHERE m.company_id=p_company_id AND m.job_id=p_job_id
+    AND m.contact_id IS NOT NULL
+    AND o.company_id=p_company_id AND o.job_id=p_job_id
+    AND o.source_type IN ('Customer','Supplier')
+    AND o.source_object_key::text=m.source_object_key;
+  GET DIAGNOSTICS v_contacts=ROW_COUNT;
+
+  RETURN jsonb_build_object(
+    'success',true,'items_linked',v_items,'contacts_linked',v_contacts
+  );
+END
+$;
+
+CREATE OR REPLACE FUNCTION public.apply_manager_import_source_object(
+  p_company_id integer,
+  p_job_id integer,
+  p_source_object_key uuid,
+  p_expected_version integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_object public.manager_import_source_objects%ROWTYPE;
+  v_item public.items%ROWTYPE;
+  v_contact public.contacts%ROWTYPE;
+  v_profile_id integer;
+  v_item_payload jsonb;
+  v_contact_payload jsonb;
+  v_unit_id integer;
+  v_unit_matches integer;
+  v_result jsonb;
+  v_name text;
+  v_phone text;
+  v_address text;
+BEGIN
+  IF auth.uid() IS NULL OR NOT private.has_permission(p_company_id,'settings:manage') THEN
+    RAISE EXCEPTION 'Manager import settings permission required' USING ERRCODE='42501';
+  END IF;
+
+  SELECT * INTO v_object
+  FROM public.manager_import_source_objects
+  WHERE company_id=p_company_id AND job_id=p_job_id
+    AND source_object_key=p_source_object_key
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Manager source object not found' USING ERRCODE='P0002'; END IF;
+  IF v_object.version <> p_expected_version THEN
+    RAISE EXCEPTION 'Source object changed since it was opened; reload before applying'
+      USING ERRCODE='40001';
+  END IF;
+  IF v_object.mapped_entity IS NULL OR v_object.mapped_local_id IS NULL THEN
+    RAISE EXCEPTION 'This Manager source object is not linked to an MSFactory master record' USING ERRCODE='22023';
+  END IF;
+  IF v_object.applied_version=v_object.version THEN
+    RETURN jsonb_build_object('success',true,'already_applied',true,
+      'applied_version',v_object.applied_version,'mapped_entity',v_object.mapped_entity,
+      'mapped_local_id',v_object.mapped_local_id);
+  END IF;
+
+  v_profile_id:=private.current_profile_id();
+
+  IF v_object.mapped_entity='items' AND v_object.source_type='InventoryItem' THEN
+    IF NOT private.has_permission(p_company_id,'item:manage') THEN
+      RAISE EXCEPTION 'Item management permission required to apply this source record' USING ERRCODE='42501';
+    END IF;
+    SELECT * INTO v_item FROM public.items
+    WHERE id=v_object.mapped_local_id AND company_id=p_company_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Linked MSFactory item no longer exists' USING ERRCODE='P0002'; END IF;
+
+    v_item_payload:=jsonb_strip_nulls(jsonb_build_object(
+      'code',COALESCE(NULLIF(btrim(v_object.payload->>'ItemCode'),''),v_item.code),
+      'name',COALESCE(NULLIF(btrim(v_object.payload->>'ItemName'),''),v_item.name),
+      'name_ar',COALESCE(NULLIF(btrim(v_object.payload->>'ItemName'),''),v_item.name_ar),
+      'is_active',CASE WHEN v_object.payload ? 'Inactive'
+        THEN NOT COALESCE((v_object.payload->>'Inactive')::boolean,false) ELSE NULL END,
+      'purchase_price',CASE WHEN COALESCE((v_object.payload->>'HasDefaultPurchaseUnitPrice')::boolean,false)
+        THEN NULLIF(v_object.payload->>'DefaultPurchaseUnitPrice','')::numeric ELSE NULL END,
+      'sale_price',CASE WHEN COALESCE((v_object.payload->>'HasDefaultSalesUnitPrice')::boolean,false)
+        THEN NULLIF(v_object.payload->>'DefaultSalesUnitPrice','')::numeric ELSE NULL END,
+      'reorder_level',CASE WHEN COALESCE((v_object.payload->>'ReorderPoint')::boolean,false)
+        THEN NULLIF(v_object.payload->>'QtyDesired','')::numeric ELSE NULL END,
+      'description',NULLIF(v_object.payload->>'Description','')
+    ));
+
+    IF NULLIF(btrim(v_object.payload->>'UnitName'),'') IS NOT NULL THEN
+      SELECT count(DISTINCT u.id)::integer,min(u.id)
+      INTO v_unit_matches,v_unit_id
+      FROM public.units_of_measure u
+      WHERE u.company_id=p_company_id AND u.is_active
+        AND (
+          lower(u.code)=lower(btrim(v_object.payload->>'UnitName'))
+          OR lower(u.name)=lower(btrim(v_object.payload->>'UnitName'))
+          OR lower(u.name_ar)=lower(btrim(v_object.payload->>'UnitName'))
+        );
+      IF v_unit_matches=1 THEN
+        v_item_payload:=v_item_payload||jsonb_build_object('base_unit_id',v_unit_id);
+      END IF;
+    END IF;
+
+    v_result:=public.update_item(p_company_id,v_object.mapped_local_id,v_item_payload);
+
+  ELSIF v_object.mapped_entity='contacts' AND v_object.source_type IN ('Customer','Supplier') THEN
+    IF NOT private.has_permission(p_company_id,'contact:manage') THEN
+      RAISE EXCEPTION 'Contact management permission required to apply this source record' USING ERRCODE='42501';
+    END IF;
+    SELECT * INTO v_contact FROM public.contacts
+    WHERE id=v_object.mapped_local_id AND company_id=p_company_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Linked MSFactory contact no longer exists' USING ERRCODE='P0002'; END IF;
+
+    v_name:=COALESCE(NULLIF(btrim(v_object.payload->>'Name'),''),v_contact.name);
+    v_phone:=COALESCE(
+      NULLIF(btrim(v_object.payload->>'Obsolete_Telephone'),''),
+      NULLIF(btrim(v_object.payload->>'Obsolete_Mobile'),''),
+      v_contact.phone
+    );
+    v_address:=CASE WHEN v_object.source_type='Customer' THEN
+      COALESCE(NULLIF(btrim(v_object.payload->>'BillingAddress'),''),NULLIF(btrim(v_object.payload->>'DeliveryAddress'),''),v_contact.address)
+      ELSE COALESCE(NULLIF(btrim(v_object.payload->>'Address'),''),v_contact.address)
+    END;
+
+    v_contact_payload:=jsonb_strip_nulls(jsonb_build_object(
+      'name',v_name,
+      'email',COALESCE(NULLIF(lower(btrim(v_object.payload->>'Email')),''),v_contact.email),
+      'phone',v_phone,
+      'address',v_address,
+      'tax_number',COALESCE(NULLIF(btrim(v_object.payload->>'Obsolete_BusinessIdentifier'),''),v_contact.tax_number),
+      'credit_limit',CASE WHEN v_object.payload ? 'CreditLimit'
+        THEN NULLIF(v_object.payload->>'CreditLimit','')::numeric ELSE NULL END,
+      'payment_terms_days',CASE WHEN v_object.source_type='Customer'
+        AND COALESCE((v_object.payload->>'HasDefaultDueDateDays')::boolean,false)
+        THEN NULLIF(v_object.payload->>'DefaultDueDateDays','')::integer ELSE NULL END,
+      'is_active',CASE WHEN v_object.payload ? 'Inactive'
+        THEN NOT COALESCE((v_object.payload->>'Inactive')::boolean,false) ELSE NULL END
+    ));
+    v_result:=public.update_contact(p_company_id,v_object.mapped_local_id,v_contact_payload);
+  ELSE
+    RAISE EXCEPTION 'Applying this Manager source type is not supported yet' USING ERRCODE='22023';
+  END IF;
+
+  UPDATE public.manager_import_source_objects
+  SET applied_version=version,applied_at=now(),applied_by_profile_id=v_profile_id
+  WHERE id=v_object.id AND company_id=p_company_id;
+
+  RETURN jsonb_build_object(
+    'success',true,'mapped_entity',v_object.mapped_entity,
+    'mapped_local_id',v_object.mapped_local_id,'applied_version',v_object.version,
+    'record',v_result
+  );
+END
+$;
+
 REVOKE ALL ON FUNCTION public.get_manager_import_source_object_types(integer,integer) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.get_manager_import_source_objects(integer,integer,text,text,integer,integer) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.update_manager_import_source_object(integer,integer,uuid,jsonb,integer,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.get_manager_import_source_object_versions(integer,integer,uuid) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.link_manager_import_source_objects_to_masters(integer,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.apply_manager_import_source_object(integer,integer,uuid,integer) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.get_manager_import_source_object_types(integer,integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_manager_import_source_objects(integer,integer,text,text,integer,integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_manager_import_source_object(integer,integer,uuid,jsonb,integer,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_manager_import_source_object_versions(integer,integer,uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.link_manager_import_source_objects_to_masters(integer,integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.apply_manager_import_source_object(integer,integer,uuid,integer) TO authenticated;
 
 COMMENT ON TABLE public.manager_import_source_objects IS
   'Decoded, editable JSON working copy of every object in a Manager.io .manager database; raw source bytes and original file remain immutable.';
