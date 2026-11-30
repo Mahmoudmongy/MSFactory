@@ -265,7 +265,6 @@ def main() -> None:
         for required_fragment in (
             "v_cached->>'original_kind'",
             "v_cached ? 'original_payment_id'",
-            "original_payment_id',p_payment_id",
             "v_original_screen",
             "private.has_screen_access(p_company_id,v_original_screen,'write')",
             "original_kind',v_first.kind",
@@ -275,8 +274,11 @@ def main() -> None:
                 raise RuntimeError(
                     f"Payment batch retry wrapper is missing source-screen authorization: {required_fragment}"
                 )
-        if "original_kind',v_first.kind" not in payment_batch_internal and "original_kind',v_first.kind" not in payment_batch_wrapper:
-            raise RuntimeError("Payment batch response does not preserve its original screen kind")
+        for required_fragment in ("original_kind',v_first.kind", "original_payment_id',p_payment_id"):
+            if required_fragment not in payment_batch_internal:
+                raise RuntimeError(
+                    f"Payment batch response does not preserve original source identity: {required_fragment}"
+                )
         for rpc_name, service_exec_expected in reconciled_rpc_specs.items():
             security_definer, config, auth_exec, anon_exec, service_exec = reconciled_by_name[rpc_name]
             if "search_path=" not in config or not auth_exec or anon_exec:
