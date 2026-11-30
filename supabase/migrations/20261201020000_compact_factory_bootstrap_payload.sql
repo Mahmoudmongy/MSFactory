@@ -268,3 +268,32 @@ BEGIN
   RETURN v_result;
 END;
 $function$;
+
+-- Evaluate auth.uid() once per statement in these high-traffic RLS predicates.
+-- The predicates are semantically unchanged; this avoids per-row initplan work.
+DROP POLICY IF EXISTS profiles_update_self ON public.profiles;
+CREATE POLICY profiles_update_self
+ON public.profiles
+FOR UPDATE
+TO authenticated
+USING (auth_user_id = (SELECT auth.uid()))
+WITH CHECK (auth_user_id = (SELECT auth.uid()));
+
+DROP POLICY IF EXISTS manager_import_account_maps_select_owner_admin
+ON public.manager_import_account_maps;
+CREATE POLICY manager_import_account_maps_select_owner_admin
+ON public.manager_import_account_maps
+FOR SELECT
+TO authenticated
+USING (
+  EXISTS (
+    SELECT 1
+    FROM public.memberships AS m
+    JOIN public.profiles AS p ON p.id=m.user_id
+    WHERE m.company_id=manager_import_account_maps.company_id
+      AND p.auth_user_id=(SELECT auth.uid())
+      AND p.is_active IS TRUE
+      AND m.is_active IS TRUE
+      AND m.role IN ('owner','admin')
+  )
+);
