@@ -14,6 +14,8 @@ DECLARE
   v_definition text;
   v_old_declare text := E'DECLARE\n  v_profile_id integer;';
   v_new_declare text := E'DECLARE\n  v_profile_id integer;\n  v_screen text;';
+  v_old_auth text := E'  v_profile_id := private.current_profile_id();\n  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,''payment:manage'') THEN\n    RAISE EXCEPTION ''Payment management permission required'' USING ERRCODE=''42501'';\n  END IF;';
+  v_new_auth text := E'  v_profile_id := private.current_profile_id();\n  IF v_profile_id IS NULL OR NOT private.has_permission(p_company_id,''payment:manage'') THEN\n    RAISE EXCEPTION ''Payment management permission required'' USING ERRCODE=''42501'';\n  END IF;\n\n  v_screen := CASE p_payload->>''kind'' WHEN ''receive'' THEN ''rc'' WHEN ''spend'' THEN ''py'' ELSE NULL END;\n  IF v_screen IS NULL OR NOT private.has_screen_access(p_company_id,v_screen,''write'') THEN\n    RAISE EXCEPTION ''Write permission for the replacement payment screen is required'' USING ERRCODE=''42501'';\n  END IF;';
   v_old_select text := E'  SELECT * INTO v_first\n  FROM public.payments\n  WHERE id=p_payment_id AND company_id=p_company_id\n  FOR UPDATE;\n  IF NOT FOUND THEN\n    RAISE EXCEPTION ''Payment not found'' USING ERRCODE=''P0002'';\n  END IF;';
   v_new_select text := E'  SELECT * INTO v_first\n  FROM public.payments\n  WHERE id=p_payment_id AND company_id=p_company_id\n  FOR UPDATE;\n  IF NOT FOUND THEN\n    RAISE EXCEPTION ''Payment not found'' USING ERRCODE=''P0002'';\n  END IF;\n\n  v_screen := CASE v_first.kind WHEN ''receive'' THEN ''rc'' WHEN ''spend'' THEN ''py'' ELSE NULL END;\n  IF v_screen IS NULL OR NOT private.has_screen_access(p_company_id,v_screen,''write'') THEN\n    RAISE EXCEPTION ''Write permission for this payment screen is required'' USING ERRCODE=''42501'';\n  END IF;';
   v_old_guard text := E'  IF EXISTS (\n    SELECT 1\n    FROM public.import_mappings im\n    JOIN public.payments p\n      ON p.id=im.local_id AND p.company_id=im.company_id\n    WHERE im.company_id=p_company_id\n      AND im.source=''manager'' AND im.entity=''payment''\n      AND p.id=ANY(v_payment_ids)\n  ) THEN\n    RAISE EXCEPTION ''Manager.io-imported payments are protected from editing''\n      USING ERRCODE=''55000'';\n  END IF;';
@@ -36,12 +38,14 @@ BEGIN
   END IF;
 
   IF position(v_old_declare IN v_definition) = 0
+     OR position(v_old_auth IN v_definition) = 0
      OR position(v_old_select IN v_definition) = 0
      OR position(v_old_guard IN v_definition) = 0 THEN
     RAISE EXCEPTION 'Payment-batch function baseline differs; refusing an unsafe text patch';
   END IF;
 
   v_definition := replace(v_definition,v_old_declare,v_new_declare);
+  v_definition := replace(v_definition,v_old_auth,v_new_auth);
   v_definition := replace(v_definition,v_old_select,v_new_select);
   v_definition := replace(v_definition,v_old_guard,v_new_guard);
 
