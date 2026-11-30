@@ -47,11 +47,11 @@ def test_bootstrap_payload_contains_all_fields_consumed_by_read_bridge():
 
 
 def test_compact_payload_contract_stays_aligned_with_the_reader():
-    assert "data.journal||[]" in READER
-    assert "data.invoices||[]" in READER
-    assert "data.payments||[]" in READER
-    assert "data.movements||[]" in READER
-    assert "data.work_orders||[]" in READER
+    assert "data.journal || []" in READER
+    assert "data.invoices || []" in READER
+    assert "data.payments || []" in READER
+    assert "data.movements || []" in READER
+    assert "data.workOrders || []" in READER
 
 
 def test_rls_hot_paths_evaluate_auth_uid_once_per_statement():
