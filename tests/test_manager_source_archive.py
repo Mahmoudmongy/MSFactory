@@ -61,6 +61,8 @@ def main() -> None:
         require(f'"{table}"' in IMPORTER, f"Importer must write {table}")
     require("resolution=ignore-duplicates" in IMPORTER, "Importer must be safe to retry")
     require("source_file_sha256" in IMPORTER, "Importer must verify source file identity")
+    require("link_manager_import_source_objects_to_masters" in IMPORTER,
+            "Importer must link decoded items, contacts and accounts to their existing master records")
     require("manager_import_source_files" in IMPORTER and "import_jobs" in IMPORTER,
             "Importer must record source-file and job metadata")
     for forbidden in ("public.invoices", "public.payments", "public.journal_entries", "public.stock_movements"):
@@ -74,6 +76,8 @@ def main() -> None:
         "apply_manager_import_source_object",
     ):
         require(rpc in UI, f"Manager source archive UI is missing {rpc}")
+    require("data-source-apply" in UI and "applySourceObject" in UI,
+            "UI must expose explicit reviewed apply for supported master records")
     require("لا يغيّر القيود أو الأرصدة التشغيلية" in UI,
             "UI must clearly distinguish source-archive edits from operational ledger changes")
 
