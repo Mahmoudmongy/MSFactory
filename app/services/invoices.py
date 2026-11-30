@@ -1013,7 +1013,6 @@ class InvoiceService:
                 .where(
                     PaymentAllocation.company_id == self.company_id,
                     PaymentAllocation.invoice_id == invoice.id,
-                    PaymentAllocation.reversed_at.is_(None),
                 )
                 .limit(1)
             )
