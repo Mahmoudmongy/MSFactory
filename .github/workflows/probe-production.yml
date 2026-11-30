@@ -9,22 +9,10 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Diagnose the database URL shape
+      - name: List live RPC names
         env:
-          DB: ${{ secrets.SUPABASE_DB_URL }}
+          SR: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          python3 - <<'PY'
-          import os, urllib.parse
-          raw = os.environ.get("DB", "")
-          print("length:", len(raw))
-          print("starts_with_postgres:", raw.startswith(("postgres://", "postgresql://")))
-          u = urllib.parse.urlparse(raw)
-          print("scheme:", u.scheme)
-          print("host_present:", bool(u.hostname))
-          print("host_suffix:", (u.hostname or "")[-22:] if u.hostname else None)
-          print("port:", u.port)
-          print("user:", u.username)
-          print("has_password:", bool(u.password))
-          print("dbname:", (u.path or "").lstrip("/"))
-          print("query_keys:", sorted(urllib.parse.parse_qs(u.query)))
-          PY
+          curl -sS "https://wgdldjvmjrvpzqivauii.supabase.co/rest/v1/" \
+            -H "apikey: $SR" -H "Authorization: Bearer $SR" \
+          | python3 -c "import json,sys; print('\n'.join(sorted(p[5:] for p in json.load(sys.stdin)['paths'] if p.startswith('/rpc/'))))"
