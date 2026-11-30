@@ -714,9 +714,15 @@ class InvoiceService:
                     raise ConflictError("طبقة تكلفة فاتورة الشراء غير موجودة")
                 used = self.db.scalar(
                     select(StockConsumption.id)
+                    .join(
+                        StockMovement,
+                        StockMovement.id == StockConsumption.movement_id,
+                    )
                     .where(
                         StockConsumption.company_id == self.company_id,
                         StockConsumption.layer_id == layer.id,
+                        StockMovement.reversed_by_movement_id.is_(None),
+                        StockMovement.reverses_movement_id.is_(None),
                     )
                     .limit(1)
                 )
@@ -757,6 +763,8 @@ class InvoiceService:
                         StockConsumption.layer_id.in_(layer_ids),
                         StockMovement.id != movement.id,
                         StockMovement.id > movement.id,
+                        StockMovement.reversed_by_movement_id.is_(None),
+                        StockMovement.reverses_movement_id.is_(None),
                         ~(
                             (StockMovement.source_type == "invoice")
                             & (StockMovement.source_id == invoice.id)
