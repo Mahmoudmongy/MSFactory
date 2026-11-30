@@ -1,0 +1,201 @@
+-- Enforce immutable Manager.io provenance on invoice, journal and work-order
+-- reversal paths. The UI read-only flag is not a security boundary: these
+-- guards must run before any internal accounting/stock mutation.
+--
+-- private.is_manager_imported_record is installed by
+-- 20261129220000_protect_manager_payment_reversal.sql and is shared by the
+-- current local-file importer and the legacy Manager API mappings.
+
+CREATE OR REPLACE FUNCTION public.void_invoice(
+  p_company_id integer,
+  p_invoice_id integer,
+  p_payload jsonb DEFAULT '{}'::jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_kind text;
+  v_journal_entry_id integer;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
+  END IF;
+
+  SELECT kind,journal_entry_id
+    INTO v_kind,v_journal_entry_id
+  FROM public.invoices
+  WHERE id=p_invoice_id AND company_id=p_company_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Invoice not found' USING ERRCODE='P0002';
+  END IF;
+
+  IF private.is_manager_imported_record(p_company_id,'invoice',p_invoice_id)
+     OR (
+       v_journal_entry_id IS NOT NULL
+       AND private.is_manager_imported_record(p_company_id,'journal',v_journal_entry_id)
+     )
+     OR EXISTS (
+       SELECT 1
+       FROM public.journal_entries je
+       WHERE je.id=v_journal_entry_id
+         AND je.company_id=p_company_id
+         AND je.source_type='manager_import'
+     ) THEN
+    RAISE EXCEPTION 'Manager.io-imported invoices are protected from voiding'
+      USING ERRCODE='55000';
+  END IF;
+
+  IF v_kind NOT IN ('sales','purchase')
+     OR NOT private.has_screen_access(
+       p_company_id,
+       CASE v_kind WHEN 'sales' THEN 'sale' WHEN 'purchase' THEN 'pur' END,
+       'write'
+     )
+     OR NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Invoice screen write and separate delete permissions are required'
+      USING ERRCODE='42501';
+  END IF;
+
+  RETURN private.void_invoice_screen_internal(p_company_id,p_invoice_id,p_payload);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.reverse_journal_entry(
+  p_company_id integer,
+  p_entry_id integer,
+  p_entry_date date,
+  p_idempotency_key text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_source_type text;
+  v_source_id integer;
+  v_cash_only boolean;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
+  END IF;
+
+  SELECT source_type,source_id
+    INTO v_source_type,v_source_id
+  FROM public.journal_entries
+  WHERE id=p_entry_id AND company_id=p_company_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Journal entry not found' USING ERRCODE='P0002';
+  END IF;
+
+  IF v_source_type='manager_import'
+     OR private.is_manager_imported_record(p_company_id,'journal',p_entry_id)
+     OR (
+       v_source_type IN ('invoice','invoice_reversal')
+       AND private.is_manager_imported_record(p_company_id,'invoice',v_source_id)
+     )
+     OR (
+       v_source_type='reversal'
+       AND private.is_manager_imported_record(p_company_id,'journal',v_source_id)
+     )
+     OR EXISTS (
+       SELECT 1
+       FROM public.invoices i
+       WHERE i.company_id=p_company_id
+         AND i.journal_entry_id=p_entry_id
+         AND private.is_manager_imported_record(p_company_id,'invoice',i.id)
+     ) THEN
+    RAISE EXCEPTION 'Manager.io-imported journal entries are protected from reversal'
+      USING ERRCODE='55000';
+  END IF;
+
+  IF NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Separate document delete permission is required'
+      USING ERRCODE='42501';
+  END IF;
+
+  v_cash_only:=private.journal_entry_is_cash_only(p_company_id,p_entry_id);
+  IF NOT (
+    private.has_screen_access(p_company_id,'je','write')
+    OR (v_cash_only AND private.has_screen_access(p_company_id,'bank','write'))
+  ) THEN
+    RAISE EXCEPTION 'Journal or cash-transfer screen write permission is required'
+      USING ERRCODE='42501';
+  END IF;
+
+  RETURN private.reverse_journal_entry_screen_internal(
+    p_company_id,p_entry_id,p_entry_date,p_idempotency_key
+  );
+END
+$$;
+
+-- Imported work orders are displayed as historical records and must not be
+-- cancellable through a direct RPC call either.
+DO $migration$
+BEGIN
+  IF to_regprocedure('private.cancel_work_order_manager_atomic_internal(integer,integer,text)') IS NULL THEN
+    IF to_regprocedure('public.cancel_work_order(integer,integer,text)') IS NULL THEN
+      RAISE EXCEPTION 'Original cancel_work_order RPC is unavailable';
+    END IF;
+    ALTER FUNCTION public.cancel_work_order(integer,integer,text) SET SCHEMA private;
+    ALTER FUNCTION private.cancel_work_order(integer,integer,text)
+      RENAME TO cancel_work_order_manager_atomic_internal;
+  END IF;
+END
+$migration$;
+
+REVOKE ALL ON FUNCTION private.cancel_work_order_manager_atomic_internal(integer,integer,text)
+  FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION public.cancel_work_order(
+  p_company_id integer,
+  p_work_order_id integer,
+  p_reason text DEFAULT ''
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_number text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
+  END IF;
+
+  SELECT number INTO v_number
+  FROM public.work_orders
+  WHERE id=p_work_order_id AND company_id=p_company_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Work order not found' USING ERRCODE='P0002';
+  END IF;
+
+  IF COALESCE(v_number,'') LIKE 'MGR-WO-%'
+     OR private.is_manager_imported_record(p_company_id,'work_order',p_work_order_id) THEN
+    RAISE EXCEPTION 'Manager.io-imported work orders are protected from cancellation'
+      USING ERRCODE='55000';
+  END IF;
+
+  IF NOT private.has_screen_access(p_company_id,'prod','write') THEN
+    RAISE EXCEPTION 'Production screen write permission is required' USING ERRCODE='42501';
+  END IF;
+
+  RETURN private.cancel_work_order_manager_atomic_internal(
+    p_company_id,p_work_order_id,p_reason
+  );
+END
+$$;
+
+REVOKE ALL ON FUNCTION public.void_invoice(integer,integer,jsonb) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.reverse_journal_entry(integer,integer,date,text) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.cancel_work_order(integer,integer,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.void_invoice(integer,integer,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.reverse_journal_entry(integer,integer,date,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.cancel_work_order(integer,integer,text) TO authenticated;
