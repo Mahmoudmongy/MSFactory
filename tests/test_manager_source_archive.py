@@ -87,6 +87,7 @@ def main() -> None:
     require("--check-only" in WORKFLOW and "already_complete" in WORKFLOW,
             "Successful source imports must be skipped on subsequent deployments")
     require("SUPABASE_SERVICE_ROLE_KEY" in WORKFLOW, "Private source import requires the service-role secret")
+    require("secrets.SUPABASE_DB_URL" in WORKFLOW, "Importer must use the existing production Supabase URL secret")
     require("managerhq/Manager" in WORKFLOW and "9d7dee5a3843bca190356ddfe519cec826f6f7fc" in WORKFLOW,
             "Manager decoder source must remain pinned to the audited commit")
 
