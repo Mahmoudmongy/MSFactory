@@ -560,6 +560,82 @@ class TestEditInvoice:
         assert blocked.status_code == 409
 
 
+
+    def test_purchase_invoice_can_be_edited_after_the_consuming_sale_was_voided(
+        self, client, setup
+    ):
+        purchase = buy_fabric(client, setup, quantity="10", price="50")
+        sale = client.post(
+            "/api/v1/invoices",
+            headers=auth(setup["token"]),
+            json={
+                "kind": "sales",
+                "contact_id": setup["customer"]["id"],
+                "issue_date": "2026-11-10",
+                "lines": [{
+                    "description": "بيع قماش",
+                    "quantity": "2",
+                    "unit_price": "100",
+                    "item_id": setup["fabric"]["id"],
+                    "warehouse_id": setup["raw"]["id"],
+                }],
+            },
+        )
+        assert sale.status_code == 201, sale.text
+        voided = client.post(
+            f"/api/v1/invoices/{sale.json()['id']}/void",
+            headers=auth(setup["token"]),
+            json={"reason": "إلغاء البيع التجريبي"},
+        )
+        assert voided.status_code == 200, voided.text
+        assert stock_qty(client, setup, setup["fabric"]["id"]) == Decimal("10.0000")
+
+        edited = client.patch(
+            f"/api/v1/invoices/{purchase['id']}",
+            headers=auth(setup["token"]),
+            json={"lines": [{
+                "description": "قماش بعد تصحيح الفاتورة",
+                "quantity": "12",
+                "unit_price": "60",
+                "item_id": setup["fabric"]["id"],
+                "warehouse_id": setup["raw"]["id"],
+            }]},
+        )
+        assert edited.status_code == 200, edited.text
+        assert Decimal(edited.json()["total"]) == Decimal("720")
+        assert stock_qty(client, setup, setup["fabric"]["id"]) == Decimal("12.0000")
+
+
+    def test_sales_invoice_can_be_edited_after_a_later_consuming_sale_was_voided(
+        self, client, setup
+    ):
+        stock_jacket(client, setup, quantity="10", cost="600")
+        first = make_sale(client, setup, quantity="2", price="1000", date="2026-11-10")
+        later = make_sale(client, setup, quantity="2", price="1100", date="2026-11-11")
+        voided = client.post(
+            f"/api/v1/invoices/{later['id']}/void",
+            headers=auth(setup["token"]),
+            json={"reason": "إلغاء البيع اللاحق"},
+        )
+        assert voided.status_code == 200, voided.text
+        assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("8.0000")
+
+        edited = client.patch(
+            f"/api/v1/invoices/{first['id']}",
+            headers=auth(setup["token"]),
+            json={"lines": [{
+                "description": "بيع أول معدل",
+                "quantity": "3",
+                "unit_price": "950",
+                "item_id": setup["jacket"]["id"],
+                "warehouse_id": setup["finished"]["id"],
+            }]},
+        )
+        assert edited.status_code == 200, edited.text
+        assert Decimal(edited.json()["total"]) == Decimal("2850")
+        assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("7.0000")
+
+
 class TestWorkOrders:
     def test_production_consumes_materials_and_stocks_the_finished_good(self, client, setup):
         buy_fabric(client, setup, quantity="100", price="50")
