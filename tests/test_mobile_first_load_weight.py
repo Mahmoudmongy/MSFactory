@@ -204,3 +204,8 @@ def test_startup_does_not_read_legacy_local_factory_workspace():
     for stale_key in ("mgr6-sync-pending", "mgr6-cloud-", "mgr6-backup-", "mgr6-legacy-owner", "mgr6-legacy-unassigned"):
         assert stale_key not in storage
     assert "legacy workspace" in storage
+
+
+def test_service_worker_cache_version_is_bumped_for_this_release():
+    source = (LEGACY / "sw.js").read_text(encoding="utf-8")
+    assert "const VERSION = 'factory-v418';" in source
