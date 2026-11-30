@@ -144,8 +144,10 @@ function jobReport(job){
     : '<p style="margin:6px 0 0">مطابقة تقييم المخزون: '+esc(financial.stock_valuation?.reconciliation||financial.reconciliation||"قيد المراجعة")+'</p>')+
    '</div>'
   : '<div class="mu" style="margin-top:6px">لم يكتمل ترحيل الحركات إلى شاشات التشغيل بعد.</div>';
+ const links=archive.linked_master_records||{};
+ const decodeWarnings=Number(archive.objects_decode_errors||0)+Number(archive.objects_unknown_type||0)+Number(archive.changes_partial_or_failed||0);
  const sourceArchive=archive.status==="complete"
-  ? '<div class="mu" style="margin-top:8px">قاعدة Manager محفوظة داخل Postgres: '+esc(archive.objects??0)+' كائن، وسجل تاريخي '+esc(archive.changes??0)+' تغيير. البيانات قابلة للتحرير مع الاحتفاظ بنسخ التعديلات.</div>'
+  ? '<div class="mu" style="margin-top:8px">قاعدة Manager محفوظة داخل Postgres: '+esc(archive.objects??0)+' كائن، وسجل تاريخي '+esc(archive.changes??0)+' تغيير. الروابط: '+esc(links.items_linked??0)+' صنف، '+esc(links.contacts_linked??0)+' جهة اتصال، '+esc(links.accounts_linked??0)+' حساب. حالات فك تحتاج مراجعة: '+esc(decodeWarnings)+'.</div>'
   : '<div class="mu" style="margin-top:8px">ملف قاعدة Manager الأصلي محفوظ؛ لم يكتمل فك جميع أنواع الكائنات بعد.</div>';
  return sourceCounts+native+sourceArchive;
 }
