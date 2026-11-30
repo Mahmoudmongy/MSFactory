@@ -305,6 +305,7 @@ class TestReturnStock:
                 "quantity": "22",
                 "unit_price": "150",
                 "item_id": setup["item"]["id"],
+                "warehouse_id": setup["warehouse"]["id"],
             }],
         )
         assert Decimal(sale["lines"][0]["cost_manufactured"]) == Decimal("200.00")
@@ -325,6 +326,7 @@ class TestReturnStock:
                 "quantity": "2",
                 "unit_price": "150",
                 "item_id": setup["item"]["id"],
+                "warehouse_id": setup["warehouse"]["id"],
             }],
         )
         assert Decimal(resale["lines"][0]["cost_manufactured"]) == Decimal("18.18")
