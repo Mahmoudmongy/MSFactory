@@ -514,7 +514,7 @@ BEGIN
       END IF;
     END IF;
 
-    v_result:=public.update_item(p_company_id,v_object.mapped_local_id,v_item_payload);
+    v_result:=public.update_item(p_company_id,v_object.mapped_local_id::integer,v_item_payload);
 
   ELSIF v_object.mapped_entity='accounts' AND v_object.source_type IN ('BalanceSheetAccount','ProfitAndLossStatementAccount','BankOrCashAccount') THEN
     IF NOT private.has_permission(p_company_id,'account:manage') THEN
@@ -535,7 +535,7 @@ BEGIN
         NULLIF(btrim(v_object.payload->>'Obsolete_Notes'),'')
       )
     ));
-    v_result:=public.update_account(p_company_id,v_object.mapped_local_id,v_account_payload);
+    v_result:=public.update_account(p_company_id,v_object.mapped_local_id::integer,v_account_payload);
 
   ELSIF v_object.mapped_entity='contacts' AND v_object.source_type IN ('Customer','Supplier') THEN
     IF NOT private.has_permission(p_company_id,'contact:manage') THEN
@@ -570,7 +570,7 @@ BEGIN
       'is_active',CASE WHEN v_object.payload ? 'Inactive'
         THEN NOT COALESCE((v_object.payload->>'Inactive')::boolean,false) ELSE NULL END
     ));
-    v_result:=public.update_contact(p_company_id,v_object.mapped_local_id,v_contact_payload);
+    v_result:=public.update_contact(p_company_id,v_object.mapped_local_id::integer,v_contact_payload);
   ELSE
     RAISE EXCEPTION 'Applying this Manager source type is not supported yet' USING ERRCODE='22023';
   END IF;
