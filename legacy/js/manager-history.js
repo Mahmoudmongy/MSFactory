@@ -313,10 +313,28 @@ async function openSourceObjectHistory(key){
   if(content)content.textContent=window.arError(error,"تعذر تحميل سجل التعديلات");
  }
 }
+async function applySourceObject(key){
+ const row=sourceObjects.find(item=>item.source_object_key===key);
+ if(!row||!row.mapped_entity)return;
+ const target=row.mapped_entity==="items"?"الصنف":"جهة الاتصال";
+ const confirmed=window.confirm("سيتم تطبيق الإصدار "+row.version+" من بيانات Manager على "+target+" المرتبط داخل MSFactory. لن يتم تعديل القيود أو الأرصدة أو حركات المخزون. هل تريد المتابعة؟");
+ if(!confirmed)return;
+ try{
+  const {data,error}=await supabase.rpc("apply_manager_import_source_object",{
+   p_company_id:Number(context.company.id),p_job_id:Number(activeJob.id),
+   p_source_object_key:row.source_object_key,p_expected_version:Number(row.version)
+  });
+  if(error)throw error;
+  if(!data?.success)throw new Error(window.arError(data,"لم يتم تطبيق بيانات المصدر."));
+  await loadSourceTypes();await loadSourceObjects();renderSourceArchive();
+ }catch(error){
+  window.alert(window.arError(error,"تعذر تطبيق بيانات Manager على سجل MSFactory."));
+ }
+}
 function renderSourceArchive(){
  const root=$("#manager-source-archive");if(!root||!sourceArchiveVisible)return;
- const types='<option value="">كل الأنواع</option>'+sourceTypes.map(type=>'<option value="'+esc(type.source_type)+'" '+(sourceTypeFilter===type.source_type?'selected':'')+'>'+esc(type.source_type)+' ('+money(type.records)+') — معدل '+money(type.modified)+'</option>').join("");
- root.innerHTML='<section class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">الكائنات المستخرجة من قاعدة Manager</h3><button type="button" class="g" id="manager-source-archive-close">إخفاء</button></div><p class="mu">البيانات محفوظة كنسخة عمل داخل Postgres مع الاحتفاظ ببيانات المصدر الأصلية وسجل كل تعديل. تعديل هذا الأرشيف لا يغيّر القيود أو الأرصدة التشغيلية تلقائياً.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><select id="manager-source-type" class="g" style="min-width:210px">'+types+'</select><input id="manager-source-search" type="search" class="g" style="min-width:220px;flex:1" placeholder="بحث بالاسم أو الكود أو البيانات..." value="'+esc(sourceSearch)+'"><button type="button" class="b" id="manager-source-search-run">بحث</button></div><div style="overflow:auto"><table class="l"><thead><tr><th>نوع البيانات</th><th>الاسم / المرجع</th><th>الكود</th><th>الإصدار</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+sourceObjects.map(row=>'<tr><td>'+esc(row.source_type)+'</td><td>'+esc(row.source_label||"—")+'</td><td dir="ltr">'+esc(row.source_code||"—")+'</td><td>'+esc(row.version)+(row.is_modified?' <span class="tag">معدل</span>':'')+'</td><td>'+esc(row.decode_status)+'</td><td style="white-space:nowrap"><button type="button" class="g" data-source-edit="'+esc(row.source_object_key)+'">تعديل</button> <button type="button" class="g" data-source-history="'+esc(row.source_object_key)+'">السجل</button></td></tr>').join("")+'</tbody></table></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><button type="button" class="g" id="manager-source-prev" '+(sourceOffset<=0?'disabled':'')+'>السابق</button><span class="mu">عرض '+(sourceOffset+1)+' إلى '+(sourceOffset+sourceObjects.length)+'</span><button type="button" class="g" id="manager-source-next" '+(sourceObjects.length<50?'disabled':'')+'>التالي</button></div></section>';
+ const types='<option value="">كل الأنواع</option>'+sourceTypes.map(type=>'<option value="'+esc(type.source_type)+'" '+(sourceTypeFilter===type.source_type?'selected':'')+'>'+esc(type.source_type)+' ('+money(type.records)+') — مرتبط '+money(type.linked)+' — غير مطبق '+money(type.pending_apply)+'</option>').join("");
+ root.innerHTML='<section class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">الكائنات المستخرجة من قاعدة Manager</h3><button type="button" class="g" id="manager-source-archive-close">إخفاء</button></div><p class="mu">البيانات محفوظة كنسخة عمل داخل Postgres مع سجل لكل تعديل. يمكنك تطبيق تعديلات الأصناف وجهات الاتصال المرتبطة على سجلات MSFactory بعد مراجعتها؛ المستندات المالية والقيود لا تتغير من هنا.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><select id="manager-source-type" class="g" style="min-width:210px">'+types+'</select><input id="manager-source-search" type="search" class="g" style="min-width:220px;flex:1" placeholder="بحث بالاسم أو الكود أو البيانات..." value="'+esc(sourceSearch)+'"><button type="button" class="b" id="manager-source-search-run">بحث</button></div><div style="overflow:auto"><table class="l"><thead><tr><th>نوع البيانات</th><th>الاسم / المرجع</th><th>الكود</th><th>الربط بالنظام</th><th>الإصدار</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+sourceObjects.map(row=>{const linked=row.mapped_entity==="items"?"صنف #"+row.mapped_local_id:row.mapped_entity==="contacts"?"جهة اتصال #"+row.mapped_local_id:"غير مرتبط";const pending=row.mapped_entity&&Number(row.version)>Number(row.applied_version||0);const applyAction=pending?'<button type="button" class="b" data-source-apply="'+esc(row.source_object_key)+'">تطبيق على النظام</button>':(row.mapped_entity?'تم التطبيق':'—');return '<tr><td>'+esc(row.source_type)+'</td><td>'+esc(row.source_label||"—")+'</td><td dir="ltr">'+esc(row.source_code||"—")+'</td><td>'+esc(linked)+'</td><td>'+esc(row.version)+(row.is_modified?' <span class="tag">معدل</span>':'')+'</td><td>'+esc(row.decode_status)+'</td><td style="white-space:nowrap"><button type="button" class="g" data-source-edit="'+esc(row.source_object_key)+'">تعديل</button> <button type="button" class="g" data-source-history="'+esc(row.source_object_key)+'">السجل</button> '+applyAction+'</td></tr>';}).join("")+'</tbody></table></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><button type="button" class="g" id="manager-source-prev" '+(sourceOffset<=0?'disabled':'')+'>السابق</button><span class="mu">عرض '+(sourceOffset+1)+' إلى '+(sourceOffset+sourceObjects.length)+'</span><button type="button" class="g" id="manager-source-next" '+(sourceObjects.length<50?'disabled':'')+'>التالي</button></div></section>';
  $("#manager-source-archive-close")?.addEventListener("click",()=>{sourceArchiveVisible=false;renderRows();});
  $("#manager-source-type")?.addEventListener("change",async event=>{sourceTypeFilter=event.target.value;sourceOffset=0;await loadSourceObjects();renderSourceArchive();});
  $("#manager-source-search-run")?.addEventListener("click",async()=>{sourceSearch=$("#manager-source-search")?.value||"";sourceOffset=0;await loadSourceObjects();renderSourceArchive();});
@@ -325,6 +343,7 @@ function renderSourceArchive(){
  $("#manager-source-next")?.addEventListener("click",async()=>{if(sourceObjects.length<50)return;sourceOffset+=50;await loadSourceObjects();renderSourceArchive();});
  root.querySelectorAll("[data-source-edit]").forEach(button=>button.addEventListener("click",()=>openSourceObjectEditor(button.dataset.sourceEdit)));
  root.querySelectorAll("[data-source-history]").forEach(button=>button.addEventListener("click",()=>openSourceObjectHistory(button.dataset.sourceHistory)));
+ root.querySelectorAll("[data-source-apply]").forEach(button=>button.addEventListener("click",()=>applySourceObject(button.dataset.sourceApply)));
 }
 
 async function selectJob(id){
