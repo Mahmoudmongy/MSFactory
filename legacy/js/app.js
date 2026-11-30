@@ -55,7 +55,7 @@ const GEO0={"القاهرة":["القاهرة الجديدة","مدينة نصر
 // accounts, opening balances, sample items, partners or offline queue are seeded.
 let S = {
  name:"MS Factory",logo:"",pct:{w:20,r:40},geo:JSON.parse(JSON.stringify(GEO0)),
- per:{from:"",to:""},rep:{from:"",to:""},hide:[],
+ per:{from:"",to:""},hide:[],
  accts:[],wh:[],items:[],partners:[],docs:[],po:[],vch:[],wo:[],
  codes:[],je:[],emp:[],mv:[],L:[],groups:[],units:[]
 };
