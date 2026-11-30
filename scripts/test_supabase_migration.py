@@ -291,6 +291,51 @@ def main() -> None:
             + ", ".join(missing_service_reads)
         )
 
+        # All mutating RPCs must expose only the guarded SECURITY DEFINER
+        # wrappers; internal implementations and provenance helpers stay private.
+        protected_rpc_signatures = [
+            "public.update_invoice_draft(integer,integer,jsonb)",
+            "public.delete_invoice_draft(integer,integer)",
+            "public.issue_invoice(integer,integer)",
+            "public.void_invoice(integer,integer,jsonb)",
+            "public.reverse_journal_entry(integer,integer,date,text)",
+            "public.reverse_payment(integer,integer,jsonb)",
+            "public.update_payment_batch(integer,integer,jsonb)",
+            "public.start_work_order(integer,integer)",
+            "public.complete_work_order(integer,integer,jsonb)",
+            "public.add_work_order_cost(integer,integer,jsonb)",
+            "public.cancel_work_order(integer,integer,text)",
+        ]
+        for signature in protected_rpc_signatures:
+            rpc = conn.execute(
+                """SELECT p.prosecdef,COALESCE(array_to_string(p.proconfig,','),''),
+                          has_function_privilege('authenticated',p.oid,'EXECUTE'),
+                          has_function_privilege('anon',p.oid,'EXECUTE')
+                   FROM pg_proc p WHERE p.oid=to_regprocedure(%s)""",
+                (signature,),
+            ).fetchone()
+            assert rpc is not None, f"Guarded RPC is missing: {signature}"
+            assert rpc[0] is True and 'search_path=""' in rpc[1], (
+                f"Guarded RPC must be SECURITY DEFINER with an empty search_path: {signature}"
+            )
+            assert rpc[2] is True and rpc[3] is False, (
+                f"Guarded RPC execute grants are incorrect: {signature} -> {rpc}"
+            )
+
+        private_guard_signatures = [
+            "private.is_manager_imported_record(integer,text,integer)",
+            "private.assert_manager_work_order_mutable(integer,integer)",
+            "private.start_work_order_manager_atomic_internal(integer,integer)",
+            "private.complete_work_order_manager_atomic_internal(integer,integer,jsonb)",
+            "private.add_work_order_cost_manager_atomic_internal(integer,integer,jsonb)",
+            "private.cancel_work_order_manager_atomic_internal(integer,integer,text)",
+        ]
+        for signature in private_guard_signatures:
+            assert conn.execute(
+                "SELECT to_regprocedure(%s) IS NOT NULL AND NOT has_function_privilege('authenticated',to_regprocedure(%s),'EXECUTE')",
+                (signature,signature),
+            ).fetchone()[0], f"Private Manager guard/internal RPC is exposed or missing: {signature}"
+
         user_a, user_b, user_c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
         conn.execute(
             "INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES (%s,%s,%s::jsonb),(%s,%s,%s::jsonb),(%s,%s,%s::jsonb)",
