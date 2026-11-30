@@ -291,10 +291,32 @@ async function saveSourceObject(row,modal){
   button.disabled=false;
  }
 }
+async function openSourceObjectHistory(key){
+ const row=sourceObjects.find(item=>item.source_object_key===key);
+ if(!row)return;
+ closeSourceEditor();
+ const modal=document.createElement("div");
+ modal.id="manager-source-object-history";
+ modal.style.cssText="position:fixed;inset:0;z-index:100700;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:12px";
+ modal.innerHTML='<section class="card" role="dialog" aria-modal="true" style="width:min(100%,980px);max-height:92vh;overflow:auto;background:var(--card,#fff);color:var(--tx,#17212b)"><header style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><h3 style="margin:0">سجل تعديلات بيانات Manager</h3><p class="mu" style="margin:4px 0 0">'+esc(row.source_type)+' — '+esc(row.source_label||row.source_code||row.source_object_key)+'</p></div><button type="button" class="g" data-source-close>إغلاق</button></header><div class="mu" data-source-history-content style="padding-top:12px">جارٍ تحميل سجل التعديلات...</div></section>';
+ document.body.appendChild(modal);sourceEditor=modal;
+ modal.addEventListener("click",event=>{if(event.target===modal||event.target.closest("[data-source-close]"))closeSourceEditor();});
+ try{
+  const {data,error}=await supabase.rpc("get_manager_import_source_object_versions",{
+   p_company_id:Number(context.company.id),p_job_id:Number(activeJob.id),p_source_object_key:key
+  });
+  if(error)throw error;
+  const content=modal.querySelector("[data-source-history-content]");
+  content.innerHTML=(data||[]).map(version=>'<details class="card" style="margin:8px 0"><summary><b>الإصدار '+esc(version.version)+'</b> — '+esc(version.created_at||"")+' — '+esc(version.change_reason||"بدون وصف")+'</summary><pre style="white-space:pre-wrap;direction:ltr;text-align:left;overflow:auto;max-height:420px">'+esc(JSON.stringify(version.payload,null,2))+'</pre></details>').join("")||'<p class="mu">لا يوجد سجل تعديلات لهذا السجل.</p>';
+ }catch(error){
+  const content=modal.querySelector("[data-source-history-content]");
+  if(content)content.textContent=window.arError(error,"تعذر تحميل سجل التعديلات");
+ }
+}
 function renderSourceArchive(){
  const root=$("#manager-source-archive");if(!root||!sourceArchiveVisible)return;
  const types='<option value="">كل الأنواع</option>'+sourceTypes.map(type=>'<option value="'+esc(type.source_type)+'" '+(sourceTypeFilter===type.source_type?'selected':'')+'>'+esc(type.source_type)+' ('+money(type.records)+') — معدل '+money(type.modified)+'</option>').join("");
- root.innerHTML='<section class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">الكائنات المستخرجة من قاعدة Manager</h3><button type="button" class="g" id="manager-source-archive-close">إخفاء</button></div><p class="mu">البيانات محفوظة كنسخة عمل داخل Postgres مع الاحتفاظ ببيانات المصدر الأصلية وسجل كل تعديل. تعديل هذا الأرشيف لا يغيّر القيود أو الأرصدة التشغيلية تلقائياً.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><select id="manager-source-type" class="g" style="min-width:210px">'+types+'</select><input id="manager-source-search" type="search" class="g" style="min-width:220px;flex:1" placeholder="بحث بالاسم أو الكود أو البيانات..." value="'+esc(sourceSearch)+'"><button type="button" class="b" id="manager-source-search-run">بحث</button></div><div style="overflow:auto"><table class="l"><thead><tr><th>نوع البيانات</th><th>الاسم / المرجع</th><th>الكود</th><th>الإصدار</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+sourceObjects.map(row=>'<tr><td>'+esc(row.source_type)+'</td><td>'+esc(row.source_label||"—")+'</td><td dir="ltr">'+esc(row.source_code||"—")+'</td><td>'+esc(row.version)+(row.is_modified?' <span class="tag">معدل</span>':'')+'</td><td>'+esc(row.decode_status)+'</td><td><button type="button" class="g" data-source-edit="'+esc(row.source_object_key)+'">تعديل</button></td></tr>').join("")+'</tbody></table></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><button type="button" class="g" id="manager-source-prev" '+(sourceOffset<=0?'disabled':'')+'>السابق</button><span class="mu">عرض '+(sourceOffset+1)+' إلى '+(sourceOffset+sourceObjects.length)+'</span><button type="button" class="g" id="manager-source-next" '+(sourceObjects.length<50?'disabled':'')+'>التالي</button></div></section>';
+ root.innerHTML='<section class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">الكائنات المستخرجة من قاعدة Manager</h3><button type="button" class="g" id="manager-source-archive-close">إخفاء</button></div><p class="mu">البيانات محفوظة كنسخة عمل داخل Postgres مع الاحتفاظ ببيانات المصدر الأصلية وسجل كل تعديل. تعديل هذا الأرشيف لا يغيّر القيود أو الأرصدة التشغيلية تلقائياً.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><select id="manager-source-type" class="g" style="min-width:210px">'+types+'</select><input id="manager-source-search" type="search" class="g" style="min-width:220px;flex:1" placeholder="بحث بالاسم أو الكود أو البيانات..." value="'+esc(sourceSearch)+'"><button type="button" class="b" id="manager-source-search-run">بحث</button></div><div style="overflow:auto"><table class="l"><thead><tr><th>نوع البيانات</th><th>الاسم / المرجع</th><th>الكود</th><th>الإصدار</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+sourceObjects.map(row=>'<tr><td>'+esc(row.source_type)+'</td><td>'+esc(row.source_label||"—")+'</td><td dir="ltr">'+esc(row.source_code||"—")+'</td><td>'+esc(row.version)+(row.is_modified?' <span class="tag">معدل</span>':'')+'</td><td>'+esc(row.decode_status)+'</td><td style="white-space:nowrap"><button type="button" class="g" data-source-edit="'+esc(row.source_object_key)+'">تعديل</button> <button type="button" class="g" data-source-history="'+esc(row.source_object_key)+'">السجل</button></td></tr>').join("")+'</tbody></table></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><button type="button" class="g" id="manager-source-prev" '+(sourceOffset<=0?'disabled':'')+'>السابق</button><span class="mu">عرض '+(sourceOffset+1)+' إلى '+(sourceOffset+sourceObjects.length)+'</span><button type="button" class="g" id="manager-source-next" '+(sourceObjects.length<50?'disabled':'')+'>التالي</button></div></section>';
  $("#manager-source-archive-close")?.addEventListener("click",()=>{sourceArchiveVisible=false;renderRows();});
  $("#manager-source-type")?.addEventListener("change",async event=>{sourceTypeFilter=event.target.value;sourceOffset=0;await loadSourceObjects();renderSourceArchive();});
  $("#manager-source-search-run")?.addEventListener("click",async()=>{sourceSearch=$("#manager-source-search")?.value||"";sourceOffset=0;await loadSourceObjects();renderSourceArchive();});
@@ -302,6 +324,7 @@ function renderSourceArchive(){
  $("#manager-source-prev")?.addEventListener("click",async()=>{sourceOffset=Math.max(0,sourceOffset-50);await loadSourceObjects();renderSourceArchive();});
  $("#manager-source-next")?.addEventListener("click",async()=>{if(sourceObjects.length<50)return;sourceOffset+=50;await loadSourceObjects();renderSourceArchive();});
  root.querySelectorAll("[data-source-edit]").forEach(button=>button.addEventListener("click",()=>openSourceObjectEditor(button.dataset.sourceEdit)));
+ root.querySelectorAll("[data-source-history]").forEach(button=>button.addEventListener("click",()=>openSourceObjectHistory(button.dataset.sourceHistory)));
 }
 
 async function selectJob(id){
