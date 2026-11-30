@@ -120,31 +120,6 @@ BEGIN
       USING ERRCODE='55000';
   END IF;
   IF EXISTS (
-    SELECT 1
-    FROM public.payments p
-    WHERE p.company_id=p_company_id AND p.id=ANY(v_payment_ids)
-      AND p.batch_key LIKE 'manager-import:%'
-  ) OR EXISTS (
-    SELECT 1
-    FROM public.manager_import_postings mip
-    JOIN public.payments p
-      ON p.id=mip.record_id AND p.company_id=mip.company_id
-    WHERE mip.company_id=p_company_id
-      AND mip.record_type='payment'
-      AND p.id=ANY(v_payment_ids)
-  ) OR EXISTS (
-    SELECT 1
-    FROM public.import_mappings im
-    JOIN public.payments p
-      ON p.id=im.local_id AND p.company_id=im.company_id
-    WHERE im.company_id=p_company_id
-      AND im.source='manager' AND im.entity='payment'
-      AND p.id=ANY(v_payment_ids)
-  ) THEN
-    RAISE EXCEPTION 'Manager.io-imported payments are protected from editing'
-      USING ERRCODE='55000';
-  END IF;
-  IF EXISTS (
     SELECT 1 FROM public.payments
     WHERE company_id=p_company_id AND id=ANY(v_payment_ids)
       AND (kind<>v_first.kind OR contact_id<>v_first.contact_id)
