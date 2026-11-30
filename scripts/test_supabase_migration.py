@@ -1181,6 +1181,18 @@ def main() -> None:
                 (company_a, user_c, json.dumps(payment_write_permissions)),
             )
 
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            retry_supplier = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a, json.dumps({
+                    "name": "مورد اختبار صلاحية إعادة السند",
+                    "kind": "supplier",
+                    "phone": "01010000009",
+                })),
+            ).fetchone()[0])
+
         retry_source_id = None
         retry_payload = {
             "kind": "receive", "contact_id": contact_id,
@@ -1197,7 +1209,7 @@ def main() -> None:
             ).fetchone()[0])
             retry_source_id = retry_source["payments"][0]["id"]
             retry_edit_payload = {
-                "kind": "spend", "contact_id": contact_id,
+                "kind": "spend", "contact_id": retry_supplier["id"],
                 "date": (date.today()+timedelta(days=1)).isoformat(),
                 "reference": "RETRY-SCREEN-AUTH",
                 "idempotency_key": "payment-retry-screen-guard-0001",
