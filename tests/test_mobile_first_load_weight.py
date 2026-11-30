@@ -213,3 +213,17 @@ def test_startup_does_not_read_legacy_local_factory_workspace():
 def test_service_worker_cache_version_is_bumped_for_this_release():
     source = (LEGACY / "sw.js").read_text(encoding="utf-8")
     assert "const VERSION = 'factory-v418';" in source
+
+
+def test_legacy_seed_data_and_offline_write_queue_are_removed():
+    app = (LEGACY / "js" / "app.js").read_text(encoding="utf-8")
+    reader = (LEGACY / "js" / "read-bridge.js").read_text(encoding="utf-8")
+    assert "function seed()" not in app
+    assert "SYS_ACCOUNTS" not in app
+    assert 'localStorage.setItem("mgr6"' not in app
+    assert 'localStorage.setItem("mgr6-sync-pending"' not in app
+    assert "no demo" in app
+    assert "لا يحفظ MSFactory عمليات دون اتصال" in app
+    assert "الحساب المرتبط بالعملية غير موجود في قاعدة البيانات" in app
+    assert "'MGR5-E96D642908': 'sdisc'" in reader
+    assert "'MGR5-A895DB6D14': 'pdisc'" in reader
