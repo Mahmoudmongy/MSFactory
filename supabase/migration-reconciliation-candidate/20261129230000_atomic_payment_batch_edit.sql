@@ -420,7 +420,8 @@ BEGIN
 
   v_response := v_created || jsonb_build_object(
     'batch_key',v_new_batch_key,'updated',true,'previous_batch_key',v_first.batch_key,
-    'kind',v_new_kind,'original_kind',v_first.kind
+    'kind',v_new_kind,'original_kind',v_first.kind,
+    'original_payment_id',p_payment_id
   );
   UPDATE public.idempotency_keys
   SET response_status=201,response_body=v_response::text
@@ -482,6 +483,12 @@ BEGIN
     v_cached:=v_body::jsonb;
     v_kind:=v_cached->>'kind';
     v_screen:=CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
+
+    IF v_cached ? 'original_payment_id'
+       AND (v_cached->>'original_payment_id')::integer<>p_payment_id THEN
+      RAISE EXCEPTION 'Payment edit idempotency key is already bound to another source payment'
+        USING ERRCODE='23505';
+    END IF;
 
     -- Replays must retain the source-screen authorization as well as the
     -- replacement-screen authorization. Older cached responses predate
