@@ -62,6 +62,10 @@ jobs:
           path: manager-source
           persist-credentials: false
 
+      - name: Apply current .NET security patch to the temporary decoder dependency
+        if: steps.archive-check.outputs.already_complete != 'true'
+        run: sed -i 's/Version="10.0.14"/Version="10.0.15"/g' manager-source/ManagerServer/ManagerServer.csproj
+
       - name: Setup .NET 10
         if: steps.archive-check.outputs.already_complete != 'true'
         uses: actions/setup-dotnet@v4
