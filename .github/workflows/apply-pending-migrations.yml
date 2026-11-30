@@ -1,7 +1,7 @@
 name: Apply pending migrations
 
-# Manual only. Applies the two migrations that production is missing, in order,
-# then verifies the functions exist. Nothing runs on push.
+# Manual only. Applies the ordered Manager.io protection migrations that production is missing,
+# then verifies RPC signatures and least-privilege grants. Nothing runs on push.
 on:
   workflow_dispatch:
     inputs:
@@ -48,7 +48,7 @@ jobs:
           raise SystemExit(0 if ref in refs else 1)
           "
 
-      - name: Apply the migrations in order
+      - name: Apply pending Manager.io protection migrations in order
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           REF: ${{ inputs.project_ref }}
@@ -56,7 +56,7 @@ jobs:
           set -eu
           python3 scripts/apply_migrations.py
 
-      - name: Verify the functions now exist
+      - name: Verify protection RPCs and grants
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           REF: ${{ inputs.project_ref }}
