@@ -257,6 +257,53 @@ class TestEditInvoice:
 
 
 
+    def test_an_issued_stock_invoice_can_be_edited_again_without_erasing_prior_reversals(
+        self, client, setup
+    ):
+        stock_jacket(client, setup, quantity="10", cost="600")
+        invoice = make_sale(client, setup, quantity="2", price="1000")
+
+        first_edit = client.patch(
+            f"/api/v1/invoices/{invoice['id']}",
+            headers=auth(setup["token"]),
+            json={"lines": [{
+                "description": "تعديل أول",
+                "quantity": "5",
+                "unit_price": "900",
+                "item_id": setup["jacket"]["id"],
+                "warehouse_id": setup["finished"]["id"],
+            }]},
+        )
+        assert first_edit.status_code == 200, first_edit.text
+
+        second_edit = client.patch(
+            f"/api/v1/invoices/{invoice['id']}",
+            headers=auth(setup["token"]),
+            json={"lines": [{
+                "description": "تعديل ثان",
+                "quantity": "3",
+                "unit_price": "950",
+                "item_id": setup["jacket"]["id"],
+                "warehouse_id": setup["finished"]["id"],
+            }]},
+        )
+        assert second_edit.status_code == 200, second_edit.text
+        assert Decimal(second_edit.json()["total"]) == Decimal("2850")
+        assert stock_qty(client, setup, setup["jacket"]["id"]) == Decimal("7.0000")
+
+        journal = client.get("/api/v1/journal", headers=auth(setup["token"])).json()
+        invoice_entries = [
+            entry for entry in journal
+            if entry["source_type"] == "invoice" and entry["source_id"] == invoice["id"]
+        ]
+        assert len(invoice_entries) == 3
+        assert sum(entry["reversed_by_entry_id"] is None for entry in invoice_entries) == 1
+        assert len([
+            entry for entry in journal
+            if entry["source_type"] == "reversal"
+            and entry["source_id"] in {row["id"] for row in invoice_entries}
+        ]) == 2
+
     def test_issued_invoice_edit_rolls_back_all_effects_when_reposting_fails(
         self, client, setup, monkeypatch
     ):
