@@ -243,6 +243,7 @@ def main() -> None:
         ).fetchone()[0]
         for required_fragment in (
             "private.has_screen_access(p_company_id,v_screen",
+            "p_payload->>'kind'",
             "private.is_manager_imported_record(p_company_id,'payment',p.id)",
             "manager-import:%",
         ):
