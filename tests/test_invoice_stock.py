@@ -543,6 +543,128 @@ class TestVoidingRestoresStock:
         assert Decimal(resale["lines"][0]["cost_manufactured"]) == Decimal("200.00")
         assert Decimal(resale["lines"][0]["cost_purchased"]) == Decimal("160.00")
 
+    def test_voiding_an_unused_purchase_invoice_reverses_its_original_layer(self, client, setup):
+        purchase = make_invoice(
+            client,
+            setup,
+            kind="purchase",
+            contact=setup["supplier"],
+            lines=[{
+                "description": "شراء مخزون",
+                "quantity": "5",
+                "unit_price": "80",
+                "item_id": setup["item"]["id"],
+                "warehouse_id": setup["finished"]["id"],
+            }],
+        )
+        voided = client.post(
+            f"/api/v1/invoices/{purchase['id']}/void",
+            headers=auth(setup["token"]),
+            json={"reason": "إلغاء شراء غير مستخدم"},
+        )
+        assert voided.status_code == 200, voided.text
+        assert stock_qty(client, setup, setup["item"]["id"]) == Decimal("0.0000")
+        trial = client.get(
+            "/api/v1/reports/trial-balance", headers=auth(setup["token"])
+        ).json()
+        assert trial["balanced"] is True
+
+    def test_voiding_a_purchase_invoice_is_blocked_after_its_stock_was_consumed(
+        self, client, setup
+    ):
+        purchase = make_invoice(
+            client,
+            setup,
+            kind="purchase",
+            contact=setup["supplier"],
+            lines=[{
+                "description": "شراء",
+                "quantity": "10",
+                "unit_price": "80",
+                "item_id": setup["item"]["id"],
+                "warehouse_id": setup["finished"]["id"],
+            }],
+        )
+        make_invoice(
+            client,
+            setup,
+            kind="sales",
+            contact=setup["customer"],
+            lines=[{
+                "description": "بيع",
+                "quantity": "2",
+                "unit_price": "150",
+                "item_id": setup["item"]["id"],
+                "warehouse_id": setup["finished"]["id"],
+            }],
+        )
+        response = client.post(
+            f"/api/v1/invoices/{purchase['id']}/void",
+            headers=auth(setup["token"]),
+            json={"reason": "محاولة إلغاء شراء مستهلك"},
+        )
+        assert response.status_code == 409
+        assert stock_qty(client, setup, setup["item"]["id"]) == Decimal("8.0000")
+        unchanged = client.get(
+            f"/api/v1/invoices/{purchase['id']}", headers=auth(setup["token"])
+        ).json()
+        assert unchanged["status"] == "issued"
+
+    def test_voiding_a_sale_is_blocked_after_a_later_sale_consumed_its_layers(
+        self, client, setup
+    ):
+        make_invoice(
+            client,
+            setup,
+            kind="purchase",
+            contact=setup["supplier"],
+            lines=[{
+                "description": "شراء",
+                "quantity": "10",
+                "unit_price": "80",
+                "item_id": setup["item"]["id"],
+                "warehouse_id": setup["finished"]["id"],
+            }],
+        )
+        first_sale = make_invoice(
+            client,
+            setup,
+            kind="sales",
+            contact=setup["customer"],
+            lines=[{
+                "description": "بيع أول",
+                "quantity": "2",
+                "unit_price": "150",
+                "item_id": setup["item"]["id"],
+                "warehouse_id": setup["finished"]["id"],
+            }],
+        )
+        make_invoice(
+            client,
+            setup,
+            kind="sales",
+            contact=setup["customer"],
+            issue_date="2026-11-11",
+            lines=[{
+                "description": "بيع لاحق",
+                "quantity": "2",
+                "unit_price": "150",
+                "item_id": setup["item"]["id"],
+                "warehouse_id": setup["finished"]["id"],
+            }],
+        )
+        response = client.post(
+            f"/api/v1/invoices/{first_sale['id']}/void",
+            headers=auth(setup["token"]),
+            json={"reason": "محاولة إلغاء بيع قديم"},
+        )
+        assert response.status_code == 409
+        assert stock_qty(client, setup, setup["item"]["id"]) == Decimal("6.0000")
+        unchanged = client.get(
+            f"/api/v1/invoices/{first_sale['id']}", headers=auth(setup["token"])
+        ).json()
+        assert unchanged["status"] == "issued"
+
     def test_voiding_draft_stock_invoices_does_not_create_stock_movements(self, client, setup):
         for kind, contact in (
             ("sales", setup["customer"]),
