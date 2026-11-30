@@ -1,7 +1,7 @@
 -- Replace a posted receipt/payment voucher atomically, including all split
 -- cash-account legs, journal entries, allocations and invoice paid balances.
--- No standalone reversal journal is created for an edit. Manager.io imports,
--- reversed vouchers and closed accounting periods remain immutable.
+-- Original payments, allocations and journal entries remain in the ledgers;
+-- edits create linked reversal entries before posting the replacement batch.
 CREATE OR REPLACE FUNCTION private.update_payment_batch_screen_internal(
   p_company_id integer,
   p_payment_id integer,
@@ -23,6 +23,8 @@ DECLARE
   v_new_contact_id integer;
   v_payment_ids integer[];
   v_entry_ids integer[];
+  v_entry_id integer;
+  v_reversal_id integer;
   v_old_invoice_ids integer[];
   v_new_invoice_ids integer[];
   v_affected_invoice_ids integer[];
@@ -186,19 +188,62 @@ BEGIN
     ON je.id=p.journal_entry_id AND je.company_id=p.company_id
   WHERE p.company_id=p_company_id AND p.id=ANY(v_payment_ids);
 
-  -- Remove only the old voucher's own effects. Recalculate affected invoices
-  -- from all remaining active allocations before creating the replacement.
-  UPDATE public.payments
-  SET journal_entry_id=NULL,updated_at=now()
-  WHERE company_id=p_company_id AND id=ANY(v_payment_ids);
-  DELETE FROM public.payment_allocations
-  WHERE company_id=p_company_id AND payment_id=ANY(v_payment_ids);
-  DELETE FROM public.journal_lines
-  WHERE company_id=p_company_id AND entry_id=ANY(v_entry_ids);
-  DELETE FROM public.journal_entries
-  WHERE company_id=p_company_id AND id=ANY(v_entry_ids);
-  DELETE FROM public.payments
-  WHERE company_id=p_company_id AND id=ANY(v_payment_ids);
+  -- Reverse each original payment entry in place. Keep the original payment,
+  -- allocation and journal rows permanently available for audit and retries.
+  FOREACH v_entry_id IN ARRAY v_entry_ids
+  LOOP
+    INSERT INTO public.journal_entries(
+      company_id,entry_date,period_id,reference,memo,source_type,source_id,
+      reverses_entry_id,created_by_id,created_at
+    )
+    SELECT
+      je.company_id,je.entry_date,je.period_id,je.reference,
+      'عكس القيد '||je.id||' — تعديل سند '||v_first.number,
+      'reversal',je.id,je.id,je.created_by_id,now()
+    FROM public.journal_entries je
+    WHERE je.company_id=p_company_id AND je.id=v_entry_id
+    RETURNING id INTO v_reversal_id;
+
+    IF v_reversal_id IS NULL THEN
+      RAISE EXCEPTION 'Could not create a reversal for payment journal %',v_entry_id
+        USING ERRCODE='55000';
+    END IF;
+
+    INSERT INTO public.journal_lines(
+      company_id,entry_id,account_id,contact_id,description,debit,credit
+    )
+    SELECT
+      jl.company_id,v_reversal_id,jl.account_id,jl.contact_id,
+      left('عكس: '||COALESCE(jl.description,''),255),
+      jl.credit,jl.debit
+    FROM public.journal_lines jl
+    WHERE jl.company_id=p_company_id AND jl.entry_id=v_entry_id;
+
+    UPDATE public.journal_entries
+    SET reversed_by_entry_id=v_reversal_id
+    WHERE company_id=p_company_id AND id=v_entry_id
+      AND reversed_by_entry_id IS NULL;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Payment journal % was reversed concurrently',v_entry_id
+        USING ERRCODE='40001';
+    END IF;
+
+    UPDATE public.payments
+    SET reversed_at=now(),reversal_journal_id=v_reversal_id,updated_at=now()
+    WHERE company_id=p_company_id AND id=ANY(v_payment_ids)
+      AND journal_entry_id=v_entry_id;
+
+    UPDATE public.payment_allocations pa
+    SET reversed_at=now(),reversal_journal_id=v_reversal_id
+    FROM public.payments p
+    WHERE p.company_id=p_company_id AND p.id=ANY(v_payment_ids)
+      AND p.journal_entry_id=v_entry_id
+      AND pa.company_id=p.company_id AND pa.payment_id=p.id
+      AND pa.reversed_at IS NULL;
+  END LOOP;
+
+  -- Recalculate affected invoices from all remaining active allocations
+  -- before creating the replacement batch.
 
   FOREACH v_invoice_id IN ARRAY COALESCE(v_old_invoice_ids,ARRAY[]::integer[])
   LOOP
