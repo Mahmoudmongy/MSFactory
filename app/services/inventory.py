@@ -20,7 +20,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..core.errors import ConflictError, NotFoundError, ValidationError
+from ..core.errors import NotFoundError, ValidationError
 from ..db.base import utcnow
 from ..db.models import (
     DAMAGED_CODE,
