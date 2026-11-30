@@ -35,7 +35,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $function$
   SELECT
     EXISTS (
       SELECT 1
@@ -52,7 +52,7 @@ AS $
         AND im.entity=p_record_type
         AND im.local_id=p_record_id
     )
-$;
+$function$;
 
 REVOKE ALL ON FUNCTION private.is_manager_imported_record(integer,text,integer)
   FROM PUBLIC,anon,authenticated;
