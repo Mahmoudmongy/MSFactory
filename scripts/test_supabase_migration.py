@@ -1161,134 +1161,6 @@ def main() -> None:
             else:
                 raise AssertionError("Viewer without payment:manage created a payment")
 
-        # A successful payment edit retry must re-check the original screen,
-        # not only the replacement screen, and the idempotency key is bound
-        # to the original payment ID.
-        payment_write_permissions = {
-            "invoices": True, "inventory": False, "customers": True,
-            "suppliers": True, "production": False, "reports": False,
-            "settings": False, "edit": True, "delete": False,
-            "selected": ["sale", "cust", "supp", "rc", "py", "edit"],
-            "screen_access": {
-                "sale": "read", "cust": "read", "supp": "read",
-                "rc": "write", "py": "write"
-            },
-        }
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
-            conn.execute(
-                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
-                (company_a, user_c, json.dumps(payment_write_permissions)),
-            )
-
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
-            retry_supplier = unpack_json(conn.execute(
-                "SELECT public.create_contact(%s,%s::jsonb)",
-                (company_a, json.dumps({
-                    "name": "مورد اختبار صلاحية إعادة السند",
-                    "kind": "supplier",
-                    "phone": "01010000009",
-                })),
-            ).fetchone()[0])
-
-        retry_source_id = None
-        retry_payload = {
-            "kind": "receive", "contact_id": contact_id,
-            "date": date.today().isoformat(), "reference": "RETRY-SOURCE-AUTH",
-            "idempotency_key": "payment-retry-source-create-0001",
-            "accounts": [{"bank_account_id": cash_account, "amount": 7}],
-        }
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
-            retry_source = unpack_json(conn.execute(
-                "SELECT public.create_payment_batch(%s,%s::jsonb)",
-                (company_a, json.dumps(retry_payload)),
-            ).fetchone()[0])
-            retry_source_id = retry_source["payments"][0]["id"]
-            retry_edit_payload = {
-                "kind": "spend", "contact_id": retry_supplier["id"],
-                "date": (date.today()+timedelta(days=1)).isoformat(),
-                "reference": "RETRY-SCREEN-AUTH",
-                "idempotency_key": "payment-retry-screen-guard-0001",
-                "accounts": [{"bank_account_id": cash_account, "amount": 7}],
-                "allocations": [],
-            }
-            retry_edit = unpack_json(conn.execute(
-                "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
-                (company_a, retry_source_id, json.dumps(retry_edit_payload)),
-            ).fetchone()[0])
-            assert retry_edit["original_kind"] == "receive"
-            assert retry_edit["original_payment_id"] == retry_source_id
-            retry_edit_replay = unpack_json(conn.execute(
-                "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
-                (company_a, retry_source_id, json.dumps(retry_edit_payload)),
-            ).fetchone()[0])
-            assert retry_edit_replay["payments"][0]["id"] == retry_edit["payments"][0]["id"]
-
-        payment_py_only_permissions = {
-            **payment_write_permissions,
-            "selected": ["sale", "cust", "supp", "rc", "py", "edit"],
-            "screen_access": {
-                "sale": "read", "cust": "read", "supp": "read",
-                "rc": "read", "py": "write"
-            },
-        }
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
-            conn.execute(
-                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
-                (company_a, user_c, json.dumps(payment_py_only_permissions)),
-            )
-
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
-            try:
-                with conn.transaction():
-                    conn.execute(
-                        "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
-                        (company_a, retry_source_id, json.dumps(retry_edit_payload)),
-                    )
-            except psycopg.Error as exc:
-                assert exc.sqlstate == "42501", (
-                    f"Retry without original-screen write access should be denied, got {exc.sqlstate}"
-                )
-            else:
-                raise AssertionError("Cached payment edit bypassed original-screen write permission")
-
-            try:
-                with conn.transaction():
-                    conn.execute(
-                        "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
-                        (company_a, payment["id"], json.dumps(retry_edit_payload)),
-                    )
-            except psycopg.Error as exc:
-                assert exc.sqlstate == "23505", (
-                    f"Reusing a payment edit key for another source must fail, got {exc.sqlstate}"
-                )
-            else:
-                raise AssertionError("Payment edit idempotency key was reused for another source payment")
-
-        # Restore the test viewer to no write permissions for later isolation checks.
-        no_write_permissions = {
-            "invoices": False, "inventory": False, "customers": False,
-            "suppliers": False, "production": False, "reports": False,
-            "settings": False, "edit": False, "delete": False,
-            "selected": [], "screen_access": {},
-        }
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
-            conn.execute(
-                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
-                (company_a, user_c, json.dumps(no_write_permissions)),
-            )
-
         # Create the second tenant before the warehouse cross-company checks
         # below; the same tenant is reused by the final RLS isolation assertions.
         with conn.transaction():
@@ -3624,6 +3496,135 @@ def main() -> None:
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
             conn.execute("SELECT public.delete_contact(%s,%s)",(company_a,new_customer["id"]))
+
+        # A successful payment edit retry must re-check the original screen,
+        # not only the replacement screen, and the idempotency key is bound
+        # to the original payment ID.
+        payment_write_permissions = {
+            "invoices": True, "inventory": False, "customers": True,
+            "suppliers": True, "production": False, "reports": False,
+            "settings": False, "edit": True, "delete": False,
+            "selected": ["sale", "cust", "supp", "rc", "py", "edit"],
+            "screen_access": {
+                "sale": "read", "cust": "read", "supp": "read",
+                "rc": "write", "py": "write"
+            },
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute(
+                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                (company_a, user_c, json.dumps(payment_write_permissions)),
+            )
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            retry_supplier = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a, json.dumps({
+                    "name": "مورد اختبار صلاحية إعادة السند",
+                    "kind": "supplier",
+                    "phone": "01010000009",
+                })),
+            ).fetchone()[0])
+
+        retry_source_id = None
+        retry_payload = {
+            "kind": "receive", "contact_id": contact_id,
+            "date": date.today().isoformat(), "reference": "RETRY-SOURCE-AUTH",
+            "idempotency_key": "payment-retry-source-create-0001",
+            "accounts": [{"bank_account_id": cash_account, "amount": 7}],
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            retry_source = unpack_json(conn.execute(
+                "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                (company_a, json.dumps(retry_payload)),
+            ).fetchone()[0])
+            retry_source_id = retry_source["payments"][0]["id"]
+            retry_edit_payload = {
+                "kind": "spend", "contact_id": retry_supplier["id"],
+                "date": (date.today()+timedelta(days=1)).isoformat(),
+                "reference": "RETRY-SCREEN-AUTH",
+                "idempotency_key": "payment-retry-screen-guard-0001",
+                "accounts": [{"bank_account_id": cash_account, "amount": 7}],
+                "allocations": [],
+            }
+            retry_edit = unpack_json(conn.execute(
+                "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
+                (company_a, retry_source_id, json.dumps(retry_edit_payload)),
+            ).fetchone()[0])
+            assert retry_edit["original_kind"] == "receive"
+            assert retry_edit["original_payment_id"] == retry_source_id
+            retry_edit_replay = unpack_json(conn.execute(
+                "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
+                (company_a, retry_source_id, json.dumps(retry_edit_payload)),
+            ).fetchone()[0])
+            assert retry_edit_replay["payments"][0]["id"] == retry_edit["payments"][0]["id"]
+
+        payment_py_only_permissions = {
+            **payment_write_permissions,
+            "selected": ["sale", "cust", "supp", "rc", "py", "edit"],
+            "screen_access": {
+                "sale": "read", "cust": "read", "supp": "read",
+                "rc": "read", "py": "write"
+            },
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute(
+                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                (company_a, user_c, json.dumps(payment_py_only_permissions)),
+            )
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
+                        (company_a, retry_source_id, json.dumps(retry_edit_payload)),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate == "42501", (
+                    f"Retry without original-screen write access should be denied, got {exc.sqlstate}"
+                )
+            else:
+                raise AssertionError("Cached payment edit bypassed original-screen write permission")
+
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
+                        (company_a, payment["id"], json.dumps(retry_edit_payload)),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate == "23505", (
+                    f"Reusing a payment edit key for another source must fail, got {exc.sqlstate}"
+                )
+            else:
+                raise AssertionError("Payment edit idempotency key was reused for another source payment")
+
+        # Restore the test viewer to no write permissions for later isolation checks.
+        no_write_permissions = {
+            "invoices": False, "inventory": False, "customers": False,
+            "suppliers": False, "production": False, "reports": False,
+            "settings": False, "edit": False, "delete": False,
+            "selected": [], "screen_access": {},
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute(
+                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                (company_a, user_c, json.dumps(no_write_permissions)),
+            )
+
 
         rls_rows = conn.execute("""
             SELECT c.relname,c.relrowsecurity
