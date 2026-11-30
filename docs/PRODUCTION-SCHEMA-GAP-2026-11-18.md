@@ -120,3 +120,33 @@ missing.
 
 If you prefer the dashboard: paste each file into the SQL editor in the order
 listed above. The second one calls the first.
+
+
+---
+
+## RESOLVED 2026-11-18
+
+The migrations are applied. Both files returned HTTP 201 and both versions are
+recorded in `supabase_migrations.schema_migrations`.
+
+Proof, independent of the deploy script: calling the RPC with the public
+(publishable) key now returns `42501 permission denied for function
+update_payment_batch`. Before the apply the same call returned `404 PGRST202`
+"no matches were found in the schema cache". A 404 means the function does not
+exist; a 42501 means it exists and the `anon` role simply is not granted
+EXECUTE, which is exactly what the migration intends — it grants to
+`authenticated` only.
+
+### One bug found in my own tooling
+
+The apply step succeeded but the verify step failed, reporting all four
+functions missing. The cause was a string comparison, not a database problem:
+`pg_get_function_identity_arguments` returns `p_company_id integer,
+p_payment_id integer, p_payload jsonb`, while the script compared against
+`integer,integer,jsonb`. Fixed by stripping parameter names before comparing.
+
+This matters beyond the typo: a verification step that reports failure on a
+successful apply invites someone to re-run a migration that already landed. The
+apply script is idempotent (it skips versions present in
+`schema_migrations`), so a re-run would have been harmless, but the signal was
+wrong and would have eroded trust in the check.
