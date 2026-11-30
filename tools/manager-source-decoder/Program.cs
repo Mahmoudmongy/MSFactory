@@ -9,6 +9,7 @@ using ManagerServer.Orm;
 using ProtoBuf;
 using ManagerObject = ManagerServer.Model.Object;
 
+// Build-time decoder only; no ManagerServer source is shipped with MSFactory.
 internal static class Program
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
