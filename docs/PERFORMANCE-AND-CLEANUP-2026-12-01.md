@@ -15,6 +15,7 @@
 
 ## التغيير المنفذ
 
+- إصلاح خطأ في scripts/import_manager_source_objects.py كان يكتب \`\\\\n\` حرفياً إلى GITHUB_OUTPUT بدلاً من فاصل سطر فعلي؛ كان ذلك قد يمنع Workflow من تخطي إعادة فك قاعدة Manager بعد اكتمال الأرشيف. أضيف اختبار regression يمنع عودة الخطأ.
 - إضافة attachEmployeeDocumentUrls في legacy/js/supabase.js.
 - توقيع روابط الموظفين في طلب batch واحد باستخدام createSignedUrls.
 - إزالة المسارات المكررة قبل الطلب.
