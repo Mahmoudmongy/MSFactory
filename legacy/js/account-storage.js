@@ -15,12 +15,12 @@ function mappedKey(key) {
 }
 
 export function scopeFactoryStorage(profile, storage = globalThis.localStorage) {
-  if (!profile || typeof profile.id !== "string" || !profile.id.trim()) {
+  if (!profile || profile.id == null || !String(profile.id).trim()) {
     throw new Error("A verified authenticated profile is required before loading factory data.");
   }
   if (!storage) throw new Error("Local storage is unavailable.");
 
-  const id = profile.id.trim();
+  const id = String(profile.id).trim();
   const proto = Object.getPrototypeOf(storage);
   if (!wrapped) {
     nativeGet = proto.getItem;
