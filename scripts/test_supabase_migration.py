@@ -2568,9 +2568,9 @@ def main() -> None:
                         assert exc.sqlstate=="55000", (label,exc.sqlstate)
                         expected_message = {
                             "invoice draft edit": "Manager.io-imported invoices",
-                        "invoice draft delete": "Manager.io-imported invoices",
-                        "invoice re-issue": "Manager.io-imported invoices",
-                        "invoice void": "Manager.io-imported invoices",
+                            "invoice draft delete": "Manager.io-imported invoices",
+                            "invoice re-issue": "Manager.io-imported invoices",
+                            "invoice void": "Manager.io-imported invoices",
                             "journal reversal": "Manager.io-imported journal entries",
                             "work-order start": "Manager.io-imported work orders",
                             "work-order completion": "Manager.io-imported work orders",
