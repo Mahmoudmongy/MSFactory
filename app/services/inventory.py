@@ -58,6 +58,7 @@ COSTING_METHODS = ("fifo", "weighted_average")
 # Layers whose goods came off a work order are "manufactured"; every other
 # source is "purchased". Reports split margin on this one distinction.
 MANUFACTURED_SOURCE = "production_receipt"
+MANUFACTURED_LAYER_SOURCE_TYPES = (MANUFACTURED_SOURCE, "invoice_return_manufactured")
 
 # Warehouse the server creates for write-offs. Never a default home for goods:
 # its code sorts first, so "first leaf warehouse" would pick it every time.
@@ -267,8 +268,13 @@ class InventoryService:
         notes: str = "",
         post_journal: bool = True,
         contra_account_id: int | None = None,
+        layer_source_type: str | None = None,
     ) -> StockMovement:
-        """Bring goods in and open a FIFO layer at ``unit_cost``."""
+        """Bring goods in and open a FIFO layer at ``unit_cost``.
+
+        ``layer_source_type`` optionally preserves the stock origin separately
+        from the source of the movement document.
+        """
         if kind not in INBOUND_KINDS:
             raise ValidationError(f"نوع الحركة {kind} ليس وارداً")
         quantity = Decimal(str(quantity or 0)).quantize(FOUR)
@@ -316,7 +322,7 @@ class InventoryService:
                 unit_cost=movement.unit_cost,
                 warehouse_id=warehouse_id,
                 movement_id=movement.id,
-                source_type=source_type,
+                source_type=layer_source_type or source_type,
                 source_id=source_id,
                 created_at=utcnow(),
             )
@@ -709,7 +715,7 @@ class InventoryService:
             "purchased": {"quantity": Decimal("0.0000"), "cost": ZERO},
         }
         for source_type, quantity, total in rows:
-            key = "manufactured" if source_type == MANUFACTURED_SOURCE else "purchased"
+            key = "manufactured" if source_type in MANUFACTURED_LAYER_SOURCE_TYPES else "purchased"
             split[key]["quantity"] += Decimal(str(quantity or 0))
             split[key]["cost"] += to_money(total)
         return split
