@@ -2594,7 +2594,7 @@ def main() -> None:
                 ).fetchone()[0]=="draft", "Rejected imported work-order cancellation changed its status"
 
             with conn.transaction():
-                conn.execute("SET LOCAL ROLE service_role")
+                conn.execute("RESET ROLE")
                 conn.execute("DELETE FROM public.manager_import_postings WHERE job_id=%s",(manager_doc_job_id,))
                 conn.execute("DELETE FROM public.import_jobs WHERE id=%s",(manager_doc_job_id,))
 
