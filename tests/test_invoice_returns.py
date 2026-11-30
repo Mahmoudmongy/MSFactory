@@ -238,12 +238,68 @@ class TestReturnStock:
         make_return(client, setup, invoice["id"], [{"line_id": line_id, "quantity": "5"}])
 
         after = client.get("/api/v1/inventory/summary", headers=auth(setup["token"])).json()
-        # Stock leaves oldest-first, the same rule a sale and a void use: the
-        # five units come off the 80-cost opening layer, leaving 15 at 80 plus
-        # the 5 bought at 90.
-        assert Decimal(after["total_value"]) == Decimal("1650.00")
+        # The five units come off the 90-cost layer belonging to this purchase.
+        assert Decimal(after["total_value"]) == Decimal("1600.00")
+        accounts = client.get("/api/v1/accounts", headers=auth(setup["token"])).json()
+        inventory = next(account for account in accounts if account["code"] == "1200")
+        inventory_balance = client.get(
+            f"/api/v1/accounts/{inventory['id']}/balance",
+            headers=auth(setup["token"]),
+        ).json()["balance"]
+        assert Decimal(str(inventory_balance)) == Decimal("1600.00")
         assert trial_balance(client, setup)["balanced"] is True
 
+
+
+    def test_purchase_return_refuses_when_the_original_purchase_layer_was_consumed(self, client, setup):
+        purchase = make_invoice(
+            client,
+            setup,
+            kind="purchase",
+            contact=setup["supplier"],
+            lines=[{"description": "شراء", "quantity": "5", "unit_price": "90", "item_id": setup["item"]["id"]}],
+        )
+        make_invoice(
+            client,
+            setup,
+            kind="sales",
+            contact=setup["customer"],
+            issue_date="2026-11-21",
+            lines=[{"description": "بيع", "quantity": "21", "unit_price": "150", "item_id": setup["item"]["id"]}],
+        )
+        line_id = returnable(client, setup, purchase["id"])[0]["line_id"]
+        response = make_return(client, setup, purchase["id"], [{"line_id": line_id, "quantity": "5"}])
+        assert response.status_code == 409
+        assert "استهلك" in response.text or "طبقة" in response.text
+
+    def test_discounted_purchase_return_keeps_inventory_value_and_gl_aligned(self, client, setup):
+        purchase = make_invoice(
+            client,
+            setup,
+            kind="purchase",
+            contact=setup["supplier"],
+            lines=[{
+                "description": "شراء بخصم",
+                "quantity": "5",
+                "unit_price": "90",
+                "discount_rate": "10",
+                "item_id": setup["item"]["id"],
+            }],
+        )
+        before = client.get("/api/v1/inventory/summary", headers=auth(setup["token"])).json()
+        assert Decimal(before["total_value"]) == Decimal("2005.00")
+        line_id = returnable(client, setup, purchase["id"])[0]["line_id"]
+        response = make_return(client, setup, purchase["id"], [{"line_id": line_id, "quantity": "5"}])
+        assert response.status_code == 201, response.text
+        after = client.get("/api/v1/inventory/summary", headers=auth(setup["token"])).json()
+        assert Decimal(after["total_value"]) == Decimal("1600.00")
+        accounts = client.get("/api/v1/accounts", headers=auth(setup["token"])).json()
+        inventory = next(account for account in accounts if account["code"] == "1200")
+        balance = client.get(
+            f"/api/v1/accounts/{inventory['id']}/balance",
+            headers=auth(setup["token"]),
+        ).json()["balance"]
+        assert Decimal(str(balance)) == Decimal("1600.00")
 
 class TestReturnReports:
     def test_sales_summary_nets_returns(self, client, setup):
