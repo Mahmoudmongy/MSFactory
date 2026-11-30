@@ -20,14 +20,25 @@ cp -r "$root/legacy" "$dist/app"
 # The vendor bundle is generated, so never let a stale copy ship: it is
 # rebuilt from cloudflare/node_modules by scripts/vendor_supabase.sh.
 [ -f "$root/legacy/vendor/supabase-js.mjs" ] || { echo "missing legacy/vendor/supabase-js.mjs — run scripts/vendor_supabase.sh" >&2; exit 1; }
-cp "$root/legacy/api-config.js" "$dist/api-config.js"
+
+# The checked-in api-config.js targets the testing project. A production build
+# must never inherit it, so MSFACTORY_ENV=production swaps in the production
+# target before the bundle is written. Anything else stays on testing.
+env_name="${MSFACTORY_ENV:-preview}"
+case "$env_name" in
+    production) config_src="$root/legacy/api-config.production.js" ;;
+    preview) config_src="$root/legacy/api-config.js" ;;
+    *) echo "unknown MSFACTORY_ENV: $env_name (expected preview or production)" >&2; exit 1 ;;
+esac
+[ -f "$config_src" ] || { echo "missing config target: $config_src" >&2; exit 1; }
+cp "$config_src" "$dist/api-config.js"
 
 # The legacy screens live under /app/ but must read the one config file at the
 # host root, so their relative reference climbs one level.
 for page in "$dist"/app/index.html "$dist"/app/auth.html "$dist"/app/change-password.html; do
     sed -i 's#"\?\./api-config\.js"#"../api-config.js"#g' "$page"
 done
-rm -f "$dist/app/api-config.js"
+rm -f "$dist/app/api-config.js" "$dist/app/api-config.production.js"
 
 # The Supabase Auth + RLS application lives under /app. The previous root
 # shell loaded the retired FastAPI SPA from /static/app.js, which cannot work on

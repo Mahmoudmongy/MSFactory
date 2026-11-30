@@ -10,6 +10,7 @@ These guard three defects that were all visible on a phone:
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,13 +60,26 @@ def test_the_item_picker_stays_above_the_action_row() -> None:
 
 
 def test_the_triad_row_widens_the_item_picker() -> None:
-    """On a wide screen the item picker takes the slack, not the small selectors."""
+    """The item picker wins the slack, but the warehouse is no longer starved.
+
+    The warehouse used to be capped at 132px beside a 727px item picker. Both
+    now share the row at nearly equal weight, with the item track slightly
+    heavier because its names are longer.
+    """
     rule = LEGACY_CSS.split(".fpage .row.doc-row-triad{")[1].split("}")[0]
     tracks = rule.split("grid-template-columns:")[1].split(";")[0]
     assert tracks.count("minmax") == 3
-    assert tracks.strip().endswith("minmax(0,1fr)")
-    # The first two tracks are bounded; only the item track is fluid.
-    assert tracks.count("1fr") == 1
+
+    bounds = re.findall(r"minmax\((\d+px),([\d.]+fr)\)", tracks)
+    assert len(bounds) == 2, tracks
+    warehouse_min, warehouse_fr = bounds[0]
+    item_min, item_fr = bounds[1]
+    # Both pickers are bounded below, so neither collapses to its label.
+    assert int(warehouse_min[:-2]) >= 100
+    assert int(item_min[:-2]) >= 100
+    # The item track still wins the slack, but only slightly.
+    assert float(item_fr[:-2]) > float(warehouse_fr[:-2])
+    assert float(item_fr[:-2]) <= float(warehouse_fr[:-2]) * 1.25
 
 
 def test_the_triad_row_stacks_on_a_phone() -> None:

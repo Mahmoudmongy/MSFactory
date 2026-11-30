@@ -516,6 +516,47 @@ def test_production_deploy_requires_current_main_and_live_supabase_target():
     assert "b104119c82a95a362525a2c1467cf7e0" not in source
 
 
+def test_production_deploys_automatically_from_main_after_green_ci():
+    """Main is the production source, promoted only once CI passed.
+
+    A red CI run must never reach the deploy job, and a deploy must never be
+    dispatched from any branch other than main.
+    """
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
+
+    # Automatic promotion rides on the CI workflow finishing on main.
+    assert "workflow_run:" in source
+    assert 'workflows: ["CI"]' in source
+    assert "branches: [main]" in source
+    # Green-only: the conclusion is part of the job guard.
+    assert "github.event.workflow_run.conclusion == 'success'" in source
+    # The dead preview branch must no longer gate production.
+    assert "preview/msfactory-mainline-2026-11-23" not in source
+    assert 'ref="${{ github.event.workflow_run.head_branch }}"' in source
+    assert 'if [ "$ref" != "main" ]' in source
+
+
+def test_a_production_build_ships_the_production_supabase_target():
+    """The checked-in config is the testing target, so the build must swap it.
+
+    Shipping the testing project to production would write real books into a
+    scratch database, so the swap is asserted in both the script and the gate.
+    """
+    root = Path(__file__).resolve().parents[1]
+    script = (root / "scripts" / "build_static.sh").read_text(encoding="utf-8")
+    prod_config = (root / "legacy" / "api-config.production.js").read_text(encoding="utf-8")
+    workflow = (root / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
+
+    assert "MSFACTORY_ENV" in script
+    assert "legacy/api-config.production.js" in script
+    assert "wgdldjvmjrvpzqivauii.supabase.co" in prod_config
+    assert "lwdoxnetioqtgmkloygp" not in prod_config
+    # The workflow builds with the production env and re-checks the bundle.
+    assert "MSFACTORY_ENV: production" in workflow
+    assert 'grep -Fq "lwdoxnetioqtgmkloygp.supabase.co" dist/api-config.js' in workflow
+
+
 def test_vendored_supabase_client_matches_locked_dependency_version():
     import json
 

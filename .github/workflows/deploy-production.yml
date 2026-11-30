@@ -1,6 +1,14 @@
 name: Deploy MSFactory Production
 
 on:
+  # Automatic promotion: fires only after the CI workflow finishes successfully
+  # on a push to main, so a red build can never reach production.
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  # Manual promotion stays available as an escape hatch, still gated by an
+  # explicit YES and by every verification step below.
   workflow_dispatch:
     inputs:
       confirm_production_deploy:
@@ -20,40 +28,78 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy-production:
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_deploy == 'YES'
+  preflight:
+    # Only a green CI run on a push to main may promote, or an explicit manual
+    # confirmation. A failing CI run never reaches the deploy job.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.confirm_production_deploy == 'YES') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      deploy: ${{ steps.freshness.outputs.deploy }}
     steps:
-      - name: Require the reviewed preview branch for manual production promotion
-        if: github.event_name == 'workflow_dispatch'
+      - name: Resolve the production commit and require Main
+        id: resolve
         run: |
-          if [ "$GITHUB_REF" != "refs/heads/preview/msfactory-mainline-2026-11-23" ]; then
-            echo "::error::Manual production promotion must be dispatched from preview/msfactory-mainline-2026-11-23."
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            ref="${{ github.event.workflow_run.head_branch }}"
+            sha="${{ github.event.workflow_run.head_sha }}"
+          else
+            ref="${GITHUB_REF#refs/heads/}"
+            sha="$GITHUB_SHA"
+          fi
+          if [ "$ref" != "main" ]; then
+            echo "::error::Production deploys from main only, but this run resolved to '$ref'."
             exit 1
           fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout selected deployment ref with history
+      - name: Checkout the candidate with history
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ steps.resolve.outputs.sha }}
           fetch-depth: 0
 
-      - name: Require the production candidate to contain current Main
+      - name: Require the candidate to contain current Main, else stand down
+        id: freshness
         run: |
           git fetch origin main --no-tags
           if ! git merge-base --is-ancestor origin/main HEAD; then
-            echo "::error::Production candidate is behind or diverged from Main. Sync the reviewed preview branch with current Main before promotion."
+            echo "::error::Production candidate diverged from Main. Refusing to promote a tree that does not contain current Main."
             exit 1
+          fi
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            # A newer push to main already queued its own deploy. Promoting this
+            # older tree would roll production backwards, so stand down and let
+            # the newer run win.
+            echo "Main advanced past $GITHUB_SHA; a newer run will deploy it."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Block production build if Supabase points to the testing project
+  deploy-production:
+    needs: preflight
+    if: needs.preflight.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the verified Main commit with history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Block the build if the production config targets the testing project
         run: |
-          if grep -Fq "lwdoxnetioqtgmkloygp.supabase.co" legacy/api-config.js; then
-            echo "::error::Production build is configured for MSFactory-Testing. Production deployment is blocked."
+          if grep -Fq "lwdoxnetioqtgmkloygp.supabase.co" legacy/api-config.production.js; then
+            echo "::error::legacy/api-config.production.js points at MSFactory-Testing. Production deployment is blocked."
             exit 1
           fi
-          if ! grep -Fq "wgdldjvmjrvpzqivauii.supabase.co" legacy/api-config.js; then
-            echo "::error::Production build does not target the verified MSFactory Supabase project. Configure the production API target before promotion."
+          if ! grep -Fq "wgdldjvmjrvpzqivauii.supabase.co" legacy/api-config.production.js; then
+            echo "::error::legacy/api-config.production.js does not target the verified MSFactory production project."
             exit 1
           fi
 
@@ -65,8 +111,25 @@ jobs:
       - name: Install Wrangler
         run: npm ci --prefix cloudflare
 
-      - name: Build Supabase-backed static application
+      - name: Build the production static application
+        env:
+          MSFACTORY_ENV: production
         run: npm run build
+
+      - name: Verify the built bundle carries the production target
+        run: |
+          if grep -Fq "lwdoxnetioqtgmkloygp.supabase.co" dist/api-config.js; then
+            echo "::error::The built bundle still points at MSFactory-Testing. Refusing to deploy."
+            exit 1
+          fi
+          if ! grep -Fq "wgdldjvmjrvpzqivauii.supabase.co" dist/api-config.js; then
+            echo "::error::The built bundle does not target the production Supabase project."
+            exit 1
+          fi
+          if [ -f dist/app/api-config.production.js ]; then
+            echo "::error::The production config was published inside the app folder; only the root copy may ship."
+            exit 1
+          fi
 
       - name: Verify Cloudflare account and deploy Production Worker
         env:
