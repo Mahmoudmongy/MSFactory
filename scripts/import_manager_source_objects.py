@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
-import json
+import simplejson as json
 import os
 import pathlib
 import subprocess
@@ -95,7 +95,7 @@ def read_jsonl(path: pathlib.Path):
     with path.open("r", encoding="utf-8") as stream:
         for line in stream:
             if line.strip():
-                yield json.loads(line)
+                yield json.loads(line, use_decimal=True)
 
 
 def load_source_file(client: Supabase, company_id: int, job_id: int) -> dict:
@@ -184,7 +184,7 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             check=True,
             timeout=600,
         )
-        manifest = json.loads((output_dir / "manifest.json").read_text(encoding="utf-8"))
+        manifest = json.loads((output_dir / "manifest.json").read_text(encoding="utf-8"), use_decimal=True)
         if manifest["source_file_sha256"] != expected_hash:
             raise RuntimeError("Decoder output hash does not match the uploaded Manager database.")
 
