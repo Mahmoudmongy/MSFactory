@@ -93,6 +93,40 @@ def trial_balance(client, ctx):
     return response.json()
 
 
+def create_custom_account(client, ctx, account_type):
+    headers = auth(ctx["token"])
+    accounts = client.get("/api/v1/accounts", headers=headers).json()
+    parents = [account for account in accounts if account["type"] == account_type]
+    parent = next((account for account in parents if account["is_group"]), parents[0])
+    existing_codes = {account["code"] for account in accounts}
+    code = next(
+        f"{parent['code'][:-1]}{suffix}"
+        for suffix in range(1, 10)
+        if f"{parent['code'][:-1]}{suffix}" not in existing_codes
+    )
+    response = client.post(
+        "/api/v1/accounts",
+        headers=headers,
+        json={
+            "code": code,
+            "name": f"حساب اختبار {account_type}",
+            "type": account_type,
+            "parent_id": parent["id"],
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def account_balance(client, ctx, account_id):
+    response = client.get(
+        f"/api/v1/accounts/{account_id}/balance",
+        headers=auth(ctx["token"]),
+    )
+    assert response.status_code == 200, response.text
+    return Decimal(str(response.json()["balance"]))
+
+
 class TestReturnBasics:
     def test_returnable_reports_what_is_left(self, client, setup):
         invoice = make_invoice(
