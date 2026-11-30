@@ -1,10 +1,11 @@
 -- Enforce immutable Manager.io provenance on invoice, journal and work-order
--- reversal paths. The UI read-only flag is not a security boundary: these
--- guards must run before any internal accounting/stock mutation.
+-- reversal paths. UI read-only flags are not a security boundary: guards run
+-- after authorization but before any internal accounting or stock mutation.
 --
 -- private.is_manager_imported_record is installed by
--- 20261129220000_protect_manager_payment_reversal.sql and is shared by the
--- current local-file importer and the legacy Manager API mappings.
+-- 20261129220000_protect_manager_payment_reversal.sql and covers both
+-- manager_import_postings (current local-file importer) and import_mappings
+-- (legacy Manager API importer).
 
 CREATE OR REPLACE FUNCTION public.void_invoice(
   p_company_id integer,
@@ -19,6 +20,7 @@ AS $$
 DECLARE
   v_kind text;
   v_journal_entry_id integer;
+  v_screen text;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
@@ -33,12 +35,9 @@ BEGIN
     RAISE EXCEPTION 'Invoice not found' USING ERRCODE='P0002';
   END IF;
 
-  IF v_kind NOT IN ('sales','purchase')
-     OR NOT private.has_screen_access(
-       p_company_id,
-       CASE v_kind WHEN 'sales' THEN 'sale' WHEN 'purchase' THEN 'pur' END,
-       'write'
-     )
+  v_screen := CASE v_kind WHEN 'sales' THEN 'sale' WHEN 'purchase' THEN 'pur' ELSE NULL END;
+  IF v_screen IS NULL
+     OR NOT private.has_screen_access(p_company_id,v_screen,'write')
      OR NOT private.has_permission(p_company_id,'document:delete') THEN
     RAISE EXCEPTION 'Invoice screen write and separate delete permissions are required'
       USING ERRCODE='42501';
@@ -93,17 +92,13 @@ BEGIN
     RAISE EXCEPTION 'Journal entry not found' USING ERRCODE='P0002';
   END IF;
 
-  IF NOT private.has_permission(p_company_id,'document:delete') THEN
-    RAISE EXCEPTION 'Separate document delete permission is required'
-      USING ERRCODE='42501';
-  END IF;
-
   v_cash_only:=private.journal_entry_is_cash_only(p_company_id,p_entry_id);
-  IF NOT (
-    private.has_screen_access(p_company_id,'je','write')
-    OR (v_cash_only AND private.has_screen_access(p_company_id,'bank','write'))
-  ) THEN
-    RAISE EXCEPTION 'Journal or cash-transfer screen write permission is required'
+  IF NOT private.has_permission(p_company_id,'document:delete')
+     OR NOT (
+       private.has_screen_access(p_company_id,'je','write')
+       OR (v_cash_only AND private.has_screen_access(p_company_id,'bank','write'))
+     ) THEN
+    RAISE EXCEPTION 'Journal or cash-transfer screen write permission and separate delete permission are required'
       USING ERRCODE='42501';
   END IF;
 
@@ -134,8 +129,8 @@ BEGIN
 END
 $$;
 
--- Imported work orders are displayed as historical records and must not be
--- cancellable through a direct RPC call either.
+-- Imported work orders are historical records. Keep the existing atomic
+-- cancellation implementation private and expose one authorized guarded RPC.
 DO $migration$
 BEGIN
   IF to_regprocedure('private.cancel_work_order_manager_atomic_internal(integer,integer,text)') IS NULL THEN
@@ -177,8 +172,10 @@ BEGIN
     RAISE EXCEPTION 'Work order not found' USING ERRCODE='P0002';
   END IF;
 
-  IF NOT private.has_screen_access(p_company_id,'prod','write') THEN
-    RAISE EXCEPTION 'Production screen write permission is required' USING ERRCODE='42501';
+  IF NOT private.has_permission(p_company_id,'production:manage')
+     OR NOT private.has_screen_access(p_company_id,'prod','write') THEN
+    RAISE EXCEPTION 'Production screen write permission is required'
+      USING ERRCODE='42501';
   END IF;
 
   IF COALESCE(v_number,'') LIKE 'MGR-WO-%'
