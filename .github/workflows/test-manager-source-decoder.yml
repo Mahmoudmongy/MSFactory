@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "tools/manager-source-decoder/**"
+      - "scripts/import_manager_source_objects.py"
+      - "supabase/migrations/20261201010000_manager_source_objects.sql"
+      - "legacy/js/manager-history.js"
+      - "tests/test_manager_source_archive.py"
       - ".github/workflows/test-manager-source-decoder.yml"
   push:
     branches:
@@ -43,3 +47,4 @@ jobs:
         run: |
           node --input-type=module --check < legacy/js/manager-history.js
           python -m py_compile scripts/import_manager_source_objects.py
+          python tests/test_manager_source_archive.py
