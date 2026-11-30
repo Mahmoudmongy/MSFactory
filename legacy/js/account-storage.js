@@ -29,6 +29,27 @@ export function scopeFactoryStorage(profile, storage = globalThis.localStorage) 
     wrapped = true;
   }
 
+  // Remove obsolete local-first workspace and queue remnants once. They are
+  // no longer read or uploaded; Supabase is the sole operational data source.
+  const cleanupFlag = "msfactory-legacy-workspace-cleaned-v1";
+  if (nativeGet.call(storage, cleanupFlag) !== "1") {
+    const staleKeys = [];
+    for (let index = 0; index < storage.length; index++) {
+      const key = storage.key(index);
+      if (key === "mgr6" ||
+          key.startsWith("mgr6::") ||
+          key === "mgr6-sync-pending" ||
+          key === "mgr6-legacy-owner" ||
+          key === "mgr6-legacy-unassigned" ||
+          key.startsWith("mgr6-cloud-") ||
+          key.startsWith("mgr6-backup-")) {
+        staleKeys.push(key);
+      }
+    }
+    for (const key of staleKeys) nativeRemove.call(storage, key);
+    nativeSet.call(storage, cleanupFlag, "1");
+  }
+
   activeUserId = id;
   if (!proto.__msFactoryAccountScope) {
     Object.defineProperty(proto, "__msFactoryAccountScope", { value: true, configurable: false });
