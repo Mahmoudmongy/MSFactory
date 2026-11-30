@@ -264,6 +264,8 @@ def main() -> None:
         ).fetchone()[0]
         for required_fragment in (
             "v_cached->>'original_kind'",
+            "v_cached ? 'original_payment_id'",
+            "original_payment_id',p_payment_id",
             "v_original_screen",
             "private.has_screen_access(p_company_id,v_original_screen,'write')",
             "original_kind',v_first.kind",
