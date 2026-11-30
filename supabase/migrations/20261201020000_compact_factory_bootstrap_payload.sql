@@ -7,7 +7,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY INVOKER
-SET search_path = pg_catalog, public, private
+SET search_path = ''
 AS $function$
 DECLARE
   v_result jsonb;
