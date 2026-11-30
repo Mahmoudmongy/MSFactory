@@ -313,6 +313,12 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             raise RuntimeError("Import job report could not be found after source archive upload.")
         report = dict(jobs[0].get("report") or {})
         report["manager_database_semantic_decode"] = "complete"
+        source_report = dict(report.get("source") or {})
+        source_report["manager_semantic_decode"] = "complete"
+        report["source"] = source_report
+        financial_report = dict(report.get("financial_import") or {})
+        financial_report["manager_database_semantic_decode"] = "complete"
+        report["financial_import"] = financial_report
         report["manager_source_archive"] = {
             "status": "complete",
             "source_file_id": source_file_id,
