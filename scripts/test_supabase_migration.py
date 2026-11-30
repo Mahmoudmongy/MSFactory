@@ -2470,6 +2470,21 @@ def main() -> None:
                 conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
                 attempts = [
                     (
+                        "invoice draft edit",
+                        "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                        (company_a,issue_draft["id"],json.dumps({})),
+                    ),
+                    (
+                        "invoice draft delete",
+                        "SELECT public.delete_invoice_draft(%s,%s)",
+                        (company_a,issue_draft["id"]),
+                    ),
+                    (
+                        "invoice re-issue",
+                        "SELECT public.issue_invoice(%s,%s)",
+                        (company_a,issue_draft["id"]),
+                    ),
+                    (
                         "invoice void",
                         "SELECT public.void_invoice(%s,%s,%s::jsonb)",
                         (company_a,issue_draft["id"],json.dumps({"reason":"Manager provenance test"})),
@@ -2507,7 +2522,10 @@ def main() -> None:
                     except psycopg.Error as exc:
                         assert exc.sqlstate=="55000", (label,exc.sqlstate)
                         expected_message = {
-                            "invoice void": "Manager.io-imported invoices",
+                            "invoice draft edit": "Manager.io-imported invoices",
+                        "invoice draft delete": "Manager.io-imported invoices",
+                        "invoice re-issue": "Manager.io-imported invoices",
+                        "invoice void": "Manager.io-imported invoices",
                             "journal reversal": "Manager.io-imported journal entries",
                             "work-order start": "Manager.io-imported work orders",
                             "work-order completion": "Manager.io-imported work orders",
