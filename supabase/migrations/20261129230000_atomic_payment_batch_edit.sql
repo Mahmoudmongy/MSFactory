@@ -105,7 +105,22 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'A reversed payment voucher cannot be edited' USING ERRCODE='55000';
   END IF;
+  -- Protect every leg when any payment row in the logical voucher is
+  -- linked to the current local-file import provenance or a legacy API map.
   IF EXISTS (
+    SELECT 1
+    FROM public.payments p
+    WHERE p.company_id=p_company_id AND p.id=ANY(v_payment_ids)
+      AND p.batch_key LIKE 'manager-import:%'
+  ) OR EXISTS (
+    SELECT 1
+    FROM public.manager_import_postings mip
+    JOIN public.payments p
+      ON p.id=mip.record_id AND p.company_id=mip.company_id
+    WHERE mip.company_id=p_company_id
+      AND mip.record_type='payment'
+      AND p.id=ANY(v_payment_ids)
+  ) OR EXISTS (
     SELECT 1
     FROM public.import_mappings im
     JOIN public.payments p
