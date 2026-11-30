@@ -1,0 +1,65 @@
+name: Apply pending migrations
+
+# Manual only. Applies the two migrations that production is missing, in order,
+# then verifies the functions exist. Nothing runs on push.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type APPLY to run against production'
+        required: true
+        default: ''
+      project_ref:
+        description: 'Supabase project ref'
+        required: true
+        default: 'wgdldjvmjrvpzqivauii'
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    if: inputs.confirm == 'APPLY'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the access token works
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ inputs.project_ref }}
+        run: |
+          set -eu
+          code=$(curl -sS -o /tmp/projects.json -w '%{http_code}' \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            https://api.supabase.com/v1/projects)
+          if [ "$code" != "200" ]; then
+            echo "::error::The SUPABASE_ACCESS_TOKEN is not accepted by the Supabase API (HTTP $code)."
+            echo "Create a new personal access token at https://supabase.com/dashboard/account/tokens"
+            echo "and update the repository secret, then run this workflow again."
+            head -c 300 /tmp/projects.json
+            exit 1
+          fi
+          python3 -c "
+          import json, os
+          refs = {p['id'] for p in json.load(open('/tmp/projects.json'))}
+          ref = os.environ['REF']
+          print('project reachable:', ref in refs)
+          raise SystemExit(0 if ref in refs else 1)
+          "
+
+      - name: Apply the migrations in order
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ inputs.project_ref }}
+        run: |
+          set -eu
+          python3 scripts/apply_migrations.py
+
+      - name: Verify the functions now exist
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ inputs.project_ref }}
+        run: |
+          set -eu
+          python3 scripts/verify_migrations.py

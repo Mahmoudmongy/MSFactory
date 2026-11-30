@@ -58,3 +58,53 @@ where n.nspname = 'public' and proname = 'update_payment_batch';
 `docs/SUPABASE-LIVE-RECONCILIATION-2026-11-26.md` يسجل فجوات أخرى على الإنتاج،
 أهمها خطأ إشارة في حساب `get_balance_sheet` وصلاحيات زائدة على `runtime_errors`.
 لم تُعالج هنا لأنها خارج نطاق هذه المهمة، وتستحق مهمة مستقلة.
+
+---
+
+## Verified 2026-11-18 (later session)
+
+I probed production with the service role key rather than trusting the repo.
+
+### What is actually true
+
+`update_payment_batch` and `protect_manager_payment_reversal` are **absent from
+production**. The PostgREST spec lists 60 RPCs; the repo defines 63. The gap is
+exactly those two, plus one false positive (`private`, a schema name my regex
+caught, and `handle_new_auth_user`, a trigger function that is correctly not
+exposed).
+
+Calling the RPC returns `PGRST202` with `"hint":"Perhaps you meant to call the
+function public.create_payment_batch"` — so `create_payment_batch` exists and
+only the edit path is missing. That matches the symptom users report.
+
+### Why the migration was not applied from here
+
+The secrets that exist are `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`, and
+`SUPABASE_ACCESS_TOKEN`.
+
+- `SUPABASE_SERVICE_ROLE_KEY` is valid but PostgREST-only. It cannot run DDL.
+- `SUPABASE_DB_URL` is not a connection string — it is the 40-character project
+  URL. `psql` falls back to a local socket and fails.
+- `SUPABASE_ACCESS_TOKEN` is present but rejected: `{"message":"Invalid access
+  token"}`. It is expired or revoked.
+- No `MSFACTORY_DATABASE_URL` exists, despite being referenced 34 times in the
+  repo.
+
+So there is no working DDL path from CI right now. That is a credential problem,
+not a code problem.
+
+### The one-step fix
+
+Refresh the token, then run the workflow:
+
+1. Create a personal access token at <https://supabase.com/dashboard/account/tokens>.
+2. Update the repository secret `SUPABASE_ACCESS_TOKEN`.
+3. Actions → **Apply pending migrations** → Run workflow → type `APPLY`.
+
+`scripts/apply_migrations.py` applies both files in order, records each version
+in `supabase_migrations.schema_migrations` only after its SQL succeeds, and
+skips anything already applied. `scripts/verify_migrations.py` then proves both
+functions exist and fails the job if not.
+
+If you prefer the dashboard: paste each file into the SQL editor in the order
+listed above. The second one calls the first.
