@@ -36,7 +36,7 @@ class Supabase:
             request_headers["Content-Type"] = "application/json"
         if headers:
             request_headers.update(headers)
-        data = None if body is None else json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        data = None if body is None else json.dumps(body, ensure_ascii=False, separators=(",", ":"), use_decimal=True).encode("utf-8")
         request = urllib.request.Request(self.url + path, data=data, headers=request_headers, method=method)
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -48,7 +48,7 @@ class Supabase:
 
     def get_json(self, path, headers=None):
         _, _, content = self.request("GET", path, headers=headers)
-        return json.loads(content or b"[]")
+        return json.loads(content or b"[]", use_decimal=True)
 
     def post_rows(self, table: str, rows: list[dict], conflict: str, batch_size: int = 25):
         path = f"/rest/v1/{table}?on_conflict={urllib.parse.quote(conflict, safe=',')}"
@@ -280,7 +280,7 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             {"p_company_id": company_id, "p_job_id": job_id},
             timeout=180,
         )
-        master_links = json.loads(link_content or b"{}")
+        master_links = json.loads(link_content or b"{}", use_decimal=True)
 
         metadata = dict(source_file.get("metadata") or {})
         metadata.update({
