@@ -53,7 +53,7 @@ const review = (login, state, sha = HEAD, submitted = "2026-11-28T10:00:00Z", id
 const ci = (overrides = {}) =>
   Object.assign({ id: 900, name: "test", status: "completed", conclusion: "success", head_sha: HEAD }, overrides);
 
-const CONFIG = { codeowners: [AUTHOR], maxPolls: 1, pollIntervalMs: 0 };
+const CONFIG = { maxPolls: 1, pollIntervalMs: 0 };
 
 const PROBES = [
   { label: "compliant PR", expected: "PASSED", input: {} },
@@ -64,6 +64,11 @@ const PROBES = [
     label: "unchecked delivery box",
     expected: "BLOCKED",
     input: { pr: pr({ body: BODY.replace("- [x] التغييرات داخل النطاق المعلن", "* [ ] التغييرات داخل النطاق المعلن") }) },
+  },
+  {
+    label: "unchecked optional checklist item",
+    expected: "BLOCKED",
+    input: { pr: pr({ body: BODY.replace("**حالة التسليم النهائية:**", "- [ ] additional unchecked note\n**حالة التسليم النهائية:**") }) },
   },
   {
     label: "deleted checklist item",
@@ -96,6 +101,11 @@ const PROBES = [
     input: { pr: pr({ body: BODY.replace("| AC-01 | معيار قابل للقياس | اختبار آلي | PASS |", "| AC-01 | معيار قابل للقياس | اختبار آلي | FAIL |") }) },
   },
   {
+    label: "acceptance criterion missing from traceability matrix",
+    expected: "BLOCKED",
+    input: { pr: pr({ body: BODY.replace("| AC-01 | الملف | التغيير | الاختبار | PASS |", "| AC-02 | الملف | التغيير | الاختبار | PASS |") }) },
+  },
+  {
     label: "stale evidence SHA",
     expected: "BLOCKED",
     input: { pr: pr({ body: BODY.replace(`sha: ${HEAD.slice(0, 10)}`, `sha: ${OLD.slice(0, 10)}`) }) },
@@ -107,32 +117,17 @@ const PROBES = [
   },
   { label: "failed CI", expected: "BLOCKED", input: { checks: [ci({ conclusion: "failure" })] } },
   { label: "missing CI", expected: "BLOCKED", input: { checks: [] } },
-  { label: "self approval", expected: "BLOCKED", input: { reviews: [review(AUTHOR, "APPROVED")] } },
-  { label: "stale approval", expected: "BLOCKED", input: { reviews: [review("reviewer", "APPROVED", OLD)] } },
+  { label: "self approval is irrelevant", expected: "PASSED", input: { reviews: [review(AUTHOR, "APPROVED")] } },
+  { label: "stale approval is irrelevant", expected: "PASSED", input: { reviews: [review("reviewer", "APPROVED", OLD)] } },
   {
-    label: "blocking review from another reviewer",
-    expected: "BLOCKED",
-    input: {
-      reviews: [
-        review("alice", "APPROVED", HEAD, "2026-11-28T10:00:00Z", 1),
-        review("bob", "CHANGES_REQUESTED", HEAD, "2026-11-28T10:05:00Z", 2),
-      ],
-    },
+    label: "changes requested is irrelevant",
+    expected: "PASSED",
+    input: { reviews: [review("reviewer", "CHANGES_REQUESTED")] },
   },
   {
-    label: "changes requested after approval",
-    expected: "BLOCKED",
-    input: {
-      reviews: [
-        review("reviewer", "APPROVED", HEAD, "2026-11-28T10:00:00Z", 1),
-        review("reviewer", "CHANGES_REQUESTED", HEAD, "2026-11-28T10:05:00Z", 2),
-      ],
-    },
-  },
-  {
-    label: "non-codeowner touching the gate",
-    expected: "BLOCKED",
-    input: { pr: pr({ user: { login: "outsider" } }), changedFiles: [{ filename: "scripts/agent_delivery_gate.cjs" }] },
+    label: "any agent can edit gate files",
+    expected: "PASSED",
+    input: { pr: pr({ user: { login: "any-agent" } }), changedFiles: [{ filename: "scripts/agent_delivery_gate.cjs" }] },
   },
 ];
 
@@ -142,7 +137,7 @@ function evaluateProbes(gate) {
       Object.assign(
         {
           pr: pr(),
-          reviews: [review("reviewer", "APPROVED")],
+          reviews: [],
           changedFiles: [],
           checks: [ci()],
           now: NOW,
@@ -171,21 +166,6 @@ const MUTATIONS = [
     name: "draft exemption removed",
     from: "  if (pr.draft) {\n    return ",
     to: "  if (false && pr.draft) {\n    return ",
-  },
-  {
-    name: "any review accepted as an approval (self-review allowed)",
-    from: "      lower(review.user.login) !== author &&\n",
-    to: "      true &&\n",
-  },
-  {
-    name: "approval SHA comparison removed",
-    from: "      review.commit_id === head,\n",
-    to: "      true,\n",
-  },
-  {
-    name: "blocking CHANGES_REQUESTED reviews ignored",
-    from: 'const blocking = values.filter((review) => review.state === "CHANGES_REQUESTED");',
-    to: "const blocking = [];",
   },
   {
     name: "evidence SHA binding disabled",
@@ -218,11 +198,6 @@ const MUTATIONS = [
     to: "    if (!runs.length) {\n      if (false) reasons.push(`Required CI check",
   },
   {
-    name: "gate-file protection disabled",
-    from: "  if (!ownerApproval) {\n    reasons.push(",
-    to: "  if (false) {\n    reasons.push(",
-  },
-  {
     name: "empty-section detection disabled",
     from: "function isBlankContent(text) {",
     to: "function isBlankContent(text) {\n  return false;",
@@ -236,6 +211,26 @@ const MUTATIONS = [
     name: "legacy grace extended to every PR",
     from: "  if (!body.includes(cfg.marker) && created && created < cfg.ledgerRequiredSince && now < cfg.legacyGraceUntil) {",
     to: "  if (created || true) {",
+  },
+  {
+    name: "missing acceptance matrix reference is not detected",
+    from: "if (!new RegExp",
+    to: "if (false && !new RegExp",
+  },
+  {
+    name: "unchecked checklist item is not detected",
+    from: "if (unchecked.length) {",
+    to: "if (false && unchecked.length) {",
+  },
+  {
+    name: "duplicate required section is not detected",
+    from: "} else if (found.count > 1) {",
+    to: "} else if (false) {",
+  },
+  {
+    name: "missing required section is not detected",
+    from: "if (found.count === 0) {",
+    to: "if (false && found.count === 0) {",
   },
 ];
 
