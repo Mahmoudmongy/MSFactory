@@ -51,17 +51,14 @@ window.factoryPeriodOffset=factoryPeriodOffset;
 window.factoryResetPeriodCycle=factoryResetPeriodCycle;
 const prs=fn=>U([["d","اليوم"],["w","الأسبوع"],["m","الشهر"]],x=>'<button class="g" onclick="'+fn+"(\'"+x[0]+"\')"+'">'+x[1]+'</button>');
 const GEO0={"القاهرة":["القاهرة الجديدة","مدينة نصر","المعادي","شبرا","مصر الجديدة"],"الجيزة":["الدقي","6 أكتوبر","الشيخ زايد","الهرم","إمبابة"],"الإسكندرية":["المنتزه","سموحة","العجمي","برج العرب"],"الدقهلية":["المنصورة","ميت غمر","السنبلاوين","طلخا"],"الشرقية":["الزقازيق","العاشر من رمضان","بلبيس","فاقوس"],"القليوبية":["بنها","شبرا الخيمة","قليوب","العبور"],"الغربية":["طنطا","المحلة الكبرى","كفر الزيات"],"المنوفية":["شبين الكوم","السادات","منوف"],"البحيرة":["دمنهور","كفر الدوار","رشيد"],"كفر الشيخ":["كفر الشيخ","دسوق"],"دمياط":["دمياط","دمياط الجديدة","رأس البر"],"بورسعيد":["بورسعيد","بورفؤاد"],"الإسماعيلية":["الإسماعيلية","التل الكبير"],"السويس":["السويس"],"الفيوم":["الفيوم","سنورس"],"بني سويف":["بني سويف","الواسطي"],"المنيا":["المنيا","ملوي","مغاغة"],"أسيوط":["أسيوط","ديروط"],"سوهاج":["سوهاج","جرجا"],"قنا":["قنا","نجع حمادي"],"الأقصر":["الأقصر","إسنا"],"أسوان":["أسوان","كوم أمبو"],"البحر الأحمر":["الغردقة","سفاجا"],"الوادي الجديد":["الخارجة","الداخلة"],"مطروح":["مرسى مطروح","العلمين"],"شمال سيناء":["العريش"],"جنوب سيناء":["شرم الشيخ","الطور"]};
-const mk=(id,code,name,t,k,cash)=>({id,code,name,t,k:k||"",cash:cash||0,cur:"EGP"});
-function seed(){const d0=td(),n0=Date.now(),op=(a,dr,cr)=>({d:d0,ts:n0,ref:"JE-0001",desc:"رصيد افتتاحي",a,dr,cr,pid:0,src:"je"});
-const s={name:"MS Factory",logo:"",pct:{w:20,r:40},geo:JSON.parse(JSON.stringify(GEO0)),per:{from:d0.slice(0,4)+"-01-01",to:d0},hide:[],
-accts:[mk(1,"1001","الخزنة","A","",1),mk(2,"1002","بنك","A","",1),mk(3,"1003","فودافون كاش","A","",1),mk(4,"1100","العملاء","A","ar"),mk(5,"1200","المخزون","A","inv"),mk(6,"1250","تحت التصنيع","A","wip"),mk(7,"2100","الموردون","L","ap"),mk(8,"3001","رأس المال","Q","cap"),mk(9,"4100","المبيعات","I","sales"),mk(10,"5100","تكلفة المبيعات","X","cogs"),mk(11,"5200","مصروفات التصنيع لدى الغير","X"),mk(12,"5210","نثريات إنتاج","X"),mk(13,"5300","هالك مخزن","X","waste"),mk(14,"5400","مصروفات تحويل بنك","X"),mk(15,"5410","مصروفات فودافون كاش","X"),mk(16,"5500","مصروفات شحن","X"),mk(17,"5600","دعاية وإعلان","X"),mk(18,"5150","خصومات المبيعات","X","sdisc"),mk(19,"4200","خصومات المشتريات","I","pdisc")],
-wh:[{id:1,name:"قماش"},{id:2,name:"مستلزمات"},{id:3,name:"منتج نهائي"}],
-items:[{id:1,name:"قماش جيرسي",sku:"FB001",wh:1,unit:"متر",buy:90,retail:0,wholesale:0,img:"",st:{"أبيض":120},val:10800},{id:2,name:"زراير",sku:"AC001",wh:2,unit:"قطعة",buy:2,retail:0,wholesale:0,img:"",st:{"-":500},val:1000},{id:3,name:"تيشيرت",sku:"TS001",wh:3,unit:"قطعة",buy:120,retail:250,wholesale:190,img:"",st:{"أبيض / M":20},val:2400}],
-partners:[{id:1,name:"عميل قطاعي (نقدي)",phone:"",c:1,s:0,type:"r",gov:"",city:"",adr:""},{id:2,name:"محلات الأمل",phone:"01000000000",c:1,s:1,type:"w",gov:"القاهرة",city:"شبرا",adr:"شارع الترعة"},{id:3,name:"شركة النسيج الحديثة",phone:"",c:0,s:1,type:"w",gov:"الغربية",city:"المحلة الكبرى",adr:""}],
-docs:[],po:[],vch:[],wo:[],codes:[],je:[{no:"JE-0001",date:d0,ts:n0,desc:"رصيد افتتاحي"}],emp:[],mv:[],L:[op(1,50000,0),op(2,150000,0),op(5,14200,0),op(8,0,214200)]};
-s.items.forEach(i=>Object.entries(i.st).forEach(([v,q])=>s.mv.push({d:d0,ts:n0,iid:i.id,v,q,val:q*i.buy,ref:"رصيد افتتاحي",pid:0})));return s}
-let S=seed(); // Legacy local snapshots are intentionally ignored; Supabase hydrates the state.
-const SYS_ACCOUNTS=(S.accts||[]).map(x=>({...x}));
+// Empty state shell only. Operational data is hydrated from Supabase; no demo
+// accounts, opening balances, sample items, partners or offline queue are seeded.
+let S = {
+ name:"MS Factory",logo:"",pct:{w:20,r:40},geo:JSON.parse(JSON.stringify(GEO0)),
+ per:{from:"",to:""},rep:{from:"",to:""},hide:[],
+ accts:[],wh:[],items:[],partners:[],docs:[],po:[],vch:[],wo:[],
+ codes:[],je:[],emp:[],mv:[],L:[],groups:[],units:[]
+};
 window.__factoryDatabaseFirst=true;
 window.__factoryGetState=()=>S;
 window.__factoryReplaceArrays=(data)=>{if(!data||typeof data!=="object")return;for(const [k,v] of Object.entries(data)){if(Array.isArray(v))S[k]=v;else if(k==="__meta"&&v&&typeof v==="object"){Object.assign(S,v);S.__hydrated=true;}}
@@ -69,7 +66,16 @@ window.__factoryReplaceArrays=(data)=>{if(!data||typeof data!=="object")return;f
  // already showing, so splitting ``per`` and ``rep`` is not a visible change.
  if(!S.rep&&S.per&&(S.per.from||S.per.to))S.rep={from:S.per.from||"",to:S.per.to||""};
  cachePublicFactoryBranding();try{render()}catch(e){}};
-const sv=()=>{try{S.pend=(S.pend||0)+1;if(window.__factoryDatabaseFirstFailed&&navigator.onLine){alert("تعذر الاتصال بقاعدة البيانات. لم يتم تأكيد حفظ العملية؛ حاول مرة أخرى بعد عودة الاتصال.");return Promise.resolve(false);}if(window.__factoryDatabaseFirstReady&&typeof window.__factoryPersistState==="function"){return Promise.resolve(window.__factoryPersistState(S)).then(result=>result!==false).catch(e=>{console.error("Database save failed:",e);alert(arError(e, "تعذر حفظ التغييرات في قاعدة البيانات"));return false;});}else if(!navigator.onLine){localStorage.setItem("mgr6",JSON.stringify(S));localStorage.setItem("mgr6-sync-pending",JSON.stringify({at:Date.now(),pend:S.pend}));return Promise.resolve(true);}else{alert("البرنامج لسه بيجهز الاتصال بقاعدة البيانات. انتظر لحظات ثم أعد المحاولة.");return Promise.resolve(false);}}catch(e){console.error("State save failed:",e);return Promise.resolve(false)}};
+const sv=()=>{try{
+ S.pend=(S.pend||0)+1;
+ if(window.__factoryDatabaseFirstFailed){alert("تعذر الاتصال بقاعدة البيانات. لم يتم تأكيد حفظ العملية؛ أعد الاتصال ثم حاول مرة أخرى.");return Promise.resolve(false);}
+ if(window.__factoryDatabaseFirstReady&&typeof window.__factoryPersistState==="function"){
+  return Promise.resolve(window.__factoryPersistState(S)).then(result=>result!==false).catch(e=>{console.error("Database save failed:",e);alert(arError(e,"تعذر حفظ التغييرات في قاعدة البيانات"));return false;});
+ }
+ if(!navigator.onLine){alert("لا يوجد اتصال بالإنترنت. لا يحفظ MSFactory عمليات دون اتصال؛ أعد الاتصال ثم حاول مرة أخرى.");return Promise.resolve(false);}
+ alert("البرنامج لسه بيجهز الاتصال بقاعدة البيانات. انتظر لحظات ثم أعد المحاولة.");
+ return Promise.resolve(false);
+}catch(e){console.error("State save failed:",e);return Promise.resolve(false)}};
 const FACTORY_SAVE_LOCKS=new Set();
 function lockFactorySave(key){if(FACTORY_SAVE_LOCKS.has(key))return false;FACTORY_SAVE_LOCKS.add(key);return true}
 function unlockFactorySave(key){FACTORY_SAVE_LOCKS.delete(key)}
@@ -86,7 +92,7 @@ window.esc=window.esc||function(v){return String(v??"").replace(/[&<>"']/g,ch=>(
 
 /* ===== ledger + stock core ===== */
 const ACCOUNT_AR={"Accounts receivable":"العملاء","Accounts payable":"الموردون","Cash & cash equivalents":"النقدية وما في حكمها","Cash and cash equivalents":"النقدية وما في حكمها","Inventory":"المخزون","Inventory - cost":"تكلفة المخزون","Sales":"المبيعات","Cost of sales":"تكلفة المبيعات","Retained earnings":"الأرباح المحتجزة","Owners equity":"حقوق الملكية"},accountLabel=a=>!LANGEN?(ACCOUNT_AR[a?.name]||a?.name||""):(a?.name||"");
-const ak=k=>{let a=S.accts.find(x=>x.k==k);if(!a){const t=SYS_ACCOUNTS.find(x=>x.k==k);if(!t)throw new Error("الحساب الافتراضي غير معروف: "+k);a={...t,id:uid()};S.accts.push(a)}return a.id},ac_=id=>S.accts.find(a=>a.id==id)||{},an=id=>accountLabel(ac_(id)),nat=a=>"AX".includes(a.t)?1:-1;
+const ak=k=>{const a=S.accts.find(x=>x.k==k);if(!a)throw new Error("الحساب المرتبط بالعملية غير موجود في قاعدة البيانات: "+k);return a.id},ac_=id=>S.accts.find(a=>a.id==id)||{},an=id=>accountLabel(ac_(id)),nat=a=>"AX".includes(a.t)?1:-1;
 /* Account balances are summed per tree node, so the ledger is grouped by
    account once per render instead of being scanned for every node. A range
    query still walks the (much shorter) per-account bucket. */
