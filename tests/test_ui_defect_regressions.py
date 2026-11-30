@@ -62,7 +62,7 @@ def test_production_actions_have_a_dedicated_glyph():
 def test_safe_reversal_reads_as_undo_not_delete():
     """`تراجع آمن` reverses a transaction; it must not be styled as deletion."""
     src = _read(ENHANCEMENTS)
-    delete_line = next(l for l in src.splitlines() if 'name="delete"' in l)
+    delete_line = next(line for line in src.splitlines() if 'name="delete"' in line)
     assert "تراجع" not in delete_line and "delRef" not in delete_line, (
         "a safe reversal must not borrow the destructive delete glyph"
     )
