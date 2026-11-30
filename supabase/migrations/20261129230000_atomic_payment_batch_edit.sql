@@ -105,8 +105,20 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'A reversed payment voucher cannot be edited' USING ERRCODE='55000';
   END IF;
-  -- Protect every leg when any payment row in the logical voucher is
-  -- linked to the current local-file import provenance or a legacy API map.
+  -- Protect every leg when any payment row in the logical voucher has
+  -- current local-file or legacy Manager.io import provenance.
+  IF EXISTS (
+    SELECT 1
+    FROM public.payments p
+    WHERE p.company_id=p_company_id AND p.id=ANY(v_payment_ids)
+      AND (
+        p.batch_key LIKE 'manager-import:%'
+        OR private.is_manager_imported_record(p_company_id,'payment',p.id)
+      )
+  ) THEN
+    RAISE EXCEPTION 'Manager.io-imported payments are protected from editing'
+      USING ERRCODE='55000';
+  END IF;
   IF EXISTS (
     SELECT 1
     FROM public.payments p
