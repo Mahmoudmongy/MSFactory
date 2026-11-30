@@ -399,6 +399,13 @@ class TestEditInvoice:
 
     def test_purchase_invoice_can_be_repriced_when_its_fifo_layer_is_unused(self, client, setup):
         purchase = buy_fabric(client, setup, quantity="10", price="50")
+        journal_before = client.get(
+            "/api/v1/journal", headers=auth(setup["token"])
+        ).json()
+        original_entry = next(
+            e for e in journal_before
+            if e["source_type"] == "invoice" and e["source_id"] == purchase["id"]
+        )
         edited = client.patch(
             f"/api/v1/invoices/{purchase['id']}",
             headers=auth(setup["token"]),
@@ -421,11 +428,13 @@ class TestEditInvoice:
             if e["source_type"] == "invoice" and e["source_id"] == purchase["id"]
         ]
         assert len(invoice_entries) == 2
+        original_after = next(e for e in invoice_entries if e["id"] == original_entry["id"])
+        assert original_after["reversed_by_entry_id"] is not None
         assert sum(e["reversed_by_entry_id"] is None for e in invoice_entries) == 1
         assert len([
             e for e in journal
             if e["source_type"] == "reversal"
-            and e["source_id"] == invoice_entries[0]["id"]
+            and e["source_id"] == original_entry["id"]
         ]) == 1
 
     def test_purchase_invoice_edit_is_blocked_after_its_layer_was_consumed(self, client, setup):
