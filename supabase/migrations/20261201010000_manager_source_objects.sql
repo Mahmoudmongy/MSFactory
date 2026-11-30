@@ -487,7 +487,8 @@ BEGIN
     v_item_payload:=jsonb_strip_nulls(jsonb_build_object(
       'code',COALESCE(NULLIF(btrim(v_object.payload->>'ItemCode'),''),v_item.code),
       'name',COALESCE(NULLIF(btrim(v_object.payload->>'ItemName'),''),v_item.name),
-      'name_ar',COALESCE(NULLIF(btrim(v_object.payload->>'ItemName'),''),v_item.name_ar),
+      'name_ar',CASE WHEN COALESCE(v_object.payload->>'ItemName','') ~ '[ء-ي]'
+        THEN NULLIF(btrim(v_object.payload->>'ItemName'),'') ELSE NULL END,
       'is_active',CASE WHEN v_object.payload ? 'Inactive'
         THEN NOT COALESCE((v_object.payload->>'Inactive')::boolean,false) ELSE NULL END,
       'purchase_price',CASE WHEN COALESCE((v_object.payload->>'HasDefaultPurchaseUnitPrice')::boolean,false)
@@ -527,7 +528,8 @@ BEGIN
     v_account_payload:=jsonb_strip_nulls(jsonb_build_object(
       'code',COALESCE(NULLIF(btrim(v_object.payload->>'Code'),''),v_account.code),
       'name',COALESCE(NULLIF(btrim(v_object.payload->>'Name'),''),v_account.name),
-      'name_ar',COALESCE(NULLIF(btrim(v_object.payload->>'Name'),''),v_account.name_ar),
+      'name_ar',CASE WHEN COALESCE(v_object.payload->>'Name','') ~ '[ء-ي]'
+        THEN NULLIF(btrim(v_object.payload->>'Name'),'') ELSE NULL END,
       'is_active',CASE WHEN v_object.payload ? 'Inactive'
         THEN NOT COALESCE((v_object.payload->>'Inactive')::boolean,false) ELSE NULL END,
       'description',COALESCE(
