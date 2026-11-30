@@ -69,6 +69,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_kind text;
+  v_screen text;
   v_batch_key text;
 BEGIN
   IF auth.uid() IS NULL THEN
@@ -83,8 +84,9 @@ BEGIN
     RAISE EXCEPTION 'Payment not found' USING ERRCODE='P0002';
   END IF;
 
-  IF v_kind NOT IN ('receive','spend')
-     OR NOT private.has_permission(p_company_id,'payment:manage')
+  v_screen := CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
+  IF v_screen IS NULL
+     OR NOT private.has_screen_access(p_company_id,v_screen,'write')
      OR NOT private.has_permission(p_company_id,'document:delete') THEN
     RAISE EXCEPTION 'Payment screen write and separate delete permissions are required'
       USING ERRCODE='42501';
