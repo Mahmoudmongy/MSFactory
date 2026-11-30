@@ -107,12 +107,12 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1
-    FROM public.import_mappings im
-    JOIN public.payments p
-      ON p.id=im.local_id AND p.company_id=im.company_id
-    WHERE im.company_id=p_company_id
-      AND im.source='manager' AND im.entity='payment'
-      AND p.id=ANY(v_payment_ids)
+    FROM public.payments p
+    WHERE p.company_id=p_company_id AND p.id=ANY(v_payment_ids)
+      AND (
+        p.batch_key LIKE 'manager-import:%'
+        OR private.is_manager_imported_record(p_company_id,'payment',p.id)
+      )
   ) THEN
     RAISE EXCEPTION 'Manager.io-imported payments are protected from editing'
       USING ERRCODE='55000';
