@@ -486,6 +486,99 @@ class TestVoidingRestoresStock:
         ).json()
         assert sum(Decimal(r["quantity"]) for r in rows) == Decimal("10.0000")
 
+    def test_voiding_a_mixed_sale_preserves_manufactured_and_purchased_origin(self, client, setup):
+        seed_layer(
+            setup["item"]["id"],
+            setup["finished"]["id"],
+            quantity=2,
+            unit_cost=100,
+            source_type="production_receipt",
+            received_at="2026-10-01",
+        )
+        seed_layer(
+            setup["item"]["id"],
+            setup["finished"]["id"],
+            quantity=2,
+            unit_cost=80,
+            source_type="receipt",
+            received_at="2026-10-02",
+        )
+        sale = make_invoice(
+            client,
+            setup,
+            kind="sales",
+            contact=setup["customer"],
+            lines=[{
+                "description": "بيع مختلط",
+                "quantity": "4",
+                "unit_price": "150",
+                "item_id": setup["item"]["id"],
+                "warehouse_id": setup["finished"]["id"],
+            }],
+        )
+        assert Decimal(sale["lines"][0]["cost_manufactured"]) == Decimal("200.00")
+        assert Decimal(sale["lines"][0]["cost_purchased"]) == Decimal("160.00")
+
+        voided = client.post(
+            f"/api/v1/invoices/{sale['id']}/void",
+            headers=auth(setup["token"]),
+            json={"reason": "إلغاء بيع مختلط"},
+        )
+        assert voided.status_code == 200, voided.text
+
+        resale = make_invoice(
+            client,
+            setup,
+            kind="sales",
+            contact=setup["customer"],
+            issue_date="2026-11-11",
+            lines=[{
+                "description": "إعادة بيع بعد الإلغاء",
+                "quantity": "4",
+                "unit_price": "150",
+                "item_id": setup["item"]["id"],
+                "warehouse_id": setup["finished"]["id"],
+            }],
+        )
+        assert Decimal(resale["lines"][0]["cost_manufactured"]) == Decimal("200.00")
+        assert Decimal(resale["lines"][0]["cost_purchased"]) == Decimal("160.00")
+
+    def test_voiding_draft_stock_invoices_does_not_create_stock_movements(self, client, setup):
+        for kind, contact in (
+            ("sales", setup["customer"]),
+            ("purchase", setup["supplier"]),
+        ):
+            draft = client.post(
+                "/api/v1/invoices",
+                headers=auth(setup["token"]),
+                json={
+                    "kind": kind,
+                    "contact_id": contact["id"],
+                    "issue_date": "2026-11-10",
+                    "status": "draft",
+                    "lines": [{
+                        "description": "مسودة مخزنية",
+                        "quantity": "3",
+                        "unit_price": "100",
+                        "item_id": setup["item"]["id"],
+                        "warehouse_id": setup["finished"]["id"],
+                    }],
+                },
+            )
+            assert draft.status_code == 201, draft.text
+            voided = client.post(
+                f"/api/v1/invoices/{draft.json()['id']}/void",
+                headers=auth(setup["token"]),
+                json={"reason": "إلغاء مسودة"},
+            )
+            assert voided.status_code == 200, voided.text
+            rows = client.get(
+                "/api/v1/inventory/stock",
+                headers=auth(setup["token"]),
+                params={"item_id": setup["item"]["id"]},
+            ).json()
+            assert sum(Decimal(row["quantity"]) for row in rows) == Decimal("0.0000")
+
 
 class TestOversellingIsRefused:
     def test_selling_more_than_stock_is_rejected(self, client, setup):
