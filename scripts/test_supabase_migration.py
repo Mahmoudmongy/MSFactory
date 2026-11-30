@@ -259,6 +259,22 @@ def main() -> None:
                 raise RuntimeError(
                     f"Payment batch internal guard is missing required check: {required_fragment}"
                 )
+        payment_batch_wrapper = conn.execute(
+            "SELECT pg_get_functiondef('public.update_payment_batch(integer,integer,jsonb)'::regprocedure)"
+        ).fetchone()[0]
+        for required_fragment in (
+            "v_cached->>'original_kind'",
+            "v_original_screen",
+            "private.has_screen_access(p_company_id,v_original_screen,'write')",
+            "original_kind',v_first.kind",
+            "Original payment is unavailable for retry authorization",
+        ):
+            if required_fragment not in payment_batch_wrapper and required_fragment != "original_kind',v_first.kind":
+                raise RuntimeError(
+                    f"Payment batch retry wrapper is missing source-screen authorization: {required_fragment}"
+                )
+        if "original_kind',v_first.kind" not in payment_batch_internal and "original_kind',v_first.kind" not in payment_batch_wrapper:
+            raise RuntimeError("Payment batch response does not preserve its original screen kind")
         for rpc_name, service_exec_expected in reconciled_rpc_specs.items():
             security_definer, config, auth_exec, anon_exec, service_exec = reconciled_by_name[rpc_name]
             if "search_path=" not in config or not auth_exec or anon_exec:
