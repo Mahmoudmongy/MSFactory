@@ -1,0 +1,39 @@
+name: Test Manager source decoder
+
+on:
+  pull_request:
+    paths:
+      - "tools/manager-source-decoder/**"
+      - ".github/workflows/test-manager-source-decoder.yml"
+  push:
+    branches:
+      - "feat/manager-source-database-editable-20261201"
+    paths:
+      - "tools/manager-source-decoder/**"
+      - ".github/workflows/test-manager-source-decoder.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-self-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: managerhq/Manager
+          ref: 9d7dee5a3843bca190356ddfe519cec826f6f7fc
+          path: manager-source
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build decoder
+        run: |
+          dotnet build tools/manager-source-decoder/ManagerSourceDecoder.csproj \
+            --configuration Release \
+            -p:ManagerServerProject="$GITHUB_WORKSPACE/manager-source/ManagerServer/ManagerServer.csproj"
+      - name: Decode synthetic Manager database
+        run: dotnet tools/manager-source-decoder/bin/Release/net10.0/ManagerSourceDecoder.dll --self-test
