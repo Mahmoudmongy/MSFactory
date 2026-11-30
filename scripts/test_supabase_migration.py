@@ -2477,6 +2477,21 @@ def main() -> None:
                     (company_a,issue_journal_id,date.today(),"manager-journal-protection-0001"),
                 ),
                 (
+                    "work-order start",
+                    "SELECT public.start_work_order(%s,%s)",
+                    (company_a,manager_cancel_order["id"]),
+                ),
+                (
+                    "work-order completion",
+                    "SELECT public.complete_work_order(%s,%s,%s::jsonb)",
+                    (company_a,manager_cancel_order["id"],json.dumps({})),
+                ),
+                (
+                    "work-order extra cost",
+                    "SELECT public.add_work_order_cost(%s,%s,%s::jsonb)",
+                    (company_a,manager_cancel_order["id"],json.dumps({"idempotency_key":"manager-cost-protection-0001"})),
+                ),
+                (
                     "work-order cancellation",
                     "SELECT public.cancel_work_order(%s,%s,%s)",
                     (company_a,manager_cancel_order["id"],"Manager provenance test"),
@@ -2491,6 +2506,9 @@ def main() -> None:
                     expected_message = {
                         "invoice void": "Manager.io-imported invoices",
                         "journal reversal": "Manager.io-imported journal entries",
+                        "work-order start": "Manager.io-imported work orders",
+                        "work-order completion": "Manager.io-imported work orders",
+                        "work-order extra cost": "Manager.io-imported work orders",
                         "work-order cancellation": "Manager.io-imported work orders",
                     }[label]
                     assert expected_message in (exc.diag.message_primary or ""), (
