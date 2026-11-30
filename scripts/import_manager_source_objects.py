@@ -98,7 +98,7 @@ def read_jsonl(path: pathlib.Path):
                 yield json.loads(line)
 
 
-def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: pathlib.Path):
+def load_source_file(client: Supabase, company_id: int, job_id: int) -> dict:
     source_query = (
         "/rest/v1/manager_import_source_files?select=id,storage_path,sha256,byte_size,metadata"
         f"&company_id=eq.{company_id}&job_id=eq.{job_id}&file_role=eq.manager_database"
@@ -106,7 +106,58 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
     files = client.get_json(source_query)
     if len(files) != 1:
         raise RuntimeError(f"Expected exactly one Manager database source file for job {job_id}; found {len(files)}.")
-    source_file = files[0]
+    return files[0]
+
+
+def archive_state(client: Supabase, company_id: int, job_id: int):
+    source_file = load_source_file(client, company_id, job_id)
+    expected_hash = str(source_file["sha256"]).strip()
+    object_path = (
+        "/rest/v1/manager_import_source_objects?select=source_object_key,source_file_sha256"
+        f"&company_id=eq.{company_id}&job_id=eq.{job_id}"
+    )
+    change_path = (
+        "/rest/v1/manager_import_source_changes?select=source_change_key,source_file_sha256"
+        f"&company_id=eq.{company_id}&job_id=eq.{job_id}"
+    )
+    existing_objects = get_all(client, object_path)
+    existing_changes = get_all(client, change_path)
+    for existing in existing_objects + existing_changes:
+        if str(existing.get("source_file_sha256", "")).strip() != expected_hash:
+            raise RuntimeError(
+                "This job already contains Manager source rows from a different file hash. "
+                "Create a new import job rather than replacing its source archive."
+            )
+    metadata = source_file.get("metadata") or {}
+    expected_objects = int(metadata.get("decoded_objects") or 0)
+    expected_changes = int(metadata.get("decoded_changes") or 0)
+    complete = (
+        metadata.get("semantic_decode") == "complete"
+        and expected_objects == len(existing_objects)
+        and expected_changes == len(existing_changes)
+        and (expected_objects > 0 or expected_changes > 0)
+    )
+    return complete, source_file, existing_objects, existing_changes
+
+
+def set_github_output(name: str, value: str) -> None:
+    output_path = os.environ.get("GITHUB_OUTPUT")
+    if output_path:
+        with open(output_path, "a", encoding="utf-8") as output:
+            output.write(f"{name}={value}\\n")
+
+
+def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: pathlib.Path):
+    already_complete, source_file, existing_objects, existing_changes = archive_state(client, company_id, job_id)
+    if already_complete:
+        print(json.dumps({
+            "company_id": company_id,
+            "job_id": job_id,
+            "status": "already_complete",
+            "objects": len(existing_objects),
+            "changes": len(existing_changes),
+        }, ensure_ascii=False, indent=2))
+        return
     source_file_id = int(source_file["id"])
     expected_hash = str(source_file["sha256"]).strip()
     storage_path = str(source_file["storage_path"])
@@ -189,15 +240,6 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             "/rest/v1/manager_import_source_changes?select=id,source_file_sha256"
             f"&company_id=eq.{company_id}&job_id=eq.{job_id}"
         )
-        existing_objects = get_all(client, object_path)
-        existing_changes = get_all(client, change_path)
-        for existing in existing_objects + existing_changes:
-            if str(existing.get("source_file_sha256", "")).strip() != expected_hash:
-                raise RuntimeError(
-                    "This job already contains Manager source rows from a different file hash. "
-                    "Create a new import job rather than replacing its source archive."
-                )
-
         existing_object_keys = {row["source_object_key"] for row in existing_objects}
         existing_change_keys = {row["source_change_key"] for row in existing_changes}
         missing_objects = [row for row in object_rows if row["source_object_key"] not in existing_object_keys]
@@ -299,7 +341,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--company-id", type=int, required=True)
     parser.add_argument("--job-id", type=int, required=True)
-    parser.add_argument("--decoder-dll", type=pathlib.Path, required=True)
+    parser.add_argument("--decoder-dll", type=pathlib.Path)
+    parser.add_argument("--check-only", action="store_true")
     args = parser.parse_args()
 
     supabase_url = os.environ.get("SUPABASE_URL", "").strip()
@@ -307,7 +350,21 @@ def main():
     if not supabase_url or not service_key:
         raise SystemExit("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured as workflow secrets.")
 
-    upload_archive(Supabase(supabase_url, service_key), args.company_id, args.job_id, args.decoder_dll.resolve())
+    client = Supabase(supabase_url, service_key)
+    complete, source_file, objects, changes = archive_state(client, args.company_id, args.job_id)
+    if args.check_only:
+        set_github_output("already_complete", "true" if complete else "false")
+        print(json.dumps({
+            "company_id": args.company_id,
+            "job_id": args.job_id,
+            "already_complete": complete,
+            "objects": len(objects),
+            "changes": len(changes),
+        }, ensure_ascii=False, indent=2))
+        return
+    if args.decoder_dll is None:
+        raise SystemExit("--decoder-dll is required unless --check-only is used.")
+    upload_archive(client, args.company_id, args.job_id, args.decoder_dll.resolve())
 
 
 if __name__ == "__main__":
