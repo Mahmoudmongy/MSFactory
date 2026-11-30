@@ -689,3 +689,10 @@
 - أضيفت migration أمامية 20261130220000_guard_payment_batch_idempotency_source_screen.sql إلى المسارين الأساسي وmigration-reconciliation-candidate، مع تحديث migration 20261129230000 لضمان أن إعادة البناء من الصفر تنتج السلوك نفسه.
 - أضيفت تأكيدات اختبار PostgreSQL للتحقق من حفظ نوع/معرف المصدر وفحص صلاحية الشاشة الأصلية وربط مفتاح idempotency بالسند الأصلي.
 - التغييرات على فرع PR #35؛ لا يعني وجودها أن قاعدة Supabase الحية أو Production قد تم تحديثها. نجح CI على الرأس `2e7b21a40343a5a5de9f0e09b9973b5f1e7f425a` (Run 46495438876)، بما في ذلك replay للهجرات واختبارات PostgreSQL والتغطية. لم تُطبق الهجرات على Supabase الحية.
+### مسار تطبيق migrations الأمامية على Production — 30 نوفمبر 2026
+- ملف `.github/workflows/apply-pending-migrations.yml` يظل يدوياً فقط عبر `workflow_dispatch`، ولا يعمل عند Push أو Merge.
+- يجب أن تكون قيمة التأكيد `APPLY`، مع التحقق من Supabase project ref قبل التطبيق.
+- `scripts/apply_migrations.py` يطبق الإصدارات السبعة بالترتيب: 20261129220000، 20261129230000، ثم 20261130180000 حتى 20261130220000. يتخطى الإصدارات المسجلة، ولا يسجل الإصدار إلا بعد نجاح SQL.
+- `scripts/verify_migrations.py` يتحقق من وجود 21 دالة RPC/helper بالتواقيع المتوقعة، ومنح EXECUTE للأدوار المقصودة، ومنع التنفيذ المباشر للدوال الداخلية، وتسجيل الإصدارات السبعة في `supabase_migrations.schema_migrations`.
+- أضيف اختبار CI `scripts/test_production_migration_runner.py` لمنع اختلاف قائمة التطبيق عن قائمة التحقق أو تشغيل Workflow تلقائياً.
+- هذا التحديث يجهز مسار التطبيق والتحقق فقط؛ لم يتم تشغيل Workflow أو تطبيق migrations على قاعدة Supabase الحية.
