@@ -58,7 +58,8 @@ COSTING_METHODS = ("fifo", "weighted_average")
 # Layers whose goods came off a work order are "manufactured"; every other
 # source is "purchased". Reports split margin on this one distinction.
 MANUFACTURED_SOURCE = "production_receipt"
-MANUFACTURED_LAYER_SOURCE_TYPES = (MANUFACTURED_SOURCE, "invoice_return_manufactured")
+MANUFACTURED_RETURN_SOURCE = "invoice_return_manufactured"
+MANUFACTURED_LAYER_SOURCE_TYPES = (MANUFACTURED_SOURCE, MANUFACTURED_RETURN_SOURCE)
 
 # Warehouse the server creates for write-offs. Never a default home for goods:
 # its code sorts first, so "first leaf warehouse" would pick it every time.
