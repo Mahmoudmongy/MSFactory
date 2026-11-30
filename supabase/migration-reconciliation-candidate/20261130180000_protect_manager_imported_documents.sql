@@ -1,3 +1,38 @@
+-- Reinstall the shared provenance helper in this forward migration as well.
+-- The live migration ledger already contains 20261129220000, but the live catalog
+-- was verified to be missing this function. A new migration must repair that drift.
+CREATE OR REPLACE FUNCTION private.is_manager_imported_record(
+  p_company_id integer,
+  p_record_type text,
+  p_record_id integer
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT
+    EXISTS (
+      SELECT 1
+      FROM public.manager_import_postings mip
+      WHERE mip.company_id=p_company_id
+        AND mip.record_type=p_record_type
+        AND mip.record_id=p_record_id
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM public.import_mappings im
+      WHERE im.company_id=p_company_id
+        AND im.source='manager'
+        AND im.entity=p_record_type
+        AND im.local_id=p_record_id
+    )
+$function$;
+
+REVOKE ALL ON FUNCTION private.is_manager_imported_record(integer,text,integer)
+  FROM PUBLIC,anon,authenticated;
+
 -- Enforce immutable Manager.io provenance on invoice, journal and work-order
 -- reversal paths. UI read-only flags are not a security boundary: guards run
 -- after authorization but before any internal accounting or stock mutation.
