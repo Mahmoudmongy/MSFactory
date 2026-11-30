@@ -7,6 +7,140 @@
 -- manager_import_postings (current local-file importer) and import_mappings
 -- (legacy Manager API importer).
 
+-- Imported invoices are immutable historical documents. Guard draft RPCs
+-- as well, so malformed/staged imported rows cannot be edited, deleted or
+-- re-issued by bypassing the browser's read-only editor check.
+CREATE OR REPLACE FUNCTION public.update_invoice_draft(
+  p_company_id integer,
+  p_invoice_id integer,
+  p_payload jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_old_kind text;
+  v_new_kind text;
+  v_old_screen text;
+  v_new_screen text;
+  v_payload jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
+  END IF;
+
+  SELECT kind INTO v_old_kind
+  FROM public.invoices
+  WHERE id=p_invoice_id AND company_id=p_company_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Invoice not found' USING ERRCODE='P0002';
+  END IF;
+
+  v_new_kind:=COALESCE(NULLIF(p_payload->>'kind',''),v_old_kind);
+  v_old_screen:=CASE v_old_kind WHEN 'sales' THEN 'sale' WHEN 'purchase' THEN 'pur' ELSE NULL END;
+  v_new_screen:=CASE v_new_kind WHEN 'sales' THEN 'sale' WHEN 'purchase' THEN 'pur' ELSE NULL END;
+  IF v_old_screen IS NULL OR v_new_screen IS NULL
+     OR NOT private.has_screen_access(p_company_id,v_old_screen,'write')
+     OR NOT private.has_screen_access(p_company_id,v_new_screen,'write') THEN
+    RAISE EXCEPTION 'Write permission for the source and destination invoice screens is required'
+      USING ERRCODE='42501';
+  END IF;
+
+  IF private.is_manager_imported_record(p_company_id,'invoice',p_invoice_id) THEN
+    RAISE EXCEPTION 'Manager.io-imported invoices are protected from editing'
+      USING ERRCODE='55000';
+  END IF;
+
+  v_payload:=COALESCE(p_payload,'{}'::jsonb)||jsonb_build_object('kind',v_new_kind);
+  RETURN private.update_invoice_draft_screen_internal(p_company_id,p_invoice_id,v_payload);
+END
+$;
+
+CREATE OR REPLACE FUNCTION public.delete_invoice_draft(
+  p_company_id integer,
+  p_invoice_id integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_kind text;
+  v_screen text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
+  END IF;
+
+  SELECT kind INTO v_kind
+  FROM public.invoices
+  WHERE id=p_invoice_id AND company_id=p_company_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Invoice not found' USING ERRCODE='P0002';
+  END IF;
+
+  v_screen:=CASE v_kind WHEN 'sales' THEN 'sale' WHEN 'purchase' THEN 'pur' ELSE NULL END;
+  IF v_screen IS NULL
+     OR NOT private.has_screen_access(p_company_id,v_screen,'write')
+     OR NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Invoice screen write and separate delete permissions are required'
+      USING ERRCODE='42501';
+  END IF;
+
+  IF private.is_manager_imported_record(p_company_id,'invoice',p_invoice_id) THEN
+    RAISE EXCEPTION 'Manager.io-imported invoices are protected from deletion'
+      USING ERRCODE='55000';
+  END IF;
+
+  RETURN private.delete_invoice_draft_screen_internal(p_company_id,p_invoice_id);
+END
+$;
+
+CREATE OR REPLACE FUNCTION public.issue_invoice(
+  p_company_id integer,
+  p_invoice_id integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_kind text;
+  v_screen text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
+  END IF;
+
+  SELECT kind INTO v_kind
+  FROM public.invoices
+  WHERE id=p_invoice_id AND company_id=p_company_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Invoice not found' USING ERRCODE='P0002';
+  END IF;
+
+  v_screen:=CASE v_kind WHEN 'sales' THEN 'sale' WHEN 'purchase' THEN 'pur' ELSE NULL END;
+  IF v_screen IS NULL OR NOT private.has_screen_access(p_company_id,v_screen,'write') THEN
+    RAISE EXCEPTION 'Write permission for this invoice screen is required'
+      USING ERRCODE='42501';
+  END IF;
+
+  IF private.is_manager_imported_record(p_company_id,'invoice',p_invoice_id) THEN
+    RAISE EXCEPTION 'Manager.io-imported invoices cannot be issued again'
+      USING ERRCODE='55000';
+  END IF;
+
+  RETURN private.issue_invoice_screen_internal(p_company_id,p_invoice_id);
+END
+$;
+
 CREATE OR REPLACE FUNCTION public.void_invoice(
   p_company_id integer,
   p_invoice_id integer,
