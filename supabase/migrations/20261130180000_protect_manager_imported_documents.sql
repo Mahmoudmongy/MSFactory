@@ -33,6 +33,17 @@ BEGIN
     RAISE EXCEPTION 'Invoice not found' USING ERRCODE='P0002';
   END IF;
 
+  IF v_kind NOT IN ('sales','purchase')
+     OR NOT private.has_screen_access(
+       p_company_id,
+       CASE v_kind WHEN 'sales' THEN 'sale' WHEN 'purchase' THEN 'pur' END,
+       'write'
+     )
+     OR NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Invoice screen write and separate delete permissions are required'
+      USING ERRCODE='42501';
+  END IF;
+
   IF private.is_manager_imported_record(p_company_id,'invoice',p_invoice_id)
      OR (
        v_journal_entry_id IS NOT NULL
@@ -47,17 +58,6 @@ BEGIN
      ) THEN
     RAISE EXCEPTION 'Manager.io-imported invoices are protected from voiding'
       USING ERRCODE='55000';
-  END IF;
-
-  IF v_kind NOT IN ('sales','purchase')
-     OR NOT private.has_screen_access(
-       p_company_id,
-       CASE v_kind WHEN 'sales' THEN 'sale' WHEN 'purchase' THEN 'pur' END,
-       'write'
-     )
-     OR NOT private.has_permission(p_company_id,'document:delete') THEN
-    RAISE EXCEPTION 'Invoice screen write and separate delete permissions are required'
-      USING ERRCODE='42501';
   END IF;
 
   RETURN private.void_invoice_screen_internal(p_company_id,p_invoice_id,p_payload);
@@ -93,6 +93,20 @@ BEGIN
     RAISE EXCEPTION 'Journal entry not found' USING ERRCODE='P0002';
   END IF;
 
+  IF NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Separate document delete permission is required'
+      USING ERRCODE='42501';
+  END IF;
+
+  v_cash_only:=private.journal_entry_is_cash_only(p_company_id,p_entry_id);
+  IF NOT (
+    private.has_screen_access(p_company_id,'je','write')
+    OR (v_cash_only AND private.has_screen_access(p_company_id,'bank','write'))
+  ) THEN
+    RAISE EXCEPTION 'Journal or cash-transfer screen write permission is required'
+      USING ERRCODE='42501';
+  END IF;
+
   IF v_source_type='manager_import'
      OR private.is_manager_imported_record(p_company_id,'journal',p_entry_id)
      OR (
@@ -112,20 +126,6 @@ BEGIN
      ) THEN
     RAISE EXCEPTION 'Manager.io-imported journal entries are protected from reversal'
       USING ERRCODE='55000';
-  END IF;
-
-  IF NOT private.has_permission(p_company_id,'document:delete') THEN
-    RAISE EXCEPTION 'Separate document delete permission is required'
-      USING ERRCODE='42501';
-  END IF;
-
-  v_cash_only:=private.journal_entry_is_cash_only(p_company_id,p_entry_id);
-  IF NOT (
-    private.has_screen_access(p_company_id,'je','write')
-    OR (v_cash_only AND private.has_screen_access(p_company_id,'bank','write'))
-  ) THEN
-    RAISE EXCEPTION 'Journal or cash-transfer screen write permission is required'
-      USING ERRCODE='42501';
   END IF;
 
   RETURN private.reverse_journal_entry_screen_internal(
@@ -177,14 +177,14 @@ BEGIN
     RAISE EXCEPTION 'Work order not found' USING ERRCODE='P0002';
   END IF;
 
+  IF NOT private.has_screen_access(p_company_id,'prod','write') THEN
+    RAISE EXCEPTION 'Production screen write permission is required' USING ERRCODE='42501';
+  END IF;
+
   IF COALESCE(v_number,'') LIKE 'MGR-WO-%'
      OR private.is_manager_imported_record(p_company_id,'work_order',p_work_order_id) THEN
     RAISE EXCEPTION 'Manager.io-imported work orders are protected from cancellation'
       USING ERRCODE='55000';
-  END IF;
-
-  IF NOT private.has_screen_access(p_company_id,'prod','write') THEN
-    RAISE EXCEPTION 'Production screen write permission is required' USING ERRCODE='42501';
   END IF;
 
   RETURN private.cancel_work_order_manager_atomic_internal(
