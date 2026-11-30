@@ -706,3 +706,12 @@
 - CI على رأس PR #35 4f084b76786c97623111a2dbc3e46f01aa64c5da نجح (CI run 46520889713)، وبوابة التسليم نجحت (run 46521845424).
 - حساب Cloudflare المرتبط بالبريد المعتمد تم التحقق منه عبر API: الحساب يحتوي Worker باسم msfactory وWorker معاينة msfactory-static-preview. وجود Worker لا يثبت أن آخر Main نُشر؛ يجب التحقق من نتيجة Workflow النشر بعد الدمج.
 - لم يتم بعد دمج PR #35 أو نشر Main في لحظة كتابة هذا التحديث.
+
+
+## الحالة بعد دمج PR #35 — 30 نوفمبر 2026
+
+- تم دمج PR #35 في Main بالـmerge commit 76456bb6f032f18841d42a0d95b0c6d19677495a.
+- Migrations الخاصة بحماية مستندات Manager.io وسلامة سندات الدفع طُبقت مسبقاً على Supabase MSFactory الحية، وسجل الإصدارات السبعة وفحوص 21 دالة وصلاحياتها تم التحقق منها.
+- فحص Cloudflare بعد الدمج وجد أن Worker الإنتاج msfactory ما زال على آخر deployment مسجل بتاريخ 2026-11-30 21:46:04 UTC (version 13)، أي قبل دمج PR #35 عند 22:05 UTC. لذلك لا يُعلن نشر كود PR #35 حتى يظهر deployment أحدث من merge commit.
+- حساب Cloudflare المعتمد b104119c82a95a362525a2c1467cf7e0 مؤكد، وWorker msfactory موجود. يلزم التحقق من اكتمال CI على Main ثم نشر Production عبر Workflow المحمي؛ لا تتجاوز فحص حساب Cloudflare أو اختبارات CI.
+- لم تُغيّر بيانات تشغيلية أو أرصدة أثناء هذا التحديث.
