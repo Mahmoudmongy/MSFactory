@@ -1166,11 +1166,12 @@ def main() -> None:
         # to the original payment ID.
         payment_write_permissions = {
             "invoices": True, "inventory": False, "customers": True,
-            "suppliers": False, "production": False, "reports": False,
+            "suppliers": True, "production": False, "reports": False,
             "settings": False, "edit": True, "delete": False,
-            "selected": ["sale", "cust", "rc", "py", "edit"],
+            "selected": ["sale", "cust", "supp", "rc", "py", "edit"],
             "screen_access": {
-                "sale": "read", "cust": "read", "rc": "write", "py": "write"
+                "sale": "read", "cust": "read", "supp": "read",
+                "rc": "write", "py": "write"
             },
         }
         with conn.transaction():
@@ -1230,9 +1231,10 @@ def main() -> None:
 
         payment_py_only_permissions = {
             **payment_write_permissions,
-            "selected": ["sale", "cust", "rc", "py", "edit"],
+            "selected": ["sale", "cust", "supp", "rc", "py", "edit"],
             "screen_access": {
-                "sale": "read", "cust": "read", "rc": "read", "py": "write"
+                "sale": "read", "cust": "read", "supp": "read",
+                "rc": "read", "py": "write"
             },
         }
         with conn.transaction():
