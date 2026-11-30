@@ -24,10 +24,10 @@ EXPECTED = {
     ("public", "void_invoice"): "integer,integer,jsonb",
     ("public", "reverse_journal_entry"): "integer,integer,date,text",
     ("private", "assert_manager_work_order_mutable"): "integer,integer",
-    ("private", "start_work_order"): "integer,integer",
-    ("private", "complete_work_order"): "integer,integer,jsonb",
-    ("private", "add_work_order_cost"): "integer,integer,jsonb",
-    ("private", "cancel_work_order"): "integer,integer,text",
+    ("private", "start_work_order_manager_atomic_internal"): "integer,integer",
+    ("private", "complete_work_order_manager_atomic_internal"): "integer,integer,jsonb",
+    ("private", "add_work_order_cost_manager_atomic_internal"): "integer,integer,jsonb",
+    ("private", "cancel_work_order_manager_atomic_internal"): "integer,integer,text",
     ("public", "start_work_order"): "integer,integer",
     ("public", "complete_work_order"): "integer,integer,jsonb",
     ("public", "add_work_order_cost"): "integer,integer,jsonb",
@@ -53,10 +53,10 @@ where (n.nspname, p.proname) in (
   ('public','void_invoice'),
   ('public','reverse_journal_entry'),
   ('private','assert_manager_work_order_mutable'),
-  ('private','start_work_order'),
-  ('private','complete_work_order'),
-  ('private','add_work_order_cost'),
-  ('private','cancel_work_order'),
+  ('private','start_work_order_manager_atomic_internal'),
+  ('private','complete_work_order_manager_atomic_internal'),
+  ('private','add_work_order_cost_manager_atomic_internal'),
+  ('private','cancel_work_order_manager_atomic_internal'),
   ('public','start_work_order'),
   ('public','complete_work_order'),
   ('public','add_work_order_cost'),
@@ -74,7 +74,11 @@ select
   has_function_privilege('anon','public.update_invoice_draft(integer,integer,jsonb)','EXECUTE') as anon_update_invoice,
   has_function_privilege('authenticated','public.update_invoice_draft(integer,integer,jsonb)','EXECUTE') as authenticated_update_invoice,
   has_function_privilege('authenticated','private.is_manager_imported_record(integer,text,integer)','EXECUTE') as authenticated_private_provenance,
-  has_function_privilege('authenticated','private.assert_manager_work_order_mutable(integer,integer)','EXECUTE') as authenticated_private_work_order_guard;
+  has_function_privilege('authenticated','private.assert_manager_work_order_mutable(integer,integer)','EXECUTE') as authenticated_private_work_order_guard,
+  has_function_privilege('authenticated','private.start_work_order_manager_atomic_internal(integer,integer)','EXECUTE') as authenticated_private_start_internal,
+  has_function_privilege('authenticated','private.complete_work_order_manager_atomic_internal(integer,integer,jsonb)','EXECUTE') as authenticated_private_complete_internal,
+  has_function_privilege('authenticated','private.add_work_order_cost_manager_atomic_internal(integer,integer,jsonb)','EXECUTE') as authenticated_private_cost_internal,
+  has_function_privilege('authenticated','private.cancel_work_order_manager_atomic_internal(integer,integer,text)','EXECUTE') as authenticated_private_cancel_internal;
 """
 
 MIGRATION_VERSIONS = (
@@ -127,7 +131,9 @@ if status not in (200, 201) or not grant_rows:
 else:
     grants = grant_rows[0]
     for key in ("anon_update_payment", "anon_update_invoice",
-                "authenticated_private_provenance", "authenticated_private_work_order_guard"):
+                "authenticated_private_provenance", "authenticated_private_work_order_guard",
+                "authenticated_private_start_internal", "authenticated_private_complete_internal",
+                "authenticated_private_cost_internal", "authenticated_private_cancel_internal"):
         if grants.get(key) is not False:
             problems.append(f"least-privilege grant check failed: {key}={grants.get(key)}")
     for key in ("authenticated_update_payment", "authenticated_update_invoice"):
