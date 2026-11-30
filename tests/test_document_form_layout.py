@@ -132,3 +132,87 @@ def test_vouchers_use_the_same_action_row() -> None:
     body = LEGACY_JS.split("function vForm(")[1].split("if(p.id){const pp=")[0]
     assert "doc-actions" in body
     assert '${ico("save")}' in body
+
+
+# --- Horizontal alignment of field rows -------------------------------------
+# Every defect below was measured in the rendered app, not inferred from the
+# stylesheet. They all came from one cause: rules written for a single control
+# were applied to a whole row, so controls that should sit on one line ended up
+# with different heights, different baselines, or a full grid track each.
+
+REBUILD_CSS = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
+
+
+def test_the_default_row_template_does_not_overwrite_semantic_rows() -> None:
+    """A #m-scoped template outranked every doc-row-* track list in style.css.
+
+    The date, the item picker and the numeric fields were all flattened to equal
+    210px tracks and each button took a whole track: a one-character "+" was
+    measured at 238px wide.
+    """
+    assert '#m .row.doc-row{display:grid;align-items:end;gap:var(--sp-4);min-width:0}' in REBUILD_CSS
+    assert '#m .row.doc-row:not([class*="doc-row-"]){grid-template-columns' in REBUILD_CSS
+    # The default template must not be declared on the bare class any more.
+    assert '#m .row.doc-row{display:grid;grid-template-columns' not in REBUILD_CSS
+
+
+def test_a_button_in_a_field_row_is_as_tall_as_the_fields_beside_it() -> None:
+    """The blanket `#m button` rule pinned 34px while the inputs sat at 38px.
+
+    A button that shares a row with fields is listed in the same height rule as
+    the fields, so the two cannot drift apart again.
+    """
+    assert '#m .fpage .row:not(.fpage-actions)>button,' in REBUILD_CSS
+    assert '#m .fpage .row:not(.fpage-actions)>div>button' in REBUILD_CSS
+    # Width is intrinsic: no track-filling width on a field-row button.
+    rule = REBUILD_CSS.split('>div>button{\n  width:auto')[1].split('}')[0]
+    assert 'max-width:100%' in rule
+    assert 'justify-self:start' in rule
+    assert 'align-self:end' in rule
+
+
+def test_every_form_action_row_shares_one_button_height() -> None:
+    """Document forms sat at 44px, item/party/account/warehouse at 34px.
+
+    The action row is one control group across all forms, so its height is
+    owned once. !important is required: the tables.css blanket rule carries
+    seven :not() clauses and outranks this selector.
+    """
+    rule = REBUILD_CSS.split('#m .fpage .row.fpage-actions>button{')[1].split('}')[0]
+    assert 'height:44px!important' in rule
+    assert 'min-height:44px!important' in rule
+
+
+def test_field_groups_inside_a_row_carry_no_vertical_margin() -> None:
+    """.fc ships with `margin:3px 0 7px` for standalone use.
+
+    Inside a row that already spaces children with `gap`, that margin pushed the
+    picker 2px below the plain input beside it, so two fields on one line did
+    not share a baseline.
+    """
+    assert '#m .fpage .row>div>.fc' in REBUILD_CSS
+    assert 'margin-block:0' in REBUILD_CSS
+    # A date box must not inherit the 3px/8px field margin either: it added to
+    # the wrapper height (49px for a 38px input) and dropped the date line.
+    assert '#m .fpage .factory-date-box>input{margin:0}' in REBUILD_CSS
+
+
+def test_the_document_row_sizing_rule_leaves_checkboxes_alone() -> None:
+    """It is a descendant selector, so it also matched nested checkboxes.
+
+    A checkbox in a document row was stretched to the full track (823px) and
+    given the field height instead of rendering as a 16px box.
+    """
+    assert '#m .row.doc-row input:not([type=checkbox]):not([type=radio]),' in REBUILD_CSS
+    assert '#m .row.doc-row input,#m .row.doc-row select' not in REBUILD_CSS
+
+
+def test_phone_rows_do_not_declare_a_second_control_height() -> None:
+    """Two heights for one control is what made the date 4px taller than the field.
+
+    The phone height is owned by the shared field-height block; the responsive
+    row rules must only set tracks and gaps.
+    """
+    phone = REBUILD_CSS.split('@media(max-width:760px){#m .row.doc-row')[1].split('\n')[0]
+    assert 'height:' not in phone
+    assert 'grid-template-columns' in phone

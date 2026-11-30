@@ -603,7 +603,9 @@ def test_stock_and_production_action_icons_stay_horizontal_and_compact():
 def test_document_date_input_and_select_controls_share_aligned_dimensions():
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
     assert '#m .row.doc-row{display:grid;' in css
-    assert '#m .row.doc-row input,' in css
+    # The sizing rule must skip checkbox and radio: as a descendant selector it
+    # stretched a 16px checkbox to the full track (823px) before the exclusion.
+    assert '#m .row.doc-row input:not([type=checkbox]):not([type=radio]),' in css
     assert '#m .row.doc-row select' in css
     assert 'height:var(--ctl-h,42px)' in css
     assert '#m .row.doc-row input[type=date]{direction:ltr;text-align:left}' in css

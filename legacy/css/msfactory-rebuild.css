@@ -1154,7 +1154,13 @@ button.factory-icon-action{
   flex-wrap:wrap;
   gap:8px;
 }
-#m .fpage .row.fpage-actions>button{direction:rtl;flex:0 0 auto;min-width:96px}
+/* Every form's action row is the same control group, so it gets one height.
+   Forms without the `doc-actions` modifier (item, party, account, warehouse)
+   were left at the 34px blanket button height while the document forms sat at
+   44px, so Save looked like a different class of control from screen to
+   screen. `!important` is required because the blanket `#m button:not(...)`
+   rule in tables.css carries seven :not() clauses and outranks this selector. */
+#m .fpage .row.fpage-actions>button{direction:rtl;flex:0 0 auto;min-width:96px;height:44px!important;min-height:44px!important}
 :root[data-accent="white"]{
   --brand:#1877f2;--brand-ink:#1565c0;--brand-dark:#0f4d94;
   --brand-soft:#e7f0fe;--accent:#1565c0;--pr:#1565c0;--pr2:#e7f0fe;
@@ -1431,7 +1437,9 @@ body.msfactory-production-readonly #cn::before{
 #m .fpage .row>div>.fc,
 #m .fpage .row>div>.factory-search-select,
 #m .fpage .field-pair>.fc,
-#m .fpage .field-pair>.factory-search-select{
+#m .fpage .field-pair>.factory-search-select,
+#m .fpage .row:not(.fpage-actions)>button,
+#m .fpage .row:not(.fpage-actions)>div>button{
   height:38px!important;
   min-height:38px!important;
   box-sizing:border-box;
@@ -1492,9 +1500,14 @@ body.msfactory-production-readonly #cn::before{
   #m .fpage .field-pair>.fc,
   #m .fpage .field-pair>.factory-search-select,
   #m .fpage .fc>.fc-input,
-  #m .fpage .factory-search-select>input{
-    height:40px!important;
-    min-height:40px!important;
+  #m .fpage .factory-search-select>input,
+  #m .fpage .row:not(.fpage-actions)>button,
+  #m .fpage .row:not(.fpage-actions)>div>button{
+    /* 44px, not 40: the WCAG touch-target block above pins every form control
+       to a 44px minimum, so a 40px value here only ever applied to the text
+       inputs and left the date and the select 4px taller on the same line. */
+    height:44px!important;
+    min-height:44px!important;
   }
   #cn main [data-filter-key="cust"],#m [data-filter-key="cust"]{height:40px!important;min-height:40px!important}
 }
@@ -1762,14 +1775,60 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-stock-table td.factory-action-column{min-width:112px}.factory-production-table td.factory-action-column{min-width:190px}
 .factory-stock-table td.factory-action-column .factory-row-actions,.factory-production-table td.factory-action-column .factory-row-actions{gap:5px}
 
-/* Aligned date, input and select controls in document forms. */
-#m .row.doc-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:end;gap:var(--sp-4);min-width:0}
+/* Aligned date, input and select controls in document forms.
+   The template below is only the default for rows that carry no semantic
+   modifier. `doc-row-head`, `-triad`, `-barcode`, `-line`, `-media` and the
+   rest declare their own tracks in style.css; because this rule is scoped to
+   #m it outranked every one of them and flattened them all to equal 210px
+   tracks, so the date, the item picker and the numeric fields all ended up
+   the same width and the buttons took a full track each. */
+#m .row.doc-row{display:grid;align-items:end;gap:var(--sp-4);min-width:0}
+#m .row.doc-row:not([class*="doc-row-"]){grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
 #m .row.doc-row>div{min-width:0;display:flex;flex-direction:column;align-self:end}
 #m .row.doc-row>div>label{display:block;min-height:1.55em;margin:0 0 var(--sp-2);line-height:var(--lh-base)}
-#m .row.doc-row input,#m .row.doc-row select,#m .row.doc-row input[type=date]{width:100%;min-width:0;max-width:100%;height:var(--ctl-h,42px);min-height:var(--ctl-h,42px);margin:0;padding-inline:var(--sp-3);border-radius:var(--ctl-radius);font:inherit}
+/* Checkboxes and radios keep their intrinsic size: the sizing rule below is a
+   descendant selector, so without this exclusion a checkbox inside a document
+   row was stretched to the full track (823px wide, 34px tall) instead of
+   rendering as a 16px box. */
+#m .row.doc-row input:not([type=checkbox]):not([type=radio]),
+#m .row.doc-row select,
+#m .row.doc-row input[type=date]{width:100%;min-width:0;max-width:100%;height:var(--ctl-h,42px);min-height:var(--ctl-h,42px);margin:0;padding-inline:var(--sp-3);border-radius:var(--ctl-radius);font:inherit}
 #m .row.doc-row input[type=date]{direction:ltr;text-align:left}
-@media(max-width:760px){#m .row.doc-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3)}#m .row.doc-row input,#m .row.doc-row select{height:44px;min-height:44px}}
-@media(max-width:480px){#m .row.doc-row{grid-template-columns:minmax(0,1fr)}.factory-table-scroll table.factory-production-table td.factory-action-column{min-width:190px}}
+
+/* A field group inside a form row must not carry its own vertical margin.
+   `.fc` ships with `margin:3px 0 7px` for standalone use; inside a row that
+   already spaces its children with `gap`, that margin pushed the picker 2px
+   below the plain input beside it, so two fields on one line did not share a
+   baseline. The height is left alone: these groups are flex containers, so
+   stretching them would drag their inner input to the row height. */
+#m .fpage .row>.fc,
+#m .fpage .row>div>.fc,
+#m .fpage .row>.factory-search-select,
+#m .fpage .row>div>.factory-search-select{margin-block:0}
+
+/* The generic `input,select,textarea` rule at the top of this file adds
+   `margin:3px 0 8px` to every field. Inside a date box that margin is added to
+   the box's own height, so the wrapper measured 49px for a 38px input and the
+   whole date line sat 5.5px below the field beside it. */
+#m .fpage .factory-date-box{margin-block:0}
+#m .fpage .factory-date-box>input{margin:0}
+
+/* A button that shares a row with fields is a peer of those fields: it takes
+   only the width its label needs instead of a full grid track (a one-character
+   "+" was getting 238px). Its height comes from the shared field-height rules
+   below, which now list it alongside the inputs. */
+#m .fpage .row:not(.fpage-actions)>button,
+#m .fpage .row:not(.fpage-actions)>div>button{
+  width:auto;max-width:100%;flex:0 0 auto;
+  justify-self:start;align-self:end;
+  padding:0 var(--sp-5);
+}
+/* The phone control height is owned by the shared field-height block further up
+   this file (44px, applied to inputs, selects, pickers and field-row buttons).
+   Repeating a second value here for document rows made the date and the select
+   taller than the text field beside them on the same line. */
+@media(max-width:760px){#m .row.doc-row:not([class*="doc-row-"]){grid-template-columns:repeat(2,minmax(0,1fr))}#m .row.doc-row{gap:var(--sp-3)}}
+@media(max-width:480px){#m .row.doc-row:not([class*="doc-row-"]){grid-template-columns:minmax(0,1fr)}.factory-table-scroll table.factory-production-table td.factory-action-column{min-width:190px}}
 
 /* SVG action glyphs keep a consistent optical size and inherit accessible contrast. */
 .factory-icon-action svg{display:block;width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
