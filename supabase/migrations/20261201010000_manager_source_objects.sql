@@ -376,7 +376,7 @@ BEGIN
   WHERE m.company_id=p_company_id AND m.job_id=p_job_id
     AND m.item_id IS NOT NULL
     AND o.company_id=p_company_id AND o.job_id=p_job_id
-    AND o.source_type='InventoryItem'
+    AND o.source_type='InventoryItem' AND o.decode_status='decoded'
     AND lower(o.source_object_key::text)=lower(m.source_object_key);
   GET DIAGNOSTICS v_items=ROW_COUNT;
 
@@ -389,7 +389,7 @@ BEGIN
   WHERE m.company_id=p_company_id AND m.job_id=p_job_id
     AND m.contact_id IS NOT NULL
     AND o.company_id=p_company_id AND o.job_id=p_job_id
-    AND o.source_type IN ('Customer','Supplier')
+    AND o.source_type IN ('Customer','Supplier') AND o.decode_status='decoded'
     AND lower(o.source_object_key::text)=lower(m.source_object_key);
   GET DIAGNOSTICS v_contacts=ROW_COUNT;
 
@@ -409,6 +409,7 @@ BEGIN
   ) m
   WHERE o.company_id=p_company_id AND o.job_id=p_job_id
     AND o.source_type IN ('BalanceSheetAccount','ProfitAndLossStatementAccount','BankOrCashAccount')
+    AND o.decode_status='decoded'
     AND (
       lower(btrim(o.source_label))=m.source_key
       OR lower(btrim(o.source_code))=m.source_key
@@ -431,6 +432,7 @@ BEGIN
       FROM public.manager_import_source_objects o2
       WHERE o2.company_id=p_company_id AND o2.job_id=p_job_id
         AND o2.source_type IN ('BalanceSheetAccount','ProfitAndLossStatementAccount','BankOrCashAccount')
+        AND o2.decode_status='decoded'
         AND (
           lower(btrim(o2.source_label))=m.source_key
           OR lower(btrim(o2.source_code))=m.source_key
@@ -491,6 +493,10 @@ BEGIN
   IF v_object.version <> p_expected_version THEN
     RAISE EXCEPTION 'Source object changed since it was opened; reload before applying'
       USING ERRCODE='40001';
+  END IF;
+  IF v_object.decode_status <> 'decoded' THEN
+    RAISE EXCEPTION 'Partially decoded Manager source objects cannot be applied to operational records'
+      USING ERRCODE='22023';
   END IF;
   IF v_object.mapped_entity IS NULL OR v_object.mapped_local_id IS NULL THEN
     RAISE EXCEPTION 'This Manager source object is not linked to an MSFactory master record' USING ERRCODE='22023';
