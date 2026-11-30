@@ -359,6 +359,12 @@ def main():
     service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
     if not supabase_url or not service_key:
         raise SystemExit("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured as workflow secrets.")
+    if not supabase_url.startswith(("https://", "http://")):
+        supabase_url = (
+            "https://" + supabase_url
+            if ".supabase.co" in supabase_url
+            else f"https://{supabase_url}.supabase.co"
+        )
 
     client = Supabase(supabase_url, service_key)
     complete, source_file, objects, changes = archive_state(client, args.company_id, args.job_id)
