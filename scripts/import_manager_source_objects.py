@@ -81,8 +81,8 @@ def get_all(client: Supabase, path: str, page_size: int = 1000) -> list[dict]:
         separator = "&" if "?" in path else "?"
         _, _, content = client.request(
             "GET",
-            f"{path}{separator}limit={page_size}",
-            headers={"Range": f"{start}-{start + page_size - 1}", "Prefer": "count=exact"},
+            f"{path}{separator}limit={page_size}&offset={start}",
+            headers={"Prefer": "count=exact"},
         )
         batch = json.loads(content or b"[]", use_decimal=True)
         result.extend(batch)
