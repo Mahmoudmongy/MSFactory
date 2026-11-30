@@ -14,8 +14,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import select
 
-from app.db.models import ImportMapping, Invoice, Payment
+from app.db.models import ImportMapping, Invoice, Payment, StockMovement
 from app.services.invoices import InvoiceService
 from tests.test_api import auth, register
 
@@ -199,9 +200,6 @@ class TestEditInvoice:
     def test_editing_an_issued_invoice_reverses_and_reposts_without_deleting_history(
         self, client, setup, db
     ):
-        from sqlalchemy import select
-        from app.db.models import StockMovement
-
         stock_jacket(client, setup, quantity="10", cost="600")
         invoice = make_sale(client, setup, quantity="2", price="1000")
         journal_before = client.get(
