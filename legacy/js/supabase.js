@@ -447,13 +447,7 @@ export function loadBootstrap({ fresh = false } = {}) {
       const team = Array.isArray(bootstrapData.team) ? bootstrapData.team : [];
       const signingStartedAt = performance.now();
       if (ctx.legacyProfile.is_admin) {
-        await Promise.all(team.map(async (employee) => {
-          if (!employee.id_image_path) return;
-          const { data: signed } = await supabase.storage
-            .from('employee-documents')
-            .createSignedUrl(employee.id_image_path, 3600);
-          employee.id_image_url = signed?.signedUrl || '';
-        }));
+        await attachEmployeeDocumentUrls(supabase.storage, team);
       }
       window.__factoryStorageSigningMs = Math.round(performance.now() - signingStartedAt);
       console.info('[MSFactory startup] bootstrap request complete', {
