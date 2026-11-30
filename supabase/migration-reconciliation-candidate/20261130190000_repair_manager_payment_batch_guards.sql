@@ -32,6 +32,7 @@ BEGIN
   v_definition := pg_get_functiondef(v_function);
 
   IF position('private.has_screen_access(p_company_id,v_screen' IN v_definition) > 0
+     AND position('v_screen := CASE p_payload->>' IN v_definition) > 0
      AND position('private.is_manager_imported_record(p_company_id,''payment'',p.id)' IN v_definition) > 0
      AND position('manager-import:%' IN v_definition) > 0 THEN
     RETURN;
@@ -39,15 +40,24 @@ BEGIN
 
   IF position(v_old_declare IN v_definition) = 0
      OR position(v_old_auth IN v_definition) = 0
-     OR position(v_old_select IN v_definition) = 0
-     OR position(v_old_guard IN v_definition) = 0 THEN
+     OR position(v_old_select IN v_definition) = 0 THEN
     RAISE EXCEPTION 'Payment-batch function baseline differs; refusing an unsafe text patch';
   END IF;
 
   v_definition := replace(v_definition,v_old_declare,v_new_declare);
   v_definition := replace(v_definition,v_old_auth,v_new_auth);
   v_definition := replace(v_definition,v_old_select,v_new_select);
-  v_definition := replace(v_definition,v_old_guard,v_new_guard);
+
+  -- A clean replay already has the new provenance guard from migration
+  -- 20261129230000. The live database, despite recording that version, still
+  -- has the older legacy-only guard. Handle both baselines safely.
+  IF position('private.is_manager_imported_record(p_company_id,''payment'',p.id)' IN v_definition) = 0
+     OR position('manager-import:%' IN v_definition) = 0 THEN
+    IF position(v_old_guard IN v_definition) = 0 THEN
+      RAISE EXCEPTION 'Payment provenance guard baseline differs; refusing an unsafe text patch';
+    END IF;
+    v_definition := replace(v_definition,v_old_guard,v_new_guard);
+  END IF;
 
   IF position('private.has_screen_access(p_company_id,v_screen' IN v_definition) = 0
      OR position('private.is_manager_imported_record(p_company_id,''payment'',p.id)' IN v_definition) = 0
