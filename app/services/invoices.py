@@ -46,7 +46,7 @@ from ..domain.money import EntryLine, compute_line, summarize, to_money
 from ..repositories.core import AccountRepository, AuditRepository, ContactRepository, SequenceRepository
 from ..repositories.documents import InvoiceRepository
 from .accounting import AccountingService
-from .inventory import InventoryService
+from .inventory import InventoryService, MANUFACTURED_RETURN_SOURCE
 
 ZERO = Decimal("0.00")
 
@@ -269,20 +269,70 @@ class InvoiceService:
                     unit_cost = Decimal(str(source_line.unit_price))
 
             if original.kind == "sales":
-                self.inventory.receive(
-                    item_id=item.id,
-                    warehouse_id=warehouse_id,
-                    quantity=quantity,
-                    unit_cost=unit_cost,
-                    movement_date=ret.issue_date,
-                    variant_id=line.variant_id,
-                    kind="adjustment_in",
-                    source_type="invoice_return",
-                    source_id=ret.id,
-                    reference=ret.number,
-                    notes=f"مرتجع {original.number}",
-                    post_journal=False,
-                )
+                if source_line is not None and Decimal(str(source_line.quantity or 0)) > 0:
+                    ratio = quantity / Decimal(str(source_line.quantity))
+                    manufactured_quantity = min(
+                        quantity,
+                        max(
+                            ZERO,
+                            Decimal(str(source_line.quantity_manufactured or 0)) * ratio,
+                        ),
+                    )
+                    purchased_quantity = quantity - manufactured_quantity
+                    total_cost = to_money(Decimal(str(source_line.cost_amount or 0)) * ratio)
+                    manufactured_cost = to_money(
+                        Decimal(str(source_line.cost_manufactured or 0)) * ratio
+                    )
+                    purchased_cost = to_money(total_cost - manufactured_cost)
+                else:
+                    manufactured_quantity = ZERO
+                    purchased_quantity = quantity
+                    total_cost = to_money(quantity * unit_cost)
+                    manufactured_cost = ZERO
+                    purchased_cost = total_cost
+
+                if manufactured_quantity > 0:
+                    manufactured_unit_cost = (
+                        manufactured_cost / manufactured_quantity
+                    ).quantize(Decimal("0.000001"))
+                    self.inventory.receive(
+                        item_id=item.id,
+                        warehouse_id=warehouse_id,
+                        quantity=manufactured_quantity,
+                        unit_cost=manufactured_unit_cost,
+                        movement_date=ret.issue_date,
+                        variant_id=line.variant_id,
+                        kind="adjustment_in",
+                        source_type="invoice_return",
+                        source_id=ret.id,
+                        reference=ret.number,
+                        notes=f"مرتجع {original.number}",
+                        post_journal=False,
+                        layer_source_type=MANUFACTURED_RETURN_SOURCE,
+                    )
+                if purchased_quantity > 0:
+                    purchased_unit_cost = (
+                        purchased_cost / purchased_quantity
+                    ).quantize(Decimal("0.000001"))
+                    self.inventory.receive(
+                        item_id=item.id,
+                        warehouse_id=warehouse_id,
+                        quantity=purchased_quantity,
+                        unit_cost=purchased_unit_cost,
+                        movement_date=ret.issue_date,
+                        variant_id=line.variant_id,
+                        kind="adjustment_in",
+                        source_type="invoice_return",
+                        source_id=ret.id,
+                        reference=ret.number,
+                        notes=f"مرتجع {original.number}",
+                        post_journal=False,
+                    )
+                line.cost_amount = total_cost
+                line.cost_manufactured = manufactured_cost
+                line.cost_purchased = purchased_cost
+                line.quantity_manufactured = manufactured_quantity
+                line.quantity_purchased = purchased_quantity
             else:
                 if original.kind != "purchase":
                     raise ConflictError("نوع المرتجع غير مدعوم لحركة المخزون")
@@ -348,16 +398,6 @@ class InvoiceService:
                 line.cost_purchased = split["purchased"]["cost"]
                 line.quantity_manufactured = split["manufactured"]["quantity"]
                 line.quantity_purchased = split["purchased"]["quantity"]
-            # Sales returns restore the original sale cost; purchase returns
-            # record the actual cost consumed from the source purchase layer.
-            if original.kind == "sales":
-                line.cost_amount = to_money(quantity * unit_cost)
-                if source_line and Decimal(str(source_line.quantity or 0)) > 0:
-                    ratio = quantity / Decimal(str(source_line.quantity))
-                    line.cost_manufactured = to_money(Decimal(str(source_line.cost_manufactured)) * ratio)
-                    line.cost_purchased = to_money(Decimal(str(source_line.cost_purchased)) * ratio)
-                    line.quantity_manufactured = Decimal(str(source_line.quantity_manufactured)) * ratio
-                    line.quantity_purchased = Decimal(str(source_line.quantity_purchased)) * ratio
         self.db.flush()
 
     def get(self, invoice_id: int) -> Invoice:
