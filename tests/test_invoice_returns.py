@@ -149,6 +149,46 @@ class TestReturnBasics:
         response = make_return(client, setup, invoice["id"], [{"line_id": line_id, "quantity": "7"}])
         assert response.status_code == 422
 
+    def test_duplicate_source_lines_cannot_exceed_quantity_in_one_return(self, client, setup):
+        invoice = make_invoice(
+            client,
+            setup,
+            kind="sales",
+            contact=setup["customer"],
+            lines=[{"description": "بيع", "quantity": "10", "unit_price": "150", "item_id": setup["item"]["id"]}],
+        )
+        line_id = returnable(client, setup, invoice["id"])[0]["line_id"]
+        response = make_return(
+            client,
+            setup,
+            invoice["id"],
+            [
+                {"line_id": line_id, "quantity": "6"},
+                {"line_id": line_id, "quantity": "6"},
+            ],
+        )
+        assert response.status_code == 422
+        assert Decimal(returnable(client, setup, invoice["id"])[0]["remaining"]) == Decimal("10.0000")
+
+    def test_return_date_cannot_precede_source_invoice(self, client, setup):
+        invoice = make_invoice(
+            client,
+            setup,
+            kind="sales",
+            contact=setup["customer"],
+            lines=[{"description": "بيع", "quantity": "10", "unit_price": "150", "item_id": setup["item"]["id"]}],
+        )
+        line_id = returnable(client, setup, invoice["id"])[0]["line_id"]
+        response = make_return(
+            client,
+            setup,
+            invoice["id"],
+            [{"line_id": line_id, "quantity": "1"}],
+            issue_date="2026-11-09",
+        )
+        assert response.status_code == 422
+        assert Decimal(returnable(client, setup, invoice["id"])[0]["remaining"]) == Decimal("10.0000")
+
     def test_a_return_cannot_itself_be_returned(self, client, setup):
         invoice = make_invoice(
             client,
