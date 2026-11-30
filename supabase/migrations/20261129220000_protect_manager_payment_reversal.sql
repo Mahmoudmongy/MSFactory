@@ -1,23 +1,12 @@
 -- Protect Manager.io-imported payments at the actual Supabase RPC boundary.
 -- The legacy app uses this RPC directly; Python service guards alone are not
--- sufficient. A split voucher is protected as one document if any leg is
--- mapped to Manager.io.
--- The screen-permission migration may not be present in a recovered/live schema.
--- Preserve the original atomic reversal implementation as a private helper before
--- replacing the public RPC with the Manager.io-protecting wrapper below.
+-- sufficient. This migration intentionally follows
+-- 20261125233000_backend_screen_permissions.sql, which moves the original
+-- atomic implementation to private.reverse_payment_screen_internal.
 DO $migration$
 BEGIN
   IF to_regprocedure('private.reverse_payment_screen_internal(integer,integer,jsonb)') IS NULL THEN
-    IF to_regprocedure('private.reverse_payment(integer,integer,jsonb)') IS NOT NULL THEN
-      ALTER FUNCTION private.reverse_payment(integer,integer,jsonb)
-        RENAME TO reverse_payment_screen_internal;
-    ELSIF to_regprocedure('public.reverse_payment(integer,integer,jsonb)') IS NOT NULL THEN
-      ALTER FUNCTION public.reverse_payment(integer,integer,jsonb) SET SCHEMA private;
-      ALTER FUNCTION private.reverse_payment(integer,integer,jsonb)
-        RENAME TO reverse_payment_screen_internal;
-    ELSE
-      RAISE EXCEPTION 'Original atomic payment reversal RPC is unavailable';
-    END IF;
+    RAISE EXCEPTION 'Apply backend_screen_permissions before Manager payment reversal protection';
   END IF;
 END
 $migration$;
