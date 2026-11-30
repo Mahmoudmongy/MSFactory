@@ -1,4 +1,7 @@
+from decimal import Decimal
 from pathlib import Path
+
+import simplejson
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = (ROOT / "supabase/migrations/20261130230356_manager_source_objects.sql").read_text(encoding="utf-8")
@@ -60,6 +63,15 @@ def main() -> None:
     for table in ("manager_import_source_objects", "manager_import_source_changes"):
         require(f'"{table}"' in IMPORTER, f"Importer must write {table}")
     require("resolution=ignore-duplicates" in IMPORTER, "Importer must be safe to retry")
+    require("import simplejson as json" in IMPORTER and "use_decimal=True" in IMPORTER,
+            "Importer must preserve exact decimal precision in Manager JSON payloads")
+    decimal_payload = simplejson.loads(
+        '{"price":12345678901234567890.123456789}', use_decimal=True
+    )
+    require(decimal_payload["price"] == Decimal("12345678901234567890.123456789"),
+            "Manager monetary decimals must not be rounded through binary floats")
+    require(simplejson.dumps(decimal_payload, use_decimal=True) == '{"price":12345678901234567890.123456789}',
+            "Manager monetary decimals must round-trip as exact JSON numbers")
     require("source_file_sha256" in IMPORTER, "Importer must verify source file identity")
     require("link_manager_import_source_objects_to_masters" in IMPORTER,
             "Importer must link decoded items, contacts and accounts to their existing master records")
