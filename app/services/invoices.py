@@ -628,51 +628,45 @@ class InvoiceService:
 
 
     def _remove_issued_effects_for_edit(self, invoice: Invoice) -> None:
-        """Remove an invoice's own posted effects before rebuilding it.
+        """Reverse an issued invoice's effects without deleting ledger history.
 
-        This deliberately does not create a separate reversal journal entry.
-        It is safe only where the original inventory cost allocations can be
-        restored without changing later issues. Dependent or weighted-average
-        histories are rejected rather than silently restated incorrectly.
-        The caller's request transaction makes removal + re-post atomic.
+        Only FIFO histories with no downstream consumption can be replaced
+        safely. Original journal entries, stock movements, layers and
+        consumptions remain immutable; their reversal records preserve the
+        audit trail while the caller atomically posts the edited invoice.
         """
         period = self.accounting.periods.for_date(invoice.issue_date)
         if period.status == "closed":
             raise ConflictError("لا يمكن تعديل فاتورة في فترة محاسبية مغلقة")
 
-        entry = None
-        if invoice.journal_entry_id:
-            entry = self.db.scalar(
-                select(JournalEntry)
-                .where(
-                    JournalEntry.company_id == self.company_id,
-                    JournalEntry.id == invoice.journal_entry_id,
-                )
-                .with_for_update()
-            )
-            linked_reversal = (
-                self.db.scalar(
-                    select(JournalEntry.id)
-                    .where(
-                        JournalEntry.company_id == self.company_id,
-                        JournalEntry.reverses_entry_id == entry.id,
-                    )
-                    .limit(1)
-                )
-                if entry is not None
-                else None
-            )
-            if (
-                entry is None
-                or entry.source_type != "invoice"
-                or entry.source_id != invoice.id
-                or entry.reversed_by_entry_id is not None
-                or entry.reverses_entry_id is not None
-                or linked_reversal is not None
-            ):
-                raise ConflictError("القيد المرتبط ليس قيد فاتورة قابلًا للاستبدال بأمان")
-        else:
+        if not invoice.journal_entry_id:
             raise ConflictError("الفاتورة الصادرة لا تحتوي على قيد محاسبي مرتبط")
+        entry = self.db.scalar(
+            select(JournalEntry)
+            .where(
+                JournalEntry.company_id == self.company_id,
+                JournalEntry.id == invoice.journal_entry_id,
+            )
+            .with_for_update()
+        )
+        if (
+            entry is None
+            or entry.source_type != "invoice"
+            or entry.source_id != invoice.id
+            or entry.reversed_by_entry_id is not None
+            or entry.reverses_entry_id is not None
+        ):
+            raise ConflictError("القيد المرتبط ليس قيد فاتورة قابلًا للعكس بأمان")
+        linked_reversal = self.db.scalar(
+            select(JournalEntry.id)
+            .where(
+                JournalEntry.company_id == self.company_id,
+                JournalEntry.reverses_entry_id == entry.id,
+            )
+            .limit(1)
+        )
+        if linked_reversal is not None:
+            raise ConflictError("القيد المرتبط سبق عكسه ولا يمكن استبداله مرة أخرى")
 
         movements = list(
             self.db.scalars(
@@ -681,6 +675,8 @@ class InvoiceService:
                     StockMovement.company_id == self.company_id,
                     StockMovement.source_type == "invoice",
                     StockMovement.source_id == invoice.id,
+                    StockMovement.reversed_by_movement_id.is_(None),
+                    StockMovement.reverses_movement_id.is_(None),
                 )
                 .order_by(StockMovement.id)
                 .with_for_update()
@@ -691,11 +687,9 @@ class InvoiceService:
                 "تعديل فاتورة لها حركات مخزون بطريقة المتوسط المرجح غير متاح قبل إعادة بناء سجل التكلفة"
             )
 
-        # Validate every movement before changing anything.
+        # Validate the complete stock history before posting any reversal.
         movement_rows = []
         for movement in movements:
-            if movement.reversed_by_movement_id is not None or movement.reverses_movement_id is not None:
-                raise ConflictError("حركة مخزون الفاتورة سبق عكسها ولا يمكن استبدالها")
             consumptions = list(
                 self.db.scalars(
                     select(StockConsumption)
@@ -725,44 +719,170 @@ class InvoiceService:
                     )
                     .limit(1)
                 )
-                if used is not None:
+                if used is not None or Decimal(str(layer.quantity_remaining)) != Decimal(
+                    str(movement.quantity)
+                ):
                     raise ConflictError(
-                        "لا يمكن تعديل فاتورة الشراء لأن جزءًا من مخزونها استُهلك "
-                        "في حركات لاحقة؛ يلزم إعادة بناء تكلفة الحركات التابعة أولًا"
+                        "لا يمكن تعديل فاتورة الشراء لأن طبقتها الأصلية استُهلكت أو تغير رصيدها"
                     )
                 movement_rows.append((movement, consumptions, layer))
             else:
+                if not consumptions:
+                    raise ConflictError("حركة صرف الفاتورة لا تحتوي على تفاصيل استهلاك طبقات التكلفة")
+                consumed_quantity = sum(
+                    (Decimal(str(row.quantity)) for row in consumptions), ZERO
+                )
+                consumed_cost = sum(
+                    (Decimal(str(row.total_cost)) for row in consumptions), ZERO
+                )
+                if (
+                    consumed_quantity != abs(Decimal(str(movement.quantity)))
+                    or to_money(consumed_cost) != to_money(movement.total_cost)
+                ):
+                    raise ConflictError("تفاصيل استهلاك حركة البيع لا تطابق كميتها أو تكلفتها الأصلية")
                 layer_ids = [row.layer_id for row in consumptions]
-                if layer_ids:
-                    later_use = self.db.scalar(
-                        select(StockConsumption.id)
-                        .join(
-                            StockMovement,
-                            StockMovement.id == StockConsumption.movement_id,
-                        )
-                        .where(
-                            StockConsumption.company_id == self.company_id,
-                            StockConsumption.layer_id.in_(layer_ids),
-                            StockMovement.id != movement.id,
-                            StockMovement.id > movement.id,
-                            ~(
-                                (StockMovement.source_type == "invoice")
-                                & (StockMovement.source_id == invoice.id)
-                            ),
-                        )
-                        .limit(1)
+                later_use = self.db.scalar(
+                    select(StockConsumption.id)
+                    .join(
+                        StockMovement,
+                        StockMovement.id == StockConsumption.movement_id,
                     )
-                    if later_use is not None:
-                        raise ConflictError(
-                            "لا يمكن تعديل فاتورة البيع لأن حركات صرف لاحقة استهلكت "
-                            "نفس طبقات التكلفة؛ يلزم إعادة بناء تكلفة الحركات التابعة أولًا"
-                        )
+                    .where(
+                        StockConsumption.company_id == self.company_id,
+                        StockConsumption.layer_id.in_(layer_ids),
+                        StockMovement.id != movement.id,
+                        StockMovement.id > movement.id,
+                        ~(
+                            (StockMovement.source_type == "invoice")
+                            & (StockMovement.source_id == invoice.id)
+                        ),
+                    )
+                    .limit(1)
+                )
+                if later_use is not None:
+                    raise ConflictError(
+                        "لا يمكن تعديل فاتورة البيع لأن حركات صرف لاحقة استهلكت "
+                        "نفس طبقات التكلفة؛ يلزم إعادة بناء تكلفة الحركات التابعة أولًا"
+                    )
                 movement_rows.append((movement, consumptions, None))
 
-        # Remove the invoice's own stock effects and restore FIFO layers for
-        # its outbound issue. Purchase receipt layers must be completely unused.
+        journal_for_snapshot = self.accounting.journal.get(entry.id)
+        invoice_snapshot = {
+            "id": invoice.id,
+            "number": invoice.number,
+            "kind": invoice.kind,
+            "contact_id": invoice.contact_id,
+            "issue_date": invoice.issue_date,
+            "due_date": invoice.due_date,
+            "status": invoice.status,
+            "currency": invoice.currency,
+            "notes": invoice.notes,
+            "subtotal": invoice.subtotal,
+            "discount_total": invoice.discount_total,
+            "tax_total": invoice.tax_total,
+            "total": invoice.total,
+            "lines": [
+                {
+                    "id": line.id,
+                    "description": line.description,
+                    "quantity": line.quantity,
+                    "unit_price": line.unit_price,
+                    "discount_rate": line.discount_rate,
+                    "tax_rate": line.tax_rate,
+                    "account_id": line.account_id,
+                    "item_id": line.item_id,
+                    "variant_id": line.variant_id,
+                    "warehouse_id": line.warehouse_id,
+                    "cost_amount": line.cost_amount,
+                    "cost_manufactured": line.cost_manufactured,
+                    "cost_purchased": line.cost_purchased,
+                    "quantity_manufactured": line.quantity_manufactured,
+                    "quantity_purchased": line.quantity_purchased,
+                }
+                for line in invoice.lines
+            ],
+        }
+        journal_snapshot = {
+            "id": journal_for_snapshot.id,
+            "entry_date": journal_for_snapshot.entry_date,
+            "memo": journal_for_snapshot.memo,
+            "reference": journal_for_snapshot.reference,
+            "source_type": journal_for_snapshot.source_type,
+            "source_id": journal_for_snapshot.source_id,
+            "lines": [
+                {
+                    "account_id": line.account_id,
+                    "contact_id": line.contact_id,
+                    "debit": line.debit,
+                    "credit": line.credit,
+                    "description": line.description,
+                }
+                for line in journal_for_snapshot.lines
+            ],
+        }
+        stock_snapshot = [
+            {
+                "movement": {
+                    "id": movement.id,
+                    "movement_date": movement.movement_date,
+                    "kind": movement.kind,
+                    "item_id": movement.item_id,
+                    "variant_id": movement.variant_id,
+                    "warehouse_id": movement.warehouse_id,
+                    "quantity": movement.quantity,
+                    "unit_cost": movement.unit_cost,
+                    "total_cost": movement.total_cost,
+                    "source_type": movement.source_type,
+                    "source_id": movement.source_id,
+                    "reference": movement.reference,
+                    "notes": movement.notes,
+                },
+                "layer": (
+                    {
+                        "id": layer.id,
+                        "quantity_received": layer.quantity_received,
+                        "quantity_remaining": layer.quantity_remaining,
+                        "unit_cost": layer.unit_cost,
+                        "source_type": layer.source_type,
+                        "source_id": layer.source_id,
+                    }
+                    if layer is not None
+                    else None
+                ),
+                "consumptions": [
+                    {
+                        "id": row.id,
+                        "layer_id": row.layer_id,
+                        "quantity": row.quantity,
+                        "unit_cost": row.unit_cost,
+                        "total_cost": row.total_cost,
+                    }
+                    for row in consumptions
+                ],
+            }
+            for movement, consumptions, layer in movement_rows
+        ]
+
+        reversal_movement_ids = []
         for movement, consumptions, layer in movement_rows:
-            if movement.quantity < ZERO:
+            if movement.quantity > ZERO:
+                reversal, reversal_cost = self.inventory.issue(
+                    item_id=movement.item_id,
+                    warehouse_id=movement.warehouse_id,
+                    quantity=movement.quantity,
+                    movement_date=invoice.issue_date,
+                    variant_id=movement.variant_id,
+                    kind="adjustment_out",
+                    source_type="invoice_edit_reversal",
+                    source_id=invoice.id,
+                    reference=invoice.number,
+                    notes=f"عكس حركة الفاتورة {invoice.number} لأغراض التعديل",
+                    post_journal=False,
+                    source_layer_ids=[layer.id],
+                )
+                if to_money(reversal_cost) != to_money(movement.total_cost):
+                    raise ConflictError("تكلفة عكس طبقة الشراء لا تطابق تكلفة الحركة الأصلية")
+            else:
                 for consumption in consumptions:
                     consumed_layer = self.db.scalar(
                         select(StockLayer)
@@ -777,34 +897,55 @@ class InvoiceService:
                     consumed_layer.quantity_remaining = (
                         Decimal(str(consumed_layer.quantity_remaining))
                         + Decimal(str(consumption.quantity))
-                    )
-                for consumption in consumptions:
-                    self.db.delete(consumption)
-            elif layer is not None:
-                self.db.delete(layer)
-            self.db.flush()
-            self.db.delete(movement)
+                    ).quantize(Decimal("0.0001"))
+                reversal = StockMovement(
+                    company_id=self.company_id,
+                    movement_date=invoice.issue_date,
+                    kind="adjustment_in",
+                    item_id=movement.item_id,
+                    variant_id=movement.variant_id,
+                    warehouse_id=movement.warehouse_id,
+                    quantity=abs(Decimal(str(movement.quantity))),
+                    unit_cost=movement.unit_cost,
+                    total_cost=movement.total_cost,
+                    source_type="invoice_edit_reversal",
+                    source_id=invoice.id,
+                    reference=invoice.number,
+                    notes=f"عكس حركة الفاتورة {invoice.number} لأغراض التعديل",
+                    reverses_movement_id=movement.id,
+                    created_by_id=self.user_id,
+                    created_at=utcnow(),
+                )
+                self.db.add(reversal)
+                self.db.flush()
+            reversal.reverses_movement_id = movement.id
+            movement.reversed_by_movement_id = reversal.id
+            reversal_movement_ids.append(reversal.id)
 
+        reversal_entry = self.accounting.reverse(
+            entry.id,
+            reason=f"تعديل الفاتورة {invoice.number}",
+        )
         self.audit.record(
             action="invoice.effects.replace",
             entity_type="invoice",
             entity_id=invoice.id,
             user_id=self.user_id,
-            summary=f"إزالة آثار الإصدار السابق لإعادة ترحيل الفاتورة {invoice.number}",
+            summary=f"عكس آثار الإصدار السابق لإعادة ترحيل الفاتورة {invoice.number}",
             payload=json.dumps(
                 {
-                    "old_journal_entry_id": entry.id,
-                    "old_total": str(invoice.total),
-                    "old_issue_date": invoice.issue_date.isoformat(),
-                    "removed_stock_movement_ids": [row[0].id for row in movement_rows],
-                    "replacement_mode": "atomic_delete_and_repost",
+                    "old_invoice": invoice_snapshot,
+                    "old_journal": journal_snapshot,
+                    "old_stock_movements": stock_snapshot,
+                    "reversal_journal_entry_id": reversal_entry.id,
+                    "reversal_stock_movement_ids": reversal_movement_ids,
+                    "replacement_mode": "append_only_reverse_and_repost",
                 },
                 ensure_ascii=False,
+                default=str,
             ),
         )
         invoice.journal_entry_id = None
-        self.db.flush()
-        self.db.delete(entry)
         self.db.flush()
 
     def issue(self, invoice_id: int) -> Invoice:
