@@ -2482,7 +2482,7 @@ def main() -> None:
             ).fetchone()
             assert issue_journal_id is not None
             with conn.transaction():
-                conn.execute("SET LOCAL ROLE service_role")
+                conn.execute("RESET ROLE")
                 conn.execute(
                     """INSERT INTO public.import_jobs
                        (id,company_id,source,business_key,business_name,status,dry_run,
