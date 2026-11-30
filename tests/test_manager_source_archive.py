@@ -27,6 +27,11 @@ def main() -> None:
     require("FOR UPDATE" in MIGRATION, "Source-object edits must lock the current row")
     require("v_object.version <> p_expected_version" in MIGRATION, "Optimistic version check is missing")
     require("manager_import_source_object_versions" in MIGRATION, "Append-only edit history is missing")
+    require("public.link_manager_import_source_objects_to_masters" in MIGRATION, "Master-record linking RPC is missing")
+    require("public.apply_manager_import_source_object" in MIGRATION, "Explicit master-record apply RPC is missing")
+    require("public.update_item(" in MIGRATION and "public.update_contact(" in MIGRATION and "public.update_account(" in MIGRATION,
+            "Apply must use the existing audited master-data update RPCs")
+    require("applied_version=version" in MIGRATION, "Applied source version tracking is missing")
     require("private.has_permission(p_company_id,'settings:manage')" in MIGRATION,
             "Source archive read/write RPCs must require settings:manage")
     require("pg_column_size(p_payload) > 1048576" in MIGRATION, "JSON edit payload size limit is missing")
@@ -42,6 +47,9 @@ def main() -> None:
         "UPDATE public.stock_movements",
         "INSERT INTO public.work_orders",
         "UPDATE public.work_orders",
+        "UPDATE public.items",
+        "UPDATE public.contacts",
+        "UPDATE public.accounts",
     ):
         require(forbidden.lower() not in MIGRATION.lower(), f"Archive migration must not mutate operational data: {forbidden}")
 
@@ -63,6 +71,7 @@ def main() -> None:
         "get_manager_import_source_objects",
         "update_manager_import_source_object",
         "get_manager_import_source_object_versions",
+        "apply_manager_import_source_object",
     ):
         require(rpc in UI, f"Manager source archive UI is missing {rpc}")
     require("لا يغيّر القيود أو الأرصدة التشغيلية" in UI,
@@ -71,6 +80,8 @@ def main() -> None:
     require("workflow_run:" in WORKFLOW and "Deploy MSFactory Production" in WORKFLOW,
             "Source archive import must follow a successful production deployment")
     require("workflow_dispatch:" in WORKFLOW, "Manual re-import workflow must be available")
+    require("--check-only" in WORKFLOW and "already_complete" in WORKFLOW,
+            "Successful source imports must be skipped on subsequent deployments")
     require("SUPABASE_SERVICE_ROLE_KEY" in WORKFLOW, "Private source import requires the service-role secret")
     require("managerhq/Manager" in WORKFLOW and "9d7dee5a3843bca190356ddfe519cec826f6f7fc" in WORKFLOW,
             "Manager decoder source must remain pinned to the audited commit")
