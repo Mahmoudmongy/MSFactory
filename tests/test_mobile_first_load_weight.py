@@ -188,3 +188,9 @@ def test_employee_document_urls_are_signed_in_one_deduplicated_storage_request()
     assert "attachEmployeeDocumentUrls(productionReadOnlyClient.storage, team)" in source
     assert "attachEmployeeDocumentUrls(supabase.storage, joined)" in source
     assert "attachEmployeeDocumentUrls(productionReadOnlyClient.storage, payload.data)" in source
+
+
+def test_employee_document_signing_has_no_per_record_requests_left():
+    source = (LEGACY / "js" / "supabase.js").read_text(encoding="utf-8")
+    assert ".createSignedUrl(" not in source
+    assert source.count("attachEmployeeDocumentUrls(") == 5
