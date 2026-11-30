@@ -1,4 +1,4 @@
-import { supabase, getCurrentContext } from './supabase.js';
+import { supabase, getCurrentContext } from './supabase.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const message = $('cp-message');
