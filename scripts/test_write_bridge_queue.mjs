@@ -414,9 +414,9 @@ test('posted split receipt/payment edits replace journals and allocations atomic
   assert.match(client, /rpc\('update_payment_batch'/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION private\.update_payment_batch_screen_internal/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_payment_batch/);
-  assert.match(migration, /DELETE FROM public\.payment_allocations[\s\S]*ANY\(v_new_payment_ids\)/);
+  assert.match(migration, /DELETE FROM public\.payment_allocations\s+WHERE company_id=p_company_id AND payment_id=ANY\(v_new_payment_ids\)/);
   assert.doesNotMatch(migration, /DELETE FROM public\.payments/);
-  assert.doesNotMatch(migration, /DELETE FROM public\.payment_allocations[\s\S]*ANY\(v_payment_ids\)/);
+  assert.doesNotMatch(migration, /DELETE FROM public\.payment_allocations\s+WHERE company_id=p_company_id AND payment_id=ANY\(v_payment_ids\)/);
   assert.match(migration, /reverses_entry_id/);
   assert.match(migration, /reversed_by_entry_id=v_reversal_id/);
   assert.match(migration, /reversed_at=now\(\),reversal_journal_id=v_reversal_id/);
