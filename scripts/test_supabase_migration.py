@@ -213,7 +213,6 @@ def main() -> None:
             "update_item": "a27bf2742e2655456bdb44473210245e",
             "factory_load_bootstrap": "118607c3f060b8bf6954f378f44ae3a2",
             "archive_manager_import_copy": "d803923786a78dc75c76ed582eb52038",
-            "allocate_manager_import_payments": "c135f32824262c2dcdeef78bb0228a2f",
             "import_manager_transactions": "1fe5501c71a40c82bdd01373d02e88dd",
             "value_manager_import_stock": "ccef9b93bd3bd4ba7655c1b8934f1831",
             "record_manual_stock_movement": "5e995f7db8acc6cc0391f97de0f30bb1",
@@ -241,6 +240,14 @@ def main() -> None:
         payment_batch_internal = conn.execute(
             "SELECT pg_get_functiondef('private.update_payment_batch_screen_internal(integer,integer,jsonb)'::regprocedure)"
         ).fetchone()[0]
+        manager_allocation_definition = conn.execute(
+            "SELECT lower(pg_get_functiondef('public.allocate_manager_import_payments(integer)'::regprocedure))"
+        ).fetchone()[0]
+        for required_fragment in ("pa.reversed_at is null", "status=case", "record_type='invoice'"):
+            if required_fragment not in manager_allocation_definition:
+                raise RuntimeError(
+                    f"Manager invoice allocation is missing status reconciliation: {required_fragment}"
+                )
         for required_fragment in (
             "private.has_screen_access(p_company_id,v_screen",
             "p_payload->>'kind'",
