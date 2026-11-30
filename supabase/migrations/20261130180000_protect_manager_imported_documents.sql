@@ -426,3 +426,14 @@ GRANT EXECUTE ON FUNCTION public.start_work_order(integer,integer) TO authentica
 GRANT EXECUTE ON FUNCTION public.complete_work_order(integer,integer,jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.add_work_order_cost(integer,integer,jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.cancel_work_order(integer,integer,text) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.update_invoice_draft(integer,integer,jsonb) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.delete_invoice_draft(integer,integer) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.issue_invoice(integer,integer) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.void_invoice(integer,integer,jsonb) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.reverse_journal_entry(integer,integer,date,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.update_invoice_draft(integer,integer,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_invoice_draft(integer,integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.issue_invoice(integer,integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.void_invoice(integer,integer,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.reverse_journal_entry(integer,integer,date,text) TO authenticated;
