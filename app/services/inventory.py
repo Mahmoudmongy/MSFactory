@@ -20,7 +20,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..core.errors import NotFoundError, ValidationError
+from ..core.errors import ConflictError, NotFoundError, ValidationError
 from ..db.base import utcnow
 from ..db.models import (
     DAMAGED_CODE,
@@ -348,6 +348,7 @@ class InventoryService:
         notes: str = "",
         post_journal: bool = True,
         contra_account_id: int | None = None,
+        source_layer_ids: list[int] | None = None,
     ) -> tuple[StockMovement, Decimal]:
         """Take goods out, consuming FIFO layers oldest-first.
 
@@ -386,6 +387,7 @@ class InventoryService:
             quantity,
             method=self.costing_method(),
             warehouse_id=warehouse_id,
+            source_layer_ids=source_layer_ids,
         )
 
         movement = StockMovement(
