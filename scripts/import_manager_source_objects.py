@@ -198,27 +198,39 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
                     "Create a new import job rather than replacing its source archive."
                 )
 
-        if len(existing_objects) < len(object_rows):
+        existing_object_keys = {row["source_object_key"] for row in existing_objects}
+        existing_change_keys = {row["source_change_key"] for row in existing_changes}
+        missing_objects = [row for row in object_rows if row["source_object_key"] not in existing_object_keys]
+        missing_changes = [row for row in change_rows if row["source_change_key"] not in existing_change_keys]
+        if missing_objects:
             client.post_rows(
                 "manager_import_source_objects",
-                object_rows,
+                missing_objects,
                 "company_id,job_id,source_object_key",
                 batch_size=25,
             )
-        if len(existing_changes) < len(change_rows):
+        if missing_changes:
             client.post_rows(
                 "manager_import_source_changes",
-                change_rows,
+                missing_changes,
                 "company_id,job_id,source_change_key",
                 batch_size=50,
             )
 
         final_objects = get_all(client, object_path)
         final_changes = get_all(client, change_path)
-        if len(final_objects) != len(object_rows):
-            raise RuntimeError(f"Object archive count mismatch: expected {len(object_rows)}, got {len(final_objects)}.")
-        if len(final_changes) != len(change_rows):
-            raise RuntimeError(f"Change history count mismatch: expected {len(change_rows)}, got {len(final_changes)}.")
+        final_object_keys = {row["source_object_key"] for row in final_objects}
+        final_change_keys = {row["source_change_key"] for row in final_changes}
+        expected_object_keys = {row["source_object_key"] for row in object_rows}
+        expected_change_keys = {row["source_change_key"] for row in change_rows}
+        if final_object_keys != expected_object_keys:
+            raise RuntimeError(
+                f"Object archive key mismatch: expected {len(expected_object_keys)}, got {len(final_object_keys)}."
+            )
+        if final_change_keys != expected_change_keys:
+            raise RuntimeError(
+                f"Change history key mismatch: expected {len(expected_change_keys)}, got {len(final_change_keys)}."
+            )
 
         metadata = dict(source_file.get("metadata") or {})
         metadata.update({
