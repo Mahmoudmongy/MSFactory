@@ -1,6 +1,6 @@
 -- Recheck both source and replacement payment-screen permissions on cached edits.
--- Older idempotency responses are supported by resolving the original kind from
--- the retained payment row; missing source rows fail closed.
+-- Bind successful idempotency responses to the original payment ID. Older
+-- responses without original_kind resolve it from the retained original row.
 CREATE OR REPLACE FUNCTION public.update_payment_batch(
   p_company_id integer,
   p_payment_id integer,
@@ -51,6 +51,12 @@ BEGIN
     v_cached:=v_body::jsonb;
     v_kind:=v_cached->>'kind';
     v_screen:=CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
+
+    IF v_cached ? 'original_payment_id'
+       AND (v_cached->>'original_payment_id')::integer<>p_payment_id THEN
+      RAISE EXCEPTION 'Payment edit idempotency key is already bound to another source payment'
+        USING ERRCODE='23505';
+    END IF;
 
     -- Replays must retain the source-screen authorization as well as the
     -- replacement-screen authorization. Older cached responses predate
