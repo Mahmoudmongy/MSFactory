@@ -9,6 +9,8 @@ on:
       - "legacy/js/manager-history.js"
       - "tests/test_manager_source_archive.py"
       - ".github/workflows/test-manager-source-decoder.yml"
+      - ".github/workflows/import-manager-source-objects.yml"
+      - "docs/manager-source-archive.md"
   push:
     branches:
       - "feat/manager-source-database-editable-20261201"
