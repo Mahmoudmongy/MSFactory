@@ -47,6 +47,10 @@ def test_bootstrap_payload_contains_all_fields_consumed_by_read_bridge():
 
 
 def test_compact_payload_contract_stays_aligned_with_the_reader():
+    assert "groups: data.item_groups || []" in READER
+    assert "damageEvents: data.damage_events || []" in READER
+    assert "workOrders: data.work_orders || []" in READER
+    assert "settings: data.settings ? { settings: data.settings }" in READER
     assert "data.journal || []" in READER
     assert "data.invoices || []" in READER
     assert "data.payments || []" in READER
