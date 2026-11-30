@@ -1,0 +1,22 @@
+name: probe-deps
+on:
+  push:
+    paths:
+      - 'probe-trigger.txt'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the helper functions update_payment_batch calls
+        env:
+          SR: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -u
+          curl -sS -o /tmp/r.json -w 'HTTP %{http_code}\n' -X POST \
+            "https://wgdldjvmjrvpzqivauii.supabase.co/rest/v1/rpc/update_payment_batch" \
+            -H "apikey: $SR" -H "Authorization: Bearer $SR" \
+            -H "Content-Type: application/json" \
+            -d '{"p_company_id":0,"p_payment_id":0,"p_payload":{"idempotency_key":"probe-key-12345"}}'
+          head -c 400 /tmp/r.json; echo
