@@ -19,7 +19,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $function$
 DECLARE
   v_old_kind text;
   v_new_kind text;
@@ -57,7 +57,7 @@ BEGIN
   v_payload:=COALESCE(p_payload,'{}'::jsonb)||jsonb_build_object('kind',v_new_kind);
   RETURN private.update_invoice_draft_screen_internal(p_company_id,p_invoice_id,v_payload);
 END
-$;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.delete_invoice_draft(
   p_company_id integer,
@@ -67,7 +67,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $function$
 DECLARE
   v_kind text;
   v_screen text;
@@ -99,7 +99,7 @@ BEGIN
 
   RETURN private.delete_invoice_draft_screen_internal(p_company_id,p_invoice_id);
 END
-$;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.issue_invoice(
   p_company_id integer,
@@ -109,7 +109,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $function$
 DECLARE
   v_kind text;
   v_screen text;
@@ -139,7 +139,7 @@ BEGIN
 
   RETURN private.issue_invoice_screen_internal(p_company_id,p_invoice_id);
 END
-$;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.void_invoice(
   p_company_id integer,
