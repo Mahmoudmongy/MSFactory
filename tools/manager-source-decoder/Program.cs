@@ -278,9 +278,9 @@ internal static class Program
         return output;
     }
 
-    private static MemberInfo[] GetProtoMembers(Type type)
+    private static System.Reflection.MemberInfo[] GetProtoMembers(Type type)
     {
-        var members = new List<(int Tag, MemberInfo Member)>();
+        var members = new List<(int Tag, System.Reflection.MemberInfo Member)>();
         for (var current = type; current is not null && current != typeof(object); current = current.BaseType)
         {
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
