@@ -178,3 +178,13 @@ def test_index_stylesheet_order_remains_explicit_and_stable():
         "msfactory-rebuild.css",
         "dialogs.css",
     ]
+
+
+def test_employee_document_urls_are_signed_in_one_deduplicated_storage_request():
+    source = (LEGACY / "js" / "supabase.js").read_text(encoding="utf-8")
+    assert "async function attachEmployeeDocumentUrls(storageClient, employees)" in source
+    assert ".createSignedUrls(paths, 3600)" in source
+    assert "new Set((employees || [])" in source
+    assert "attachEmployeeDocumentUrls(productionReadOnlyClient.storage, team)" in source
+    assert "attachEmployeeDocumentUrls(supabase.storage, joined)" in source
+    assert "attachEmployeeDocumentUrls(productionReadOnlyClient.storage, payload.data)" in source
