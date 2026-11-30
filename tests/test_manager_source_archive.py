@@ -1,7 +1,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MIGRATION = (ROOT / "supabase/migrations/20261201010000_manager_source_objects.sql").read_text(encoding="utf-8")
+MIGRATION = (ROOT / "supabase/migrations/20261130230356_manager_source_objects.sql").read_text(encoding="utf-8")
 IMPORTER = (ROOT / "scripts/import_manager_source_objects.py").read_text(encoding="utf-8")
 DECODER = (ROOT / "tools/manager-source-decoder/Program.cs").read_text(encoding="utf-8")
 UI = (ROOT / "legacy/js/manager-history.js").read_text(encoding="utf-8")
