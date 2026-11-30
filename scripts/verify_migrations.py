@@ -92,7 +92,7 @@ def run(sql):
 
 def types_of(args):
     """'p_company_id integer, p_payload jsonb' -> 'integer,jsonb'"""
-    return ",".join(re.sub(r"^\\s*\\S+\\s+", "", part.strip()) for part in args.split(","))
+    return ",".join(re.sub(r"^\s*\S+\s+", "", part.strip()) for part in args.split(","))
 
 
 status, rows = run(SQL)
