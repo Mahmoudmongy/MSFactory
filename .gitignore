@@ -23,3 +23,6 @@ dist/
 cloudflare/node_modules/
 cloudflare/worker-configuration.d.ts
 cloudflare/.wrangler/
+
+# local share bundle
+.share/
