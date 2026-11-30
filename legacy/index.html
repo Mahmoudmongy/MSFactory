@@ -75,9 +75,8 @@
  function applyCachedFactoryBrand(){
   try{
    const saved=JSON.parse(localStorage.getItem('factory-branding')||'{}')||{};
-   const legacy=JSON.parse(localStorage.getItem('mgr6')||'{}')||{};
-   const nameValue=saved.name||legacy.name||legacy.company_name||legacy.biz?.name;
-   const logoValue=saved.logo||legacy.logo||legacy.biz?.logo||legacy.company?.logo;
+   const nameValue=saved.name;
+   const logoValue=saved.logo;
    const card=document.querySelector('.factory-boot-card');if(!card)return;
    const name=card.querySelector('.factory-boot-copy strong'),logo=card.querySelector('img'),phase=document.getElementById('factory-boot-phase');
    if(name&&nameValue)name.textContent=String(nameValue).slice(0,120);
