@@ -160,7 +160,7 @@ function checkSections(body, cfg) {
       reasons.push(`PR description is missing the required section "${heading}".`);
     } else if (found.count > 1) {
       reasons.push(`PR description repeats the section "${heading}" ${found.count} times; keep exactly one.`);
-    } else if (isBlankContent(found.text)) {
+    } else if (found.count === 1 && isBlankContent(found.text)) {
       reasons.push(`PR description left the section "${heading}" empty.`);
     }
   }
