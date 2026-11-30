@@ -2411,6 +2411,20 @@ def main() -> None:
             conn.execute("SET LOCAL ROLE service_role")
             conn.execute("DELETE FROM public.import_jobs WHERE id=999999")
 
+        # Keep a cancellable draft work order for the imported-provenance guard:
+        # the ordinary production cancellation tests above already cancelled
+        # their own in-progress work order and must remain independent.
+        manager_cancel_payload=dict(cancel_payload)
+        manager_cancel_payload["idempotency_key"]="manager-provenance-cancel-create-0001"
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            manager_cancel_order=unpack_json(conn.execute(
+                "SELECT public.create_work_order(%s,%s::jsonb)",
+                (company_a,json.dumps(manager_cancel_payload)),
+            ).fetchone()[0])
+        assert manager_cancel_order["status"]=="draft"
+
         # Current local-file provenance must protect imported invoices,
         # journals and work orders at their RPC boundaries, not only in the UI.
         manager_doc_job_id=999996
@@ -2432,7 +2446,7 @@ def main() -> None:
             for record_type,record_id,external_key in (
                 ("invoice",issue_draft["id"],"manager-invoice-provenance-1"),
                 ("journal",issue_journal_id,"manager-journal-provenance-1"),
-                ("work_order",cancel_order["id"],"manager-work-order-provenance-1"),
+                ("work_order",manager_cancel_order["id"],"manager-work-order-provenance-1"),
             ):
                 staging_id=conn.execute(
                     """INSERT INTO public.manager_import_staging
@@ -2465,7 +2479,7 @@ def main() -> None:
                 (
                     "work-order cancellation",
                     "SELECT public.cancel_work_order(%s,%s,%s)",
-                    (company_a,cancel_order["id"],"Manager provenance test"),
+                    (company_a,manager_cancel_order["id"],"Manager provenance test"),
                 ),
             ]
             for label,statement,params in attempts:
@@ -2474,6 +2488,14 @@ def main() -> None:
                         conn.execute(statement,params)
                 except psycopg.Error as exc:
                     assert exc.sqlstate=="55000", (label,exc.sqlstate)
+                    expected_message = {
+                        "invoice void": "Manager.io-imported invoices",
+                        "journal reversal": "Manager.io-imported journal entries",
+                        "work-order cancellation": "Manager.io-imported work orders",
+                    }[label]
+                    assert expected_message in (exc.diag.message_primary or ""), (
+                        label, exc.diag.message_primary
+                    )
                 else:
                     raise AssertionError(f"Manager-imported {label} was not protected")
             assert conn.execute(
@@ -2484,8 +2506,8 @@ def main() -> None:
                 (issue_journal_id,),
             ).fetchone()[0] is None, "Rejected imported journal reversal changed its original entry"
             assert conn.execute(
-                "SELECT status FROM public.work_orders WHERE id=%s",(cancel_order["id"],)
-            ).fetchone()[0]=="cancelled", "Rejected imported work-order cancellation changed its status"
+                "SELECT status FROM public.work_orders WHERE id=%s",(manager_cancel_order["id"],)
+            ).fetchone()[0]=="draft", "Rejected imported work-order cancellation changed its status"
 
         with conn.transaction():
             conn.execute("SET LOCAL ROLE service_role")
