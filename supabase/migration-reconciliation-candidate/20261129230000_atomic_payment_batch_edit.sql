@@ -420,7 +420,7 @@ BEGIN
 
   v_response := v_created || jsonb_build_object(
     'batch_key',v_new_batch_key,'updated',true,'previous_batch_key',v_first.batch_key,
-    'kind',v_new_kind
+    'kind',v_new_kind,'original_kind',v_first.kind
   );
   UPDATE public.idempotency_keys
   SET response_status=201,response_body=v_response::text
@@ -444,7 +444,9 @@ SET search_path = ''
 AS $$
 DECLARE
   v_kind text;
+  v_original_kind text;
   v_screen text;
+  v_original_screen text;
   v_endpoint text;
   v_key text;
   v_status integer;
@@ -480,8 +482,28 @@ BEGIN
     v_cached:=v_body::jsonb;
     v_kind:=v_cached->>'kind';
     v_screen:=CASE v_kind WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
-    IF v_screen IS NULL OR NOT private.has_screen_access(p_company_id,v_screen,'write') THEN
-      RAISE EXCEPTION 'Payment screen write permission is required' USING ERRCODE='42501';
+
+    -- Replays must retain the source-screen authorization as well as the
+    -- replacement-screen authorization. Older cached responses predate
+    -- original_kind, so resolve it from the immutable original payment row.
+    v_original_kind:=v_cached->>'original_kind';
+    IF v_original_kind IS NULL THEN
+      SELECT kind INTO v_original_kind
+      FROM public.payments
+      WHERE id=p_payment_id AND company_id=p_company_id;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Original payment is unavailable for retry authorization'
+          USING ERRCODE='42501';
+      END IF;
+    END IF;
+    v_original_screen:=CASE v_original_kind
+      WHEN 'receive' THEN 'rc' WHEN 'spend' THEN 'py' ELSE NULL END;
+
+    IF v_screen IS NULL OR NOT private.has_screen_access(p_company_id,v_screen,'write')
+       OR v_original_screen IS NULL
+       OR NOT private.has_screen_access(p_company_id,v_original_screen,'write') THEN
+      RAISE EXCEPTION 'Write permission for both original and replacement payment screens is required'
+        USING ERRCODE='42501';
     END IF;
     RETURN v_cached;
   END IF;
