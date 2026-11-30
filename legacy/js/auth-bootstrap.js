@@ -1,4 +1,4 @@
-import { supabase, getCurrentContext } from './supabase.js';
+import { supabase, getCurrentContext } from './supabase.js?v=2';
 import { scopeFactoryStorage } from './account-storage.js';
 
 window.__factoryAuthReady = false;
