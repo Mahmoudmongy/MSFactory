@@ -374,7 +374,7 @@ BEGIN
     AND m.item_id IS NOT NULL
     AND o.company_id=p_company_id AND o.job_id=p_job_id
     AND o.source_type='InventoryItem'
-    AND o.source_object_key::text=m.source_object_key;
+    AND lower(o.source_object_key::text)=lower(m.source_object_key);
   GET DIAGNOSTICS v_items=ROW_COUNT;
 
   UPDATE public.manager_import_source_objects o
@@ -384,7 +384,7 @@ BEGIN
     AND m.contact_id IS NOT NULL
     AND o.company_id=p_company_id AND o.job_id=p_job_id
     AND o.source_type IN ('Customer','Supplier')
-    AND o.source_object_key::text=m.source_object_key;
+    AND lower(o.source_object_key::text)=lower(m.source_object_key);
   GET DIAGNOSTICS v_contacts=ROW_COUNT;
 
   UPDATE public.manager_import_source_objects o
@@ -393,16 +393,17 @@ BEGIN
     SELECT lower(a.source_name) AS source_key,min(a.account_id) AS account_id,min(a.account_class) AS account_class
     FROM public.manager_import_account_maps a
     WHERE a.company_id=p_company_id AND a.job_id=p_job_id
-    GROUP BY lower(a.source_name)
+    GROUP BY lower(btrim(a.source_name))
     HAVING count(DISTINCT a.account_id)=1
-       AND count(DISTINCT lower(a.source_name))=1
+       AND count(DISTINCT lower(btrim(a.source_name)))=1
+       AND count(DISTINCT a.account_class)=1
   ) m
   WHERE o.company_id=p_company_id AND o.job_id=p_job_id
     AND o.source_type IN ('BalanceSheetAccount','ProfitAndLossStatementAccount','BankOrCashAccount')
     AND (
-      lower(o.source_label)=m.source_key
-      OR lower(o.source_code)=m.source_key
-      OR lower(concat_ws(' - ',NULLIF(o.source_code,''),NULLIF(o.payload->>'Name','')))=m.source_key
+      lower(btrim(o.source_label))=m.source_key
+      OR lower(btrim(o.source_code))=m.source_key
+      OR lower(btrim(concat_ws(' - ',NULLIF(o.source_code,''),NULLIF(o.payload->>'Name',''))))=m.source_key
     )
     AND (
       (o.source_type='BankOrCashAccount' AND m.account_class='asset')
