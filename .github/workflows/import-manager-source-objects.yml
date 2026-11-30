@@ -43,9 +43,18 @@ jobs:
           ref: main
           persist-credentials: false
 
+      - name: Check whether this source archive is already complete
+        id: archive-check
+        run: |
+          python scripts/import_manager_source_objects.py \
+            --company-id "$COMPANY_ID" \
+            --job-id "$JOB_ID" \
+            --check-only
+
       # ManagerServer is used only as a pinned, build-time decoder for the
       # user's own .manager backup. Its source is not copied into MSFactory.
       - name: Checkout pinned ManagerServer decoder dependency
+        if: steps.archive-check.outputs.already_complete != 'true'
         uses: actions/checkout@v4
         with:
           repository: managerhq/Manager
@@ -54,20 +63,24 @@ jobs:
           persist-credentials: false
 
       - name: Setup .NET 10
+        if: steps.archive-check.outputs.already_complete != 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
       - name: Build isolated decoder
+        if: steps.archive-check.outputs.already_complete != 'true'
         run: |
           dotnet build tools/manager-source-decoder/ManagerSourceDecoder.csproj \
             --configuration Release \
             -p:ManagerServerProject="$GITHUB_WORKSPACE/manager-source/ManagerServer/ManagerServer.csproj"
 
       - name: Verify protobuf decoding against a synthetic Manager database
+        if: steps.archive-check.outputs.already_complete != 'true'
         run: dotnet tools/manager-source-decoder/bin/Release/net10.0/ManagerSourceDecoder.dll --self-test
 
       - name: Decode and persist the private Manager database
+        if: steps.archive-check.outputs.already_complete != 'true'
         run: |
           python scripts/import_manager_source_objects.py \
             --company-id "$COMPANY_ID" \
