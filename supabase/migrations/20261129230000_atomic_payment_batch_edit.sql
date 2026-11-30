@@ -214,7 +214,7 @@ BEGIN
     )
     SELECT
       jl.company_id,v_reversal_id,jl.account_id,jl.contact_id,
-      'عكس: '||COALESCE(jl.description,''),
+      left('عكس: '||COALESCE(jl.description,''),255),
       jl.credit,jl.debit
     FROM public.journal_lines jl
     WHERE jl.company_id=p_company_id AND jl.entry_id=v_entry_id;
