@@ -46,7 +46,7 @@ from ..domain.money import EntryLine, compute_line, summarize, to_money
 from ..repositories.core import AccountRepository, AuditRepository, ContactRepository, SequenceRepository
 from ..repositories.documents import InvoiceRepository
 from .accounting import AccountingService
-from .inventory import MANUFACTURED_RETURN_SOURCE, InventoryService
+from .inventory import MANUFACTURED_RESTOCK_SOURCE, InventoryService
 
 ZERO = Decimal("0.00")
 
@@ -308,7 +308,7 @@ class InvoiceService:
                         reference=ret.number,
                         notes=f"مرتجع {original.number}",
                         post_journal=False,
-                        layer_source_type=MANUFACTURED_RETURN_SOURCE,
+                        layer_source_type=MANUFACTURED_RESTOCK_SOURCE,
                     )
                 if purchased_quantity > 0:
                     purchased_unit_cost = (
@@ -1001,18 +1001,16 @@ class InvoiceService:
         return invoice
 
     def _reverse_stock(self, invoice: Invoice, reason: str) -> None:
-        """Undo the stock a voided document moved, by posting the opposite move.
+        """Undo the stock a voided document moved, preserving its origin.
 
-        A sale's issue is put back into the warehouse at the cost it left with,
-        so the goods return at their original value rather than today's price.
-        A purchase's receipt is taken back out, which is safe because voiding
-        requires the invoice to be unpaid. A return's move is the mirror of the
-        invoice it reverses, so voiding a return flips it once more.
+        Draft documents have no stock effects to reverse. Issued sales restore
+        each origin bucket separately so a later sale still distinguishes
+        manufactured goods from purchased goods.
         """
+        if invoice.status == "draft":
+            return
+
         is_return = invoice.kind in RETURN_KINDS
-        # Voiding undoes the document's own stock move: a sales invoice issued
-        # goods (void puts them back), a sales return brought them in (void takes
-        # them out again), and the purchase kinds mirror that.
         issue_on_void = invoice.kind in ("purchase", "sales_return")
         for line in invoice.lines:
             if not line.item_id:
@@ -1039,8 +1037,54 @@ class InvoiceService:
                     notes=reason,
                     post_journal=False,
                 )
+            elif invoice.kind == "sales":
+                manufactured_quantity = min(
+                    quantity,
+                    max(ZERO, Decimal(str(line.quantity_manufactured or 0))),
+                )
+                purchased_quantity = quantity - manufactured_quantity
+                total_cost = to_money(line.cost_amount)
+                manufactured_cost = to_money(line.cost_manufactured)
+                purchased_cost = to_money(total_cost - manufactured_cost)
+
+                if manufactured_quantity > 0:
+                    manufactured_unit_cost = (
+                        manufactured_cost / manufactured_quantity
+                    ).quantize(Decimal("0.000001"))
+                    self.inventory.receive(
+                        item_id=item.id,
+                        warehouse_id=warehouse_id,
+                        quantity=manufactured_quantity,
+                        unit_cost=manufactured_unit_cost,
+                        movement_date=invoice.issue_date,
+                        variant_id=line.variant_id,
+                        kind="adjustment_in",
+                        source_type="invoice_void",
+                        source_id=invoice.id,
+                        reference=invoice.number,
+                        notes=reason,
+                        post_journal=False,
+                        layer_source_type=MANUFACTURED_RESTOCK_SOURCE,
+                    )
+                if purchased_quantity > 0:
+                    purchased_unit_cost = (
+                        purchased_cost / purchased_quantity
+                    ).quantize(Decimal("0.000001"))
+                    self.inventory.receive(
+                        item_id=item.id,
+                        warehouse_id=warehouse_id,
+                        quantity=purchased_quantity,
+                        unit_cost=purchased_unit_cost,
+                        movement_date=invoice.issue_date,
+                        variant_id=line.variant_id,
+                        kind="adjustment_in",
+                        source_type="invoice_void",
+                        source_id=invoice.id,
+                        reference=invoice.number,
+                        notes=reason,
+                        post_journal=False,
+                    )
             else:
-                unit_cost = ZERO
                 source_line = (
                     self.db.get(InvoiceLine, line.source_line_id) if line.source_line_id else None
                 )
