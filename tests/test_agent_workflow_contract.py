@@ -101,7 +101,7 @@ def test_workflow_document_describes_the_shipped_behaviour():
         "AC-01",
         "Draft PR",
         "نقطة الاستئناف",
-        "لا تُشترط موافقة",
+        "لا توجد موافقات بشرية إلزامية",
         "لا تُشترط مراجعة",
         "agent_delivery_gate.cjs",
         "CI",
