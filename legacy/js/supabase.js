@@ -803,7 +803,14 @@ export async function apiJson(path, options = {}) {
         p_payment_id: Number(match[1]),
         p_payload: body || {},
       });
-      if (error) throw error;
+      if (error) {
+        // The production project can lag the repository schema, so this RPC may
+        // not exist there yet. Say so plainly instead of surfacing PGRST202.
+        if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || '')) {
+          throw new Error('تعديل سند الدفع غير مفعّل على قاعدة البيانات الحالية بعد. راجع مسؤول النظام لتطبيق تحديث قاعدة البيانات.');
+        }
+        throw error;
+      }
       return result(data);
     }
     if (path === '/payments' && method === 'POST') {
