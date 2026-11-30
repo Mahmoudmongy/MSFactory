@@ -52,3 +52,14 @@ def test_compact_payload_contract_stays_aligned_with_the_reader():
     assert "data.payments || []" in READER
     assert "data.movements || []" in READER
     assert "data.work_orders || []" in READER
+
+
+def test_rls_hot_paths_evaluate_auth_uid_once_per_statement():
+    assert "DROP POLICY IF EXISTS profiles_update_self" in MIGRATION
+    assert "USING (auth_user_id = (SELECT auth.uid()))" in MIGRATION
+    assert "WITH CHECK (auth_user_id = (SELECT auth.uid()))" in MIGRATION
+    assert "DROP POLICY IF EXISTS manager_import_account_maps_select_owner_admin" in MIGRATION
+    assert "p.auth_user_id=(SELECT auth.uid())" in MIGRATION
+    assert "p.is_active IS TRUE" in MIGRATION
+    assert "m.is_active IS TRUE" in MIGRATION
+    assert "m.role IN ('owner','admin')" in MIGRATION
