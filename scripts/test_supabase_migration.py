@@ -232,7 +232,7 @@ def main() -> None:
         stock_reconcile_definition = conn.execute(
             "SELECT pg_get_functiondef('public.reconcile_manager_import_stock(integer)'::regprocedure)"
         ).fetchone()[0]
-        for required_fragment in ("manager_import_item_master", "source_code", "p.record_type='stock_movement'"):
+        for required_fragment in ("manager_import_item_master", "source_code", "regexp_match", "p.record_type='stock_movement'"):
             if required_fragment not in stock_reconcile_definition:
                 raise RuntimeError(
                     f"Stock reconciliation is missing code-aware item matching: {required_fragment}"
@@ -243,7 +243,7 @@ def main() -> None:
         manager_allocation_definition = conn.execute(
             "SELECT lower(pg_get_functiondef('public.allocate_manager_import_payments(integer)'::regprocedure))"
         ).fetchone()[0]
-        for required_fragment in ("pa.reversed_at is null", "status=case", "record_type='invoice'"):
+        for required_fragment in ("pa.reversed_at is null", "sum(pa.amount)", "status=case", "record_type='invoice'", "i.status in ('issued','partially_paid','paid')"):
             if required_fragment not in manager_allocation_definition:
                 raise RuntimeError(
                     f"Manager invoice allocation is missing status reconciliation: {required_fragment}"
@@ -251,6 +251,7 @@ def main() -> None:
         for required_fragment in (
             "private.has_screen_access(p_company_id,v_screen",
             "p_payload->>'kind'",
+            "v_screen := CASE p_payload->>",
             "private.is_manager_imported_record(p_company_id,'payment',p.id)",
             "manager-import:%",
         ):
