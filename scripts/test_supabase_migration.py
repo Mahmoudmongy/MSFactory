@@ -3154,6 +3154,11 @@ def main() -> None:
             else:
                 raise AssertionError("Direct invoice writes must be blocked; only atomic RPCs may write invoices")
 
+        # SET LOCAL ROLE inside nested savepoints remains active until the
+        # outer test transaction ends. Restore the migration-test owner before
+        # the following cross-tenant integrity assertions.
+        conn.execute("RESET ROLE")
+
         # Tenant integrity: a row cannot be moved to another company, a
         # cross-company item-group parent is rejected, and inactive companies
         # become inaccessible even while their membership row remains active.
