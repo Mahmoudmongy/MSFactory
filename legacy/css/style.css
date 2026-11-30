@@ -205,7 +205,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .boot-dots i{width:5px;height:5px;border-radius:50%;background:var(--pr,#1565c0);animation:bootDot .95s ease-in-out infinite;opacity:.35}
 .boot-dots i:nth-child(2){animation-delay:.16s}.boot-dots i:nth-child(3){animation-delay:.32s}
 @keyframes bootDot{0%,70%,100%{transform:translateY(0);opacity:.35}35%{transform:translateY(-4px);opacity:1}}
-@media(min-width:861px){#sb{transition:width .18s ease}#sb.icons-only{width:76px}}
+@media(min-width:861px){#sb{transition:width .18s ease}}
 @media(max-width:860px){
  
  
@@ -220,7 +220,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
  #sb a{min-height:44px;padding:10px 12px;font-size:14px}
  #sb .br{padding:12px;font-size:17px}
  #sb-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:29}
- main{padding:8px}
  .filter-card{padding:8px}
  .filter-card .row{gap:6px}
  .filter-card .row>div{min-width:0;flex:1 1 calc(50% - 6px)}
@@ -289,7 +288,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
 }
 @media(max-width:860px){
  #sb{width:min(268px,78vw);max-width:78vw;min-width:0}
- #sb .sb-controls{justify-content:flex-end}
  #sb .sb-mode{width:36px;height:34px}
  
 }
@@ -384,7 +382,6 @@ html[dir="ltr"] #tabs .tb-close{order:0;margin-inline:0 4px}
 .filter-card .filter-actions .filter-clear{background:#fce8e6;color:#a52714;border:1px solid #f2c4bf}
 .filter-card .filter-actions .filter-date-toggle{background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
 .filter-card .filter-date-field{display:none!important}
-.filter-card.date-range-open .filter-date-field{display:flex!important}
 
 
 #app{min-height:100vh;min-height:100dvh}
@@ -549,7 +546,6 @@ button,input,select,table,textarea{font-family:inherit}
 #sb a .nav-ico{width:24px;height:24px;padding:3px;border-radius:8px;color:color-mix(in srgb,var(--icon-color,#cbd5e1) calc(100% - var(--icon-lift,0%)),#fff);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);stroke-width:1.9;transition:transform .16s ease,background-color .16s ease,color .16s ease}
 #sb a:hover .nav-ico{background:rgba(255,255,255,.14);transform:translateY(-1px) scale(1.04)}
 #sb a.on .nav-ico{color:#fff;background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.28)}
-#sb.icons-only a .nav-ico{width:26px;height:26px}
 .tiles .tile{color:var(--tx);font-family:inherit;line-height:1.4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
 .tiles .tile:hover{transform:translateY(-2px);border-color:var(--pr);box-shadow:0 5px 16px rgba(15,118,110,.12)}
 .tiles .tile-ico{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--pr2);background:color-mix(in srgb,var(--icon-color,var(--pr)) 14%,var(--card))}
@@ -566,7 +562,6 @@ button,input,select,table,textarea{font-family:inherit}
 /* Sidebar behavior shared by desktop and mobile. Settings is part of the same scrollable list. */
 #sb .sb-nav-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #sb.icons-only{width:76px;min-width:76px;max-width:76px}
-#sb.icons-only .br{display:none}
 #sb.icons-only .sb-controls{justify-content:center;padding-inline:0}
 #sb.icons-only .sb-mode{width:34px;min-width:34px;height:34px;min-height:34px;padding:0}
 /* Two nested scrollers (the rail and its nav list) each reserved a gutter,
@@ -632,7 +627,6 @@ button,input,select,table,textarea{font-family:inherit}
 .timeline-filters input,.timeline-filters select{width:100%;min-width:0}
 @media(max-width:700px){
  .factory-table-total{font-size:12px}
- .factory-table-scroll table.l{min-width:0}
  .timeline-filters>div{flex:1 1 100%}
 }
 
@@ -964,9 +958,6 @@ table.l tr[hidden]{display:none!important}
  .filter-card .filter-date-panel:not([hidden]){grid-template-columns:minmax(0,1fr)!important}
  .filter-card>.filter-controls>.filter-actions button{padding-inline:7px;font-size:11px}
 }
-
-
-.filter-card>.filter-controls>.filter-actions{grid-column:1/-1}
 @media(max-width:860px){
  .filter-card>.filter-controls>.filter-actions{grid-column:auto!important}
 }
@@ -990,7 +981,6 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
  align-items:center;gap:7px;min-width:0;
 }
 @media(max-width:860px){
- .filter-card>.filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
  .filter-card>.filter-controls>.factory-global-search{grid-column:auto!important}
 }
 @media(max-width:420px){

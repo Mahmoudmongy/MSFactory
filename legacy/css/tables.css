@@ -1650,7 +1650,7 @@ body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines >
 .factory-settings-group .tile>span:last-child{min-width:0;overflow-wrap:break-word}
 @media(max-width:900px){.factory-settings-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.factory-settings-groups{grid-template-columns:minmax(0,1fr)}.factory-settings-group .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:480px){.factory-settings-group .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-settings-group .tile{min-height:58px;padding:7px}}
+@media(max-width:480px){.factory-settings-group .tile{min-height:58px;padding:7px}}
 
 #toast{z-index:100300!important}
 
