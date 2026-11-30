@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[1]
 GATE_WORKFLOW = ROOT / ".github" / "workflows" / "agent-delivery-gate.yml"
 GATE_LOGIC = ROOT / "scripts" / "agent_delivery_gate.cjs"
 GATE_RUNNER = ROOT / "scripts" / "agent_delivery_gate_runner.cjs"
-CODEOWNERS = ROOT / ".github" / "CODEOWNERS"
 RULES = ROOT / "AGENTS.md"
 WORKFLOW_DOC = ROOT / "docs" / "AI_AGENT_WORKFLOW_AR.md"
 
@@ -61,7 +60,7 @@ def test_gate_workflow_stays_pinned_and_least_privilege():
         "reopened",
         "ready_for_review",
     }
-    assert set(triggers["pull_request_review"]["types"]) >= {"submitted", "dismissed"}
+    assert "pull_request_review" not in triggers, "reviews must not be a delivery-gate trigger"
     assert "pull_request_target" not in triggers, "the gate must never run with a write token on fork code"
     assert workflow["permissions"] == {"contents": "read", "pull-requests": "read", "checks": "read"}
     assert workflow["concurrency"]["cancel-in-progress"] is True
@@ -79,20 +78,15 @@ def test_gate_workflow_stays_pinned_and_least_privilege():
     assert "agent_delivery_gate_runner.cjs" in job["steps"][-1]["with"]["script"]
 
 
-def test_gate_logic_is_shared_with_the_workflow_and_owned():
+def test_gate_logic_is_shared_with_the_workflow_without_codeowner_approval():
     assert GATE_LOGIC.is_file()
     assert GATE_RUNNER.is_file()
     assert "module.exports" in GATE_LOGIC.read_text(encoding="utf-8")
-    owners = CODEOWNERS.read_text(encoding="utf-8")
-    for protected in (
-        ".github/workflows/agent-delivery-gate.yml",
-        "scripts/agent_delivery_gate.cjs",
-        "scripts/agent_delivery_gate_runner.cjs",
-        ".github/pull_request_template.md",
-        "AGENTS.md",
-    ):
-        assert protected in owners, f"{protected} must be owned in CODEOWNERS"
-
+    logic = GATE_LOGIC.read_text(encoding="utf-8")
+    assert "checkReviews" not in logic
+    assert "checkProtectedFiles" not in logic
+    assert "independent approval" not in logic.lower()
+    assert not (ROOT / ".github" / "CODEOWNERS").exists(), "CODEOWNERS must not reintroduce mandatory owner approval"
 
 def test_rulebook_references_existing_enforcement_files():
     text = RULES.read_text(encoding="utf-8")
@@ -107,11 +101,11 @@ def test_workflow_document_describes_the_shipped_behaviour():
         "AC-01",
         "Draft PR",
         "نقطة الاستئناف",
-        "مراجعة مستقلة",
-        "READY_FOR_OWNER",
+        "لا توجد موافقات بشرية إلزامية",
+        "لا تُشترط مراجعة",
         "agent_delivery_gate.cjs",
-        "CODEOWNERS",
-        "لا يمكن تفعيلها من المستودع",
+        "CI",
+        "لا توجد موافقات بشرية إلزامية",
     ):
         assert token in text, f"Agent workflow documentation is missing: {token}"
 

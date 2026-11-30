@@ -7,33 +7,12 @@
  * `agent_delivery_gate.cjs` so it can be tested without a live repository.
  */
 
-const fs = require("node:fs");
-const path = require("node:path");
 const gate = require("./agent_delivery_gate.cjs");
-
-const CODEOWNERS_CANDIDATES = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"];
-
-function readCodeowners(rootDir) {
-  for (const candidate of CODEOWNERS_CANDIDATES) {
-    const file = path.join(rootDir, candidate);
-    if (!fs.existsSync(file)) continue;
-    const logins = new Set();
-    for (const line of fs.readFileSync(file, "utf8").split("\n")) {
-      if (/^\s*#/.test(line)) continue;
-      for (const token of line.trim().split(/\s+/)) {
-        const match = /^@([A-Za-z0-9-]+)$/.exec(token);
-        if (match) logins.add(match[1]);
-      }
-    }
-    return [...logins];
-  }
-  return [];
-}
 
 function resolvePullRequest({ context, core }) {
   const pr = context.payload && context.payload.pull_request;
   if (!pr) {
-    core.setFailed("No pull_request payload: the delivery gate only evaluates pull request and review events.");
+    core.setFailed("No pull_request payload: the delivery gate only evaluates pull request events.");
     return null;
   }
   return pr;
@@ -66,7 +45,6 @@ async function run(options) {
   const github = options.github;
   const context = options.context;
   const core = options.core;
-  const rootDir = options.rootDir || process.cwd();
   const sleep = options.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const now = options.now || new Date().toISOString();
   const overrides = options.config || {};
@@ -74,11 +52,7 @@ async function run(options) {
   const pr = resolvePullRequest({ context, core });
   if (!pr) return { outcome: "ERROR", reasons: ["no pull_request payload"] };
 
-  const cfg = gate.config(
-    Object.assign({}, overrides, {
-      codeowners: overrides.codeowners || readCodeowners(rootDir),
-    }),
-  );
+  const cfg = gate.config(overrides);
 
   if (pr.draft) {
     const draft = gate.evaluate({ pr, config: cfg, now });
@@ -87,27 +61,10 @@ async function run(options) {
     return draft;
   }
 
-  const { owner, repo } = context.repo;
-  const pull_number = pr.number;
-
-  const reviews = await github.paginate(github.rest.pulls.listReviews, {
-    owner,
-    repo,
-    pull_number,
-    per_page: 100,
-  });
-  const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
-    owner,
-    repo,
-    pull_number,
-    per_page: 100,
-  });
   const checks = await collectChecks({ github, context, head: pr.head && pr.head.sha, cfg, sleep });
 
   const verdict = gate.evaluate({
     pr,
-    reviews,
-    changedFiles,
     checks,
     now,
     config: cfg,
@@ -122,4 +79,4 @@ async function run(options) {
   return verdict;
 }
 
-module.exports = { run, readCodeowners, collectChecks, resolvePullRequest };
+module.exports = { run, collectChecks, resolvePullRequest };
