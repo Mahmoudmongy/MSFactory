@@ -1,8 +1,5 @@
-"""Confirm the migrations landed: the public RPCs and their private helpers
-exist with the expected signatures.
-
-pg_get_function_identity_arguments returns parameter names with the types, so
-signatures are compared by type only.
+"""Verify the Manager.io protection migrations installed the expected RPCs,
+private helpers, and least-privilege grants.
 """
 import json
 import os
@@ -20,6 +17,23 @@ EXPECTED = {
     ("public", "update_payment_batch"): "integer,integer,jsonb",
     ("private", "reverse_payment_screen_internal"): "integer,integer,jsonb",
     ("private", "update_payment_batch_screen_internal"): "integer,integer,jsonb",
+    ("private", "is_manager_imported_record"): "integer,text,integer",
+    ("public", "update_invoice_draft"): "integer,integer,jsonb",
+    ("public", "delete_invoice_draft"): "integer,integer",
+    ("public", "issue_invoice"): "integer,integer",
+    ("public", "void_invoice"): "integer,integer,jsonb",
+    ("public", "reverse_journal_entry"): "integer,integer,date,text",
+    ("private", "assert_manager_work_order_mutable"): "integer,integer",
+    ("private", "start_work_order"): "integer,integer",
+    ("private", "complete_work_order"): "integer,integer,jsonb",
+    ("private", "add_work_order_cost"): "integer,integer,jsonb",
+    ("private", "cancel_work_order"): "integer,integer,text",
+    ("public", "start_work_order"): "integer,integer",
+    ("public", "complete_work_order"): "integer,integer,jsonb",
+    ("public", "add_work_order_cost"): "integer,integer,jsonb",
+    ("public", "cancel_work_order"): "integer,integer,text",
+    ("public", "allocate_manager_import_payments"): "integer",
+    ("public", "reconcile_manager_import_stock"): "integer",
 }
 
 SQL = """
@@ -31,25 +45,59 @@ where (n.nspname, p.proname) in (
   ('public','reverse_payment'),
   ('public','update_payment_batch'),
   ('private','reverse_payment_screen_internal'),
-  ('private','update_payment_batch_screen_internal')
+  ('private','update_payment_batch_screen_internal'),
+  ('private','is_manager_imported_record'),
+  ('public','update_invoice_draft'),
+  ('public','delete_invoice_draft'),
+  ('public','issue_invoice'),
+  ('public','void_invoice'),
+  ('public','reverse_journal_entry'),
+  ('private','assert_manager_work_order_mutable'),
+  ('private','start_work_order'),
+  ('private','complete_work_order'),
+  ('private','add_work_order_cost'),
+  ('private','cancel_work_order'),
+  ('public','start_work_order'),
+  ('public','complete_work_order'),
+  ('public','add_work_order_cost'),
+  ('public','cancel_work_order'),
+  ('public','allocate_manager_import_payments'),
+  ('public','reconcile_manager_import_stock')
 )
 order by 1,2;
 """
 
+GRANTS_SQL = """
+select
+  has_function_privilege('anon','public.update_payment_batch(integer,integer,jsonb)','EXECUTE') as anon_update_payment,
+  has_function_privilege('authenticated','public.update_payment_batch(integer,integer,jsonb)','EXECUTE') as authenticated_update_payment,
+  has_function_privilege('anon','public.update_invoice_draft(integer,integer,jsonb)','EXECUTE') as anon_update_invoice,
+  has_function_privilege('authenticated','public.update_invoice_draft(integer,integer,jsonb)','EXECUTE') as authenticated_update_invoice,
+  has_function_privilege('authenticated','private.is_manager_imported_record(integer,text,integer)','EXECUTE') as authenticated_private_provenance,
+  has_function_privilege('authenticated','private.assert_manager_work_order_mutable(integer,integer)','EXECUTE') as authenticated_private_work_order_guard;
+"""
+
+
+def run(sql):
+    req = urllib.request.Request(API, data=json.dumps({"query": sql}).encode(), method="POST")
+    req.add_header("Authorization", f"Bearer {TOKEN}")
+    req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        print("verify failed:", e.read().decode()[:1000])
+        sys.exit(1)
+
 
 def types_of(args):
     """'p_company_id integer, p_payload jsonb' -> 'integer,jsonb'"""
-    return ",".join(re.sub(r"^\s*\S+\s+", "", part.strip()) for part in args.split(","))
+    return ",".join(re.sub(r"^\\s*\\S+\\s+", "", part.strip()) for part in args.split(","))
 
 
-req = urllib.request.Request(API, data=json.dumps({"query": SQL}).encode(), method="POST")
-req.add_header("Authorization", f"Bearer {TOKEN}")
-req.add_header("Content-Type", "application/json")
-try:
-    with urllib.request.urlopen(req, timeout=60) as r:
-        rows = json.loads(r.read().decode())
-except urllib.error.HTTPError as e:
-    print("verify failed:", e.read().decode()[:600])
+status, rows = run(SQL)
+if status not in (200, 201):
+    print(f"Function verification failed (HTTP {status})")
     sys.exit(1)
 
 found = {(row["schema"], row["name"]): types_of(row["args"]) for row in rows}
@@ -63,8 +111,22 @@ for key, expected_types in EXPECTED.items():
     elif found[key] != expected_types:
         problems.append(f"wrong signature: {key[0]}.{key[1]} -> {found[key]}, expected {expected_types}")
 
+status, grant_rows = run(GRANTS_SQL)
+if status not in (200, 201) or not grant_rows:
+    problems.append("could not verify RPC grants")
+else:
+    grants = grant_rows[0]
+    for key in ("anon_update_payment", "anon_update_invoice",
+                "authenticated_private_provenance", "authenticated_private_work_order_guard"):
+        if grants.get(key) is not False:
+            problems.append(f"least-privilege grant check failed: {key}={grants.get(key)}")
+    for key in ("authenticated_update_payment", "authenticated_update_invoice"):
+        if grants.get(key) is not True:
+            problems.append(f"authenticated RPC grant missing: {key}={grants.get(key)}")
+
 if problems:
-    for p in problems:
-        print("PROBLEM:", p)
+    for problem in problems:
+        print("PROBLEM:", problem)
     sys.exit(1)
-print("all four functions present with the expected signatures")
+
+print(f"all {len(EXPECTED)} functions and critical grants verified")
