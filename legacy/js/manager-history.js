@@ -120,7 +120,7 @@ function mountButton(){
  }
  mounted=true;
 }
-function closePanel(){const p=$("#manager-history-panel");if(p)p.style.display="none";document.body.style.overflow="";}
+function closePanel(){closeSourceEditor();const p=$("#manager-history-panel");if(p)p.style.display="none";document.body.style.overflow="";}
 function jobReport(job){
  const counts=job.report?.counts||{};
  const financial=job.report?.financial_import||{};
@@ -214,7 +214,7 @@ const SOURCE_FIELD_LABELS={
  Lines:"البنود",Quantity:"الكمية",UnitPrice:"سعر الوحدة",Description:"البيان",
  TaxNumber:"الرقم الضريبي",CreditLimit:"حد الائتمان",PaymentTerms:"شروط السداد"
 };
-const SOURCE_GUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SOURCE_GUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function loadSourceTypes(){
  const {data,error}=await supabase.rpc("get_manager_import_source_object_types",{
   p_company_id:Number(context.company.id),p_job_id:Number(activeJob.id)
@@ -233,11 +233,11 @@ async function loadSourceObjects(){
 }
 function sourceFieldMarkup(key,value){
  const label=esc(SOURCE_FIELD_LABELS[key]||key),safeKey=esc(key);
- if(typeof value==="boolean")return '<label class="manager-source-edit-field"><span>'+label+'</span><input data-source-field="'+safeKey+'" data-kind="boolean" type="checkbox" '+(value?'checked':'')+'></label>';
+ if(typeof value==="boolean")return '<label class="manager-source-edit-field" style="display:grid;gap:5px;min-width:0"><span>'+label+'</span><input data-source-field="'+safeKey+'" data-kind="boolean" type="checkbox" '+(value?'checked':'')+'></label>';
  if(typeof value==="number")return '<label class="manager-source-edit-field"><span>'+label+'</span><input data-source-field="'+safeKey+'" data-kind="number" type="number" step="any" value="'+esc(value)+'"></label>';
  if(typeof value==="string"&&SOURCE_GUID.test(value))return '<label class="manager-source-edit-field"><span>'+label+' — مرجع داخلي</span><input type="text" value="'+esc(value)+'" disabled dir="ltr"></label>';
  if(value===null)return '<label class="manager-source-edit-field"><span>'+label+'</span><input data-source-field="'+safeKey+'" data-kind="nullable" type="text" placeholder="اتركه فارغاً للإبقاء على القيمة الفارغة"></label>';
- if(typeof value==="object")return '<label class="manager-source-edit-field manager-source-edit-wide"><span>'+label+' — بيانات تفصيلية</span><textarea data-source-field="'+safeKey+'" data-kind="json" rows="5" spellcheck="false">'+esc(JSON.stringify(value,null,2))+'</textarea></label>';
+ if(typeof value==="object")return '<label class="manager-source-edit-field manager-source-edit-wide" style="display:grid;gap:5px;grid-column:1/-1;min-width:0"><span>'+label+' — بيانات تفصيلية</span><textarea data-source-field="'+safeKey+'" data-kind="json" rows="5" spellcheck="false">'+esc(JSON.stringify(value,null,2))+'</textarea></label>';
  if(typeof value==="string"&&(value.length>160||value.includes("\n")))return '<label class="manager-source-edit-field manager-source-edit-wide"><span>'+label+'</span><textarea data-source-field="'+safeKey+'" data-kind="string" rows="3">'+esc(value)+'</textarea></label>';
  return '<label class="manager-source-edit-field"><span>'+label+'</span><input data-source-field="'+safeKey+'" data-kind="string" type="text" value="'+esc(value)+'"></label>';
 }
@@ -252,7 +252,7 @@ function openSourceObjectEditor(key){
  const modal=document.createElement("div");
  modal.id="manager-source-object-editor";
  modal.style.cssText="position:fixed;inset:0;z-index:100700;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:12px";
- modal.innerHTML='<section class="card" role="dialog" aria-modal="true" aria-labelledby="manager-source-editor-title" style="width:min(100%,980px);max-height:92vh;overflow:auto;background:var(--card,#fff);color:var(--tx,#17212b)"><header style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h3 id="manager-source-editor-title" style="margin:0">تعديل بيانات Manager</h3><p class="mu" style="margin:4px 0 0">'+esc(row.source_type)+' — '+esc(row.source_label||row.source_code||row.source_object_key)+'</p></div><button type="button" class="g" data-source-close>إغلاق</button></header><p class="mu">الإصدار الحالي: '+esc(row.version)+' — سيتم حفظ نسخة جديدة في سجل التعديلات. المراجع الداخلية (GUID) معروضة للقراءة فقط لتجنب كسر الروابط.</p><div class="manager-source-editor-grid">'+Object.entries(payload).map(([field,value])=>sourceFieldMarkup(field,value)).join("")+'</div><label class="manager-source-edit-field manager-source-edit-wide"><span>سبب التعديل (اختياري)</span><input type="text" data-source-reason maxlength="500" placeholder="مثال: تصحيح سعر البيع أو اسم الصنف"></label><footer style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px"><span class="mu" data-source-save-status></span><button type="button" class="b" data-source-save>حفظ التعديلات</button></footer></section>';
+ modal.innerHTML='<section class="card" role="dialog" aria-modal="true" aria-labelledby="manager-source-editor-title" style="width:min(100%,980px);max-height:92vh;overflow:auto;background:var(--card,#fff);color:var(--tx,#17212b)"><header style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h3 id="manager-source-editor-title" style="margin:0">تعديل بيانات Manager</h3><p class="mu" style="margin:4px 0 0">'+esc(row.source_type)+' — '+esc(row.source_label||row.source_code||row.source_object_key)+'</p></div><button type="button" class="g" data-source-close>إغلاق</button></header><p class="mu">الإصدار الحالي: '+esc(row.version)+' — سيتم حفظ نسخة جديدة في سجل التعديلات. المراجع الداخلية (GUID) معروضة للقراءة فقط لتجنب كسر الروابط.</p><div class="manager-source-editor-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px">'+Object.entries(payload).map(([field,value])=>sourceFieldMarkup(field,value)).join("")+'</div><label class="manager-source-edit-field manager-source-edit-wide"><span>سبب التعديل (اختياري)</span><input type="text" data-source-reason maxlength="500" placeholder="مثال: تصحيح سعر البيع أو اسم الصنف"></label><footer style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px"><span class="mu" data-source-save-status></span><button type="button" class="b" data-source-save>حفظ التعديلات</button></footer></section>';
  document.body.appendChild(modal);sourceEditor=modal;
  modal.addEventListener("click",event=>{if(event.target===modal||event.target.closest("[data-source-close]"))closeSourceEditor();});
  modal.querySelector("[data-source-save]")?.addEventListener("click",()=>saveSourceObject(row,modal));
