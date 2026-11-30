@@ -1,0 +1,82 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATION = (ROOT / "supabase/migrations/20261201010000_manager_source_objects.sql").read_text(encoding="utf-8")
+IMPORTER = (ROOT / "scripts/import_manager_source_objects.py").read_text(encoding="utf-8")
+DECODER = (ROOT / "tools/manager-source-decoder/Program.cs").read_text(encoding="utf-8")
+UI = (ROOT / "legacy/js/manager-history.js").read_text(encoding="utf-8")
+WORKFLOW = (ROOT / ".github/workflows/import-manager-source-objects.yml").read_text(encoding="utf-8")
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def main() -> None:
+    for table in (
+        "manager_import_source_objects",
+        "manager_import_source_object_versions",
+        "manager_import_source_changes",
+    ):
+        require(f"CREATE TABLE IF NOT EXISTS public.{table}" in MIGRATION, f"Missing {table} table")
+        require(f"ALTER TABLE public.{table} ENABLE ROW LEVEL SECURITY" in MIGRATION, f"RLS missing for {table}")
+        require(f"REVOKE ALL ON public.{table} FROM PUBLIC,anon,authenticated" in MIGRATION,
+                f"Direct authenticated table access must remain closed for {table}")
+
+    require("FOR UPDATE" in MIGRATION, "Source-object edits must lock the current row")
+    require("v_object.version <> p_expected_version" in MIGRATION, "Optimistic version check is missing")
+    require("manager_import_source_object_versions" in MIGRATION, "Append-only edit history is missing")
+    require("private.has_permission(p_company_id,'settings:manage')" in MIGRATION,
+            "Source archive read/write RPCs must require settings:manage")
+    require("pg_column_size(p_payload) > 1048576" in MIGRATION, "JSON edit payload size limit is missing")
+
+    for forbidden in (
+        "INSERT INTO public.invoices",
+        "UPDATE public.invoices",
+        "INSERT INTO public.payments",
+        "UPDATE public.payments",
+        "INSERT INTO public.journal_entries",
+        "UPDATE public.journal_entries",
+        "INSERT INTO public.stock_movements",
+        "UPDATE public.stock_movements",
+        "INSERT INTO public.work_orders",
+        "UPDATE public.work_orders",
+    ):
+        require(forbidden.lower() not in MIGRATION.lower(), f"Archive migration must not mutate operational data: {forbidden}")
+
+    require("ManagerObject.GetTypeByGuid" in DECODER, "Decoder must resolve Manager's native object type")
+    require("Serializer.NonGeneric.Deserialize" in DECODER, "Decoder must use Manager's protobuf model")
+    require('"raw_payload_base64"' in DECODER, "Decoder must preserve the exact original object payload")
+
+    for table in ("manager_import_source_objects", "manager_import_source_changes"):
+        require(f'"{table}"' in IMPORTER, f"Importer must write {table}")
+    require("resolution=ignore-duplicates" in IMPORTER, "Importer must be safe to retry")
+    require("source_file_sha256" in IMPORTER, "Importer must verify source file identity")
+    require("manager_import_source_files" in IMPORTER and "import_jobs" in IMPORTER,
+            "Importer must record source-file and job metadata")
+    for forbidden in ("public.invoices", "public.payments", "public.journal_entries", "public.stock_movements"):
+        require(forbidden not in IMPORTER, f"Importer must not write operational tables: {forbidden}")
+
+    for rpc in (
+        "get_manager_import_source_object_types",
+        "get_manager_import_source_objects",
+        "update_manager_import_source_object",
+        "get_manager_import_source_object_versions",
+    ):
+        require(rpc in UI, f"Manager source archive UI is missing {rpc}")
+    require("لا يغيّر القيود أو الأرصدة التشغيلية" in UI,
+            "UI must clearly distinguish source-archive edits from operational ledger changes")
+
+    require("workflow_run:" in WORKFLOW and "Deploy MSFactory Production" in WORKFLOW,
+            "Source archive import must follow a successful production deployment")
+    require("workflow_dispatch:" in WORKFLOW, "Manual re-import workflow must be available")
+    require("SUPABASE_SERVICE_ROLE_KEY" in WORKFLOW, "Private source import requires the service-role secret")
+    require("managerhq/Manager" in WORKFLOW and "9d7dee5a3843bca190356ddfe519cec826f6f7fc" in WORKFLOW,
+            "Manager decoder source must remain pinned to the audited commit")
+
+    print("Manager source archive static tests passed.")
+
+
+if __name__ == "__main__":
+    main()
