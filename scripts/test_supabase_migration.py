@@ -215,7 +215,6 @@ def main() -> None:
             "archive_manager_import_copy": "d803923786a78dc75c76ed582eb52038",
             "allocate_manager_import_payments": "c135f32824262c2dcdeef78bb0228a2f",
             "import_manager_transactions": "1fe5501c71a40c82bdd01373d02e88dd",
-            "reconcile_manager_import_stock": "b6c28db78f7a3f25646a80dbc362c081",
             "value_manager_import_stock": "ccef9b93bd3bd4ba7655c1b8934f1831",
             "record_manual_stock_movement": "5e995f7db8acc6cc0391f97de0f30bb1",
             "record_inventory_damage": "98f2f48f4c72644dbd5d2357aa313825",
@@ -231,6 +230,26 @@ def main() -> None:
             raise RuntimeError(
                 f"Canonical RPC definition hashes differ from the verified replay: {actual_rpc_hashes}"
             )
+        stock_reconcile_definition = conn.execute(
+            "SELECT pg_get_functiondef('public.reconcile_manager_import_stock(integer)'::regprocedure)"
+        ).fetchone()[0]
+        for required_fragment in ("manager_import_item_master", "source_code", "p.record_type='stock_movement'"):
+            if required_fragment not in stock_reconcile_definition:
+                raise RuntimeError(
+                    f"Stock reconciliation is missing code-aware item matching: {required_fragment}"
+                )
+        payment_batch_internal = conn.execute(
+            "SELECT pg_get_functiondef('private.update_payment_batch_screen_internal(integer,integer,jsonb)'::regprocedure)"
+        ).fetchone()[0]
+        for required_fragment in (
+            "private.has_screen_access(p_company_id,v_screen",
+            "private.is_manager_imported_record(p_company_id,'payment',p.id)",
+            "manager-import:%",
+        ):
+            if required_fragment not in payment_batch_internal:
+                raise RuntimeError(
+                    f"Payment batch internal guard is missing required check: {required_fragment}"
+                )
         for rpc_name, service_exec_expected in reconciled_rpc_specs.items():
             security_definer, config, auth_exec, anon_exec, service_exec = reconciled_by_name[rpc_name]
             if "search_path=" not in config or not auth_exec or anon_exec:
@@ -324,6 +343,7 @@ def main() -> None:
 
         private_guard_signatures = [
             "private.is_manager_imported_record(integer,text,integer)",
+            "private.update_payment_batch_screen_internal(integer,integer,jsonb)",
             "private.assert_manager_work_order_mutable(integer,integer)",
             "private.start_work_order_manager_atomic_internal(integer,integer)",
             "private.complete_work_order_manager_atomic_internal(integer,integer,jsonb)",
