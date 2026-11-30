@@ -155,7 +155,7 @@ BEGIN
          count(*) FILTER (WHERE o.decode_status='decoded')::bigint,
          count(*) FILTER (WHERE o.is_modified)::bigint,
          count(*) FILTER (WHERE o.mapped_entity IS NOT NULL)::bigint,
-         count(*) FILTER (WHERE o.mapped_entity IN ('items','contacts') AND o.version>o.applied_version)::bigint
+         count(*) FILTER (WHERE o.mapped_entity IN ('items','contacts','accounts') AND o.version>o.applied_version)::bigint
   FROM public.manager_import_source_objects o
   WHERE o.company_id=p_company_id AND o.job_id=p_job_id
   GROUP BY o.source_type,o.source_type_guid
@@ -355,6 +355,7 @@ AS $
 DECLARE
   v_items integer:=0;
   v_contacts integer:=0;
+  v_accounts integer:=0;
 BEGIN
   IF coalesce(auth.role(),'') <> 'service_role' THEN
     RAISE EXCEPTION 'Service role required for source-object linking' USING ERRCODE='42501';
@@ -386,8 +387,38 @@ BEGIN
     AND o.source_object_key::text=m.source_object_key;
   GET DIAGNOSTICS v_contacts=ROW_COUNT;
 
+  UPDATE public.manager_import_source_objects o
+  SET mapped_entity='accounts',mapped_local_id=m.account_id,mapping_status='matched'
+  FROM (
+    SELECT lower(a.source_name) AS source_key,min(a.account_id) AS account_id,min(a.account_class) AS account_class
+    FROM public.manager_import_account_maps a
+    WHERE a.company_id=p_company_id AND a.job_id=p_job_id
+    GROUP BY lower(a.source_name)
+    HAVING count(DISTINCT a.account_id)=1
+       AND count(DISTINCT lower(a.source_name))=1
+  ) m
+  WHERE o.company_id=p_company_id AND o.job_id=p_job_id
+    AND o.source_type IN ('BalanceSheetAccount','ProfitAndLossStatementAccount','BankOrCashAccount')
+    AND (
+      lower(o.source_label)=m.source_key
+      OR lower(o.source_code)=m.source_key
+      OR lower(concat_ws(' - ',NULLIF(o.source_code,''),NULLIF(o.payload->>'Name','')))=m.source_key
+    )
+    AND (
+      (o.source_type='BankOrCashAccount' AND m.account_class='asset')
+      OR (o.source_type='BalanceSheetAccount' AND m.account_class IN ('asset','liability','equity'))
+      OR (o.source_type='ProfitAndLossStatementAccount' AND m.account_class IN ('income','expense'))
+    )
+    AND (
+      SELECT count(DISTINCT lower(a2.source_name))
+      FROM public.manager_import_account_maps a2
+      WHERE a2.company_id=p_company_id AND a2.job_id=p_job_id
+        AND a2.account_id=m.account_id
+    )=1;
+  GET DIAGNOSTICS v_accounts=ROW_COUNT;
+
   RETURN jsonb_build_object(
-    'success',true,'items_linked',v_items,'contacts_linked',v_contacts
+    'success',true,'items_linked',v_items,'contacts_linked',v_contacts,'accounts_linked',v_accounts
   );
 END
 $;
@@ -407,9 +438,11 @@ DECLARE
   v_object public.manager_import_source_objects%ROWTYPE;
   v_item public.items%ROWTYPE;
   v_contact public.contacts%ROWTYPE;
+  v_account public.accounts%ROWTYPE;
   v_profile_id integer;
   v_item_payload jsonb;
   v_contact_payload jsonb;
+  v_account_payload jsonb;
   v_unit_id integer;
   v_unit_matches integer;
   v_result jsonb;
@@ -481,6 +514,27 @@ BEGIN
     END IF;
 
     v_result:=public.update_item(p_company_id,v_object.mapped_local_id,v_item_payload);
+
+  ELSIF v_object.mapped_entity='accounts' AND v_object.source_type IN ('BalanceSheetAccount','ProfitAndLossStatementAccount','BankOrCashAccount') THEN
+    IF NOT private.has_permission(p_company_id,'account:manage') THEN
+      RAISE EXCEPTION 'Account management permission required to apply this source record' USING ERRCODE='42501';
+    END IF;
+    SELECT * INTO v_account FROM public.accounts
+    WHERE id=v_object.mapped_local_id AND company_id=p_company_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Linked MSFactory account no longer exists' USING ERRCODE='P0002'; END IF;
+
+    v_account_payload:=jsonb_strip_nulls(jsonb_build_object(
+      'code',COALESCE(NULLIF(btrim(v_object.payload->>'Code'),''),v_account.code),
+      'name',COALESCE(NULLIF(btrim(v_object.payload->>'Name'),''),v_account.name),
+      'name_ar',COALESCE(NULLIF(btrim(v_object.payload->>'Name'),''),v_account.name_ar),
+      'is_active',CASE WHEN v_object.payload ? 'Inactive'
+        THEN NOT COALESCE((v_object.payload->>'Inactive')::boolean,false) ELSE NULL END,
+      'description',COALESCE(
+        NULLIF(btrim(v_object.payload->>'Description'),''),
+        NULLIF(btrim(v_object.payload->>'Obsolete_Notes'),'')
+      )
+    ));
+    v_result:=public.update_account(p_company_id,v_object.mapped_local_id,v_account_payload);
 
   ELSIF v_object.mapped_entity='contacts' AND v_object.source_type IN ('Customer','Supplier') THEN
     IF NOT private.has_permission(p_company_id,'contact:manage') THEN
