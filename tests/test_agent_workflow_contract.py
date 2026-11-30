@@ -86,7 +86,7 @@ def test_gate_logic_is_shared_with_the_workflow_without_codeowner_approval():
     assert "checkReviews" not in logic
     assert "checkProtectedFiles" not in logic
     assert "independent approval" not in logic.lower()
-    assert not CODEOWNERS.exists(), "CODEOWNERS must not reintroduce mandatory owner approval"
+    assert not (ROOT / ".github" / "CODEOWNERS").exists(), "CODEOWNERS must not reintroduce mandatory owner approval"
 
 def test_rulebook_references_existing_enforcement_files():
     text = RULES.read_text(encoding="utf-8")
