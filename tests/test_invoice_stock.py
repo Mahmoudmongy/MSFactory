@@ -68,6 +68,15 @@ def make_invoice(client, ctx, *, kind, contact, lines, issue_date="2026-11-10"):
     return response.json()
 
 
+def stock_qty(client, ctx, item_id):
+    rows = client.get(
+        "/api/v1/inventory/stock",
+        headers=auth(ctx["token"]),
+        params={"item_id": item_id},
+    ).json()
+    return sum(Decimal(row["quantity"]) for row in rows)
+
+
 def seed_layer(item_id, warehouse_id, *, quantity, unit_cost, source_type, received_at="2026-11-01"):
     """Drop a FIFO layer straight into the pool.
 
