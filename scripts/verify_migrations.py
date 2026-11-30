@@ -77,6 +77,16 @@ select
   has_function_privilege('authenticated','private.assert_manager_work_order_mutable(integer,integer)','EXECUTE') as authenticated_private_work_order_guard;
 """
 
+MIGRATION_VERSIONS = (
+    "20261129220000", "20261129230000", "20261130180000",
+    "20261130190000", "20261130200000", "20261130210000",
+    "20261130220000",
+)
+HISTORY_SQL = (
+    "select version from supabase_migrations.schema_migrations "
+    "where version in (" + ",".join(f"'{version}'" for version in MIGRATION_VERSIONS) + ");"
+)
+
 
 def run(sql):
     req = urllib.request.Request(API, data=json.dumps({"query": sql}).encode(), method="POST")
@@ -129,4 +139,18 @@ if problems:
         print("PROBLEM:", problem)
     sys.exit(1)
 
-print(f"all {len(EXPECTED)} functions and critical grants verified")
+status, history_rows = run(HISTORY_SQL)
+if status not in (200, 201):
+    problems.append("could not verify migration history")
+else:
+    recorded = {row["version"] for row in history_rows}
+    missing_versions = sorted(set(MIGRATION_VERSIONS) - recorded)
+    if missing_versions:
+        problems.append("missing migration history versions: " + ", ".join(missing_versions))
+
+if problems:
+    for problem in problems:
+        print("PROBLEM:", problem)
+    sys.exit(1)
+
+print(f"all {len(EXPECTED)} functions, critical grants, and {len(MIGRATION_VERSIONS)} migration versions verified")
