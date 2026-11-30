@@ -237,6 +237,52 @@ class TestReturnBasics:
         assert response.status_code == 422
 
 
+class TestReturnAccountMapping:
+    def test_sales_return_credits_the_original_income_account(self, client, setup):
+        income = create_custom_account(client, setup, "income")
+        before = account_balance(client, setup, income["id"])
+        invoice = make_invoice(
+            client,
+            setup,
+            kind="sales",
+            contact=setup["customer"],
+            lines=[{
+                "description": "خدمة مخصصة",
+                "quantity": "1",
+                "unit_price": "250",
+                "account_id": income["id"],
+            }],
+        )
+        line_id = returnable(client, setup, invoice["id"])[0]["line_id"]
+
+        response = make_return(client, setup, invoice["id"], [{"line_id": line_id, "quantity": "1"}])
+
+        assert response.status_code == 201, response.text
+        assert account_balance(client, setup, income["id"]) == before
+
+    def test_purchase_return_credits_the_original_expense_account(self, client, setup):
+        expense = create_custom_account(client, setup, "expense")
+        before = account_balance(client, setup, expense["id"])
+        invoice = make_invoice(
+            client,
+            setup,
+            kind="purchase",
+            contact=setup["supplier"],
+            lines=[{
+                "description": "خدمة مشتراة",
+                "quantity": "1",
+                "unit_price": "175",
+                "account_id": expense["id"],
+            }],
+        )
+        line_id = returnable(client, setup, invoice["id"])[0]["line_id"]
+
+        response = make_return(client, setup, invoice["id"], [{"line_id": line_id, "quantity": "1"}])
+
+        assert response.status_code == 201, response.text
+        assert account_balance(client, setup, expense["id"]) == before
+
+
 class TestReturnStock:
     def test_a_sales_return_puts_goods_back_at_their_original_cost(self, client, setup):
         invoice = make_invoice(
