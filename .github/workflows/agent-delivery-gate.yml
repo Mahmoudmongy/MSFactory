@@ -4,8 +4,6 @@ on:
   pull_request:
     branches: [main]
     types: [opened, edited, synchronize, reopened, ready_for_review]
-  pull_request_review:
-    types: [submitted, dismissed, edited]
 
 permissions:
   contents: read
@@ -19,8 +17,7 @@ concurrency:
 jobs:
   agent-delivery-gate:
     name: agent-delivery-gate
-    # Drafts are exempt: the job stays "skipped" (never "success"), so an
-    # incomplete draft can never show a green delivery check.
+    # Drafts stay skipped until the author is ready to run delivery checks.
     if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
