@@ -274,6 +274,14 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
                 f"Change history key mismatch: expected {len(expected_change_keys)}, got {len(final_change_keys)}."
             )
 
+        _, _, link_content = client.request(
+            "POST",
+            "/rest/v1/rpc/link_manager_import_source_objects_to_masters",
+            {"p_company_id": company_id, "p_job_id": job_id},
+            timeout=180,
+        )
+        master_links = json.loads(link_content or b"{}")
+
         metadata = dict(source_file.get("metadata") or {})
         metadata.update({
             "semantic_decode": "complete",
@@ -281,6 +289,7 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             "manager_server_source_commit": manifest.get("manager_server_source_commit"),
             "decoded_objects": len(object_rows),
             "decoded_changes": len(change_rows),
+            "linked_master_records": master_links,
             "object_type_counts": manifest.get("object_type_counts", {}),
             "decode_errors": {
                 "objects": manifest.get("objects_decode_errors", 0),
@@ -330,6 +339,7 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             "source_file_sha256": expected_hash,
             "objects": len(final_objects),
             "changes": len(final_changes),
+            "master_links": master_links,
             "object_types": manifest.get("object_type_counts", {}),
             "decode_errors": manifest.get("objects_decode_errors", 0),
             "unknown_types": manifest.get("objects_unknown_type", 0),
