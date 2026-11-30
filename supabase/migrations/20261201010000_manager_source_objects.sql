@@ -270,7 +270,27 @@ BEGIN
   );
 
   UPDATE public.manager_import_source_objects
-  SET payload=p_payload,version=v_next_version,is_modified=true,
+  SET payload=p_payload,
+      source_label=COALESCE(
+        NULLIF(concat_ws(' - ',NULLIF(p_payload->>'ItemCode',''),NULLIF(p_payload->>'ItemName','')),''),
+        NULLIF(p_payload->>'Name',''),
+        NULLIF(p_payload->>'CustomerName',''),
+        NULLIF(p_payload->>'SupplierName',''),
+        NULLIF(p_payload->>'ContactName',''),
+        NULLIF(p_payload->>'AccountName',''),
+        NULLIF(p_payload->>'Title',''),
+        NULLIF(p_payload->>'Reference',''),
+        NULLIF(p_payload->>'Number',''),
+        source_label
+      ),
+      source_code=COALESCE(
+        NULLIF(p_payload->>'ItemCode',''),
+        NULLIF(p_payload->>'Code',''),
+        NULLIF(p_payload->>'Reference',''),
+        NULLIF(p_payload->>'Number',''),
+        source_code
+      ),
+      version=v_next_version,is_modified=true,
       updated_by_profile_id=v_profile_id,updated_at=now()
   WHERE id=v_object.id AND company_id=p_company_id;
 
