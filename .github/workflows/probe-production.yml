@@ -1,5 +1,8 @@
 name: probe-production
-on: workflow_dispatch
+on:
+  push:
+    paths:
+      - 'probe-trigger.txt'
 permissions:
   contents: read
 jobs:
