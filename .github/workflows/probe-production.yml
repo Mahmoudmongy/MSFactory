@@ -14,6 +14,7 @@ jobs:
           SR: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -u
+          set -x
           BASE=https://wgdldjvmjrvpzqivauii.supabase.co
           echo "### token shape (no value)"
           python3 -c "import os,json,base64; t=os.environ['SR']; p=t.split('.')[1]; p+='='*(-len(p)%4); d=json.loads(base64.urlsafe_b64decode(p)); print('role=',d.get('role'),'ref=',d.get('ref'),'exp=',d.get('exp'))"
