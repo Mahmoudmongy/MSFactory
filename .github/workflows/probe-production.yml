@@ -17,22 +17,10 @@ jobs:
           BASE=https://wgdldjvmjrvpzqivauii.supabase.co
           echo "### token shape (no value)"
           python3 -c "import os,json,base64; t=os.environ['SR']; p=t.split('.')[1]; p+='='*(-len(p)%4); d=json.loads(base64.urlsafe_b64decode(p)); print('role=',d.get('role'),'ref=',d.get('ref'),'exp=',d.get('exp'))"
-
           echo "### does the RPC appear in the OpenAPI spec?"
           curl -sS "$BASE/rest/v1/" -H "apikey: $SR" -H "Authorization: Bearer $SR" -o /tmp/spec.json -w "spec HTTP %{http_code}\n"
-          python3 - <<'PY'
-import json
-try:
-    d = json.load(open('/tmp/spec.json'))
-except Exception as e:
-    print('unreadable spec:', e); raise SystemExit
-paths = d.get('paths', {})
-for name in ('update_payment_batch', 'protect_manager_payment_reversal'):
-    print(f'{name}: {"PRESENT" if "/rpc/"+name in paths else "ABSENT"}')
-print('total rpc endpoints:', sum(1 for p in paths if p.startswith('/rpc/')))
-PY
-
-          echo "### call the RPC with a harmless id to read the error class"
+          python3 scripts/probe_spec.py
+          echo "### call the RPC with nil ids to read the error class"
           curl -sS -X POST "$BASE/rest/v1/rpc/update_payment_batch" \
             -H "apikey: $SR" -H "Authorization: Bearer $SR" \
             -H "Content-Type: application/json" \
