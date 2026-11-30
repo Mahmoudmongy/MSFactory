@@ -283,7 +283,51 @@ class InvoiceService:
                     post_journal=False,
                 )
             else:
-                self.inventory.issue(
+                if original.kind != "purchase":
+                    raise ConflictError("نوع المرتجع غير مدعوم لحركة المخزون")
+                if self.inventory.costing_method() != "fifo":
+                    raise ConflictError(
+                        "مرتجع المشتريات المخزني يتطلب FIFO حتى يطابق طبقة فاتورة الشراء الأصلية"
+                    )
+                if source_line is None or Decimal(str(source_line.quantity or 0)) <= 0:
+                    raise ConflictError("بند فاتورة الشراء الأصلي غير متاح لتحديد طبقة التكلفة")
+                source_amounts = compute_line(
+                    source_line.quantity,
+                    source_line.unit_price,
+                    source_line.discount_rate,
+                    source_line.tax_rate,
+                )
+                source_unit_cost = (
+                    Decimal(str(source_amounts.net)) / Decimal(str(source_line.quantity))
+                ).quantize(Decimal("0.000001"))
+                variant = self.inventory.resolve_variant(item.id, line.variant_id)
+                source_layers = list(
+                    self.db.scalars(
+                        select(StockLayer)
+                        .where(
+                            StockLayer.company_id == self.company_id,
+                            StockLayer.source_type == "invoice",
+                            StockLayer.source_id == original.id,
+                            StockLayer.item_id == item.id,
+                            StockLayer.variant_id == variant.id,
+                            StockLayer.warehouse_id == warehouse_id,
+                            StockLayer.unit_cost == source_unit_cost,
+                            StockLayer.quantity_remaining > 0,
+                        )
+                        .order_by(StockLayer.received_at, StockLayer.id)
+                        .with_for_update()
+                    )
+                )
+                source_layer_ids = [layer.id for layer in source_layers]
+                source_available = sum(
+                    (Decimal(str(layer.quantity_remaining)) for layer in source_layers), ZERO
+                )
+                if source_available < quantity:
+                    raise ConflictError(
+                        "لا يمكن إرجاع الكمية كاملة؛ جزء من دفعة فاتورة الشراء الأصلية "
+                        "استهلك بالفعل أو لم تعد طبقة تكلفتها متاحة"
+                    )
+                movement, cost = self.inventory.issue(
                     item_id=item.id,
                     warehouse_id=warehouse_id,
                     quantity=quantity,
@@ -295,18 +339,24 @@ class InvoiceService:
                     reference=ret.number,
                     notes=f"مرتجع {original.number}",
                     post_journal=False,
+                    source_layer_ids=source_layer_ids,
                 )
-            # The cost that reverses on the return line, so the margin report
-            # nets the return against the sale it belongs to. The origin split
-            # is scaled from the source line by the fraction returned, so a
-            # return of made goods reduces the manufactured bucket, not both.
-            line.cost_amount = to_money(quantity * unit_cost)
-            if source_line and Decimal(str(source_line.quantity or 0)) > 0:
-                ratio = quantity / Decimal(str(source_line.quantity))
-                line.cost_manufactured = to_money(Decimal(str(source_line.cost_manufactured)) * ratio)
-                line.cost_purchased = to_money(Decimal(str(source_line.cost_purchased)) * ratio)
-                line.quantity_manufactured = Decimal(str(source_line.quantity_manufactured)) * ratio
-                line.quantity_purchased = Decimal(str(source_line.quantity_purchased)) * ratio
+                split = self.inventory.origin_split(movement.id)
+                line.cost_amount = to_money(cost)
+                line.cost_manufactured = split["manufactured"]["cost"]
+                line.cost_purchased = split["purchased"]["cost"]
+                line.quantity_manufactured = split["manufactured"]["quantity"]
+                line.quantity_purchased = split["purchased"]["quantity"]
+            # Sales returns restore the original sale cost; purchase returns
+            # record the actual cost consumed from the source purchase layer.
+            if original.kind == "sales":
+                line.cost_amount = to_money(quantity * unit_cost)
+                if source_line and Decimal(str(source_line.quantity or 0)) > 0:
+                    ratio = quantity / Decimal(str(source_line.quantity))
+                    line.cost_manufactured = to_money(Decimal(str(source_line.cost_manufactured)) * ratio)
+                    line.cost_purchased = to_money(Decimal(str(source_line.cost_purchased)) * ratio)
+                    line.quantity_manufactured = Decimal(str(source_line.quantity_manufactured)) * ratio
+                    line.quantity_purchased = Decimal(str(source_line.quantity_purchased)) * ratio
         self.db.flush()
 
     def get(self, invoice_id: int) -> Invoice:
@@ -875,7 +925,16 @@ class InvoiceService:
                 line.quantity_manufactured = split["manufactured"]["quantity"]
                 line.quantity_purchased = split["purchased"]["quantity"]
             else:
-                unit_cost = Decimal(str(line.unit_price or 0))
+                purchase_amounts = compute_line(
+                    quantity,
+                    line.unit_price,
+                    line.discount_rate,
+                    line.tax_rate,
+                )
+                unit_cost = (
+                    Decimal(str(purchase_amounts.net)) / quantity
+                ).quantize(Decimal("0.000001"))
+                line.cost_amount = to_money(purchase_amounts.net)
                 self.inventory.receive(
                     item_id=item.id,
                     warehouse_id=warehouse_id,
@@ -929,7 +988,38 @@ class InvoiceService:
                 else:
                     account_id = line.account_id or (default_account.id if default_account else control.id)
                 if is_return:
-                    lines.append(EntryLine(account_id=account_id, credit=amounts.net, description=line.description))
+                    item = self.inventory.items.get(line.item_id) if line.item_id else None
+                    if item is not None and item.track_inventory and inventory:
+                        actual_cost = to_money(line.cost_amount)
+                        lines.append(
+                            EntryLine(
+                                account_id=account_id,
+                                credit=actual_cost,
+                                description=line.description,
+                            )
+                        )
+                        variance = to_money(amounts.net - actual_cost)
+                        if variance != ZERO:
+                            if cogs is None:
+                                raise ValidationError(
+                                    "حساب تكلفة المبيعات مطلوب لتسوية فرق تكلفة مرتجع المشتريات"
+                                )
+                            lines.append(
+                                EntryLine(
+                                    account_id=cogs.id,
+                                    description=f"فرق تكلفة مرتجع المشتريات {line.description}",
+                                    credit=variance if variance > ZERO else ZERO,
+                                    debit=-variance if variance < ZERO else ZERO,
+                                )
+                            )
+                    else:
+                        lines.append(
+                            EntryLine(
+                                account_id=account_id,
+                                credit=amounts.net,
+                                description=line.description,
+                            )
+                        )
                 else:
                     lines.append(EntryLine(account_id=account_id, debit=amounts.net, description=line.description))
 
