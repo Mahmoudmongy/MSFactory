@@ -368,7 +368,10 @@ BEGIN
   END IF;
 
   UPDATE public.manager_import_source_objects o
-  SET mapped_entity='items',mapped_local_id=m.item_id,mapping_status='matched'
+  SET mapped_entity='items',mapped_local_id=m.item_id,mapping_status='matched',
+      applied_version=CASE WHEN o.mapped_entity IS DISTINCT FROM 'items' OR o.mapped_local_id IS DISTINCT FROM m.item_id THEN 0 ELSE o.applied_version END,
+      applied_at=CASE WHEN o.mapped_entity IS DISTINCT FROM 'items' OR o.mapped_local_id IS DISTINCT FROM m.item_id THEN NULL ELSE o.applied_at END,
+      applied_by_profile_id=CASE WHEN o.mapped_entity IS DISTINCT FROM 'items' OR o.mapped_local_id IS DISTINCT FROM m.item_id THEN NULL ELSE o.applied_by_profile_id END
   FROM public.manager_import_item_master m
   WHERE m.company_id=p_company_id AND m.job_id=p_job_id
     AND m.item_id IS NOT NULL
@@ -378,7 +381,10 @@ BEGIN
   GET DIAGNOSTICS v_items=ROW_COUNT;
 
   UPDATE public.manager_import_source_objects o
-  SET mapped_entity='contacts',mapped_local_id=m.contact_id,mapping_status='matched'
+  SET mapped_entity='contacts',mapped_local_id=m.contact_id,mapping_status='matched',
+      applied_version=CASE WHEN o.mapped_entity IS DISTINCT FROM 'contacts' OR o.mapped_local_id IS DISTINCT FROM m.contact_id THEN 0 ELSE o.applied_version END,
+      applied_at=CASE WHEN o.mapped_entity IS DISTINCT FROM 'contacts' OR o.mapped_local_id IS DISTINCT FROM m.contact_id THEN NULL ELSE o.applied_at END,
+      applied_by_profile_id=CASE WHEN o.mapped_entity IS DISTINCT FROM 'contacts' OR o.mapped_local_id IS DISTINCT FROM m.contact_id THEN NULL ELSE o.applied_by_profile_id END
   FROM public.manager_import_contact_master m
   WHERE m.company_id=p_company_id AND m.job_id=p_job_id
     AND m.contact_id IS NOT NULL
@@ -388,7 +394,10 @@ BEGIN
   GET DIAGNOSTICS v_contacts=ROW_COUNT;
 
   UPDATE public.manager_import_source_objects o
-  SET mapped_entity='accounts',mapped_local_id=m.account_id,mapping_status='matched'
+  SET mapped_entity='accounts',mapped_local_id=m.account_id,mapping_status='matched',
+      applied_version=CASE WHEN o.mapped_entity IS DISTINCT FROM 'accounts' OR o.mapped_local_id IS DISTINCT FROM m.account_id THEN 0 ELSE o.applied_version END,
+      applied_at=CASE WHEN o.mapped_entity IS DISTINCT FROM 'accounts' OR o.mapped_local_id IS DISTINCT FROM m.account_id THEN NULL ELSE o.applied_at END,
+      applied_by_profile_id=CASE WHEN o.mapped_entity IS DISTINCT FROM 'accounts' OR o.mapped_local_id IS DISTINCT FROM m.account_id THEN NULL ELSE o.applied_by_profile_id END
   FROM (
     SELECT lower(a.source_name) AS source_key,min(a.account_id) AS account_id,min(a.account_class) AS account_class
     FROM public.manager_import_account_maps a
