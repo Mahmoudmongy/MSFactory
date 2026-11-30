@@ -507,13 +507,12 @@ class InvoiceService:
         lines: list[dict] | None = None,
         notes: str | None = None,
     ) -> Invoice:
-        """Edit an invoice, whether it is a draft or already issued.
+        """Edit a draft or safely replace an issued invoice.
 
-        A draft has no accounting footprint, so it is rewritten in place. An
-        issued invoice can be replaced only when its own ledger and stock effects
-        can be removed without changing dependent historical costs. The old
-        effects are deleted and the new ones are posted in the same request
-        transaction; no standalone reversal journal entry is created. Edits
+        Drafts have no posted effects and can be rewritten in place. Issued
+        invoices are changed only when their FIFO layers have no downstream
+        dependencies; the original journal and stock effects are reversed,
+        retained in the ledgers, and replaced in the same transaction. Edits
         with payments, allocations, returns, closed periods, weighted-average
         inventory, or downstream FIFO dependencies are refused.
         """
@@ -998,6 +997,28 @@ class InvoiceService:
         if invoice.kind in RETURN_KINDS and invoice.status != "draft":
             raise ImmutableRecordError("لا يمكن إلغاء مرتجع مُصدَر؛ أنشئ مرتجعاً معاكساً")
         if invoice.status != "draft":
+            linked_return = self.db.scalar(
+                select(Invoice.id)
+                .where(
+                    Invoice.company_id == self.company_id,
+                    Invoice.return_of_id == invoice.id,
+                    Invoice.status != "void",
+                )
+                .limit(1)
+            )
+            if linked_return is not None:
+                raise ConflictError("لا يمكن إلغاء فاتورة مرتبطة بمرتجع؛ سوِّ المستندات المرتبطة أولًا")
+            active_allocation = self.db.scalar(
+                select(PaymentAllocation.id)
+                .where(
+                    PaymentAllocation.company_id == self.company_id,
+                    PaymentAllocation.invoice_id == invoice.id,
+                    PaymentAllocation.reversed_at.is_(None),
+                )
+                .limit(1)
+            )
+            if active_allocation is not None:
+                raise ConflictError("لا يمكن إلغاء فاتورة مرتبطة بتسوية نشطة")
             self._reverse_issued_effects(invoice, operation="void")
         invoice.status = "void"
         self.audit.record(
