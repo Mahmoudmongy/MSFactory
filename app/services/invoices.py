@@ -733,7 +733,11 @@ class InvoiceService:
                     (Decimal(str(row.quantity)) for row in consumptions), ZERO
                 )
                 consumed_cost = sum(
-                    (Decimal(str(row.total_cost)) for row in consumptions), ZERO
+                    (
+                        Decimal(str(row.quantity)) * Decimal(str(row.unit_cost))
+                        for row in consumptions
+                    ),
+                    ZERO,
                 )
                 if (
                     consumed_quantity != abs(Decimal(str(movement.quantity)))
