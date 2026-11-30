@@ -563,7 +563,7 @@ class InvoiceService:
 
         was_issued = invoice.status != "draft"
         if was_issued:
-            self._remove_issued_effects_for_edit(invoice)
+            self._reverse_issued_effects(invoice)
             invoice.status = "draft"
 
         if contact_id is not None:
@@ -627,7 +627,7 @@ class InvoiceService:
         return invoice
 
 
-    def _remove_issued_effects_for_edit(
+    def _reverse_issued_effects(
         self, invoice: Invoice, *, operation: str = "edit"
     ) -> None:
         """Reverse an issued invoice's effects without deleting ledger history.
@@ -998,7 +998,7 @@ class InvoiceService:
         if invoice.kind in RETURN_KINDS and invoice.status != "draft":
             raise ImmutableRecordError("لا يمكن إلغاء مرتجع مُصدَر؛ أنشئ مرتجعاً معاكساً")
         if invoice.status != "draft":
-            self._remove_issued_effects_for_edit(invoice, operation="void")
+            self._reverse_issued_effects(invoice, operation="void")
         invoice.status = "void"
         self.audit.record(
             action="invoice.void",
