@@ -774,6 +774,84 @@ def main() -> None:
                      AND external_key=%s""",
                 (company_a,"manager-payment-batch-protection-test"),
             )
+            conn.execute(
+                """INSERT INTO public.import_jobs
+                   (id,company_id,source,business_key,business_name,status,dry_run,
+                    started_at,finished_at,created_by_id,report,error)
+                   VALUES (999997,%s,'manager_local_file','payment-provenance-test',
+                    'Payment Provenance Test','completed',false,now(),now(),%s,'{}'::jsonb,'')""",
+                (company_a,profile_a),
+            )
+            payment_staging_id=conn.execute(
+                """INSERT INTO public.manager_import_staging
+                   (company_id,job_id,entity,external_key,label,payload)
+                   VALUES (%s,999997,'transaction','payment-provenance-1','Imported payment',%s::jsonb)
+                   RETURNING id""",
+                (company_a,json.dumps({"reference":"MGR-PAYMENT-PROVENANCE"})),
+            ).fetchone()[0]
+            conn.execute(
+                """INSERT INTO public.manager_import_postings
+                   (company_id,job_id,staging_id,source_line_no,record_type,record_id)
+                   VALUES (%s,999997,%s,1,'payment',%s)""",
+                (company_a,payment_staging_id,batch_ids[0]),
+            )
+            conn.execute("SET LOCAL ROLE authenticated")
+
+            # Current local-file provenance must protect the entire split
+            # voucher even when the legacy import_mappings table is empty.
+            for statement,label in [
+                ("SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)","edit"),
+                ("SELECT public.reverse_payment(%s,%s,%s::jsonb)","reverse"),
+            ]:
+                try:
+                    with conn.transaction():
+                        if label=="edit":
+                            conn.execute(statement,(company_a,batch_ids[0],json.dumps(manager_edit_payload)))
+                        else:
+                            conn.execute(statement,(company_a,batch_ids[0],json.dumps({"reason":"local Manager posting guard"})))
+                except psycopg.Error as exc:
+                    assert exc.sqlstate=="55000", (label,exc.sqlstate)
+                else:
+                    raise AssertionError(f"Manager posting provenance did not block payment {label}")
+            assert conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s) AND reversed_at IS NULL",
+                (company_a,batch_ids)
+            ).fetchone()[0]==2, "Rejected Manager posting operation changed split payments"
+
+            conn.execute("RESET ROLE")
+            conn.execute("DELETE FROM public.manager_import_postings WHERE job_id=999997")
+            conn.execute("DELETE FROM public.import_jobs WHERE id=999997")
+            conn.execute(
+                "UPDATE public.payments SET batch_key='manager-import:payment-batch-protection-test' "
+                "WHERE company_id=%s AND id=ANY(%s)",
+                (company_a,batch_ids),
+            )
+            conn.execute("SET LOCAL ROLE authenticated")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_payment_batch(%s::integer,%s::integer,%s::jsonb)",
+                        (company_a,batch_ids[0],json.dumps(manager_edit_payload))
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="55000", exc.sqlstate
+            else:
+                raise AssertionError("Manager-import batch_key did not block payment editing")
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
+                        (company_a,batch_ids[0],json.dumps({"reason":"Manager batch-key guard"}))
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="55000", exc.sqlstate
+            else:
+                raise AssertionError("Manager-import batch_key did not block payment reversal")
+            conn.execute("RESET ROLE")
+            conn.execute(
+                "UPDATE public.payments SET batch_key=%s WHERE company_id=%s AND id=ANY(%s)",
+                (batch_payload["idempotency_key"],company_a,batch_ids),
+            )
             conn.execute("SET LOCAL ROLE authenticated")
 
             batch_reversed = unpack_json(conn.execute(
