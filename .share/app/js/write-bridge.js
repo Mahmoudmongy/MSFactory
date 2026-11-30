@@ -1,0 +1,1005 @@
+/**
+ * Write bridge: the legacy screens -> this project's API.
+ *
+ * The read half fills the legacy state from our REST API. This half is the
+ * reverse: each mutating screen function is wrapped so the change is written to
+ * the relational database immediately, as a plain API call. There is no local
+ * queue, no version diffing and no document store — the database is the only
+ * source of truth, and the local arrays are a cache we refresh from the server
+ * once a write succeeds.
+ *
+ * Id handling: the legacy screens generate large local ids (`uid()`), while the
+ * database issues small serial ones. Rows created here keep their local id for
+ * the current session and record the server id in `cloudId` — a field the legacy
+ * code already reserved for exactly this. Everything sent to the API is
+ * translated through `serverRef()` first, so a document can reference a partner
+ * created a moment ago.
+ */
+import { apiJson } from './supabase.js';
+import { hydrateLegacyState } from './read-bridge.js?v=9';
+import { createWriteQueue } from './write-bridge-queue.mjs';
+
+/** The database id behind a legacy row (local ids live in ``cloudId``). */
+export function serverRef(entity) {
+  if (!entity) return 0;
+  return Number(entity.cloudId || entity.id || 0);
+}
+
+/** Re-read everything from the API so the cache matches the database again. */
+async function refreshFromServer() {
+  try {
+    await hydrateLegacyState({ fresh: true });
+    return true;
+  } catch (error) {
+    console.error('Refresh after write failed:', error);
+    return false;
+  }
+}
+
+const writeQueue = createWriteQueue({
+  refresh: refreshFromServer,
+  notify,
+  onError: (name, error) => console.error(`Write bridge (${name}):`, error),
+});
+
+/**
+ * Wrap one legacy save function so its effect reaches the database.
+ *
+ * ``watch`` names the state arrays the function may add to. The wrapper
+ * snapshots them before the original runs and diffs them after, so it never
+ * depends on the form's DOM. ``plan`` turns the added rows (and the edited row,
+ * when ``args[0]`` is an id) into API calls.
+ */
+function wrapSave(name, { watch, plan }) {
+  const original = window[name];
+  if (typeof original !== 'function' || original.__factoryWrapped) return;
+
+  const wrapped = function (...args) {
+    const state = window.__factoryGetState?.() || {};
+    const before = Object.fromEntries(watch.map((key) => [key, [...(state[key] || [])]]));
+
+    const result = original.apply(this, args);
+
+    const created = [];
+    for (const key of watch) {
+      const seen = new Set(before[key]);
+      for (const row of state[key] || []) {
+        if (!seen.has(row)) created.push({ key, row });
+      }
+    }
+
+    const work = plan({ state, created, args, before });
+    if (work && work.length) {
+      // Keep the legacy handler synchronous for its current callers, but
+      // serialize persistence and restore the last committed state on failure.
+      void writeQueue.enqueue(name, work, runWork).catch(() => {});
+    }
+    return result;
+  };
+  wrapped.__factoryWrapped = true;
+  window[name] = wrapped;
+}
+
+async function runWork(name, work) {
+  for (const { entity, request } of work) {
+    const { data, error } = await request();
+    if (error) {
+      throw error instanceof Error ? error : new Error(error.message || 'تعذر حفظ التغييرات في قاعدة البيانات');
+    }
+    if (data && entity && data.id != null) entity.cloudId = String(data.id);
+  }
+  // The legacy handler has already updated the in-memory state, and the
+  // server response above supplies the canonical id. Re-hydrating the entire
+  // company (including thousands of historical ledger lines) after every
+  // successful write caused noticeable UI stalls and could close an open form.
+  // The database remains authoritative on startup and on explicit sync; failed
+  // writes still trigger a full reconciliation in write-bridge-queue.mjs.
+  return true;
+}
+
+/**
+ * ``toast`` is a top-level ``const`` in the legacy classic script, so it is not
+ * a property of ``window`` — it lives in the global lexical scope and is still
+ * reachable by name from a module.
+ */
+function notify(message) {
+  try {
+    if (typeof toast === 'function') return toast(message);
+  } catch (_) {}
+  console.warn(message);
+}
+
+const json = (path, method, body) => apiJson(path, { method, body: JSON.stringify(body) });
+
+/** An ISO ``YYYY-MM-DD`` string from whatever date shape the screens hold. */
+const day = (v) => String(v ?? '').slice(0, 10);
+async function persistReportingPeriod(from,to){
+  const start=day(from),end=day(to);
+  if(!start||!end||start>end)throw new Error('فترة التقارير غير صحيحة');
+  const work=[{entity:null,request:()=>json('/settings','PATCH',{settings:{report_period_from:start,report_period_to:end}})}];
+  return writeQueue.enqueue('updateStatementsPeriod',work,runWork);
+}
+
+
+/** Contact kind from the legacy customer/supplier checkboxes. */
+const contactKind = (row) => (row.c && row.s ? 'both' : row.c ? 'customer' : 'supplier');
+
+/** The database id of a row the screens refer to by their own id. */
+function serverIdOf(array, legacyId) {
+  const row = (array || []).find((x) => String(x.id) === String(legacyId));
+  return row ? serverRef(row) : 0;
+}
+
+/** Build a posted journal payload without dropping customer/supplier links. */
+function journalPayload(state, entry, keyPrefix = 'journal') {
+  const lines = (state.L || [])
+    .filter((line) => line.src === 'je' && String(line.rid) === String(entry.id))
+    .map((line) => ({
+      account_id: serverIdOf(state.accts || [], line.a),
+      debit: Number(line.dr) || 0,
+      credit: Number(line.cr) || 0,
+      contact_id: line.pid ? serverIdOf(state.partners || [], line.pid) || null : null,
+      description: line.desc || '',
+    }));
+  if (lines.length < 2) return null;
+  return {
+    entry_date: day(entry.date),
+    memo: entry.desc || '',
+    reference: entry.reference || entry.no || '',
+    lines,
+    idempotency_key: keyPrefix + ':' + String(entry.id),
+  };
+}
+
+/** Legacy document type -> API invoice kind. Returns ``null`` for returns. */
+const INVOICE_KIND = { sale: 'sales', pur: 'purchase' };
+
+/** Legacy account type letter -> API account type. */
+const ACCOUNT_TYPE = { A: 'asset', L: 'liability', Q: 'equity', I: 'income', X: 'expense' };
+
+/** The database unit id behind a legacy unit name (e.g. "قطعة"). */
+async function unitIdFor(name) {
+  const wanted = String(name || '').trim();
+  if (!wanted) return null;
+  const { data } = await apiJson('/inventory/units');
+  const unit = (data || []).find((u) => u.name_ar === wanted || u.name === wanted);
+  return unit ? unit.id : null;
+}
+
+/**
+ * Turn a legacy document's lines into API invoice lines.
+ *
+ * The legacy form applies one discount to the whole document, while the API
+ * discounts each line by a rate. Distributing the document discount across the
+ * lines in proportion to their value gives the same invoice total.
+ */
+function invoiceLines(doc, items, codes) {
+  const gross = doc.lines.reduce((sum, l) => sum + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
+  const docDiscount = Number(doc.disc) || 0;
+  const docRate = gross > 0 ? (docDiscount / gross) * 100 : 0;
+
+  return doc.lines
+    .filter((l) => (Number(l.qty) || 0) > 0)
+    .map((line) => {
+      const itemId = serverIdOf(items, line.iid);
+      const item = items.find((i) => String(i.id) === String(line.iid));
+      // The API prices stock out of a warehouse, so an invoice line without one
+      // has to fall back to the item's own default before it can be issued.
+      const warehouseId =
+        Number(line.warehouseId || doc.warehouseId || item?.wh) || null;
+      return {
+        description: line.name || '',
+        quantity: Number(line.qty) || 0,
+        unit_price: Number(line.price) || 0,
+        discount_rate: (Number(line.disc) || 0) + docRate,
+        tax_rate: Number(line.tax) || 0,
+        item_id: itemId || null,
+        variant_id: itemId
+          ? (Number(line.variantId) || Number((codes || []).find((code) =>
+              String(code.iid) === String(itemId) && String(code.v) === String(line.v || '-'))?.vid) || null)
+          : null,
+        warehouse_id: itemId ? warehouseId : null,
+        source_line_id: Number(line.sourceLineId || line.cloudLineId) || null,
+      };
+    });
+}
+
+/**
+ * Persist the company profile edited in الإعدادات -> بيانات الشركة.
+ *
+ * ``saveBiz`` writes scalars onto ``S`` rather than pushing a row, so it cannot
+ * use ``wrapSave``. The screen is the only writer of these fields, so wrapping
+ * it directly keeps name and logo in the database with everything else.
+ */
+function wrapStatementsPeriod() {
+  const original = window.updateStatements;
+  if (typeof original !== 'function' || original.__factoryWrapped) return;
+  const wrapped = function (...args) {
+    const result = original.apply(this, args);
+    const state = window.__factoryGetState?.() || {};
+    const period = state.rep || {};
+    if (period.from && period.to) {
+      void persistReportingPeriod(period.from, period.to).catch(() => {});
+    }
+    return result;
+  };
+  wrapped.__factoryWrapped = true;
+  window.updateStatements = wrapped;
+}
+
+function wrapBizSave() {
+  const original = window.saveBiz;
+  if (typeof original !== 'function' || original.__factoryWrapped) return;
+
+  const wrapped = function (...args) {
+    const result = original.apply(this, args);
+    const state = window.__factoryGetState?.() || {};
+    const biz = state.biz || {};
+    const settings = {
+      company_name: String(state.name || '').trim(),
+      logo: typeof state.logo === 'string' ? state.logo : '',
+      tax_number: String(biz.tax_no || '').trim(),
+      phone: String(biz.phone || '').trim(),
+      address: String(biz.address || '').trim(),
+    };
+    for (const key of Object.keys(settings)) {
+      if (!settings[key]) delete settings[key];
+    }
+    if (Object.keys(settings).length) {
+      const work = [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }];
+      void writeQueue.enqueue('saveBiz', work, runWork).catch(() => {});
+    }
+    return result;
+  };
+  wrapped.__factoryWrapped = true;
+  window.saveBiz = wrapped;
+}
+
+/**
+ * Route invoice deletion through the database. Drafts may be deleted; issued
+ * invoices are accounting facts and must be voided through a dedicated
+ * reversal RPC (not yet wired), so this wrapper refuses to erase them locally.
+ */
+function wrapProfitMarginSave() {
+  const original = window.savePct;
+  if (typeof original !== 'function' || original.__factoryWrapped) return;
+
+  const wrapped = function (...args) {
+    const result = original.apply(this, args);
+    const state = window.__factoryGetState?.() || {};
+    const pct = state.pct || {};
+    const settings = {
+      profit_margin_wholesale: Number(pct.w) || 0,
+      profit_margin_retail: Number(pct.r) || 0,
+    };
+    const work = [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }];
+    void writeQueue.enqueue('saveProfitMargins', work, runWork).catch(() => {});
+    return result;
+  };
+  wrapped.__factoryWrapped = true;
+  window.savePct = wrapped;
+}
+
+function wrapDocumentDelete() {
+  const original = window.delGo;
+  if (typeof original !== 'function' || original.__factoryWrapped) return;
+
+  const wrapped = function (source, id, ...args) {
+    const state = window.__factoryGetState?.() || {};
+    if (source === 'wo') {
+      const damage = (state.wo || []).find((row) => String(row.id) === String(id));
+      if (!damage) {
+        notify('حركة الهالك غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+        return;
+      }
+      const result = original.call(this, source, id, ...args);
+      if (damage.cloudId) {
+        const work = [{
+          entity: null,
+          request: () => json(`/inventory/damage-events/${serverRef(damage)}/reverse`, 'POST', {}),
+        }];
+        void writeQueue.enqueue('reverseInventoryDamage', work, runWork).catch(() => {});
+      }
+      return result;
+    }
+    if (source === 'po') {
+      const order = (state.po || []).find((row) => String(row.id) === String(id));
+      if (!order) {
+        notify('أمر الإنتاج غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+        return;
+      }
+      if (Number(order.st) >= 2) {
+        notify('لا يمكن إلغاء أمر إنتاج مكتمل؛ يلزم مستند عكسي مستقل.');
+        return;
+      }
+      const result = original.call(this, source, id, ...args);
+      if (order.cloudId) {
+        const work = [{
+          entity: null,
+          request: () => json(`/production/work-orders/${serverRef(order)}/cancel`, 'POST', { reason: 'إلغاء من شاشة أوامر الإنتاج' }),
+        }];
+        void writeQueue.enqueue('cancelWorkOrder', work, runWork).catch(() => {});
+      }
+      return result;
+    }
+    if (source === 'vch') {
+      const voucher = (state.vch || []).find((row) => String(row.id) === String(id));
+      if (!voucher) {
+        notify('السند غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+        return;
+      }
+      if (voucher.manager_read_only) {
+        notify('السجلات المستوردة من Manager.io محفوظة ولا يمكن عكسها من البرنامج.');
+        return;
+      }
+      if (!voucher.cloudId) return original.call(this, source, id, ...args);
+      const work = [{
+        entity: null,
+        request: () => json(`/payments/${serverRef(voucher)}/reverse`, 'POST', {
+          reason: 'عكس السند من شاشة السجل الزمني',
+        }),
+      }];
+      void writeQueue.enqueue('reversePayment', work, runWork).catch(() => {});
+      return;
+    }
+    if (source !== 'doc') return original.call(this, source, id, ...args);
+
+
+    const invoice = (state.docs || []).find((row) => String(row.id) === String(id));
+    if (!invoice) {
+      notify('الفاتورة غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+      return;
+    }
+    if (invoice.manager_read_only) {
+      notify('الفاتورة المستوردة من Manager.io للعرض فقط ولا يمكن تعديلها أو إلغاؤها هنا.');
+      return;
+    }
+    const status = String(invoice.st || invoice.status || '').toLowerCase();
+    if (status === 'void') {
+      notify('الفاتورة ملغاة بالفعل.');
+      return;
+    }
+    if (status === 'draft') {
+      if (!invoice.cloudId) return original.call(this, source, id, ...args);
+      const work = [{
+        entity: null,
+        request: () => apiJson(`/invoices/${serverRef(invoice)}`, { method: 'DELETE' }),
+      }];
+      void writeQueue.enqueue('deleteInvoiceDraft', work, runWork).catch(() => {});
+      return;
+    }
+    if (['sales_return', 'purchase_return'].includes(String(invoice.kind || ''))) {
+      notify('لا يمكن إلغاء مرتجع مُصدَر؛ يجب إنشاء مستند تصحيح عكسي.');
+      return;
+    }
+    if (Number(invoice.amount_paid || invoice.paid_amount || 0) > 0) {
+      notify('اعكس سندات القبض أو الدفع المخصصة لهذه الفاتورة أولاً، ثم أعد الإلغاء.');
+      return;
+    }
+    if (!invoice.cloudId) {
+      notify('لا يمكن إلغاء فاتورة محلية غير متزامنة؛ زامن البيانات أولاً.');
+      return;
+    }
+    const work = [{
+      entity: null,
+      request: () => apiJson(`/invoices/${serverRef(invoice)}/void`, {
+        method: 'POST', body: { reason: 'إلغاء من شاشة الفواتير' },
+      }),
+    }];
+    void writeQueue.enqueue('voidInvoice', work, runWork).catch(() => {});
+  };
+  wrapped.__factoryWrapped = true;
+  window.delGo = wrapped;
+}
+
+/** Install the wrappers. Safe to call more than once. */
+export function installWriteBridge() {
+  // --- customers and suppliers ---------------------------------------------
+  wrapSave('saveP', {
+    watch: ['partners'],
+    plan: ({ state, created, args }) => {
+      const id = args[0];
+      if (id) {
+        const row = (state.partners || []).find((p) => String(p.id) === String(id));
+        if (!row) return [];
+        return [
+          {
+            entity: row,
+            request: () =>
+              json(`/contacts/${serverRef(row)}`, 'PATCH', {
+                name: row.name,
+                kind: contactKind(row),
+                phone: row.phone || '',
+                address: row.adr || '',
+                governorate: row.gov || '',
+                city: row.city || '',
+                trade_type: row.type === 'w' ? 'w' : 'r',
+              }),
+          },
+        ];
+      }
+      return created
+        .filter((c) => c.key === 'partners')
+        .map(({ row }) => ({
+          entity: row,
+          request: () =>
+            json('/contacts', 'POST', {
+              name: row.name,
+              kind: contactKind(row),
+              phone: row.phone || '',
+              address: row.adr || '',
+              governorate: row.gov || '',
+              city: row.city || '',
+              trade_type: row.type === 'w' ? 'w' : 'r',
+            }),
+        }));
+    },
+  });
+
+  // --- warehouses -----------------------------------------------------------
+  wrapSave('addWh', {
+    watch: ['wh'],
+    plan: ({ state, created }) =>
+      created
+        .filter((c) => c.key === 'wh')
+        .map(({ row }) => ({
+          entity: row,
+          request: () => json('/inventory/warehouses', 'POST', {
+            name: row.name,
+            name_ar: row.name,
+            parent_id: row.parentId ? serverIdOf(state.wh || [], row.parentId) : null,
+            is_group: false,
+          }),
+        })),
+  });
+
+  wrapSave('saveWh', {
+    watch: ['wh'],
+    plan: ({ state, args }) => {
+      const row = (state.wh || []).find((warehouse) => String(warehouse.id) === String(args[0]));
+      if (!row) return [];
+      return [{
+        entity: row,
+        request: () => json('/inventory/warehouses/' + serverRef(row), 'PATCH', {
+          name: row.name,
+          name_ar: row.name,
+          parent_id: row.parentId ? serverIdOf(state.wh || [], row.parentId) : null,
+        }),
+      }];
+    },
+  });
+
+  // --- sales and purchase invoices -----------------------------------------
+  // The form removes the edited row and pushes a new one with the same id, so
+  // an id that exists in the before-snapshot means this is an update.
+  wrapSave('saveDoc', {
+    watch: ['docs'],
+    plan: ({ state, created, before }) => {
+      const items = state.items || [];
+      const partners = state.partners || [];
+      const codes = state.codes || [];
+      const existingIds = new Set((before.docs || []).map((d) => String(d.id)));
+
+      const write = (doc) => {
+        const contactId = serverIdOf(partners, doc.pid);
+        if (doc.t === 'sret' || doc.t === 'pret') {
+          if (existingIds.has(String(doc.id))) {
+            return {
+              entity: doc,
+              request: async () => ({
+                data: null,
+                error: new Error('المرتجع المُصدَر لا يُعدّل؛ أنشئ مرتجعًا معاكسًا لتصحيح العملية'),
+              }),
+            };
+          }
+          const source = (state.docs || []).find((row) => String(row.id) === String(doc.originalId));
+          const sourceInvoiceId = source ? serverRef(source) : 0;
+          const returnLines = (doc.lines || [])
+            .filter((line) => Number(line.qty) > 0)
+            .map((line) => ({
+              source_line_id: Number(line.sourceLineId || line.cloudLineId) || null,
+              quantity: Number(line.qty) || 0,
+            }));
+          if (!contactId || !sourceInvoiceId || !returnLines.length || returnLines.some((line) => !line.source_line_id)) {
+            notify('تعذر ربط المرتجع ببنود الفاتورة الأصلية المحفوظة في قاعدة البيانات');
+            return null;
+          }
+          return {
+            entity: doc,
+            request: () => json('/invoice-returns', 'POST', {
+              original_invoice_id: sourceInvoiceId,
+              issue_date: day(doc.date),
+              notes: doc.note || '',
+              lines: returnLines,
+              idempotency_key: 'invoice-return:' + String(doc.id),
+            }),
+          };
+        }
+        const kind = INVOICE_KIND[doc.t];
+        if (!kind) return null;
+        if (!contactId) {
+          notify('اختر عميلًا أو موردًا محفوظًا في قاعدة البيانات');
+          return null;
+        }
+        const payload = {
+          kind,
+          contact_id: contactId,
+          issue_date: day(doc.date),
+          notes: doc.note || '',
+          lines: invoiceLines(doc, items, codes),
+          idempotency_key: 'invoice:' + String(doc.id),
+        };
+        return {
+          entity: doc,
+          request: async () => {
+            const draft = existingIds.has(String(doc.id))
+              ? await json(`/invoices/${serverRef(doc)}`, 'PATCH', payload)
+              : await json('/invoices', 'POST', payload);
+            if (draft.error) return draft;
+            const invoiceId = Number(draft.data?.id || serverRef(doc));
+            if (!invoiceId) return { data: null, error: new Error('تعذر تحديد رقم الفاتورة المحفوظة') };
+            return json(`/invoices/${invoiceId}/issue`, 'POST', {});
+          },
+        };
+      };
+
+      return created
+        .filter((c) => c.key === 'docs')
+        .map(({ row }) => write(row))
+        .filter(Boolean);
+    },
+  });
+
+  // --- production orders ----------------------------------------------------
+  wrapSave('savePO', {
+    watch: ['po', 'items'],
+    plan: ({ state, created, before }) => {
+      const oldIds = new Set((before.po || []).map((order) => String(order.id)));
+      const createdItems = new Set(created.filter((row) => row.key === 'items').map((row) => row.row));
+      const warehouses = state.wh || [];
+      const items = state.items || [];
+      const codes = state.codes || [];
+      const variantFor = (item, label) => {
+        const wanted = String(label || '-');
+        const variant = (item.variants || []).find((row) => String(row.v || '-') === wanted);
+        if (variant) return Number(variant.id) || null;
+        const code = codes.find((row) => String(row.iid) === String(serverRef(item)) && String(row.v || '-') === wanted);
+        if (code) return Number(code.vid) || null;
+        if ((item.variants || []).length === 1) return Number(item.variants[0].id) || null;
+        return null;
+      };
+      return created.filter((row) => row.key === 'po').map(({ row: order }) => ({
+        entity: order,
+        request: async () => {
+          if (oldIds.has(String(order.id))) {
+            return { data: null, error: new Error('تعديل أمر إنتاج محفوظ غير متاح حتى يتم نقل مسار التعديل والعكس بأمان') };
+          }
+          let item = items.find((candidate) => String(candidate.id) === String(order.iid) ||
+            (candidate.name === order.iname && String(candidate.wh) === String(order.wh)));
+          if (!item) item = items.find((candidate) => candidate.name === order.iname);
+          if (!item) return { data: null, error: new Error('الصنف النهائي غير موجود') };
+
+          const outputLabels = order.subs || [];
+          const itemCode = String(item.sku || item.code ||
+            ('WOI-' + String(item.id || order.id).slice(-24)));
+          if (createdItems.has(item)) {
+            const variants = outputLabels.map((output, index) => {
+              const [colour, size] = String(output.v || '-').split(' / ');
+              return {
+                code: itemCode + '-' + String(index + 1),
+                barcode: itemCode + '-' + String(index + 1),
+                colour: output.v === '-' ? '' : (colour || ''),
+                size: output.v === '-' ? '' : (size || ''),
+              };
+            });
+            const createdItem = await json('/inventory/items', 'POST', {
+              code: itemCode,
+              name: item.name,
+              name_ar: item.name,
+              item_type: 'manufactured',
+              track_inventory: true,
+              base_unit_id: await unitIdFor(item.unit),
+              default_warehouse_id: serverIdOf(warehouses, order.wh) || null,
+              variants,
+            });
+            if (createdItem.error) return createdItem;
+            item.cloudId = String(createdItem.data.id);
+            item.variants = (createdItem.data.variants || []).map((variant) => ({
+              ...variant,
+              v: [variant.colour, variant.size].filter(Boolean).join(' / ') || '-',
+            }));
+          }
+
+          const outputRows = [];
+          for (const output of outputLabels) {
+            let variantId = variantFor(item, output.v);
+            if (!variantId) {
+              const [colour, size] = String(output.v || '-').split(' / ');
+              const createdVariant = await json(`/inventory/items/${serverRef(item)}/variants`, 'POST', {
+                code: itemCode + '-' + String((item.variants || []).length + 1),
+                barcode: itemCode + '-' + String((item.variants || []).length + 1),
+                colour: output.v === '-' ? '' : (colour || ''),
+                size: output.v === '-' ? '' : (size || ''),
+              });
+              if (createdVariant.error) return createdVariant;
+              item.variants = item.variants || [];
+              item.variants.push({
+                ...createdVariant.data,
+                v: [createdVariant.data.colour, createdVariant.data.size].filter(Boolean).join(' / ') || '-',
+              });
+              variantId = Number(createdVariant.data.id);
+            }
+            outputRows.push({ variant_id: variantId, quantity: Number(output.qty) || 0 });
+          }
+
+          const materialRows = [];
+          for (const material of order.mats || []) {
+            const materialItem = items.find((candidate) => String(candidate.id) === String(material.iid));
+            if (!materialItem) return { data: null, error: new Error('إحدى الخامات غير موجودة') };
+            const stockLabel = Object.entries(materialItem.st || {})
+              .sort((a, b) => Number(b[1]) - Number(a[1]))[0]?.[0] || '-';
+            const variantId = Number(material.variantId) || variantFor(materialItem, stockLabel);
+            if (!variantId) return { data: null, error: new Error('تعذر تحديد لون/مقاس الخامة؛ حدّث بيانات الصنف قبل بدء الإنتاج') };
+            materialRows.push({
+              item_id: serverRef(materialItem),
+              variant_id: variantId,
+              warehouse_id: serverIdOf(warehouses, material.wh) || null,
+              quantity: Number(material.qty) || 0,
+              notes: '',
+            });
+          }
+
+          return json('/production/work-orders', 'POST', {
+            item_id: serverRef(item),
+            warehouse_id: serverIdOf(warehouses, order.wh) || null,
+            start_date: day(order.date),
+            notes: order.desc || '',
+            outputs: outputRows,
+            materials: materialRows,
+            idempotency_key: 'work-order:' + String(order.id),
+          });
+        },
+      }));
+    },
+  });
+
+  function wrapProductionAction(name, makeRequest) {
+    const original = window[name];
+    if (typeof original !== 'function' || original.__factoryWrapped) return;
+    const wrapped = async function (...args) {
+      const result = await original.apply(this, args);
+      const state = window.__factoryGetState?.() || {};
+      const order = (state.po || []).find((row) => String(row.id) === String(args[0]));
+      const work = order ? makeRequest(order, state) : null;
+      if (work) {
+        await writeQueue.enqueue(name, [{
+          entity: order,
+          request: () => work(serverRef(order), order, state),
+        }], runWork).catch(() => {});
+      }
+      return result;
+    };
+    wrapped.__factoryWrapped = true;
+    window[name] = wrapped;
+  }
+
+  function wrapProductionCost() {
+    const original = window.saveX;
+    if (typeof original !== 'function' || original.__factoryWrapped) return;
+    const wrapped = async function (id, ...args) {
+      const beforeState = window.__factoryGetState?.() || {};
+      const beforeOrder = (beforeState.po || []).find((row) => String(row.id) === String(id));
+      const beforeCount = beforeOrder?.x?.length || 0;
+      const result = await original.apply(this, [id, ...args]);
+      const state = window.__factoryGetState?.() || {};
+      const order = (state.po || []).find((row) => String(row.id) === String(id));
+      const extra = order?.x?.[beforeCount];
+      if (order && extra) {
+        const accountId = serverIdOf(state.accts || [], extra.a);
+        const work = [{
+          entity: order,
+          request: () => json(`/production/work-orders/${serverRef(order)}/costs`, 'POST', {
+            account_id: accountId,
+            amount: Number(extra.amt) || 0,
+            notes: extra.note || '',
+            idempotency_key: 'work-order-cost:' + String(order.id) + ':' + String(beforeCount),
+          }),
+        }];
+        void writeQueue.enqueue('saveWorkOrderCost', work, runWork).catch(() => {});
+      }
+      return result;
+    };
+    wrapped.__factoryWrapped = true;
+    window.saveX = wrapped;
+  }
+  wrapProductionCost();
+
+  wrapProductionAction('adv', (order) =>
+    Number(order.st) === 1
+      ? (id) => json(`/production/work-orders/${id}/start`, 'POST', {})
+      : null
+  );
+  wrapProductionAction('confRcv', (order, state) => {
+    if (Number(order.st) !== 2) return null;
+    const item = (state.items || []).find((candidate) => String(candidate.id) === String(order.iid) || candidate.name === order.iname);
+    const codes = state.codes || [];
+    const variantId = (label) => {
+      if (!item) return null;
+      const variant = (item.variants || []).find((row) => String(row.v || '-') === String(label || '-'));
+      if (variant) return Number(variant.id) || null;
+      return Number(codes.find((row) => String(row.iid) === String(serverRef(item)) &&
+        String(row.v || '-') === String(label || '-'))?.vid) || null;
+    };
+    return (id) => json(`/production/work-orders/${id}/complete`, 'POST', {
+      outputs: (order.rec || []).filter((row) => Number(row.qty) > 0).map((row) => ({
+        variant_id: variantId(row.v),
+        quantity: Number(row.qty) || 0,
+      })),
+    });
+  });
+
+  // --- manual journal entries ----------------------------------------------
+  wrapSave('saveJ', {
+    watch: ['je'],
+    plan: ({ state, created }) => created
+      .filter((row) => row.key === 'je')
+      .map(({ row }) => {
+        const payload = journalPayload(state, row, 'journal');
+        return payload ? {
+          entity: row,
+          request: () => json('/journal', 'POST', payload),
+        } : null;
+      })
+      .filter(Boolean),
+  });
+
+  // Cash transfers create a balanced journal directly instead of using saveJ.
+  // Persist them through the same atomic journal RPC; state-level sv() is not a
+  // whole-state database write in this database-first application.
+  wrapSave('saveCashTransfer', {
+    watch: ['je', 'L'],
+    plan: ({ state, created }) => created
+      .filter((row) => row.key === 'je')
+      .map(({ row }) => {
+        const payload = journalPayload(state, row, 'cash-transfer');
+        return payload ? {
+          entity: row,
+          request: () => json('/journal', 'POST', payload),
+        } : null;
+      })
+      .filter(Boolean),
+  });
+
+  // --- items ----------------------------------------------------------------
+  wrapSave('saveItem', {
+    watch: ['items'],
+    plan: ({ state, created, args }) => {
+      const wh = state.wh || [];
+      const existing = args[0]
+        ? (state.items || []).find((i) => String(i.id) === String(args[0]))
+        : null;
+      const rows = existing
+        ? [{ row: existing }]
+        : created.filter((c) => c.key === 'items');
+
+      return rows.map(({ row }) => ({
+        entity: row,
+        request: async () => {
+          const payload = {
+            code: row.sku || '',
+            name: row.name,
+            name_ar: row.name,
+            purchase_price: Number(row.buy) || 0,
+            sale_price: Number(row.retail) || 0,
+            default_warehouse_id: serverIdOf(wh, row.wh) || null,
+            base_unit_id: await unitIdFor(row.unit),
+            item_group_id: Number(row.groupId) || null,
+          };
+          return existing
+            ? json(`/inventory/items/${serverRef(row)}`, 'PATCH', payload)
+            : json('/inventory/items', 'POST', payload);
+        },
+      }));
+    },
+  });
+
+  // --- chart of accounts ----------------------------------------------------
+  wrapSave('saveAcc', {
+    watch: ['accts'],
+    plan: ({ state, created }) => {
+      const accts = state.accts || [];
+      return created
+        .filter((c) => c.key === 'accts')
+        .map(({ row }) => {
+          const parent = row.parentId
+            ? accts.find((a) => String(a.id) === String(row.parentId))
+            : null;
+          return {
+            entity: row,
+            request: () =>
+              json('/accounts', 'POST', {
+                code: row.code || `9${accts.length}`,
+                name: row.name,
+                name_ar: row.name,
+                type: ACCOUNT_TYPE[row.t] || 'expense',
+                parent_id: parent ? serverRef(parent) : null,
+                is_group: !!row.isGroup,
+                currency: row.cur || 'EGP',
+              }),
+          };
+        });
+    },
+  });
+
+  wrapSave('saveAccName', {
+    watch: ['accts'],
+    plan: ({ state, args }) => {
+      const accts = state.accts || [];
+      const row = accts.find((account) => String(account.id) === String(args[0]));
+      if (!row) return [];
+      const parent = row.parentId
+        ? accts.find((account) => String(account.id) === String(row.parentId))
+        : null;
+      return [{
+        entity: row,
+        request: () => json(`/accounts/${serverRef(row)}`, 'PATCH', {
+          name: row.name,
+          name_ar: row.name,
+          parent_id: parent ? serverRef(parent) : null,
+          is_group: !!row.isGroup,
+          is_group: !!row.isGroup,
+          is_active: row.active !== false,
+          currency: row.cur || 'EGP',
+        }),
+      }];
+    },
+  });
+
+  // --- stock write-offs (هالك مخزون) ----------------------------------------
+  // The record the screen keeps has no item or quantity, so the wrapper reads
+  // them from the still-open form.
+  wrapSave('saveWo', {
+    watch: ['wo'],
+    plan: ({ state, created }) => {
+      const items = state.items || [];
+      const warehouses = state.wh || [];
+
+      return created
+        .filter((c) => c.key === 'wo')
+        .map(() => {
+          const item = items.find((row) => String(row.id) === String($('#wi')?.value));
+          const itemId = item ? serverRef(item) : 0;
+          const warehouseId = serverIdOf(warehouses, $('#ww')?.value);
+          const quantity = Number($('#wq')?.value) || 0;
+          const date = $('#wdt')?.value || day(new Date());
+          const reason = $('#wd')?.value || '';
+          const row = created.find((c) => c.key === 'wo')?.row;
+          const variants = item?.variants || [];
+          const selectedVariant = $('#wv')?.value || '';
+          const matchedVariant = variants.find((variant) =>
+            String(variant.v || '-') === String(selectedVariant || '-')
+          );
+          const variantId = Number(matchedVariant?.id) ||
+            (variants.length === 1 ? Number(variants[0].id) : null);
+
+          if (!itemId || !warehouseId || quantity <= 0 || !variantId) {
+            const message = !variantId
+              ? 'تعذر مطابقة اللون/المقاس المحدد مع متغير محفوظ للصنف؛ حدّث بيانات المتغيرات أولًا.'
+              : 'الهالك يحتاج صنفًا ومخزنًا وكمية محفوظين في قاعدة البيانات';
+            notify(message);
+            return {
+              entity: row,
+              request: async () => ({ data: null, error: new Error(message) }),
+            };
+          }
+          return {
+            entity: row,
+            request: () =>
+              json('/inventory/movements/damage', 'POST', {
+                item_id: itemId,
+                variant_id: variantId,
+                warehouse_id: warehouseId,
+                quantity,
+                movement_date: day(date),
+                reason,
+                idempotency_key: 'stock-damage:' + String(row.id),
+              }),
+          };
+        })
+        .filter(Boolean);
+    },
+  });
+
+  // --- receipts and payments (سند قبض / سند دفع) -----------------------------
+  // The database stores one payment per bank account; a batch RPC keeps a
+  // split voucher atomic across all of those payment rows.
+  wrapSave('saveV', {
+    watch: ['vch'],
+    plan: ({ state, created }) => {
+      const accts = state.accts || [];
+      const partners = state.partners || [];
+
+      return created
+        .filter((c) => c.key === 'vch')
+        .map(({ row }) => {
+          const kind = row.dir === 'in' ? 'receive' : 'spend';
+          const contactId = serverIdOf(partners, row.pid);
+          const cashAccounts = (row.ac || [])
+            .map((a) => ({ id: serverIdOf(accts, a.a), amount: Number(a.m) || 0 }))
+            .filter((a) => a.id && a.amount > 0);
+
+          if (!contactId || !cashAccounts.length) {
+            notify('السند يحتاج طرفًا وحسابًا نقديًا محفوظين في قاعدة البيانات');
+            return null;
+          }
+          return {
+            entity: row,
+            request: () => json('/payments/batch', 'POST', {
+              kind,
+              contact_id: contactId,
+              date: day(row.date),
+              accounts: cashAccounts.map((account) => ({
+                bank_account_id: account.id,
+                amount: account.amount,
+              })),
+              reference: row.no || '',
+              idempotency_key: 'payment-batch:' + String(row.id),
+            }),
+          };
+        })
+        .filter(Boolean);
+    },
+  });
+
+/**
+ * Screen visibility is a company preference, unlike sidebar ordering which is
+ * intentionally stored per user/device in preview-ui.js. Persist the hidden
+ * screen ids through the existing company_settings API so they survive reloads
+ * and are consistent between Main and Preview.
+ */
+let screenVisibilitySaveTimer = null;
+function scheduleScreenVisibilitySave() {
+  if (screenVisibilitySaveTimer) clearTimeout(screenVisibilitySaveTimer);
+  screenVisibilitySaveTimer = setTimeout(() => {
+    screenVisibilitySaveTimer = null;
+    const state = window.__factoryGetState?.() || {};
+    const hidden = [...new Set((Array.isArray(state.hide) ? state.hide : [])
+      .filter((id) => typeof id === 'string' && id.length <= 32))];
+    const work = [{
+      entity: null,
+      request: () => json('/settings', 'PATCH', {
+        settings: { sidebar_hidden_screens: JSON.stringify(hidden) },
+      }),
+    }];
+    void writeQueue.enqueue('saveScreenVisibility', work, runWork).catch((error) => {
+      notify('تعذر حفظ الشاشات الظاهرة: ' + (error?.message || 'تحقق من الاتصال والصلاحيات.'));
+    });
+  }, 180);
+}
+
+function wrapScreenVisibilitySave() {
+  for (const name of ['screensApply', 'screensShowAll', 'saveCust']) {
+    const original = window[name];
+    if (typeof original !== 'function' || original.__factoryWrapped) continue;
+    const wrapped = function (...args) {
+      const beforeState = window.__factoryGetState?.() || {};
+      const beforeHidden = JSON.stringify(Array.isArray(beforeState.hide) ? beforeState.hide : []);
+      const result = original.apply(this, args);
+      const afterState = window.__factoryGetState?.() || {};
+      const afterHidden = JSON.stringify(Array.isArray(afterState.hide) ? afterState.hide : []);
+      if (beforeHidden !== afterHidden) scheduleScreenVisibilitySave();
+      return result;
+    };
+    wrapped.__factoryWrapped = true;
+    window[name] = wrapped;
+  }
+}
+
+  wrapBizSave();
+  wrapProfitMarginSave();
+  wrapScreenVisibilitySave();
+  wrapDocumentDelete();
+  wrapStatementsPeriod();
+  window.__factoryPersistReportingPeriod=persistReportingPeriod;
+  window.__factoryWriteBridgeReady = true;
+}

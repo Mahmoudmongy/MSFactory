@@ -1,0 +1,847 @@
+/* MSFactory interface rebuild — visual system v1.
+   Reference direction: MSFactory's established blue brand, RTL layout, and compact business interface.
+   Compatibility layer for existing screen renderers during staged migration. */
+:root{--brand:#1877f2;--brand-ink:#1565c0;--brand-dark:#0f4d94;--brand-soft:#e7f0fe;--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mu:#5c6b7a;--accent:#1565c0;--pr:#1565c0;--pr2:#e7f0fe;--bd:#dde3e9;--rd:#b42318;--ok:#1f7a3d;--ok-bg:#e6f4ea;--ok-bd:#b9dfc4;--warn:#b45309;--warn-bg:#fef3e2;--warn-bd:#f3d9a8;--err:#b42318;--err-bg:#fdecea;--err-bd:#f5c2c0;--info:#1565c0;--info-bg:#e7f0fe;--info-bd:#b8d4cd;--side:#fff;--side-base:#fff;--side-tx:#44515f;--side-bd:#cdd7e0;--side-btn:#eef2f6;--side-active:#fff;--shadow-sm:0 1px 2px rgba(28,36,48,.06);--shadow-md:0 8px 24px rgba(28,36,48,.08);--shadow-lg:0 24px 60px -30px rgba(28,36,48,.35);--overlay:rgba(28,36,48,.45);--font:"Noto Naskh Arabic","Times New Roman",Times,serif;--logout-bg:#fdecea;--logout-bd:#e8a9a3;--logout-tx:#b42318;--logout-bg-h:#fbdcd9;--logout-bd-h:#c0392b;--logout-tx-h:#8d1a11;--logout-bg-a:#f7c9c5;}
+:root[data-theme="dark"]{--bg:#10171d;--card:#18222b;--tx:#e8eef3;--mu:#8fa1af;--accent:#7db4ff;--pr:#7db4ff;--pr2:#12263f;--bd:#27343f;--brand:#7db4ff;--brand-ink:#7db4ff;--brand-soft:#12263f;--side:#05090d;--side-base:#05090d;--side-tx:#a9bacb;--side-active:#fff;--info:#7db4ff;--info-bg:#12263f;--ok:#6ee7a8;--ok-bg:#12301f;--ok-bd:#1e4a31;--warn:#fcd34d;--warn-bg:#33290f;--warn-bd:#5e4a20;--err:#ffb4aa;--err-bg:#3a1d1b;--err-bd:#5e2b27;--overlay:rgba(0,0,0,.62);--logout-bg:rgba(198,40,40,.26);--logout-bd:rgba(255,150,140,.55);--logout-tx:#fff;--logout-bg-h:rgba(198,40,40,.44);--logout-bd-h:rgba(255,170,160,.85);--logout-tx-h:#fff;--logout-bg-a:rgba(198,40,40,.55);}
+*{box-sizing:border-box}
+html,body{min-height:100%;background:var(--bg);color:var(--tx);font-family:var(--font);-webkit-font-smoothing:antialiased}
+body{font-size:15px;line-height:1.55}
+button,input,select,textarea,table{font-family:var(--font)}
+a{color:inherit}
+button{border-radius:8px;transition:background-color .14s,border-color .14s,color .14s,box-shadow .14s,transform .14s}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 32%,transparent);outline-offset:2px}
+#app{display:flex;min-height:100vh;min-height:100dvh;background:var(--bg)}
+#sb{width:256px;flex:0 0 256px;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 14px;background:var(--side);color:var(--tx);border-inline-end:1px solid var(--bd);box-shadow:none;z-index:30}
+#sb .br{display:flex;align-items:center;gap:12px;padding:20px 10px 16px;min-height:68px;color:var(--tx);font-size:17px;line-height:1.3;border-bottom:1px solid var(--bd);margin-bottom:10px}
+#sb .br img{width:38px;height:38px;max-width:38px;object-fit:contain;display:block;margin:0;background:var(--brand-soft);border-radius:10px;padding:4px;flex:none}
+#sb a{display:flex;align-items:center;gap:10px;min-height:42px;margin:3px 0;padding:8px 11px;border:1px solid transparent;border-radius:8px;color:var(--side-tx);font-size:14px;line-height:1.35;text-decoration:none;transition:background .14s,color .14s,border-color .14s}
+#sb a:hover{background:var(--brand-soft);color:var(--brand-ink)}
+#sb a.on{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff;font-weight:700;box-shadow:0 2px 5px rgba(15,92,80,.14)}
+#sb a svg{width:22px;height:22px;flex:0 0 22px}
+#sb-overlay{background:var(--overlay);backdrop-filter:blur(2px);z-index:29}
+#cn{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
+
+
+
+
+
+
+
+
+#tabs{display:flex;align-items:center;gap:6px;min-height:42px;padding:5px 14px;background:var(--card);border-bottom:1px solid var(--bd);overflow-x:auto;scrollbar-width:thin}
+#tabs .tb{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:4px 10px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);color:var(--mu);white-space:nowrap}
+#tabs .tb.on{background:var(--brand-soft);border-color:var(--info-bd);color:var(--brand-ink);font-weight:700}
+#tabs .tb-close{border:0;background:transparent;color:inherit;padding:0 2px;min-width:18px;min-height:18px}
+#tabs .tb-group{display:flex;align-items:center;gap:5px}
+#tabs .tb:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+#cn main,#m{width:100%;max-width:1480px;margin:0 auto;padding:20px clamp(12px,1.6vw,26px) 36px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:0 2px}
+
+}
+.ph h2,.ph h3{margin:0;color:var(--tx);font-size:22px;font-weight:700;line-height:1.35}
+.card,.factory-settings-group,.factory-modal-panel,.filter-card{background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:var(--shadow-sm);padding:15px;margin-bottom:13px;color:var(--tx)}
+.card{overflow-x:auto}.mu{color:var(--mu);font-size:13px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:start}
+button{font-size:14px;min-height:36px;padding:7px 13px;background:var(--brand-ink);border:1px solid var(--brand-ink);color:#fff;font-weight:600}
+button:hover{filter:brightness(.97);box-shadow:0 2px 8px rgba(28,36,48,.08)}
+button.g{background:var(--brand-soft);border-color:var(--info-bd);color:var(--brand-ink)}
+button.g:hover{background:color-mix(in srgb,var(--brand-soft) 72%,var(--card))}
+button.new{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff}
+button.d,button.rd{background:var(--err-bg);border-color:var(--err-bd);color:var(--err)}
+button:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+input,select,textarea{width:100%;max-width:100%;min-width:0;min-height:38px;margin:3px 0 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font-size:14px}
+input::placeholder,textarea::placeholder{color:var(--mu);opacity:.8}
+input[type=checkbox],input[type=radio]{width:auto;min-height:auto;margin:0;accent-color:var(--brand-ink)}
+input[type=date],input[type=number]{font-variant-numeric:tabular-nums}
+.row>input,.row>select{flex:1 1 140px}
+label{display:block;color:var(--mu);font-size:13px;font-weight:600;margin-bottom:3px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;color:var(--tx)}
+td,th{padding:10px 9px;text-align:center;vertical-align:middle;border-bottom:1px solid var(--bd)}
+table.l{display:table;width:100%;max-width:100%;margin:0 0 14px;background:var(--card);border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+table.l th{background:var(--brand-soft);color:var(--brand-ink);font-weight:700;white-space:nowrap;border-bottom:1px solid var(--bd)}
+table.l td{background:var(--card)}
+table.l tbody tr:hover td{background:color-mix(in srgb,var(--brand-soft) 38%,var(--card))}
+table.l tr:last-child td{border-bottom:0}
+.factory-table-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;border:1px solid var(--bd);border-radius:10px;margin-bottom:14px;background:var(--card)}
+.factory-table-scroll table.l{min-width:720px;margin:0;border:0;border-radius:0}
+/* Search and Excel share one row: the input takes the free width and the
+   button keeps its natural size, so the pair reads as one control instead of a
+   field with a button stranded on the next line. */
+.factory-table-tools{display:flex;align-items:stretch;gap:8px;margin:6px 0 9px;flex-wrap:nowrap}
+.factory-table-tools input{flex:1 1 auto;min-width:0;max-width:none;margin:0}
+.factory-table-tools button{flex:0 0 auto;margin:0;border-radius:10px;white-space:nowrap}
+.lk{color:var(--brand-ink);font-weight:700;text-decoration:none}.lk:hover{text-decoration:underline}
+.filter-card{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.filter-card .filter-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1}
+.filter-card .filter-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
+.filter-card input,.filter-card select{width:auto;min-width:120px;flex:1 1 140px;margin:0}
+/* A date field is already sized by its .factory-date-box wrapper. Letting the
+   generic rule shrink it to 120px pushed the input off-centre inside a wider
+   box, so the date painted outside its own frame. */
+.filter-card .factory-date-box>input{width:100%;min-width:0;flex:0 0 auto;margin:0}
+.filter-card button{white-space:nowrap}
+.fpage{background:var(--card);color:var(--tx);border:0;border-radius:14px;padding:24px;box-shadow:none}
+.fpage h3{font-size:20px;margin:0 0 12px}
+.fpage .row{align-items:stretch}.fpage .row>*{min-width:0}
+#cfm{position:fixed;inset:0;z-index:100200;display:grid;place-items:center;padding:16px;background:var(--overlay);backdrop-filter:blur(3px)}
+#cfm .cb{width:min(440px,100%);padding:22px;border-radius:13px;background:var(--card);border:1px solid var(--bd);box-shadow:var(--shadow-lg);color:var(--tx)}
+#toast{z-index:100300!important;border-radius:9px;box-shadow:var(--shadow-md)}
+.factory-modal-panel{padding:0;overflow:auto}
+.factory-modal-panel>.fpage{padding:50px 22px 22px}
+.factory-modal-close{border-radius:9px!important}
+.factory-settings-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.factory-settings-group h3{margin:0 0 12px;font-size:16px}
+.factory-settings-group .tile{min-height:76px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);text-align:start;justify-content:flex-start}
+.factory-settings-group .tile:hover{border-color:var(--brand-ink);background:var(--brand-soft)}
+.factory-settings-group .tile-ico{width:38px;height:38px;border-radius:10px;background:var(--brand-soft);color:var(--brand-ink)}
+.factory-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.factory-kpi{display:flex;flex-direction:column;gap:7px;min-width:0;min-height:112px;padding:16px;border:1px solid var(--bd);border-radius:12px;background:var(--card);box-shadow:var(--shadow-sm)}
+.factory-kpi>span{font-size:13px;color:var(--mu)}
+.factory-kpi strong{font-size:23px;line-height:1.3;color:var(--tx);font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+.factory-summary-panels{display:grid;grid-template-columns:1fr 1fr;gap:13px;align-items:start}
+.factory-summary-balances,.factory-summary-recent{min-width:0;padding:15px;border:1px solid var(--bd);border-radius:12px;background:var(--card)}
+.factory-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--bd);margin-bottom:7px}
+.factory-panel-head b{font-size:15px}
+.factory-balance-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 2px;border:0;border-bottom:1px solid var(--bd);border-radius:0;background:transparent;color:var(--tx);text-align:right}
+.factory-balance-row:hover{background:var(--bg)}
+.factory-balance-row strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.factory-summary-empty{padding:22px 10px;color:var(--mu);text-align:center}
+.factory-summary-period{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.factory-period-chip,.dash-period-chip{border-radius:999px}
+/* LTR container so the DOM order (export, set period, clear, month, week,
+   today) is also the on-screen order from the user's left edge. RTL here made
+   flex-start start at the right, which reversed the row. */
+.dash-period-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;direction:ltr;justify-content:flex-start;margin-top:9px}
+/* .dash-period-fields is defined once, in the "Shared period editor" block
+   below. A second flex rule here used to win the cascade by load order and
+   quietly override the shared definition. */
+.dash-negative{color:var(--rd)}
+#pr{color:var(--tx)}
+@media(max-width:1050px){#sb{width:232px;flex-basis:232px}.factory-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-settings-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+ #app{display:block}
+ /* Leave a tappable strip of the page visible so the menu reads as a panel
+    over the app rather than a full-screen takeover. The strip is the tap-out
+    target; 86vw left almost nothing to hit. */
+ #sb{position:fixed;inset-block:0;inset-inline-start:0;width:min(268px,78vw);height:100dvh;transform:translateX(105%);transition:transform .24s ease;z-index:31;box-shadow:var(--shadow-lg);border-start-end-radius:var(--card-radius);border-end-end-radius:var(--card-radius)}
+ #sb.open{transform:translateX(0)}
+ #sb-overlay{position:fixed;inset:0;display:none;background:var(--overlay);backdrop-filter:blur(1px)}
+ #sb-overlay.on{display:block}
+ #cn{width:100%;min-height:100dvh}
+ 
+ 
+ 
+ 
+ #tabs{min-height:38px;padding:4px 7px}
+ #cn main,#m{padding:14px 10px 28px}
+ .ph h2,.ph h3{font-size:19px}
+ .g2{grid-template-columns:minmax(0,1fr)}
+ .card{padding:12px;border-radius:10px}
+ .filter-card{align-items:stretch}
+ .filter-card .filter-controls,.filter-card .filter-actions{width:100%}
+ .filter-card input,.filter-card select{width:100%;min-width:0;flex-basis:100%}
+ .factory-settings-groups{grid-template-columns:minmax(0,1fr)}
+ .factory-summary-panels{grid-template-columns:minmax(0,1fr)}
+ .factory-modal-panel>.fpage{padding:48px 12px 14px}
+ .factory-kpi{min-height:96px;padding:12px}
+ .factory-kpi strong{font-size:19px}
+ .factory-table-scroll table.l{min-width:650px}
+}
+@media(max-width:420px){
+ 
+ #cn main,#m{padding-inline:8px}
+ .factory-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .factory-kpi{padding:10px;min-height:88px}
+ .factory-kpi strong{font-size:17px}
+ .factory-modal-panel>.fpage{padding-inline:9px}
+ .factory-table-scroll table.l{min-width:610px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme="light"]){
+  --bg:#10171d;--card:#18222b;--tx:#e8eef3;--mu:#8fa1af;
+  --accent:#7db4ff;--pr:#7db4ff;--pr2:#12263f;--bd:#27343f;
+  --brand:#7db4ff;--brand-soft:#12263f;--side:#05090d;--side-base:#05090d;
+  --side-tx:#a9bacb;--side-active:#fff;--info:#7db4ff;--info-bg:#12263f;
+  --ok:#6ee7a8;--ok-bg:#12301f;--ok-bd:#1e4a31;
+  --warn:#fcd34d;--warn-bg:#33290f;--warn-bd:#5e4a20;
+  --err:#ffb4aa;--err-bg:#3a1d1b;--err-bd:#5e2b27;--overlay:rgba(0,0,0,.62)
+ }
+}
+/* Home summary screen */
+.mf-home-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:14px 0;align-items:stretch}
+.mf-home-card{display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:flex-start;gap:8px;min-width:0;min-height:0;padding:12px 10px;border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);text-align:start;box-shadow:var(--shadow-sm);overflow-wrap:break-word}
+.mf-home-card:hover{border-color:var(--brand-ink);background:var(--brand-soft)}
+.mf-home-label{font-size:13px;line-height:1.4;min-height:calc(2 * 1.4em);color:var(--mu);overflow-wrap:break-word;
+  display:flex;align-items:flex-start;justify-content:center;flex:0 0 auto}
+.mf-home-card strong{margin-top:auto;width:100%;justify-content:center}
+.mf-home-card strong{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px;font-size:clamp(17px,1.7vw,23px);font-weight:800;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:break-word;max-width:100%}
+.mf-home-card strong small{font-size:12px;font-weight:600;color:var(--mu);white-space:nowrap}
+.mf-home-open{margin-top:auto;font-size:12px;color:var(--brand-ink)}
+.mf-home-alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}
+.mf-home-recent{margin-top:14px;min-width:0}
+/* The whole row is the target, so it must look tappable and reach 44px. */
+.mf-home-recent-row{cursor:pointer;touch-action:manipulation}
+.mf-home-recent-row:hover td,.mf-home-recent-row:focus-visible td{background:var(--brand-soft)}
+.mf-home-recent-row:focus-visible{outline:2px solid var(--brand-ink);outline-offset:-2px}
+.mf-home-recent-row td{min-height:44px}
+/* On phones the table becomes stacked cards. Two label/value pairs per line
+   keeps each movement readable at a glance instead of a 274px tower. */
+@media(max-width:760px){
+  .factory-table-scroll.mf-home-recent-scroll > table.l > tbody > tr,
+  .mf-home-recent .factory-table-scroll > table.l > tbody > tr{
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    padding:5px 9px !important;
+    gap:0 9px !important;
+    align-content:start;
+  }
+  .mf-home-recent .factory-table-scroll > table.l > tbody > tr > td{
+    display:flex !important;align-items:baseline;gap:5px;
+    grid-template-columns:none !important;
+    padding:1px 0 !important;border-bottom:0 !important;
+    font-size:12px !important;min-height:0 !important;
+    /* Naskh needs a line box taller than its glyphs or the tails get cut. */
+    line-height:1.45 !important;
+    min-width:0;
+  }
+  .mf-home-recent .factory-table-scroll > table.l > tbody > tr > td::before{
+    flex:0 0 auto;font-size:10.5px;color:var(--mu);
+  }
+  /* The row is the target, so the trailing action cell adds only height. */
+  .mf-home-recent .factory-table-scroll > table.l > tbody > tr > td.mf-home-recent-open,
+  .mf-home-recent .mf-home-recent-open-col{display:none !important}
+  /* Amount gets the full last line: it is the number the reader scans for. */
+  .mf-home-recent .factory-table-scroll > table.l > tbody > tr > td:nth-child(5){
+    grid-column:1/-1 !important;font-weight:700;
+  }
+  .mf-home-recent .factory-table-scroll > table.l > tbody > tr > td:nth-child(5)::before{font-weight:400}
+  main .mf-home-recent .mf-home-recent-all{min-height:32px !important;height:32px !important;
+    padding:4px 10px !important;font-size:12.5px !important;line-height:1.5 !important}
+}
+.mf-home-recent-open{white-space:nowrap;color:var(--brand-ink);font-weight:600;font-size:12.5px}
+/* The heading is now the shared panel head; the old stacked-head rules added
+   10px of margin on top of the panel's own 10px padding, so this card's header
+   stood 9px taller than the identical header on the dashboard. */
+.mf-home-recent .factory-panel-head{margin-bottom:7px}
+/* The dashboard header has no button, so it is 34px tall. This one carries the
+   "full log" control; keeping the header on the same baseline means the button
+   must not stretch it. */
+/* 26px button + 7px padding + 1px border = the dashboard's 34px header. */
+.mf-home-recent .factory-panel-head{align-items:center;padding-bottom:7px}
+main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!important;
+  height:26px!important;padding:2px 9px!important;font-size:11.5px!important;
+  line-height:1.5!important}
+/* Phone: the metric block must never exceed two rows, so the nine tiles sit in
+   five columns (5 + 4). Three columns produced three rows and pushed "أحدث
+   الحركات" a full screen down; two rows keeps the figures visible and the
+   list reachable with one short scroll. */
+@media(max-width:760px){
+ .mf-home-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:var(--sp-4) 0}
+ /* Every tile must show its figure on the same baseline. Labels differ in
+    length (one or two lines), which used to push some numbers up and others
+    down, so the label reserves a fixed two-line box and the value is pinned to
+    the bottom with margin-top:auto. */
+ .mf-home-card{min-height:0;padding:6px 3px;gap:2px;border-radius:9px;align-items:center;
+   text-align:center;overflow:hidden;justify-content:flex-start}
+ .mf-home-card .mf-home-label{flex:0 0 auto;min-height:calc(2 * 1.35em);display:flex;
+   align-items:flex-start;justify-content:center}
+ .mf-home-card strong{margin-top:auto;flex:0 0 auto;width:100%;justify-content:center}
+ .mf-home-card strong{font-size:13px;line-height:1.2;justify-content:center;gap:0}
+ /* Five columns leave ~70px per tile, which cannot hold "2,800 ج.م" beside the
+    label. The number is the information; the unit is already implied by the
+    metric name, so it is dropped on phones only. */
+ .mf-home-card strong small{display:none}
+ /* Buttons inherit `white-space:nowrap`, which made the label one long line that
+    got clipped instead of wrapping to its second row. */
+ .mf-home-label{font-size:12px;line-height:1.45;min-height:0;letter-spacing:0;white-space:normal;
+   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+   padding-block:1px}
+ .mf-home-card strong{white-space:nowrap}
+ /* Long figures step down one size instead of overflowing the tile. */
+ .mf-home-card strong.fit-sm{font-size:11px;letter-spacing:-.2px}
+ .mf-home-section-head{align-items:flex-start}
+}
+/* Very narrow phones cannot hold five readable columns; four still fits the
+   nine tiles in three short rows without clipping a label. */
+@media(max-width:359px){
+ .mf-home-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+/* One compact row of period controls. Wrapping them onto two or three lines
+   pushed the tiles off the first screen; five 32px chips fit on a phone. */
+/* The heading is a text label plus the action row. space-between pushed the
+   row to the far right once the card grew wide, so on a desktop the buttons
+   floated in the middle of the screen. Stack them and let the row start at the
+   card's left edge at every width. */
+.home-period-card .home-period-heading{flex-wrap:wrap;gap:6px;justify-content:flex-start}
+/* Reading order is left to right — تصدير, تحديد الفترة, مسح الفلاتر, هذا الشهر,
+   هذا الأسبوع, اليوم — and the row as a whole sits on the user's left edge.
+   The DOM order is that same sequence, so the container only has to be LTR and
+   left-justified; no row-reverse indirection. */
+/* The card itself is a flex row, so its children shrink to their content and
+   the heading stopped short of the card's left edge — which is what made the
+   buttons look centred. Stretch the heading across the card, then let the
+   action bar take the free space and start at the left. */
+.home-period-card{display:block}
+.home-period-card .home-period-heading{width:100%}
+.home-period-card .home-period-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center;
+  justify-content:flex-end;direction:ltr;flex-direction:row-reverse;width:100%;flex:1 1 auto;min-width:0}
+.home-period-card .home-period-actions>*{direction:rtl}
+/* These are the same controls the dashboard renders, so they take the
+   dashboard's geometry verbatim: 32px tall, 5px/10px padding, 12.5px label,
+   ​8px corners. The pill-shaped tinted style was specific to this screen and
+   made one job look like two different buttons. */
+.home-period-card .home-period-actions .g,
+.home-period-card .home-period-actions button{box-sizing:border-box;
+  min-height:32px;height:32px;padding:5px 10px;font-size:12.5px;
+  border-radius:8px;font-weight:600;white-space:nowrap;
+  /* Naskh needs the extra leading or the descenders clip inside the chip. */
+  line-height:1.5}
+/* Colour split copied from the dashboard: the three quick presets are plain
+   white chips, while the three actions (set / clear / export) carry the tinted
+   brand fill. Making all six white erased the difference between "pick a
+   period" and "do something with it". */
+.home-period-card .home-period-actions .filter-quick-period{
+  background:var(--card,#fff);color:var(--tx);border:1px solid var(--bd)}
+.home-period-card .home-period-actions .home-period-toggle,
+.home-period-card .home-period-actions .filter-clear,
+.home-period-card .home-period-actions .home-period-export,
+.home-period-card .home-period-actions .home-period-apply{
+  background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
+.home-period-card .home-period-actions .filter-quick-period[aria-pressed="true"]{
+  background:var(--info,#1565c0);color:#fff;border-color:var(--info,#1565c0);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--info,#1565c0) 17%,transparent)}
+.home-period-card .home-period-actions .home-period-export{font-weight:700}
+/* ---- Shared period editor ------------------------------------------------
+   One definition for both the summary card and the dashboard bar. They used to
+   carry separate rules in three files, which drifted: the dashboard row was
+   LTR-packed (leaving a large empty gap on the left), the summary was a 2-up
+   grid with the apply button on its own full-width row, and the two buttons had
+   different heights.
+
+   Reading order is right to left, matching the page: "from", "to", apply — one
+   row at every width. The date boxes are capped so they sit together, and the
+   apply button hugs them instead of floating away from the fields. */
+.home-period-fields,
+.dash-period-fields{
+  display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;
+  gap:8px;direction:rtl;min-width:0}
+.home-period-fields[hidden],
+.dash-period-fields[hidden]{display:none!important}
+
+.home-period-fields>div,
+.dash-period-fields .dash-period-field{
+  display:flex;flex-direction:column;gap:4px;flex:0 1 168px;min-width:0;direction:rtl}
+/* The apply button's wrapper is a child too, but it holds a button rather than
+   a field, so it must not take the date box's width or column layout.
+   width:0 plus the card rule's width:100% is why this needs to win: the card
+   sets width:100% on .home-period-actions for the heading's action bar, and the
+   same class is reused here as a field-row child. Left at 100% the wrapper
+   filled the row and pushed apply onto a second line. */
+.home-period-fields>.home-period-actions,
+.dash-period-fields>.dash-period-actions{
+  flex:0 0 auto;display:block;width:auto!important;min-width:0;align-self:flex-end}
+
+/* Both date fields read left to right — the digits are a date, not prose. */
+/* style.css sets label{display:block;margin-bottom:4px}; inside this flex
+   column the wrapper already supplies the gap, so the margin only added
+   height and pushed the row off the inputs' baseline. */
+.home-period-fields label,
+.dash-period-fields label{display:block;margin:0;line-height:1.4}
+
+.home-period-fields .factory-date-display,
+.dash-period-fields .factory-date-display{justify-content:flex-start;text-align:left;direction:ltr}
+.home-period-fields input[type=date],
+.dash-period-fields input[type=date]{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+
+/* The apply button has no label above it, so it lines up with the inputs'
+   bottom edge. #m button:not(...) in tables.css forces 34px with six class
+   tokens in its :not() chain — nothing sane outranks it, hence !important. */
+#m .home-period-fields .home-period-apply,
+#m .dash-period-fields .dash-period-apply{
+  flex:0 0 auto;align-self:flex-end;min-height:42px!important;height:42px!important;
+  margin-bottom:0;white-space:nowrap}
+
+/* Phones: the capped 168px boxes plus the button no longer fit, and wrapping
+   would drop the button onto its own line. Let the boxes share the row. */
+@media(max-width:520px){
+ .home-period-fields,
+ .dash-period-fields{gap:6px}
+ .home-period-fields>div,
+ .dash-period-fields .dash-period-field{flex:1 1 0}
+ .home-period-fields .home-period-apply,
+ .dash-period-fields .dash-period-apply{padding-inline:8px;font-size:12px}
+}
+
+
+/* Migrated component rules from the retired preview stylesheet. */
+@media(max-width:860px){
+.factory-summary-period .home-period-heading{flex:1 1 100%}
+/* On a phone the label and six chips cannot share a line, so the bar wraps
+   under the label and still starts at the left edge. */
+.home-period-card .home-period-heading{flex-direction:column;align-items:stretch}
+}
+.factory-summary-period .home-period-heading{display:flex;align-items:center;justify-content:flex-start;gap:10px}
+.factory-report-chip,.factory-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:99px;background:var(--pr2);color:var(--pr);font-size:12px;font-weight:700;white-space:nowrap}
+.factory-report-chip.gray,.factory-chip.gray{background:color-mix(in srgb,var(--bd) 40%,var(--card));color:var(--mu)}
+.factory-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.factory-report-group{min-width:0;padding:14px 15px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 2px 8px #1126320d}
+.factory-report-group h3{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px;font-size:16px}
+.factory-report-group ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;margin:0;padding:0;list-style:none}
+.factory-report-group li{padding:8px 9px;border-radius:8px;background:color-mix(in srgb,var(--pr2) 45%,var(--card));font-size:13px;line-height:1.45;min-width:0}
+.factory-report-group li button{width:100%;padding:0;border:0;background:none;color:inherit;text-align:right;font:inherit;
+  overflow-wrap:break-word;white-space:normal}
+@media(max-width:1000px){
+.preview-settings,.factory-report-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:860px){
+.factory-summary-panels,.preview-panels,.factory-report-grid,.statement-grid,.factory-fin-grid{grid-template-columns:1fr}
+.factory-report-group ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+.factory-report-grid,.preview-settings{grid-template-columns:1fr}
+.factory-report-group ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.factory-report-group li{padding:6px;font-size:12px}
+}
+.factory-status-chip{display:inline-flex;align-items:center;justify-content:center;padding:3px 8px;border:1px solid var(--bd);border-radius:999px;background:var(--card);color:var(--tx);font-size:12px;white-space:nowrap}
+.factory-status-chip.is-paid{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 42%,var(--bd));background:color-mix(in srgb,var(--ok) 11%,var(--card))}
+.factory-status-chip.is-partial{color:#a16207;border-color:#e5c46b;background:color-mix(in srgb,#eab308 12%,var(--card))}
+.factory-status-chip.is-unpaid{color:var(--rd);border-color:color-mix(in srgb,var(--rd) 45%,var(--bd));background:color-mix(in srgb,var(--rd) 9%,var(--card))}
+@media(max-width:860px){
+.factory-status-chip{font-size:12px}
+}
+:root[data-theme="dark"] .factory-status-chip{color:var(--tx)}
+:root[data-theme="dark"] .factory-status-chip.is-paid{color:var(--ok)}
+:root[data-theme="dark"] .factory-status-chip.is-partial{color:#fde68a}
+:root[data-theme="dark"] .factory-status-chip.is-unpaid{color:#fca5a5}
+.factory-partner-status{display:inline-flex;align-items:center;padding:3px 8px;border:1px solid var(--bd);border-radius:999px;font-size:12px;color:var(--tx);background:var(--card);white-space:nowrap}
+.factory-partner-status.active{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 42%,var(--bd));background:color-mix(in srgb,var(--ok) 10%,var(--card))}
+.factory-partner-status.inactive{color:var(--rd);border-color:color-mix(in srgb,var(--rd) 40%,var(--bd));background:color-mix(in srgb,var(--rd) 9%,var(--card))}
+.factory-cash-tree .factory-cash-totals{padding:10px 12px;border-top:1px solid var(--bd);color:var(--tx)}
+.factory-trial-balance{margin-top:14px}
+.factory-trial-totals{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding-top:10px}
+.factory-coa-section{margin-bottom:12px}
+.factory-coa-section h3{font-size:16px;margin:8px 2px}
+.factory-custom-filtered{max-width:100%}
+@media(max-width:860px){
+.factory-trial-totals{align-items:flex-start;flex-direction:column}
+}
+:root[data-theme="dark"] .factory-partner-status.active{color:var(--ok)}
+:root[data-theme="dark"] .factory-partner-status.inactive{color:#fca5a5}
+.factory-screens-summary,.factory-screens-group{margin-bottom:12px}
+.factory-screen-list{display:grid;gap:8px}
+.factory-screen-toggle{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid var(--bd);border-radius:12px;cursor:pointer;background:var(--cd);min-height:52px}
+.factory-screen-toggle:hover{border-color:var(--pr)}
+.factory-screen-toggle input{width:20px;height:20px;flex:0 0 20px;accent-color:var(--pr);cursor:pointer}
+.factory-screen-toggle-text{display:grid;gap:2px;min-width:0}
+.factory-screen-toggle-text b{font-size:14px;color:var(--tx);font-weight:600}
+.factory-screen-toggle-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:22px;height:22px;color:var(--pr)}
+.factory-screen-toggle-icon svg{width:20px;height:20px;display:block}
+@media(max-width:860px){
+.factory-screen-toggle{min-height:56px}
+}
+.factory-bank-node{min-width:0;border-bottom:1px solid var(--bd)}
+.factory-bank-node:last-child{border-bottom:0}
+.factory-bank-account-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:0;padding:5px 3px}
+.factory-bank-account-name{display:flex;align-items:center;gap:7px;min-width:0}
+.factory-bank-account-title{display:flex;align-items:baseline;gap:6px;min-width:0;font-size:13.5px;font-weight:650;overflow-wrap:break-word;line-height:1.3}
+.factory-bank-account-title small{font-size:11px;font-weight:400;color:var(--mu);white-space:nowrap}
+.factory-bank-account-end{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;flex:none}
+.factory-bank-balances{display:flex;align-items:center;flex-direction:row;flex-wrap:nowrap;gap:0;min-width:0}
+.factory-bank-balances b{font-size:13px;white-space:nowrap;direction:ltr;font-variant-numeric:tabular-nums;line-height:1.2}
+.factory-bank-currency-separator{color:var(--mu);margin:0 3px}
+.factory-bank-children{margin-inline-start:21px;padding-inline-start:12px;border-inline-start:2px solid var(--pr2)}
+.factory-bank-children[hidden]{display:none!important}
+.factory-bank-children .factory-bank-account-row{min-height:0;padding-block:4px}
+.factory-bank-children .factory-bank-account-title{font-size:13px}
+.factory-bank-children .factory-bank-balances b{font-size:12.5px}
+@media(max-width:600px){
+.factory-bank-account-row{align-items:center;gap:6px;padding:6px 1px;flex-wrap:nowrap}
+.factory-bank-account-title{flex-wrap:nowrap;gap:5px;min-width:0;overflow:hidden}
+.factory-bank-account-title small{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.factory-bank-account-end{gap:4px}
+.factory-bank-balances b{font-size:12px}
+.factory-bank-children{margin-inline-start:12px;padding-inline-start:8px}
+}
+.factory-partner-statement-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.factory-partner-statement-summary>div{display:grid;gap:4px;min-width:0;padding:10px;border:1px solid var(--bd);border-radius:9px;background:var(--bg)}
+.factory-partner-statement-summary span,.factory-partner-statement-summary small{font-size:12px;color:var(--mu)}
+.factory-partner-statement-summary b{font-size:14px;direction:ltr;font-variant-numeric:tabular-nums;white-space:nowrap}
+.factory-partner-statement-summary small{font-size:12px}
+.factory-statement-opening{background:var(--pr2)}
+@media(max-width:700px){
+.factory-partner-statement-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+.factory-partner-statement-summary b{font-size:12px}
+}
+.factory-table-scroll table.l .factory-status-chip,.factory-table-scroll table.l .factory-chip{display:inline-flex;align-items:center;white-space:nowrap!important;max-width:none}
+.factory-coa-section .factory-table-scroll table th,.factory-coa-section .factory-table-scroll table td{padding:7px 9px;vertical-align:middle}
+.factory-voucher-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word;white-space:normal;line-height:1.3;max-height:2.6em}
+.factory-account-name-cell{min-width:220px;white-space:normal!important;overflow-wrap:break-word}
+.factory-account-code{display:inline-block;margin-inline-end:7px;color:var(--mu);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.factory-coa-section .factory-table-scroll{width:100%;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain}
+/* ---- Display order (ترتيب العرض) --------------------------------------
+   Two levels of disclosure keep the screen short: each group is a collapsible
+   card, and inside it every row is one line (name + switch + arrow) with the
+   reorder controls opening on demand. 22 expanded rows needed four screens of
+   scrolling; this needs about one. */
+.factory-layout-group{margin:0 0 12px;padding:0;background:var(--card);border:1px solid var(--bd);
+  border-radius:12px;box-shadow:var(--shadow-sm);overflow:hidden}
+.factory-layout-group-head{display:block;padding:12px 14px;cursor:pointer;list-style:none;
+  border-bottom:1px solid transparent;background:var(--card)}
+.factory-layout-group-head::-webkit-details-marker{display:none}
+.factory-layout-group[open]>.factory-layout-group-head{border-bottom-color:var(--bd)}
+/* The caret sits at the inline end so the heading keeps its right-aligned
+   Arabic start, and it rotates when the group opens. */
+.factory-layout-group-head h4{margin:0;font-size:14.5px;color:var(--tx);display:flex;align-items:center;gap:8px}
+.factory-layout-group-head h4::after{content:"▾";margin-inline-start:auto;color:var(--mu);font-size:11px;
+  transition:transform .18s ease}
+.factory-layout-group[open]>.factory-layout-group-head h4::after{transform:rotate(180deg)}
+.factory-layout-hint{margin:2px 0 0;font-size:11.5px;line-height:1.45;color:var(--mu)}
+/* Paper picker sits with the print button so the size is chosen at the moment
+   of printing, not buried in settings. */
+/* Its own row above the action buttons: choosing a size is a setting, not one
+   more action, so it must not sit between them. */
+.factory-print-paper-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  margin:10px 0 8px;padding:8px 10px;background:var(--bg);border:1px solid var(--bd);
+  border-radius:9px;direction:rtl}
+.factory-print-paper{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;
+  font-weight:700;color:var(--tx);white-space:nowrap}
+.factory-print-paper select{min-height:34px;height:34px;padding:0 9px;font-size:13px;
+  font-weight:600;border:1px solid var(--bd);border-radius:8px;background:var(--card);
+  color:var(--tx);min-width:132px}
+.factory-print-paper-note{font-size:11.5px;font-weight:600;color:var(--mu);
+  font-variant-numeric:tabular-nums}
+/* An 80mm roll cannot hold a six-column table, so the thermal variant drops the
+   type size and lets long cells wrap instead of being cropped at the edge. */
+.factory-print-document.factory-print-thermal{font-size:10.5px}
+.factory-print-document.factory-print-thermal table{width:100%;table-layout:fixed}
+.factory-print-document.factory-print-thermal th,
+.factory-print-document.factory-print-thermal td{padding:2px 3px;word-break:break-word;
+  white-space:normal;font-size:10px}
+.factory-print-document.factory-print-thermal img{max-width:100%;height:auto}
+@media print{
+ .factory-print-paper{display:none!important}
+ .factory-print-document.factory-print-thermal{width:100%!important;max-width:100%!important}
+}
+.factory-layout-list{display:grid;gap:1px;padding:6px;background:var(--bd)}
+/* One row, one line. The name takes the free space; the switch and the two
+   arrows sit together on the row's trailing edge and keep fixed widths, so the
+   column of controls lines up all the way down the list. */
+.factory-layout-row{display:flex;align-items:center;gap:7px;padding:5px 8px;
+  background:var(--card);border-radius:7px;min-width:0}
+/* A grip so the row reads as draggable; the whole row is also a drop target,
+   and the dragging/drop-target states show where the item will land. */
+.factory-layout-grip{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  width:22px;min-width:22px;color:var(--mu);font-size:15px;line-height:1;cursor:grab;
+  touch-action:none;user-select:none;-webkit-user-select:none}
+.factory-layout-row[draggable="true"]{cursor:grab}
+.factory-layout-row.is-dragging{opacity:.55}
+.factory-layout-row.is-drop-target{outline:2px dashed var(--pr);outline-offset:-2px;
+  background:color-mix(in srgb,var(--pr) 9%,transparent)}
+@media(max-width:860px){.factory-layout-grip{width:30px;min-width:30px;font-size:17px}}
+.factory-layout-name{flex:1 1 auto;min-width:0;font-weight:600;font-size:13px;color:var(--tx);
+  overflow-wrap:break-word;line-height:1.35}
+.factory-layout-controls{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px}
+.factory-layout-toggle{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;min-height:28px;
+  padding:0 6px;border:1px solid var(--bd);border-radius:7px;background:var(--card);
+  font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+/* 30px squares. style.css pins every button to 44px inside its phone query,
+   so the !important is the only way to keep the row compact. */
+#m .factory-layout-row button.factory-layout-arrow{width:30px!important;height:30px!important;
+  min-width:30px!important;min-height:30px!important;padding:0!important;display:inline-flex;
+  align-items:center;justify-content:center;font-size:10px;line-height:1;
+  background:var(--bg);border:1px solid var(--bd);color:var(--mu);border-radius:7px}
+#m .factory-layout-row button.factory-layout-arrow[disabled]{opacity:.35}
+#m .factory-layout-toggle:has(>input[type=checkbox]){min-height:28px}
+#m .factory-layout-toggle input[type=checkbox]{width:18px;height:18px;min-width:18px;min-height:18px;margin:0}
+.factory-fin-period-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--mu);font-size:13px}
+.factory-fin-period-heading button{min-height:34px;padding:5px 10px;font-size:12px;white-space:nowrap}
+@media(max-width:480px){
+.factory-fin-period-heading{align-items:flex-start;flex-direction:column}
+}
+.ai-partner-lookup{display:grid;gap:9px;border-color:color-mix(in srgb,var(--pr) 35%,var(--bd))}
+.ai-partner-lookup h3{margin:0;font-size:16px}
+.ai-partner-lookup p{margin:0}
+@media(max-width:700px){
+.ai-partner-lookup .row{align-items:stretch}
+.ai-partner-lookup .row>button{flex:1 1 100%}
+}
+
+
+/* Migrated active component and print rules from the retired preview stylesheet. */
+#pr img.factory-print-logo{display:block!important;width:auto!important;height:auto!important;max-width:44mm!important;max-height:24mm!important;object-fit:contain;margin:0 auto 3mm}
+#pr table{box-sizing:border-box;width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;direction:rtl}
+#pr td{box-sizing:border-box;white-space:normal!important;overflow-wrap:break-word;word-break:normal;vertical-align:top;line-height:1.4;padding:6px 5px;color:#000!important;border-color:#d6d6d6!important}
+#pr th{box-sizing:border-box;white-space:normal!important;overflow-wrap:break-word;word-break:normal;vertical-align:top;line-height:1.4;padding:6px 5px;border-color:#d6d6d6!important;color:var(--on-pr,#fff)!important;background:var(--pr-fill,#1565c0)!important}
+#pr img{max-width:100%;height:auto;object-fit:contain}
+#pr tr,#pr img{break-inside:avoid;page-break-inside:avoid}
+@media print{
+#pr{position:static!important;width:100%!important;max-width:none!important;margin:0!important;overflow:visible!important}
+#pr table{width:100%!important;table-layout:fixed!important}
+#pr th,#pr td{font-size:inherit!important}
+}
+@media print{
+#pr.factory-print-document{display:block!important;visibility:visible!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;overflow:visible!important;background:#fff!important}
+#pr.factory-print-document table{display:table!important;width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;direction:rtl}
+#pr.factory-print-document td{white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;color:#000!important;border:1px solid #bbb!important;padding:5px 6px!important;font-size:10pt!important}
+#pr.factory-print-document th{white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;border:1px solid #bbb!important;padding:5px 6px!important;font-size:10pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;color:var(--on-pr,#fff)!important}
+#pr.factory-print-document img{max-width:100%!important;height:auto!important;object-fit:contain}
+#pr.factory-print-document *{box-sizing:border-box}
+}
+@media print{
+#pr.factory-print-document{position:absolute!important;top:0!important;inset-inline:0!important}
+}
+#pr.factory-print-document{box-sizing:border-box;min-width:0;max-width:100%;overflow:visible}
+#pr.factory-print-document table{display:table;width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;direction:rtl}
+#pr.factory-print-document th,#pr.factory-print-document td{white-space:normal;overflow-wrap:break-word;word-break:normal;vertical-align:middle}
+#pr.factory-print-document img{max-width:100%;height:auto;object-fit:contain}
+.factory-history-toolbar{display:flex!important;gap:6px!important;align-items:center!important}
+:root[dir="rtl"] .factory-history-toolbar{justify-content:flex-start!important}
+:root[dir="ltr"] .factory-history-toolbar{direction:rtl!important;justify-content:flex-start!important}
+
+#pr{font-family:var(--font)!important;font-size:var(--doc-fs,12px);line-height:var(--lh-base);direction:rtl}
+#pr *{max-width:100%;overflow-wrap:break-word;hyphens:auto}
+#pr table{width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important}
+#pr th,#pr td{box-sizing:border-box!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;line-height:var(--lh-tight)!important;font-size:var(--fs-xs);padding:var(--tbl-cell-y) var(--tbl-cell-x)!important;vertical-align:top!important}
+#pr p,#pr div,#pr span{max-width:100%;overflow-wrap:break-word;word-break:break-word}
+#pr tr{break-inside:avoid!important;page-break-inside:avoid!important}
+#pr .factory-print-document{width:100%!important;max-width:100%!important;min-width:0!important}
+@media print{
+#pr th,#pr td{font-size:12px!important;padding:4px 3px!important}
+#pr tr{break-inside:avoid!important;page-break-inside:avoid!important}
+}
+#pr .factory-pdf-text{white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;hyphens:none!important;line-height:1.6!important;padding-block:7px!important;letter-spacing:0!important}
+#pr table{font-family:"Noto Naskh Arabic",Tahoma,Arial,sans-serif!important}
+#pr th{line-height:1.5!important;letter-spacing:0!important}
+#pr table td.factory-pdf-number,#pr table th.factory-pdf-number{white-space:nowrap!important;overflow-wrap:normal!important;word-break:keep-all!important;direction:ltr!important;text-align:center!important;font-variant-numeric:tabular-nums}
+.factory-layout-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.factory-layout-actions .g{padding:4px 9px;line-height:1;min-width:0}
+.factory-layout-actions select{margin:0;padding:4px 8px;font-size:13px;
+  /* A select inside a wrapping flex row collapsed to 1px wide, so the
+     top/bottom/hide choice was invisible and untappable. */
+  flex:0 0 auto;min-width:8.5em;max-width:100%;width:auto}
+@media(max-width:560px){
+/* WCAG 2.5.5: reorder arrows stay at least 44px so a thumb can hit them. */
+.factory-layout-actions{width:100%}
+.factory-layout-actions .g{min-width:44px;height:44px;padding:0 10px}
+}
+@media(hover:none){
+/* @media(max-width:560px) block above. */
+.factory-layout-arrow{min-width:44px;min-height:44px;width:44px;height:44px;padding:0}
+.factory-layout-toggle{min-height:44px}
+}
+/* The touch-target block sets `#m label:has(>input[type=checkbox])` to 44px,
+   which is more specific than the toggle class, so match its weight here or
+   the switch stretches the whole row to 44px. */
+#m .factory-layout-toggle:has(>input[type=checkbox]){min-height:32px}
+/* style.css has a bare `button{min-height:44px}` inside a phone media query.
+   A class-level rule here is loaded later and outranks it, keeping the arrow
+   a square instead of a 32x44 pill. */
+#m .factory-layout-row button.factory-layout-arrow{width:32px;height:32px;min-width:32px;min-height:32px;
+  padding:0;display:inline-flex;align-items:center;justify-content:center}
+
+/* ==== Touch targets & legibility (WCAG 2.5.5 / 2.5.8) ====
+   Coarse pointers need 44px hit areas. These rules only grow the hit box of
+   small chrome controls; they never change a screen's layout grid. */
+#tabs .tb-close{min-width:32px;min-height:32px;padding:4px 6px;display:inline-flex;align-items:center;justify-content:center}
+/* Coarse pointers cover touch laptops and tablets; the width clause keeps the
+   same guarantees in browsers that report pointer:fine on a small viewport. */
+@media(pointer:coarse),(max-width:860px){
+  #tabs{min-height:48px;padding:6px 12px}
+  #tabs .tb{min-height:38px;padding:6px 12px}
+  #tabs .tb-close{min-width:38px;min-height:38px}
+  
+  /* style.css pins these to 27-32px with !important; the touch floor has to win. */
+  
+  
+  /* Form controls are the primary input surface on a phone; 32px rows cause
+     mis-taps between adjacent fields. */
+  /* tables.css states this same selector at 32px; the !important is the only
+     way to win without duplicating its :not() chain. */
+  #m input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+  #m select,#m textarea,#m .fc>.fc-input{min-height:44px!important}
+  #m input[type=checkbox],#m input[type=radio]{width:20px;height:20px;min-width:20px;min-height:20px}
+  #m label:has(>input[type=checkbox]),#m label:has(>input[type=radio]){min-height:44px;display:inline-flex;align-items:center;gap:8px}
+}
+/* Body copy must never drop below the 12px floor that keeps Arabic legible. */
+#m small,#m .mu,#m .mf-home-open,#m .mf-home-label{font-size:max(12px,.75rem)}
+
+/* ===========================================================================
+   Application top bar.
+
+   The single definition of the header. Every earlier `#top` rule — spread
+   across style.css, tables.css and this file, some 190 of them, many pinned
+   with !important — has been deleted rather than overridden, so this block is
+   the only place the bar's layout lives and it needs no !important.
+
+   DOM order is the visual order, right to left:
+     [☰] [◀ ▶] title .............. [connection] [account] [theme] [logout]
+   =========================================================================== */
+#top{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  /* Pinned rather than min-height: the bar used to grow to 57-59px because
+     one control carried a 44px touch target, so it changed height per screen. */
+  height:56px;
+  box-sizing:border-box;
+  min-height:56px;
+  padding:8px 14px;
+  padding-top:max(8px,env(safe-area-inset-top,0px));
+  background:var(--card);
+  color:var(--tx);
+  border-bottom:1px solid var(--bd);
+  box-shadow:0 1px 3px rgba(16,32,42,.06);
+  position:sticky;
+  top:0;
+  z-index:20;
+}
+#top h1{
+  flex:1 1 auto;
+  min-width:0;
+  margin:0;
+  font-size:16px;
+  font-weight:700;
+  /* Naskh ascenders/descenders need a line box taller than the glyphs; at 1.3
+     the 18px line clipped the 21px glyph box and the title looked broken. */
+  line-height:1.5;
+  color:var(--tx);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#top .top-lead{display:flex;align-items:center;gap:4px;flex:0 0 auto}
+#top .top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+
+#top button,
+#top .top-account{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-width:36px;
+  height:36px;
+  padding:0 10px;
+  border:1px solid var(--bd);
+  border-radius:9px;
+  background:var(--card);
+  color:var(--tx);
+  font-size:14px;
+  font-weight:600;
+  line-height:1;
+  white-space:nowrap;
+}
+/* The phone touch-size rule in style.css sets every button to 44px. That is
+   right for content, but the bar's controls are a fixed 36px row: leaving them
+   at 44px made the bar 57-59px tall and changed its height per screen. */
+@media(max-width:860px){
+  #top button,#top #bg,#top #thb,#top #logout-btn,#top .top-account{
+    min-height:36px;height:36px;
+  }
+}
+#top button:hover{background:var(--brand-soft);border-color:var(--brand-ink);color:var(--brand-ink)}
+#top button:active{transform:translateY(1px)}
+#top button svg{
+  width:18px;height:18px;flex:none;
+  fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;
+}
+#top #bg{display:none;width:36px;min-width:36px;min-height:36px;height:36px;padding:0}
+#top #bg svg{width:20px;height:20px}
+
+/* Connection light. Saves go straight to the database, so this reports
+   reachability and nothing else: no pointer, no press state. Colour carries
+   the meaning, and the tinted background keeps it visible in both themes. */
+#top #net{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:36px;
+  height:36px;
+  flex:0 0 auto;
+  padding:0;
+  border:1px solid var(--bd);
+  border-radius:9px;
+  background:var(--card);
+  cursor:default;
+  pointer-events:none;
+  user-select:none;
+}
+#top #net svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* The icon is a 18px stroke, so it needs 4.5:1 against its own tint rather
+   than the 3:1 that larger graphics may use. Each state mixes its hue with
+   the theme's own text colour, which darkens it in light mode and lightens it
+   in dark mode without needing separate palettes. */
+#top #net.online{color:color-mix(in srgb,var(--ok) 72%,var(--tx));border-color:color-mix(in srgb,var(--ok) 45%,var(--bd));background:color-mix(in srgb,var(--ok) 12%,var(--card))}
+#top #net.pending{color:color-mix(in srgb,var(--warn) 72%,var(--tx));border-color:color-mix(in srgb,var(--warn) 45%,var(--bd));background:color-mix(in srgb,var(--warn) 12%,var(--card))}
+#top #net.offline{color:color-mix(in srgb,var(--rd) 72%,var(--tx));border-color:color-mix(in srgb,var(--rd) 45%,var(--bd));background:color-mix(in srgb,var(--rd) 12%,var(--card))}
+
+/* The account picker reads as one control rather than a floating select. */
+#top .top-account{
+  gap:8px;
+  max-width:240px;
+  padding:0 4px 0 10px;
+  /* The global form rule gives every select a 3px/7px vertical margin, which
+     pushed this pill 2px below the rest of the row. */
+  margin:0;
+  background:var(--bg);
+  cursor:pointer;
+}
+#top .top-account:focus-within{border-color:var(--brand-ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 20%,transparent)}
+#top .top-account-label{font-size:12px;font-weight:700;color:var(--mu);flex:0 0 auto}
+#top #who{
+  width:auto;
+  min-width:0;
+  max-width:158px;
+  /* Sits inside the 36px account pill: same height, no overflow, and the
+     radius follows the pill instead of breaking the 9px corner language. */
+  height:30px;
+  min-height:0;
+  margin:0;
+  padding:0 2px;
+  border:0;
+  border-radius:9px;
+  background:transparent;
+  color:var(--tx);
+  font-size:14px;
+  font-weight:600;
+  text-overflow:ellipsis;
+}
+#top #who:focus{outline:none}
+
+#top #thb{width:36px;padding:0;font-size:17px;line-height:1}
+
+/* Logout is destructive, so it is tinted instead of neutral. */
+#top #logout-btn{
+  width:36px;
+  padding:0;
+  border-color:var(--logout-bd);
+  background:var(--logout-bg);
+  color:var(--logout-tx);
+  font-size:17px;
+  line-height:1;
+}
+#top #logout-btn:hover{background:var(--logout-bg-h);border-color:var(--logout-bd-h);color:var(--logout-tx-h)}
+
+/* Phones: the title takes the slack and the two navigation arrows go away. */
+@media(max-width:860px){
+  #top{gap:7px;padding:7px 10px;min-height:52px}
+  #top #bg{display:inline-flex}
+  #top .top-lead{display:none}
+  #top h1{font-size:15px}
+  #top .top-actions{gap:6px}
+  #top .top-account{max-width:160px;padding:0 3px 0 8px;gap:6px}
+  #top .top-account-label{display:none}
+  #top #who{max-width:112px;font-size:13px}
+}
+@media(max-width:430px){
+  #top{gap:5px;padding:6px 8px}
+  #top .top-actions{gap:5px}
+  #top .top-account{max-width:120px;padding:0 2px 0 6px;gap:4px}
+  #top #who{max-width:90px;font-size:12.5px}
+  #top h1{font-size:14px}
+}
+@media(max-width:360px){
+  #top .top-account{max-width:100px}
+  #top #who{max-width:74px;font-size:12px}
+  #top h1{font-size:13px}
+}

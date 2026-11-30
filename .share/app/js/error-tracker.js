@@ -1,0 +1,125 @@
+import { redactText, redactUrl, sanitizeContext } from './error-redaction.mjs';
+
+/**
+ * Runtime error tracker.
+ *
+ * A failure used to be a toast that vanished: nothing recorded it, so a bug
+ * that appeared once on a phone could not be reviewed later. This module
+ * captures uncaught errors, unhandled rejections and failed network calls,
+ * translates them to Arabic, and stores them for review.
+ *
+ * It must never become a source of errors itself, so every path is guarded and
+ * failures are swallowed after being logged to the console.
+ */
+const MAX_PER_SESSION = 40;
+const SENT = new Set();
+let queue = Promise.resolve();
+let client = null;
+
+const seenKey = (message, screen) => `${screen}|${message}`.slice(0, 400);
+
+function currentScreen() {
+  try {
+    if (typeof CUR !== 'undefined' && CUR) return String(CUR.sid || CUR.kind || '');
+  } catch { /* CUR is not ready yet */ }
+  return '';
+}
+
+function companyId() {
+  try {
+    const profile = window.__factoryAuthProfile;
+    const id = Number(profile?.company_id ?? profile?.companyId);
+    return Number.isFinite(id) && id > 0 ? id : null;
+  } catch { return null; }
+}
+
+function translate(error, fallback) {
+  try {
+    if (typeof window.arError === 'function') return window.arError(error, fallback);
+  } catch { /* fall through */ }
+  const raw = typeof error === 'string' ? error : String(error?.message || '');
+  return raw || fallback || 'حدث خطأ غير متوقع.';
+}
+
+async function getClient() {
+  if (client) return client;
+  try {
+    const module = await import('./supabase.js');
+    client = module.supabase;
+  } catch { client = null; }
+  return client;
+}
+
+/** Record one failure. Duplicates within a session are sent once. */
+export function trackError(error, options = {}) {
+  try {
+    const message = redactText(String(error?.message || error || '').slice(0, 4000).trim());
+    if (!message) return;
+    const screen = options.screen || currentScreen();
+    const key = seenKey(message, screen);
+    if (SENT.has(key) || SENT.size >= MAX_PER_SESSION) return;
+    SENT.add(key);
+
+    const payload = {
+      p_company_id: companyId(),
+      p_severity: options.severity || 'error',
+      p_message: message,
+      p_message_ar: redactText(translate(error, options.fallback)).slice(0, 4000),
+      p_stack: redactText(String(error?.stack || options.stack || '')).slice(0, 8000),
+      p_screen: screen,
+      p_url: redactUrl(location.href).slice(0, 1000),
+      p_user_agent: navigator.userAgent.slice(0, 500),
+      p_app_version: String(window.MSFACTORY_VERSION || document.querySelector('meta[name="app-version"]')?.content || ''),
+      p_context: sanitizeContext(options.context || {}),
+    };
+
+    // Serialise writes so a burst of failures cannot open many connections.
+    queue = queue.then(async () => {
+      const supabase = await getClient();
+      if (!supabase) return;
+      const { error: rpcError } = await supabase.rpc('log_runtime_error', payload);
+      if (rpcError) console.warn('[error-tracker] could not store failure:', rpcError.message);
+    }).catch(() => {});
+  } catch (failure) {
+    console.warn('[error-tracker] ignored:', failure?.message);
+  }
+}
+
+/** Wrap a promise-returning call so its failure is both reported and rethrown. */
+export function trackPromise(promise, options = {}) {
+  return Promise.resolve(promise).catch(error => {
+    trackError(error, options);
+    throw error;
+  });
+}
+
+function install() {
+  window.addEventListener('error', event => {
+    if (event?.error) trackError(event.error, { fallback: 'خطأ غير متوقع في الصفحة.' });
+    else if (event?.message) trackError(new Error(event.message), { fallback: 'خطأ غير متوقع في الصفحة.' });
+  });
+
+  window.addEventListener('unhandledrejection', event => {
+    trackError(event?.reason, { fallback: 'لم تكتمل عملية غير متزامنة.' });
+  });
+
+  // A failed request is the most common real-world failure and never reaches
+  // the two handlers above, so watch fetch directly.
+  const originalFetch = window.fetch;
+  if (typeof originalFetch === 'function') {
+    window.fetch = function patchedFetch(...args) {
+      return originalFetch.apply(this, args).catch(error => {
+        trackError(error, {
+          fallback: 'تعذر الاتصال بالخادم.',
+          context: { request: String(args[0]?.url || args[0] || '').slice(0, 300) },
+        });
+        throw error;
+      });
+    };
+  }
+
+  window.__factoryTrackError = trackError;
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
+else install();
