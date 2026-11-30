@@ -9,21 +9,10 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect production PostgREST surface read-only
+      - uses: actions/checkout@v4
+      - name: Inspect production read-only
         env:
           SR: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -u
-          set -x
-          BASE=https://wgdldjvmjrvpzqivauii.supabase.co
-          echo "### token shape (no value)"
-          python3 -c "import os,json,base64; t=os.environ['SR']; p=t.split('.')[1]; p+='='*(-len(p)%4); d=json.loads(base64.urlsafe_b64decode(p)); print('role=',d.get('role'),'ref=',d.get('ref'),'exp=',d.get('exp'))"
-          echo "### does the RPC appear in the OpenAPI spec?"
-          curl -sS "$BASE/rest/v1/" -H "apikey: $SR" -H "Authorization: Bearer $SR" -o /tmp/spec.json -w "spec HTTP %{http_code}\n"
-          python3 scripts/probe_spec.py
-          echo "### call the RPC with nil ids to read the error class"
-          curl -sS -X POST "$BASE/rest/v1/rpc/update_payment_batch" \
-            -H "apikey: $SR" -H "Authorization: Bearer $SR" \
-            -H "Content-Type: application/json" \
-            -d '{"p_company_id":"00000000-0000-0000-0000-000000000000","p_payment_id":"00000000-0000-0000-0000-000000000000"}' \
-            -w "\nHTTP %{http_code}\n" | head -5
+          python3 scripts/probe_run.py
