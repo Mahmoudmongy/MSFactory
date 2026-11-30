@@ -46,6 +46,8 @@ jobs:
             -p:ManagerServerProject="$GITHUB_WORKSPACE/manager-source/ManagerServer/ManagerServer.csproj"
       - name: Decode synthetic Manager database
         run: dotnet tools/manager-source-decoder/bin/Release/net10.0/ManagerSourceDecoder.dll --self-test
+      - name: Install exact-decimal JSON support
+        run: python -m pip install --disable-pip-version-check simplejson==3.20.1
       - name: Validate application JavaScript and importer Python
         run: |
           node --input-type=module --check < legacy/js/manager-history.js
