@@ -83,7 +83,7 @@ internal static class Program
                 }
             }
 
-            var changes = TryReadTable<ApplicationData.Change>(database);
+            var changes = database.Table<ApplicationData.Change>().ToArray();
             using (var writer = new StreamWriter(changePath, false, new UTF8Encoding(false)))
             {
                 foreach (var change in changes)
@@ -373,7 +373,21 @@ internal static class Program
             using (var transaction = database.BeginTransaction())
             {
                 transaction.CreateTable<ApplicationData.Object>();
-                transaction.InsertOrReplace(ApplicationData.Object.From(item));
+                transaction.CreateTable<ApplicationData.Change>();
+                var sourceRow = ApplicationData.Object.From(item);
+                transaction.InsertOrReplace(sourceRow);
+                transaction.InsertOrReplace(new ApplicationData.Change
+                {
+                    Key = Guid.NewGuid(),
+                    Object = item.Key,
+                    Commit = Guid.NewGuid(),
+                    User = "decoder-self-test",
+                    Timestamp = DateTime.UtcNow.Ticks,
+                    ContentTypeBefore = Guid.Empty,
+                    ContentTypeAfter = sourceRow.ContentType,
+                    ContentBefore = [],
+                    ContentAfter = sourceRow.Content
+                });
                 transaction.Commit();
             }
 
@@ -391,6 +405,14 @@ internal static class Program
                     || Convert.ToDecimal(payload["DefaultPurchaseUnitPrice"]) != 12.50m
                     || Convert.ToDecimal(payload["DefaultSalesUnitPrice"]) != 20.75m)
                     throw new InvalidOperationException("Self-test did not recover item identity and default prices.");
+
+                var changes = database.Table<ApplicationData.Change>().ToArray();
+                if (changes.Length != 1) throw new InvalidOperationException("Self-test fixture did not persist one Manager change.");
+                var change = DecodeChangeRow(changes[0]);
+                var afterPayload = change["after_payload"] as SortedDictionary<string, object?>;
+                if (Convert.ToString(change["decode_status"]) != "decoded"
+                    || Convert.ToString(afterPayload?["ItemCode"]) != "TEST-ITEM-001")
+                    throw new InvalidOperationException("Self-test did not recover the after-state from Manager Changes.");
             }
         }
         finally
