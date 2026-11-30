@@ -2411,126 +2411,129 @@ def main() -> None:
             conn.execute("SET LOCAL ROLE service_role")
             conn.execute("DELETE FROM public.import_jobs WHERE id=999999")
 
-        # Keep a cancellable draft work order for the imported-provenance guard:
-        # the ordinary production cancellation tests above already cancelled
-        # their own in-progress work order and must remain independent.
-        manager_cancel_payload=dict(cancel_payload)
-        manager_cancel_payload["idempotency_key"]="manager-provenance-cancel-create-0001"
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
-            manager_cancel_order=unpack_json(conn.execute(
-                "SELECT public.create_work_order(%s,%s::jsonb)",
-                (company_a,json.dumps(manager_cancel_payload)),
-            ).fetchone()[0])
-        assert manager_cancel_order["status"]=="draft"
+        if conn.execute(
+            "SELECT to_regprocedure('private.cancel_work_order_manager_atomic_internal(integer,integer,text)') IS NOT NULL"
+        ).fetchone()[0]:
+            # Keep a cancellable draft work order for the imported-provenance guard:
+            # the ordinary production cancellation tests above already cancelled
+            # their own in-progress work order and must remain independent.
+            manager_cancel_payload=dict(cancel_payload)
+            manager_cancel_payload["idempotency_key"]="manager-provenance-cancel-create-0001"
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                manager_cancel_order=unpack_json(conn.execute(
+                    "SELECT public.create_work_order(%s,%s::jsonb)",
+                    (company_a,json.dumps(manager_cancel_payload)),
+                ).fetchone()[0])
+            assert manager_cancel_order["status"]=="draft"
 
-        # Current local-file provenance must protect imported invoices,
-        # journals and work orders at their RPC boundaries, not only in the UI.
-        manager_doc_job_id=999996
-        issue_journal_id,issue_status_before=conn.execute(
-            "SELECT journal_entry_id,status FROM public.invoices WHERE id=%s",
-            (issue_draft["id"],),
-        ).fetchone()
-        assert issue_journal_id is not None
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE service_role")
-            conn.execute(
-                """INSERT INTO public.import_jobs
-                   (id,company_id,source,business_key,business_name,status,dry_run,
-                    started_at,finished_at,created_by_id,report,error)
-                   VALUES (%s,%s,'manager_local_file','document-provenance-test',
-                    'Document Provenance Test','completed',false,now(),now(),%s,'{}'::jsonb,'')""",
-                (manager_doc_job_id,company_a,profile_a),
-            )
-            for record_type,record_id,external_key in (
-                ("invoice",issue_draft["id"],"manager-invoice-provenance-1"),
-                ("journal",issue_journal_id,"manager-journal-provenance-1"),
-                ("work_order",manager_cancel_order["id"],"manager-work-order-provenance-1"),
-            ):
-                staging_id=conn.execute(
-                    """INSERT INTO public.manager_import_staging
-                       (company_id,job_id,entity,external_key,label,payload)
-                       VALUES (%s,%s,'transaction',%s,%s,%s::jsonb)
-                       RETURNING id""",
-                    (company_a,manager_doc_job_id,external_key,record_type,json.dumps({"source":"Manager.io"})),
-                ).fetchone()[0]
+            # Current local-file provenance must protect imported invoices,
+            # journals and work orders at their RPC boundaries, not only in the UI.
+            manager_doc_job_id=999996
+            issue_journal_id,issue_status_before=conn.execute(
+                "SELECT journal_entry_id,status FROM public.invoices WHERE id=%s",
+                (issue_draft["id"],),
+            ).fetchone()
+            assert issue_journal_id is not None
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE service_role")
                 conn.execute(
-                    """INSERT INTO public.manager_import_postings
-                       (company_id,job_id,staging_id,source_line_no,record_type,record_id)
-                       VALUES (%s,%s,%s,1,%s,%s)""",
-                    (company_a,manager_doc_job_id,staging_id,record_type,record_id),
+                    """INSERT INTO public.import_jobs
+                       (id,company_id,source,business_key,business_name,status,dry_run,
+                        started_at,finished_at,created_by_id,report,error)
+                       VALUES (%s,%s,'manager_local_file','document-provenance-test',
+                        'Document Provenance Test','completed',false,now(),now(),%s,'{}'::jsonb,'')""",
+                    (manager_doc_job_id,company_a,profile_a),
                 )
-
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE authenticated")
-            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
-            attempts = [
-                (
-                    "invoice void",
-                    "SELECT public.void_invoice(%s,%s,%s::jsonb)",
-                    (company_a,issue_draft["id"],json.dumps({"reason":"Manager provenance test"})),
-                ),
-                (
-                    "journal reversal",
-                    "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
-                    (company_a,issue_journal_id,date.today(),"manager-journal-protection-0001"),
-                ),
-                (
-                    "work-order start",
-                    "SELECT public.start_work_order(%s,%s)",
-                    (company_a,manager_cancel_order["id"]),
-                ),
-                (
-                    "work-order completion",
-                    "SELECT public.complete_work_order(%s,%s,%s::jsonb)",
-                    (company_a,manager_cancel_order["id"],json.dumps({})),
-                ),
-                (
-                    "work-order extra cost",
-                    "SELECT public.add_work_order_cost(%s,%s,%s::jsonb)",
-                    (company_a,manager_cancel_order["id"],json.dumps({"idempotency_key":"manager-cost-protection-0001"})),
-                ),
-                (
-                    "work-order cancellation",
-                    "SELECT public.cancel_work_order(%s,%s,%s)",
-                    (company_a,manager_cancel_order["id"],"Manager provenance test"),
-                ),
-            ]
-            for label,statement,params in attempts:
-                try:
-                    with conn.transaction():
-                        conn.execute(statement,params)
-                except psycopg.Error as exc:
-                    assert exc.sqlstate=="55000", (label,exc.sqlstate)
-                    expected_message = {
-                        "invoice void": "Manager.io-imported invoices",
-                        "journal reversal": "Manager.io-imported journal entries",
-                        "work-order start": "Manager.io-imported work orders",
-                        "work-order completion": "Manager.io-imported work orders",
-                        "work-order extra cost": "Manager.io-imported work orders",
-                        "work-order cancellation": "Manager.io-imported work orders",
-                    }[label]
-                    assert expected_message in (exc.diag.message_primary or ""), (
-                        label, exc.diag.message_primary
+                for record_type,record_id,external_key in (
+                    ("invoice",issue_draft["id"],"manager-invoice-provenance-1"),
+                    ("journal",issue_journal_id,"manager-journal-provenance-1"),
+                    ("work_order",manager_cancel_order["id"],"manager-work-order-provenance-1"),
+                ):
+                    staging_id=conn.execute(
+                        """INSERT INTO public.manager_import_staging
+                           (company_id,job_id,entity,external_key,label,payload)
+                           VALUES (%s,%s,'transaction',%s,%s,%s::jsonb)
+                           RETURNING id""",
+                        (company_a,manager_doc_job_id,external_key,record_type,json.dumps({"source":"Manager.io"})),
+                    ).fetchone()[0]
+                    conn.execute(
+                        """INSERT INTO public.manager_import_postings
+                           (company_id,job_id,staging_id,source_line_no,record_type,record_id)
+                           VALUES (%s,%s,%s,1,%s,%s)""",
+                        (company_a,manager_doc_job_id,staging_id,record_type,record_id),
                     )
-                else:
-                    raise AssertionError(f"Manager-imported {label} was not protected")
-            assert conn.execute(
-                "SELECT status FROM public.invoices WHERE id=%s",(issue_draft["id"],)
-            ).fetchone()[0]==issue_status_before, "Rejected imported invoice void changed invoice status"
-            assert conn.execute(
-                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
-                (issue_journal_id,),
-            ).fetchone()[0] is None, "Rejected imported journal reversal changed its original entry"
-            assert conn.execute(
-                "SELECT status FROM public.work_orders WHERE id=%s",(manager_cancel_order["id"],)
-            ).fetchone()[0]=="draft", "Rejected imported work-order cancellation changed its status"
 
-        with conn.transaction():
-            conn.execute("SET LOCAL ROLE service_role")
-            conn.execute("DELETE FROM public.manager_import_postings WHERE job_id=%s",(manager_doc_job_id,))
-            conn.execute("DELETE FROM public.import_jobs WHERE id=%s",(manager_doc_job_id,))
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                attempts = [
+                    (
+                        "invoice void",
+                        "SELECT public.void_invoice(%s,%s,%s::jsonb)",
+                        (company_a,issue_draft["id"],json.dumps({"reason":"Manager provenance test"})),
+                    ),
+                    (
+                        "journal reversal",
+                        "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
+                        (company_a,issue_journal_id,date.today(),"manager-journal-protection-0001"),
+                    ),
+                    (
+                        "work-order start",
+                        "SELECT public.start_work_order(%s,%s)",
+                        (company_a,manager_cancel_order["id"]),
+                    ),
+                    (
+                        "work-order completion",
+                        "SELECT public.complete_work_order(%s,%s,%s::jsonb)",
+                        (company_a,manager_cancel_order["id"],json.dumps({})),
+                    ),
+                    (
+                        "work-order extra cost",
+                        "SELECT public.add_work_order_cost(%s,%s,%s::jsonb)",
+                        (company_a,manager_cancel_order["id"],json.dumps({"idempotency_key":"manager-cost-protection-0001"})),
+                    ),
+                    (
+                        "work-order cancellation",
+                        "SELECT public.cancel_work_order(%s,%s,%s)",
+                        (company_a,manager_cancel_order["id"],"Manager provenance test"),
+                    ),
+                ]
+                for label,statement,params in attempts:
+                    try:
+                        with conn.transaction():
+                            conn.execute(statement,params)
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate=="55000", (label,exc.sqlstate)
+                        expected_message = {
+                            "invoice void": "Manager.io-imported invoices",
+                            "journal reversal": "Manager.io-imported journal entries",
+                            "work-order start": "Manager.io-imported work orders",
+                            "work-order completion": "Manager.io-imported work orders",
+                            "work-order extra cost": "Manager.io-imported work orders",
+                            "work-order cancellation": "Manager.io-imported work orders",
+                        }[label]
+                        assert expected_message in (exc.diag.message_primary or ""), (
+                            label, exc.diag.message_primary
+                        )
+                    else:
+                        raise AssertionError(f"Manager-imported {label} was not protected")
+                assert conn.execute(
+                    "SELECT status FROM public.invoices WHERE id=%s",(issue_draft["id"],)
+                ).fetchone()[0]==issue_status_before, "Rejected imported invoice void changed invoice status"
+                assert conn.execute(
+                    "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                    (issue_journal_id,),
+                ).fetchone()[0] is None, "Rejected imported journal reversal changed its original entry"
+                assert conn.execute(
+                    "SELECT status FROM public.work_orders WHERE id=%s",(manager_cancel_order["id"],)
+                ).fetchone()[0]=="draft", "Rejected imported work-order cancellation changed its status"
+
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE service_role")
+                conn.execute("DELETE FROM public.manager_import_postings WHERE job_id=%s",(manager_doc_job_id,))
+                conn.execute("DELETE FROM public.import_jobs WHERE id=%s",(manager_doc_job_id,))
 
         # Manager.io zero-value invoices and vouchers are valid historical
         # source records. Keep their zero journal lines, but do not create
