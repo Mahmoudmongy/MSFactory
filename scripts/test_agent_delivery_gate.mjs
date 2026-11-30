@@ -81,7 +81,7 @@ function codes(verdict) {
 
 // ---------------------------------------------------------------- happy paths
 
-test("complete PR with fresh CI and an independent approval passes", () => {
+test("complete PR with fresh CI passes without any approval", () => {
   const verdict = evaluate();
   assert.equal(verdict.outcome, "PASSED", codes(verdict));
 });
