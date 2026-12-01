@@ -213,3 +213,12 @@ def test_importer_stores_and_reconciles_manager_images_in_postgres():
     assert "Image archive hash mismatch" in IMPORTER
     assert '"images_storage": "postgres_bytea"' in IMPORTER
     assert '"/rest/v1/manager_import_source_images?' in IMPORTER
+
+
+def test_manager_history_loads_image_metadata_and_fetches_image_bytes_on_demand():
+    assert '"get_manager_import_source_images"' in UI
+    assert '"get_manager_import_source_image"' in UI
+    assert "async function loadSourceImages()" in UI
+    assert "async function viewSourceImage(key)" in UI
+    assert "await loadSourceImages()" in UI
+    assert "content_base64" in UI
