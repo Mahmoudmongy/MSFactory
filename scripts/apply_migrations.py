@@ -22,6 +22,9 @@ MIGRATIONS = [
     "supabase/migrations/20261130200000_correct_manager_stock_reconciliation_item_mapping.sql",
     "supabase/migrations/20261130210000_sync_manager_invoice_payment_status.sql",
     "supabase/migrations/20261130220000_guard_payment_batch_idempotency_source_screen.sql",
+    "supabase/migrations/20261201020000_compact_factory_bootstrap_payload.sql",
+    "supabase/migrations/20261201030000_optimize_rls_screen_access_checks.sql",
+    "supabase/migrations/20261201040000_fix_manager_source_account_link_normalization.sql",
 ]
 
 
