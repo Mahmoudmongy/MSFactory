@@ -148,6 +148,108 @@ def main() -> None:
                 )
         conn.commit()
 
+        # Consolidated SELECT policies must preserve the original read OR
+        # semantics while preventing read grants from leaking into writes.
+        read_policy_tables = (
+            "company_settings", "employee_profiles", "fiscal_periods", "import_jobs",
+            "item_groups", "item_variants", "items", "profiles", "tax_codes",
+            "units_of_measure", "warehouses",
+        )
+        for table_name in read_policy_tables:
+            select_policies = conn.execute(
+                """SELECT policyname,cmd,permissive,qual
+                   FROM pg_policies
+                   WHERE schemaname='public' AND tablename=%s
+                     AND 'authenticated'=ANY(roles)
+                     AND cmd IN ('SELECT','ALL')
+                     AND permissive='PERMISSIVE'""",
+                (table_name,),
+            ).fetchall()
+            if len(select_policies) != 1 or select_policies[0][1] != "SELECT":
+                raise RuntimeError(
+                    f"{table_name} must have exactly one authenticated permissive SELECT policy; "
+                    f"found {select_policies}"
+                )
+        expected_read_fragments = {
+            "company_settings": ("is_company_member", "settings:manage"),
+            "employee_profiles": ("current_profile_id", "user:manage", "has_screen_access"),
+            "fiscal_periods": ("has_any_screen_access", "period:manage"),
+            "import_jobs": ("account:manage", "settings:manage"),
+            "item_groups": ("has_any_screen_access", "item:manage"),
+            "item_variants": ("has_any_screen_access", "item:manage"),
+            "items": ("has_any_screen_access", "item:manage"),
+            "profiles": ("can_view_profile", "has_screen_access"),
+            "tax_codes": ("invoice:view", "account:manage"),
+            "units_of_measure": ("has_any_screen_access", "item:manage"),
+            "warehouses": ("has_any_screen_access", "warehouse:manage"),
+        }
+        for table_name, fragments in expected_read_fragments.items():
+            read_qual = conn.execute(
+                """SELECT qual FROM pg_policies
+                   WHERE schemaname='public' AND tablename=%s
+                     AND 'authenticated'=ANY(roles) AND cmd='SELECT'
+                     AND permissive='PERMISSIVE'""",
+                (table_name,),
+            ).fetchone()[0]
+            for fragment in fragments:
+                if fragment not in read_qual:
+                    raise RuntimeError(
+                        f"{table_name} SELECT policy lost original access predicate: {fragment}"
+                    )
+
+        manage_predicates = {
+            "company_settings": "settings:manage",
+            "employee_profiles": "user:manage",
+            "fiscal_periods": "period:manage",
+            "item_groups": "item:manage",
+            "item_variants": "item:manage",
+            "items": "item:manage",
+            "tax_codes": "account:manage",
+            "units_of_measure": "item:manage",
+            "warehouses": "warehouse:manage",
+        }
+        for table_name, permission in manage_predicates.items():
+            for command, suffix in (("INSERT", "insert"), ("UPDATE", "update"), ("DELETE", "delete")):
+                policy = conn.execute(
+                    """SELECT qual,with_check FROM pg_policies
+                       WHERE schemaname='public' AND tablename=%s
+                         AND 'authenticated'=ANY(roles) AND cmd=%s
+                         AND permissive='PERMISSIVE'""",
+                    (table_name, command),
+                ).fetchall()
+                if len(policy) != 1:
+                    raise RuntimeError(
+                        f"{table_name} must retain exactly one authenticated {command} manage policy; found {policy}"
+                    )
+                qual, with_check = policy[0]
+                if command == "INSERT":
+                    valid = qual is None and with_check and permission in with_check
+                elif command == "UPDATE":
+                    valid = qual and with_check and permission in qual and permission in with_check
+                else:
+                    valid = qual and permission in qual and with_check is None
+                if not valid:
+                    raise RuntimeError(
+                        f"{table_name} {command} policy no longer enforces {permission}: {policy}"
+                    )
+
+        # The independent restrictive delete capability must remain in place.
+        for table_name in (
+            "company_settings", "employee_profiles", "fiscal_periods", "item_groups",
+            "item_variants", "items", "units_of_measure", "warehouses",
+        ):
+            restrictive_delete = conn.execute(
+                """SELECT count(*) FROM pg_policies
+                   WHERE schemaname='public' AND tablename=%s
+                     AND 'authenticated'=ANY(roles) AND cmd='DELETE'
+                     AND permissive='RESTRICTIVE'""",
+                (table_name,),
+            ).fetchone()[0]
+            if restrictive_delete != 1:
+                raise RuntimeError(
+                    f"{table_name} lost its separate restrictive document-delete policy"
+                )
+
         service_role_admin_grants = conn.execute(
             """SELECT count(*) FROM information_schema.table_privileges
                WHERE table_schema='public' AND grantee='service_role'
