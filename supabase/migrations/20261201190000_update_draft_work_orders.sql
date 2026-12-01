@@ -1,0 +1,220 @@
+-- Safe editing of draft production orders.
+-- Started/completed work orders are accounting and stock history: they are not
+-- rewritten in place. A correction must use the cancel/replacement workflow.
+CREATE OR REPLACE FUNCTION public.update_work_order(
+  p_company_id integer,
+  p_work_order_id integer,
+  p_payload jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_profile integer;
+  v_order public.work_orders%ROWTYPE;
+  v_item public.items%ROWTYPE;
+  v_material jsonb;
+  v_output jsonb;
+  v_item_id integer;
+  v_wh integer;
+  v_variant integer;
+  v_qty numeric(18,4);
+  v_total numeric(18,4):=0;
+  v_before jsonb;
+  v_after jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
+  END IF;
+  v_profile:=private.current_profile_id();
+  IF v_profile IS NULL THEN
+    RAISE EXCEPTION 'Active user profile is required' USING ERRCODE='42501';
+  END IF;
+
+  -- Checks tenant, production permission, and Manager.io provenance.
+  PERFORM private.assert_manager_work_order_mutable(p_company_id,p_work_order_id);
+
+  SELECT * INTO v_order
+  FROM public.work_orders
+  WHERE id=p_work_order_id AND company_id=p_company_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Work order not found' USING ERRCODE='P0002';
+  END IF;
+  IF v_order.status<>'draft' THEN
+    RAISE EXCEPTION 'Only draft production orders can be edited; cancel and replace an order after it starts'
+      USING ERRCODE='55000';
+  END IF;
+  IF EXISTS(
+    SELECT 1 FROM public.stock_movements
+    WHERE company_id=p_company_id AND source_id=p_work_order_id
+      AND source_type IN ('work_order','production_receipt','work_order_cancel')
+  ) OR EXISTS(
+    SELECT 1 FROM public.journal_entries
+    WHERE company_id=p_company_id AND source_id=p_work_order_id
+      AND source_type IN ('work_order','work_order_cost')
+  ) OR EXISTS(
+    SELECT 1 FROM public.work_order_costs
+    WHERE company_id=p_company_id AND work_order_id=p_work_order_id
+  ) THEN
+    RAISE EXCEPTION 'The order has posted stock, journal or cost effects and cannot be edited as a draft'
+      USING ERRCODE='55000';
+  END IF;
+
+  v_item_id:=NULLIF(p_payload->>'item_id','')::integer;
+  SELECT * INTO v_item
+  FROM public.items
+  WHERE id=v_item_id AND company_id=p_company_id AND is_active AND track_inventory
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Finished item is invalid or not stocked' USING ERRCODE='23503';
+  END IF;
+  v_wh:=COALESCE(NULLIF(p_payload->>'warehouse_id','')::integer,v_item.default_warehouse_id);
+  IF v_wh IS NULL OR NOT EXISTS(
+    SELECT 1 FROM public.warehouses
+    WHERE id=v_wh AND company_id=p_company_id AND is_active AND NOT is_group
+  ) THEN
+    RAISE EXCEPTION 'A valid finished-goods warehouse is required' USING ERRCODE='22023';
+  END IF;
+  IF jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array'
+     OR jsonb_array_length(p_payload->'outputs')=0 THEN
+    RAISE EXCEPTION 'Production order requires at least one output variant' USING ERRCODE='22023';
+  END IF;
+  IF p_payload ? 'materials' AND jsonb_typeof(p_payload->'materials') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Production materials must be an array' USING ERRCODE='22023';
+  END IF;
+
+  FOR v_output IN SELECT value FROM jsonb_array_elements(p_payload->'outputs') LOOP
+    v_variant:=NULLIF(v_output->>'variant_id','')::integer;
+    v_qty:=COALESCE(NULLIF(v_output->>'quantity','')::numeric,0);
+    IF v_qty<=0 OR NOT EXISTS(
+      SELECT 1 FROM public.item_variants
+      WHERE id=v_variant AND item_id=v_item_id AND company_id=p_company_id AND is_active
+    ) THEN
+      RAISE EXCEPTION 'Invalid output variant or planned quantity' USING ERRCODE='22023';
+    END IF;
+    IF EXISTS(
+      SELECT 1 FROM jsonb_array_elements(p_payload->'outputs') AS e(value)
+      WHERE NULLIF(e.value->>'variant_id','')::integer=v_variant
+      GROUP BY e.value->>'variant_id' HAVING count(*)>1
+    ) THEN
+      RAISE EXCEPTION 'Duplicate output variant' USING ERRCODE='23505';
+    END IF;
+    v_total:=v_total+v_qty;
+  END LOOP;
+
+  FOR v_material IN SELECT value FROM jsonb_array_elements(COALESCE(p_payload->'materials','[]'::jsonb)) LOOP
+    v_item_id:=NULLIF(v_material->>'item_id','')::integer;
+    SELECT * INTO v_item
+    FROM public.items
+    WHERE id=v_item_id AND company_id=p_company_id AND is_active AND track_inventory;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Raw material is invalid or not stocked' USING ERRCODE='23503';
+    END IF;
+    v_variant:=NULLIF(v_material->>'variant_id','')::integer;
+    IF v_variant IS NOT NULL AND NOT EXISTS(
+      SELECT 1 FROM public.item_variants
+      WHERE id=v_variant AND item_id=v_item_id AND company_id=p_company_id AND is_active
+    ) THEN
+      RAISE EXCEPTION 'Raw material variant is invalid' USING ERRCODE='23503';
+    END IF;
+    v_qty:=COALESCE(NULLIF(v_material->>'quantity','')::numeric,0);
+    IF v_qty<=0 THEN
+      RAISE EXCEPTION 'Raw material quantity must be positive' USING ERRCODE='22023';
+    END IF;
+    v_wh:=COALESCE(NULLIF(v_material->>'warehouse_id','')::integer,v_item.default_warehouse_id);
+    IF v_wh IS NOT NULL AND NOT EXISTS(
+      SELECT 1 FROM public.warehouses
+      WHERE id=v_wh AND company_id=p_company_id AND is_active AND NOT is_group
+    ) THEN
+      RAISE EXCEPTION 'Raw material warehouse is invalid' USING ERRCODE='23503';
+    END IF;
+  END LOOP;
+
+  SELECT to_jsonb(wo)||jsonb_build_object(
+    'materials',COALESCE((SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id)
+      FROM public.work_order_materials m
+      WHERE m.company_id=p_company_id AND m.work_order_id=wo.id),'[]'::jsonb),
+    'outputs',COALESCE((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.id)
+      FROM public.work_order_outputs o
+      WHERE o.company_id=p_company_id AND o.work_order_id=wo.id),'[]'::jsonb)
+  ) INTO v_before
+  FROM public.work_orders wo
+  WHERE wo.id=p_work_order_id AND wo.company_id=p_company_id;
+
+  UPDATE public.work_orders
+  SET item_id=NULLIF(p_payload->>'item_id','')::integer,
+      variant_id=NULL,
+      warehouse_id=v_wh,
+      quantity=v_total,
+      produced_quantity=0,
+      start_date=COALESCE(NULLIF(p_payload->>'start_date','')::date,start_date),
+      due_date=NULLIF(p_payload->>'due_date','')::date,
+      notes=COALESCE(p_payload->>'notes',''),
+      material_cost=0,
+      unit_cost=0,
+      completed_at=NULL,
+      updated_at=now()
+  WHERE id=p_work_order_id AND company_id=p_company_id;
+
+  DELETE FROM public.work_order_materials
+  WHERE work_order_id=p_work_order_id AND company_id=p_company_id;
+  DELETE FROM public.work_order_outputs
+  WHERE work_order_id=p_work_order_id AND company_id=p_company_id;
+
+  FOR v_output IN SELECT value FROM jsonb_array_elements(p_payload->'outputs') LOOP
+    INSERT INTO public.work_order_outputs(
+      work_order_id,item_id,variant_id,warehouse_id,planned_quantity,produced_quantity,company_id
+    ) VALUES(
+      p_work_order_id,
+      NULLIF(p_payload->>'item_id','')::integer,
+      NULLIF(v_output->>'variant_id','')::integer,
+      v_wh,
+      NULLIF(v_output->>'quantity','')::numeric,
+      0,
+      p_company_id
+    );
+  END LOOP;
+
+  FOR v_material IN SELECT value FROM jsonb_array_elements(COALESCE(p_payload->'materials','[]'::jsonb)) LOOP
+    INSERT INTO public.work_order_materials(
+      work_order_id,item_id,variant_id,quantity,cost_amount,notes,company_id,warehouse_id
+    ) VALUES(
+      p_work_order_id,
+      NULLIF(v_material->>'item_id','')::integer,
+      NULLIF(v_material->>'variant_id','')::integer,
+      NULLIF(v_material->>'quantity','')::numeric,
+      0,
+      COALESCE(v_material->>'notes',''),
+      p_company_id,
+      NULLIF(v_material->>'warehouse_id','')::integer
+    );
+  END LOOP;
+
+  SELECT to_jsonb(wo)||jsonb_build_object(
+    'materials',COALESCE((SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id)
+      FROM public.work_order_materials m
+      WHERE m.company_id=p_company_id AND m.work_order_id=wo.id),'[]'::jsonb),
+    'outputs',COALESCE((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.id)
+      FROM public.work_order_outputs o
+      WHERE o.company_id=p_company_id AND o.work_order_id=wo.id),'[]'::jsonb)
+  ) INTO v_after
+  FROM public.work_orders wo
+  WHERE wo.id=p_work_order_id AND wo.company_id=p_company_id;
+
+  INSERT INTO public.audit_logs(action,entity_type,entity_id,summary,payload,user_id,company_id,created_at)
+  VALUES(
+    'work_order.update','work_order',p_work_order_id,
+    'تعديل أمر إنتاج '||v_order.number,
+    jsonb_build_object('before',v_before,'after',v_after)::text,
+    v_profile,p_company_id,now()
+  );
+
+  RETURN jsonb_build_object('id',p_work_order_id,'number',v_order.number,'status','draft','quantity',v_total,'updated',true);
+END
+$$;
+
+REVOKE ALL ON FUNCTION public.update_work_order(integer,integer,jsonb) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.update_work_order(integer,integer,jsonb) TO authenticated;
