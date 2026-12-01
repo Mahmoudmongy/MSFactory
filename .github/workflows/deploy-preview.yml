@@ -58,6 +58,8 @@ jobs:
           python -m compileall -q app tests
 
       - name: Build Supabase-backed static application
+        env:
+          MSFACTORY_ENV: preview
         run: npm run build
 
       - name: Deploy isolated Preview Worker
