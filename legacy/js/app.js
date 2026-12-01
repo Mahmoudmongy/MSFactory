@@ -68,7 +68,6 @@ window.__factoryReplaceArrays=(data)=>{if(!data||typeof data!=="object")return;f
  if(!S.rep&&S.per&&(S.per.from||S.per.to))S.rep={from:S.per.from||"",to:S.per.to||""};
  cachePublicFactoryBranding();try{render()}catch(e){}};
 const sv=()=>{try{
- S.pend=(S.pend||0)+1;
  if(window.__factoryDatabaseFirstFailed){alert("تعذر الاتصال بقاعدة البيانات. لم يتم تأكيد حفظ العملية؛ أعد الاتصال ثم حاول مرة أخرى.");return Promise.resolve(false);}
  if(window.__factoryDatabaseFirstReady&&typeof window.__factoryPersistState==="function"){
   return Promise.resolve(window.__factoryPersistState(S)).then(result=>result!==false).catch(e=>{console.error("Database save failed:",e);alert(arError(e,"تعذر حفظ التغييرات في قاعدة البيانات"));return false;});
@@ -1496,7 +1495,7 @@ function TPL0(){
 let TPO=null;
 const tsh=(k,field)=>{const t=(TPO&&Array.isArray(TPO.hide)?TPO:(TPO&&TPO[k])||S.tpl?.[k]||TPL0()[k]);return !((t?.hide||[]).includes(field));};
 /* ------------------------------------------------------------------ */
-function migrate(){S.curs=S.curs||["EGP","USD","EUR"];S.codes=S.codes||[];S.accts.forEach(a=>{if(!a.cur)a.cur="EGP"});S.items.forEach(i=>{if(i.model===undefined)i.model="";Object.keys(i.st).forEach(v=>codeFor(i.id,v))});if(!S.tpl)S.tpl=TPL0();else Object.values(S.tpl).forEach(t=>{if(t.fs===14)t.fs=12});S.pend=S.pend||0}
+function migrate(){S.curs=S.curs||["EGP","USD","EUR"];S.codes=S.codes||[];S.accts.forEach(a=>{if(!a.cur)a.cur="EGP"});S.items.forEach(i=>{if(i.model===undefined)i.model="";Object.keys(i.st).forEach(v=>codeFor(i.id,v))});if(!S.tpl)S.tpl=TPL0();else Object.values(S.tpl).forEach(t=>{if(t.fs===14)t.fs=12})}
 /* ---- unified balance display: positive = due to company, negative = due to partner ---- */
 function pvh(v){const s=`${f(Math.abs(v))} ج.م`;return Math.abs(v)<.005?`${f(0)} ج.م`:v<0?`<span class="neg">-${s}</span>`:s}
 function lgTbl(ls,sg,pm){let b=0;const rows=srtAsc(ls||[]).map(l=>{b+=(l.dr-l.cr)*sg;const detail=l.rid?`refView(${JSON.stringify(String(l.rid))},${JSON.stringify(l.src||"")})`:"";return `<tr><td>${dfm(l.d||(l.ts?lday(new Date(l.ts)):""))}</td><td>${l.ref}</td><td>${l.desc||""}</td><td>${l.pid?pn(l.pid):""}</td><td>${l.dr?(l.rid?lk(f(l.dr),detail):f(l.dr)):""}</td><td>${l.cr?(l.rid?lk(f(l.cr),detail):f(l.cr)):""}</td><td>${pm?pvh(b):f(b)}</td><td>${rb(l)}</td></tr>`});return `<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>الطرف</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th></th></tr>${rows.reverse().join("")}</table>`}
