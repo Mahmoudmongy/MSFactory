@@ -212,7 +212,7 @@ BEGIN
                 AND em.variant_id IS NOT DISTINCT FROM v_move.variant_id
                 AND em.warehouse_id=v_move.warehouse_id
                 AND em.quantity<0
-              ORDER BY em.movement_date DESC,em.id DESC
+              ORDER BY em.movement_date,em.id
               LIMIT 1
             ) last_edit
             WHERE (v_move.movement_date,v_move.id)>(last_edit.movement_date,last_edit.id)
