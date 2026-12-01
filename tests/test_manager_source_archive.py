@@ -9,6 +9,7 @@ except ImportError:  # The dedicated workflow installs the pinned runtime depend
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = (ROOT / "supabase/migrations/20261130230356_manager_source_objects.sql").read_text(encoding="utf-8")
 LINK_MIGRATION = (ROOT / "supabase/migrations/20261201040000_fix_manager_source_account_link_normalization.sql").read_text(encoding="utf-8")
+LIST_RPC_MIGRATION = (ROOT / "supabase/migrations/20261201050000_fix_manager_source_object_list_rpc.sql").read_text(encoding="utf-8")
 IMPORTER = (ROOT / "scripts/import_manager_source_objects.py").read_text(encoding="utf-8")
 DECODER = (ROOT / "tools/manager-source-decoder/Program.cs").read_text(encoding="utf-8")
 UI = (ROOT / "legacy/js/manager-history.js").read_text(encoding="utf-8")
@@ -145,3 +146,19 @@ def test_manager_source_account_linker_uses_matching_group_expression_and_privil
     assert "SELECT lower(a.source_name) AS source_key" not in LINK_MIGRATION
     assert "REVOKE ALL ON FUNCTION public.link_manager_import_source_objects_to_masters(integer,integer)" in LINK_MIGRATION
     assert "GRANT EXECUTE ON FUNCTION public.link_manager_import_source_objects_to_masters(integer,integer)" in LINK_MIGRATION
+
+
+def test_manager_source_object_list_rpc_qualifies_job_id_away_from_out_parameter():
+    start = LIST_RPC_MIGRATION.index("CREATE OR REPLACE FUNCTION public.get_manager_import_source_objects")
+    definition = LIST_RPC_MIGRATION[start:]
+    assert "FROM public.import_jobs AS j" in definition
+    assert "CREATE OR REPLACE FUNCTION public.get_manager_import_source_object_types" in LIST_RPC_MIGRATION
+    assert "o.source_type::text" in LIST_RPC_MIGRATION
+    assert "o.decode_status::text" in LIST_RPC_MIGRATION
+    assert "o.mapping_status::text" in LIST_RPC_MIGRATION
+    assert "o.mapped_entity::text" in LIST_RPC_MIGRATION
+    assert "WHERE j.id=p_job_id" in definition
+    assert "j.company_id=p_company_id" in definition
+    assert "j.source='manager_local_file'" in definition
+    assert "WHERE id=p_job_id" not in definition
+    assert "RETURNS TABLE(\\n  id bigint," in definition
