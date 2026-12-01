@@ -107,7 +107,7 @@ test("Manager account mappings are read through an owner/admin-guarded RPC", () 
 });
 
 test("Imported Manager sales invoices use the controlled edit path while other imported documents remain protected", async () => {
-  assert.match(readBridge, /manager_editable:.*inv\.kind === 'sales'/s);
+  assert.match(readBridge, /manager_editable: \(inv\.source_type === 'manager_import' \|\| String\(inv\.notes \|\| ''\)\.startsWith\('مستورد من Manager\.io'\)\) && inv\.kind === 'sales'/);
   assert.match(readBridge, /warehouseId: l\.warehouse_id \?\? inv\.warehouse_id \?\? 0/);
   assert.match(readBridge, /Math\.max\(0, num\(inv\.discount_total\) - importedLineDiscount\)/);
   const editStart = legacyApp.indexOf("function editDoc(");
@@ -124,6 +124,7 @@ test("Imported Manager sales invoices use the controlled edit path while other i
   assert.match(docForm, /D\.managerImportedEdit\?"disabled":""/);
   assert.match(docForm, /D\.lockContact\?"disabled":""/);
   assert.ok(docForm.includes('<select id="ct" ${D.managerImportedEdit?"disabled":""}>'));
+  assert.match(docForm, /<input id="dn".*D\.managerImportedEdit\?"disabled":""/);
   assert.match(docForm, /فاتورة مستوردة: يمكن تعديل الكميات والأسعار والخصومات/);
 
   const writeBridge = await readFile(new URL("../legacy/js/write-bridge.js", import.meta.url), "utf8");
