@@ -47,6 +47,7 @@ EXPECTED_FUNCTIONS = {
     ("private", "has_any_screen_access"),
     ("public", "link_manager_import_source_objects_to_masters"),
     ("public", "get_manager_import_source_objects"),
+    ("public", "get_manager_import_source_object_types"),
 }
 
 
