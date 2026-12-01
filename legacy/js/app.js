@@ -169,7 +169,6 @@ const CLOUD_SCREEN_PERMISSIONS={statements:"reports",sale:"invoices",sret:"invoi
 const cloudProfile=()=>window.__factoryAuthProfile||null;
 const cloudCan=(key)=>{const p=cloudProfile();if(!p)return null;if(p.is_admin===true)return true;return p.permissions?.[key]===true;};
 const can=p=>{
- if(window.MSFACTORY_PRODUCTION_READ_ONLY===true&&(p==="edit"||p==="del"))return false;
  const cp=cloudProfile(),employee=cp?null:S.emp.find(e=>e.id==who);
  const screenAccess=cp?.permissions?.screen_access||employee?.screenAccess||null;
  const mode=screenAccess&&typeof screenAccess==="object"?screenAccess[tab]:null;
