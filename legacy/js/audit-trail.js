@@ -1,4 +1,4 @@
-import { getCurrentContext } from './supabase.js?v=2';
+import { getCurrentContext } from './supabase.js?v=26';
 
 let supabaseClient = null;
 let companyId = null;
@@ -9,7 +9,7 @@ let previousOverflow = '';
 
 async function getSupabase() {
   if (!supabaseClient) {
-    const module = await import('./supabase.js?v=2');
+    const module = await import('./supabase.js?v=26');
     supabaseClient = module.supabase;
   }
   return supabaseClient;
