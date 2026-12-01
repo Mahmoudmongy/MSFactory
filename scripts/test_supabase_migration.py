@@ -3172,6 +3172,16 @@ def main() -> None:
             "SELECT item_id FROM public.invoice_lines WHERE id=%s",
             (manager_edit_line_id,),
         ).fetchone()[0] == imported_item_id, "The issued test invoice must retain its original imported stock item"
+        manager_edit_payload={
+            "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),"discount_total":0,
+            "notes":"مستورد من Manager.io — تعديل اختبار",
+            "idempotency_key":"manager-invoice-edit-apply-0001",
+            "lines":[{
+                "source_line_id":manager_edit_line_id,"description":"Imported invoice edit test",
+                "quantity":3,"unit_price":60,"discount_rate":0,"tax_rate":0,
+                "item_id":imported_item_id,"variant_id":None,"warehouse_id":import_wh
+            }]
+        }
         old_tracked_ids=conn.execute("""
             SELECT COALESCE(array_agg(DISTINCT il.item_id ORDER BY il.item_id),'{}'::integer[])
             FROM public.invoice_lines il JOIN public.items it
@@ -3185,16 +3195,6 @@ def main() -> None:
             WHERE it.track_inventory
         """,(json.dumps(manager_edit_payload["lines"]),company_a)).fetchone()[0]
         assert old_tracked_ids==new_tracked_ids,(old_tracked_ids,new_tracked_ids)
-        manager_edit_payload={
-            "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),"discount_total":0,
-            "notes":"مستورد من Manager.io — تعديل اختبار",
-            "idempotency_key":"manager-invoice-edit-apply-0001",
-            "lines":[{
-                "source_line_id":manager_edit_line_id,"description":"Imported invoice edit test",
-                "quantity":3,"unit_price":60,"discount_rate":0,"tax_rate":0,
-                "item_id":imported_item_id,"variant_id":None,"warehouse_id":import_wh
-            }]
-        }
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
