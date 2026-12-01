@@ -219,6 +219,7 @@ def test_legacy_seed_data_and_offline_write_queue_are_removed():
     app = (LEGACY / "js" / "app.js").read_text(encoding="utf-8")
     reader = (LEGACY / "js" / "read-bridge.js").read_text(encoding="utf-8")
     assert "function seed()" not in app
+    assert "const mk=(id,code,name,t,k,cash)" in app
     assert "SYS_ACCOUNTS" not in app
     assert 'localStorage.setItem("mgr6"' not in app
     assert 'localStorage.setItem("mgr6-sync-pending"' not in app
