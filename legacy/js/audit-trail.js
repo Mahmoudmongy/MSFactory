@@ -225,7 +225,11 @@ function auditActions(row) {
     : source==='je' ? (window.__factoryGetState?.().L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='je')
     : source==='wo' ? (window.__factoryGetState?.().L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='wo')
     : true;
-  const reversed=(window.__factoryGetState?.().L||[]).some(line=>line.src==='undo'&&line.undoOf&&line.undoOf.src===source&&String(line.undoOf.id)===String(record.id));
+  const state=window.__factoryGetState?.()||{};
+  const reversed=['void','reversed','cancelled'].includes(String(record.status||record.st||'').toLowerCase())||
+    !!(record.reversed_by_entry_id||record.reversedByEntryId||record.reversed_by_payment_id||record.reversedByPaymentId)||
+    (state.je||[]).some(entry=>String(entry.reverses_entry_id||entry.reversesEntryId||'')===String(record.cloudId||record.id))||
+    (state.L||[]).some(line=>line.src==='undo'&&line.undoOf&&line.undoOf.src===source&&String(line.undoOf.id)===String(record.id));
   let html='<span class="factory-row-actions">';
   html+='<button type="button" class="g factory-icon-action" data-audit-action="view" data-source="'+source+'" data-record-id="'+id+'" title="'+text('عرض الحركة','View movement')+'">'+text('عرض','View')+'</button>';
   if(posted&&!record.manager_read_only&&!reversed&&['doc','vch','po','je','wo'].includes(source))
