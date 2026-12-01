@@ -38,6 +38,7 @@ EXPECTED = {
     ("private", "has_any_screen_access"): "integer,text[],text",
     ("public", "link_manager_import_source_objects_to_masters"): "integer,integer",
     ("public", "get_manager_import_source_objects"): "integer,integer,text,text,integer,integer",
+    ("public", "get_manager_import_source_object_types"): "integer,integer",
 }
 
 SQL = """
@@ -70,7 +71,8 @@ where (n.nspname, p.proname) in (
   ('public','factory_load_bootstrap'),
   ('private','has_any_screen_access'),
   ('public','link_manager_import_source_objects_to_masters'),
-  ('public','get_manager_import_source_objects')
+  ('public','get_manager_import_source_objects'),
+  ('public','get_manager_import_source_object_types')
 )
 order by 1,2;
 """
@@ -93,7 +95,9 @@ select
   has_function_privilege('authenticated','public.link_manager_import_source_objects_to_masters(integer,integer)','EXECUTE') as authenticated_source_link,
   has_function_privilege('service_role','public.link_manager_import_source_objects_to_masters(integer,integer)','EXECUTE') as service_source_link,
   has_function_privilege('anon','public.get_manager_import_source_objects(integer,integer,text,text,integer,integer)','EXECUTE') as anon_source_list,
-  has_function_privilege('authenticated','public.get_manager_import_source_objects(integer,integer,text,text,integer,integer)','EXECUTE') as authenticated_source_list;
+  has_function_privilege('authenticated','public.get_manager_import_source_objects(integer,integer,text,text,integer,integer)','EXECUTE') as authenticated_source_list,
+  has_function_privilege('anon','public.get_manager_import_source_object_types(integer,integer)','EXECUTE') as anon_source_types,
+  has_function_privilege('authenticated','public.get_manager_import_source_object_types(integer,integer)','EXECUTE') as authenticated_source_types;
 """
 
 MIGRATION_VERSIONS = (
@@ -149,10 +153,10 @@ else:
                 "authenticated_private_provenance", "authenticated_private_work_order_guard",
                 "authenticated_private_start_internal", "authenticated_private_complete_internal",
                 "authenticated_private_cost_internal", "authenticated_private_cancel_internal",
-                "anon_screen_access", "anon_source_link", "authenticated_source_link", "anon_source_list"):
+                "anon_screen_access", "anon_source_link", "authenticated_source_link", "anon_source_list", "anon_source_types"):
         if grants.get(key) is not False:
             problems.append(f"least-privilege grant check failed: {key}={grants.get(key)}")
-    for key in ("authenticated_update_payment", "authenticated_update_invoice", "authenticated_screen_access", "service_source_link", "authenticated_source_list"):
+    for key in ("authenticated_update_payment", "authenticated_update_invoice", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types"):
         if grants.get(key) is not True:
             problems.append(f"authenticated RPC grant missing: {key}={grants.get(key)}")
 
