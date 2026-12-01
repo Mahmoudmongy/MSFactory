@@ -1062,3 +1062,9 @@ def test_filter_row_order_actions_and_persisted_period_visibility():
     assert "function restoreFilterDateUi(key)" in app
     assert "#cn main .filter-card>.filter-actions" in css
     assert "filter-date-toggle{margin-inline-start:auto" in css
+
+
+def test_shared_filter_renderer_has_no_legacy_duplicate():
+    app = read("legacy/js/app.js")
+    assert "function fbar(k,cfg)" not in app
+    assert "var fbar=factoryFbar;" in app
