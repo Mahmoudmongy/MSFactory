@@ -309,6 +309,17 @@ def main() -> None:
                 raise RuntimeError(
                     f"Manager source list RPC has unexpected execute grants: {source_list_privileges}"
                 )
+            source_types_privileges = conn.execute(
+                """SELECT has_function_privilege('authenticated',p.oid,'EXECUTE'),
+                          has_function_privilege('anon',p.oid,'EXECUTE')
+                   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   WHERE n.nspname='public' AND p.proname='get_manager_import_source_object_types'
+                     AND pg_get_function_identity_arguments(p.oid)='p_company_id integer, p_job_id integer'"""
+            ).fetchone()
+            if source_types_privileges != (True, False):
+                raise RuntimeError(
+                    f"Manager source type RPC has unexpected execute grants: {source_types_privileges}"
+                )
         if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
             path.name == "20261201040000_fix_manager_source_account_link_normalization.sql" for path in MIGRATIONS
         ):
