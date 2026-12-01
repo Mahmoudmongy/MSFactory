@@ -217,6 +217,32 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
                 "mapping_status": "unreviewed",
             })
 
+        image_rows = list(read_jsonl(output_dir / "images.jsonl"))
+        existing_image_hashes = {row["source_image_key"]: str(row["source_hash"]).strip() for row in existing_images}
+        for row in image_rows:
+            image_key = row["source_image_key"]
+            existing_hash = existing_image_hashes.get(image_key)
+            if existing_hash is not None:
+                if existing_hash != str(row["content_sha256"]).strip():
+                    raise RuntimeError("An existing Manager source image differs from the source file hash.")
+                continue
+            client.request(
+                "POST",
+                "/rest/v1/rpc/upsert_manager_import_source_image",
+                {
+                    "p_company_id": company_id,
+                    "p_job_id": job_id,
+                    "p_source_file_id": source_file_id,
+                    "p_source_image_key": image_key,
+                    "p_content_type": row.get("content_type") or "application/octet-stream",
+                    "p_source_timestamp": int(row.get("source_timestamp") or 0),
+                    "p_source_hash": row["content_sha256"],
+                    "p_source_file_sha256": expected_hash,
+                    "p_content_base64": row.get("content_base64") or "",
+                },
+                timeout=180,
+            )
+
         change_rows = []
         for row in read_jsonl(output_dir / "changes.jsonl"):
             change_rows.append({
