@@ -1347,7 +1347,22 @@ try{PRF=Object.assign(PRF,JSON.parse(localStorage.getItem("mgr6pref")||"{}"));if
 // Remember each screen's date-range panel state across navigation and sessions.
 // Period panels open only when the user asks. The old saved-state restore is
 // gone on purpose: it reopened panels that the user had not opened this session.
-function persistFilterDateUi(){/* deliberately not persisted; see above */}
+const FILTER_DATE_UI_KEY="msfactory-filter-date-ui:v1";
+function persistFilterDateUi(key,open){
+ try{
+  const state=JSON.parse(localStorage.getItem(FILTER_DATE_UI_KEY)||"{}");
+  const scope=String((CUR&&CUR.sid)||tab||"")+"::"+String(key);
+  state[scope]=!!open;
+  localStorage.setItem(FILTER_DATE_UI_KEY,JSON.stringify(state));
+ }catch(_){}
+}
+function restoreFilterDateUi(key){
+ try{
+  const state=JSON.parse(localStorage.getItem(FILTER_DATE_UI_KEY)||"{}");
+  const scope=String((CUR&&CUR.sid)||tab||"")+"::"+String(key);
+  return typeof state[scope]==="boolean"?state[scope]:false;
+ }catch(_){return false}
+}
 const guard=()=>{if(SAVING)return false;SAVING=1;setTimeout(()=>SAVING=0,700);return true};
 const toast=m=>{const e=$g("#toast");e.textContent=m;e.style.display="block";if(LANGEN)e.textContent=trs(m);clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2800)};
 const bk=`<button type="button" class="g doc-back factory-modal-back" onclick="tryClose()">${ico("back")}<span>رجوع</span></button>`;
@@ -1673,25 +1688,6 @@ function resetPeriodFiltersForScreen(sid){
 }
 const fv=(k,i)=>{const state=FL[k]||{};if(Object.prototype.hasOwnProperty.call(state,i))return state[i]||"";return i==="from"?"":i==="to"?td():"";},ci=(s,q)=>!q||String(s||"").toLowerCase().includes(String(q).toLowerCase()),fin=(k,d)=>(!fv(k,"from")||d>=fv(k,"from"))&&(!fv(k,"to")||d<=fv(k,"to"));
 function fpr(k,x){FL[k]=FL[k]||{};[FL[k].from,FL[k].to]=factoryCyclePeriod("filter:"+k,x);FL[k]._quickPeriod=x;render()}
-function fbar(k,cfg){
- FL[k]=FL[k]||{};const hasD=cfg.some(c=>c[0]==="from"),dateOpen=!!FL[k]._dateOpen;
- const renderField=c=>{const id=c[0],ty=c[1],lb=c[2],op=c[3],hideLabel=!!c[4]||ty==="text",v=fv(k,id);
-  if(ty==="sel")return '<div class="filter-value-field">'+(hideLabel?'':'<label>'+lb+'</label>')+'<select data-filter-key="'+k+'" data-filter-id="'+id+'" data-filter-select="1">'+op.map(o=>{const z=Array.isArray(o)?o:[o,o||"الكل"];return '<option value="'+z[0]+'" '+(String(v)==String(z[0])?"selected":"")+'>'+z[1]+'</option>'}).join("")+'</select></div>';
-  const typ=ty==="date"?"date":"search",dataAttrs=ty==="date"?'data-filter-date-field="1"':'data-filter-search="1"',inputMode=ty==="text"?' inputmode="search"':'';
-  return '<div class="'+(ty==="date"?"filter-date-field":"filter-value-field")+'">'+(hideLabel?'':'<label>'+lb+'</label>')+'<input data-filter-key="'+k+'" data-filter-id="'+id+'" '+dataAttrs+' type="'+typ+'"'+inputMode+' autocomplete="off" autocapitalize="off" spellcheck="false" value="'+String(v).replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" placeholder="'+(ty==="text"?lb:"")+'"></div>';
- };
- // A sixth element on a filter definition marks it as secondary: it stays
- // behind the collapsed "additional filters" panel so the common case keeps a
- // short bar. Screens with no such fields render no panel at all.
- const isAdv=c=>!!c[5],mainCfg=cfg.filter(c=>!isAdv(c)),advCfg=cfg.filter(c=>isAdv(c));
- const fields=mainCfg.filter(c=>c[1]!=="date").map(renderField).join("");
- const dateFields=mainCfg.filter(c=>c[1]==="date").map(renderField).join("");
- const advOpen=!!FL[k]._advOpen;
- const periods=hasD?[["d","اليوم"],["w","الأسبوع"],["m","الشهر"]].map(x=>'<button type="button" class="g filter-quick-period '+(FL[k]._quickPeriod===x[0]?"on":"")+'" '+(FL[k]._quickPeriod===x[0]?'aria-pressed="true"':'aria-pressed="false"')+' onclick="fpr(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>').join(""):"";
- const actions=periods+(hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"إخفاء الفترة":"تحديد الفترة")+'</button>':"")+'<button type="button" class="g filter-clear" onclick="clearFactoryFilters(\''+k+'\')">مسح الفلاتر</button>';
- const advPanel=advCfg.length?'<details class="filter-advanced" '+(advOpen?'open':'')+' ontoggle="filterAdvancedToggle(this)"><summary>'+(LANGEN?"Additional filters":"فلاتر إضافية")+'</summary><div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]!=="date").map(renderField).join("")+'</div>'+(advCfg.some(c=>c[1]==="date")?'<div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]==="date").map(renderField).join("")+'</div>':"")+'</details>':"";
- return '<div class="card filter-card '+(dateOpen?"date-range-open":"")+'" data-filter-group="'+k+'"><div class="row filter-controls">'+fields+'<div class="filter-actions">'+actions+'</div></div><div class="filter-date-panel" '+(dateOpen?'':'hidden')+' aria-hidden="'+(!dateOpen)+'">'+dateFields+(hasD?'<div class="filter-date-actions"><button type="button" class="g filter-date-apply" onclick="commitFilterDateGroup(\''+k+'\')">تطبيق الفترة</button></div>':'')+'</div>'+advPanel+'</div>';
-}
 function toggleFilterDates(btn){const card=btn?.closest(".filter-card");if(!card)return;const open=card.classList.toggle("date-range-open"),key=card.dataset.filterGroup,panel=card.querySelector(".filter-date-panel");if(key){FL[key]=FL[key]||{};FL[key]._dateOpen=open;persistFilterDateUi(key,open);}if(panel){panel.hidden=!open;panel.setAttribute("aria-hidden",String(!open));}btn.setAttribute("aria-expanded",String(open));btn.textContent=open?"⌃ إخفاء الفترة":"⌄ تحديد الفترة";}
 function fbarType(k,id,el){
  FL[k]=FL[k]||{};FL[k][id]=el.value;
@@ -3135,8 +3131,9 @@ function clearFactoryFilters(k){
 }
 function factoryFbar(k,cfg){
  FL[k]=FL[k]||{};
+ if(typeof FL[k]._dateOpen!=="boolean")FL[k]._dateOpen=restoreFilterDateUi(k);
  const isAdv=c=>!!c[5],advCfg=cfg.filter(isAdv),mainCfg=cfg.filter(c=>!isAdv(c));
- const hasD=mainCfg.some(c=>c[0]==="from"),dateOpen=!!FL[k]._dateOpen,advOpen=!!FL[k]._advOpen;
+ const hasD=mainCfg.some(c=>c[1]==="date"),dateOpen=!!FL[k]._dateOpen,advOpen=!!FL[k]._advOpen;
  const esc=t=>String(t??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
  const field=c=>{const [id,ty,lb,op,hideLabel]=c,v=fv(k,id);
   if(ty==="sel")return '<div class="filter-value-field"><label>'+esc(lb)+'</label><select data-filter-key="'+k+'" data-filter-id="'+id+'" data-filter-select="1">'+(op||[]).map(o=>{const z=Array.isArray(o)?o:[o,o||"الكل"];return '<option value="'+esc(z[0])+'" '+(String(v)===String(z[0])?"selected":"")+'>'+esc(z[1])+'</option>'}).join("")+'</select></div>';
@@ -3147,12 +3144,15 @@ function factoryFbar(k,cfg){
  const textFields=mainCfg.filter(c=>c[1]==="text");
  let q="";try{q=sessionStorage.getItem("factory-search:"+((CUR&&CUR.sid)||tab)+":"+k)||""}catch(_){}
  const search=textFields.length?'<div class="filter-value-field factory-global-search"><input type="search" data-factory-global-search="1" data-search-scope="'+k+'" data-filter-key="'+k+'" data-filter-id="'+textFields[0][0]+'" oninput="factorySearchApply(this)" onsearch="factorySearchApply(this)" onkeyup="factorySearchApply(this)" onfocusout="factorySearchApply(this)" placeholder="بحث (يحتوي على...) — AND / OR / > / <" value="'+esc(q)+'"></div>':"";
- const fields=mainCfg.filter(c=>c[1]==="sel").map(field).join("");
+ const fields=mainCfg.filter(c=>c[1]!=="date"&&!(c[1]==="text"&&textFields[0]&&c[0]===textFields[0][0])).map(field).join("");
  const dateFields=mainCfg.filter(c=>c[1]==="date").map(field).join("");
  const periods=hasD?[["d","اليوم"],["w","الأسبوع"],["m","الشهر"]].map(x=>'<button type="button" class="g filter-quick-period '+(FL[k]._quickPeriod===x[0]?"on":"")+'" aria-pressed="'+(FL[k]._quickPeriod===x[0]?"true":"false")+'" onclick="fpr(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>').join(""):"";
- const actions=periods+(hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"⌃ إخفاء الفترة":"⌄ تحديد الفترة")+'</button>':"")+'<button type="button" class="g filter-clear" onclick="clearFactoryFilters(\''+k+'\')">مسح الفلاتر</button>';
+ const dateToggle=hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"⌃ إخفاء الفترة":"⌄ تحديد الفترة")+'</button>':"";
+ const actions=periods+dateToggle;
+ const clearButton='<button type="button" class="g filter-clear" onclick="clearFactoryFilters(\''+k+'\')">مسح الفلاتر</button>';
+ const dateApply=hasD?'<div class="filter-date-actions"><button type="button" class="g filter-date-apply" onclick="commitFilterDateGroup(\''+k+'\')">تطبيق الفترة</button></div>':"";
  const advPanel=advCfg.length?'<details class="filter-advanced" '+(advOpen?"open":"")+' ontoggle="filterAdvancedToggle(this)"><summary>'+(LANGEN?"Additional filters":"فلاتر إضافية")+'</summary><div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]!=="date").map(field).join("")+'</div>'+(advCfg.some(c=>c[1]==="date")?'<div class="row filter-controls filter-advanced-fields">'+advCfg.filter(c=>c[1]==="date").map(field).join("")+'</div>':"")+'</details>':"";
- return '<div class="card filter-card '+(dateOpen?"date-range-open":"")+'" data-filter-group="'+k+'"><div class="row filter-controls">'+search+fields+'<div class="filter-actions">'+actions+'</div></div><div class="filter-date-panel" '+(dateOpen?'':'hidden')+' aria-hidden="'+(!dateOpen)+'">'+dateFields+'</div>'+advPanel+'</div>';
+ return '<div class="card filter-card '+(dateOpen?"date-range-open":"")+'" data-filter-group="'+k+'"><div class="row filter-controls">'+search+fields+clearButton+'</div>'+(actions?'<div class="filter-actions">'+actions+'</div>':"")+'<div class="filter-date-panel" '+(dateOpen?"":"hidden")+' aria-hidden="'+(!dateOpen)+'">'+dateFields+dateApply+'</div>'+advPanel+'</div>';
 }
 
 function filterAdvancedToggle(d){const card=d?.closest?.(".filter-card[data-filter-group]")||d?.parentElement?.closest?.(".filter-card[data-filter-group]");const key=card?.dataset?.filterGroup;if(!key)return;FL[key]=FL[key]||{};FL[key]._advOpen=!!d.open;}
