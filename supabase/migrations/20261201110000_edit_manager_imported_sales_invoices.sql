@@ -1377,7 +1377,28 @@ BEGIN
       USING ERRCODE='42501';
   END IF;
 
-  IF private.is_manager_imported_record(p_company_id,'invoice',p_invoice_id) THEN
+  IF EXISTS (
+       SELECT 1 FROM public.manager_import_postings invoice_map
+       WHERE invoice_map.company_id=p_company_id
+         AND invoice_map.record_type='invoice'
+         AND invoice_map.record_id=p_invoice_id
+     )
+     OR EXISTS (
+       SELECT 1 FROM public.invoices imported_invoice
+       WHERE imported_invoice.id=p_invoice_id
+         AND imported_invoice.company_id=p_company_id
+         AND COALESCE(imported_invoice.notes,'') LIKE 'مستورد من Manager.io%'
+     )
+     OR EXISTS (
+       SELECT 1
+       FROM public.invoices imported_invoice
+       JOIN public.journal_entries imported_journal
+         ON imported_journal.id=imported_invoice.journal_entry_id
+        AND imported_journal.company_id=imported_invoice.company_id
+       WHERE imported_invoice.id=p_invoice_id
+         AND imported_invoice.company_id=p_company_id
+         AND imported_journal.source_type='manager_import'
+     ) THEN
     SELECT EXISTS (
       SELECT 1
       FROM public.manager_import_postings invoice_map
