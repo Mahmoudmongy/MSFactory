@@ -91,6 +91,8 @@ assert "on:\n  push:" not in workflow_source
 assert "on conflict do nothing" in apply_source.lower()
 assert "already_versions" in apply_source
 assert "has_function_privilege" in verify_source
+assert "POLICIES_SQL" in verify_source
+assert "multiple_permissive" not in verify_source  # verification checks the live policy shape directly
 
 print(
     f"Production migration runner verified: {len(expected_versions)} ordered migrations, "
