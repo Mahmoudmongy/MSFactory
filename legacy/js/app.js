@@ -2026,9 +2026,9 @@ function partnerStatementRows(pid){
   const journal=(S.je||[]).find(x=>String(x.id)===String(row.rid));
   const sourceType=journal?.source_type||row.src;
   const sourceId=journal?.sourceId??row.rid;
-  const doc=(sourceType==="invoice"||sourceType==="return"||row.src==="doc")
-   ?(S.docs.find(x=>String(x.id)===String(sourceId))||S.docs.find(x=>x.no==row.ref&&String(x.pid)===String(pid))):null;
-  const voucher=(sourceType==="payment"||row.src==="vch")
+  const doc=(sourceType==="invoice"||sourceType==="return"||sourceType==="manager_import"||row.src==="doc")
+   ?(S.docs.find(x=>String(x.jeId)===String(journal?.id||""))||S.docs.find(x=>String(x.id)===String(sourceId))||S.docs.find(x=>x.no==row.ref&&String(x.pid)===String(pid))):null;
+  const voucher=(sourceType==="payment"||sourceType==="manager_import"||row.src==="vch")
    ?(S.vch.find(x=>String(x.jeId)===String(journal?.id||""))||S.vch.find(x=>String(x.id)===String(sourceId))||S.vch.find(x=>x.no==row.ref&&String(x.pid)===String(pid))):null;
   const type=doc?(TN[doc.t]||"فاتورة"):voucher?(voucher.dir==="in"?"سند قبض":"سند دفع"):sourceType==="manual"||row.src==="je"?"قيد يومية":sourceType==="reversal"?"قيد عكسي":sourceType==="opening"?"رصيد افتتاحي":sourceType==="manager_import"?"حركة مستوردة":"حركة حساب";
   const detail=row.desc||(doc&&Array.isArray(doc.lines)?doc.lines.map(x=>(x.name||"بند")+(x.qty?" × "+qf(x.qty):"")).join("، "):"")||(voucher&&voucher.desc)||(journal&&journal.desc)||"";
