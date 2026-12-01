@@ -2885,6 +2885,7 @@ document.addEventListener('DOMContentLoaded', function(){
     if(e.target.closest('#bg') || e.target.closest('#who') || e.target.closest('#thb') || e.target.closest('#lgb')) return;
     closeIfOpen(e);
   }, true);
+  applySidebarVisibility();
   // Fix selects and dropdowns for mobile - ensure they are clickable
   document.addEventListener('touchstart', function(e){
     if(e.target.tagName === 'SELECT' || e.target.closest('select')){
