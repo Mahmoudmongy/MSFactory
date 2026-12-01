@@ -7,6 +7,7 @@ on:
       - "tools/manager-source-decoder/**"
       - "scripts/import_manager_source_objects.py"
       - "supabase/migrations/20261130230356_manager_source_objects.sql"
+      - "supabase/migrations/20261201170000_manager_source_images_in_postgres.sql"
       - "legacy/js/manager-history.js"
       - "tests/test_manager_source_archive.py"
       - ".github/workflows/test-manager-source-decoder.yml"
@@ -14,7 +15,7 @@ on:
       - "docs/manager-source-archive.md"
   push:
     branches:
-      - "feat/manager-source-database-editable-20261201"
+      - "feat/store-manager-images-in-postgres-20261201"
     paths:
       - "tools/manager-source-decoder/**"
       - ".github/workflows/test-manager-source-decoder.yml"
