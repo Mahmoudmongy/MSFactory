@@ -2946,7 +2946,7 @@ def main() -> None:
                    has_variants,purchase_price,sale_price,tax_code_id,reorder_level,default_warehouse_id,
                    image_url,notes,is_active,company_id)
                 VALUES ('MGR-EDIT-TEST-ITEM','Manager edit test item','صنف اختبار تعديل Manager','',
-                        'purchased',NULL,%s,TRUE,FALSE,10,50,NULL,0,%s,'','',TRUE,%s)
+                        'purchased',NULL,%s,FALSE,FALSE,10,50,NULL,0,%s,'','',TRUE,%s)
                 RETURNING id
             """,(unit_id,import_wh,company_a)).fetchone()[0]
             conn.execute("""
@@ -2964,7 +2964,7 @@ def main() -> None:
             "lines":[{
                 "description":"Imported invoice edit test","quantity":2,"unit_price":50,
                 "discount_rate":0,"tax_rate":0,"account_id":sales_account_id,
-                "item_id":None,"variant_id":None,"warehouse_id":None
+                "item_id":imported_item_id,"variant_id":None,"warehouse_id":import_wh
             }]
         }
         with conn.transaction():
@@ -3002,11 +3002,15 @@ def main() -> None:
                 (manager_edit_invoice_id,),
             ).fetchone()[0]
             conn.execute("""
+                UPDATE public.items SET track_inventory=TRUE
+                WHERE id=%s AND company_id=%s
+            """,(imported_item_id,company_a))
+            conn.execute("""
                 UPDATE public.invoice_lines
-                SET item_id=%s,variant_id=NULL,warehouse_id=%s,account_id=%s,
+                SET variant_id=NULL,warehouse_id=%s,account_id=%s,
                     cost_amount=20,cost_purchased=20,quantity_purchased=2
                 WHERE id=%s AND invoice_id=%s
-            """,(imported_item_id,import_wh,sales_account_id,manager_edit_line_id,manager_edit_invoice_id))
+            """,(import_wh,sales_account_id,manager_edit_line_id,manager_edit_invoice_id))
             conn.execute("""
                 UPDATE public.invoices
                 SET notes='مستورد من Manager.io',subtotal=100,discount_total=0,
