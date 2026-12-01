@@ -961,3 +961,13 @@ def test_warehouse_name_edit_uses_one_guarded_server_first_handler():
     assert 'await sv()' not in handler
     assert '$("#wnparent2").value' not in handler
     assert "function factorySaveWh(" not in LEGACY_JS
+
+
+def test_action_icons_have_semantic_color_and_motion_states():
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert 'button.dataset.factoryActionIcon=name' in LEGACY_ENHANCEMENTS_JS
+    for action in ("view", "edit", "delete", "undo", "print", "start", "deliver"):
+        assert f'.factory-icon-action[data-factory-action-icon="{action}"]' in css
+    assert ".factory-icon-action:hover" in css
+    assert ".factory-icon-action:focus-visible" in css
+    assert "prefers-reduced-motion:reduce" in css
