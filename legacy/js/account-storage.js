@@ -37,7 +37,6 @@ export function scopeFactoryStorage(profile, storage = globalThis.localStorage) 
     for (let index = 0; index < storage.length; index++) {
       const key = storage.key(index);
       if (key === "mgr6-cloud-effect-tombstones" ||
-          key === "factory-branding" ||
           key === "mgr6" ||
           key.startsWith("mgr6::") ||
           key === "mgr6-sync-pending" ||
