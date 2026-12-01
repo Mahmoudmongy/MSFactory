@@ -2046,3 +2046,29 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .ai-partner-lookup>button,.ai-production-lookup>button{width:100%;min-height:38px}
 @media(max-width:640px){.factory-settings-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.factory-settings-group{padding:9px}.factory-settings-group>.tiles{grid-template-columns:1fr}.factory-settings-group .tile{min-height:48px;padding:7px}.factory-report-grid{grid-template-columns:1fr}.factory-report-search{grid-template-columns:minmax(0,1fr)}.factory-report-search span{white-space:normal}.ai-assistant-tools{grid-template-columns:1fr}}
 @media(max-width:380px){.factory-settings-groups{grid-template-columns:1fr}}
+
+/* Responsive type, controls and spacing: compact layouts at phone widths,
+   comfortable density on desktop, without fixed-size form widgets. */
+:root{
+  --fs-xs:clamp(10.5px,calc(10px + .12vw),12px);
+  --fs-sm:clamp(11.5px,calc(11px + .14vw),13px);
+  --fs-md:clamp(13px,calc(12.2px + .2vw),15px);
+  --fs-lg:clamp(15px,calc(14px + .24vw),18px);
+  --fs-xl:clamp(18px,calc(16px + .42vw),23px);
+  --ctl-h:clamp(37px,calc(35px + .35vw),44px);
+  --ctl-h-sm:clamp(33px,calc(32px + .28vw),39px);
+  --card-pad:clamp(10px,calc(9px + .42vw),15px);
+  --sp-5:clamp(9px,calc(8px + .35vw),13px);
+  --sp-6:clamp(12px,calc(10px + .45vw),18px);
+  --sp-7:clamp(14px,calc(12px + .55vw),20px);
+}
+@media(max-width:480px){
+  :root{--tbl-cell-y:6px;--tbl-cell-x:7px;--ctl-pad-x:9px}
+  .ph h2,.ph h3{font-size:clamp(16px,4.8vw,19px)}
+  .fpage{padding:10px}
+}
+.factory-coa-section{height:auto!important;min-height:0!important;align-self:start}
+.factory-coa-section>.factory-table-scroll{height:auto!important;max-height:none!important;min-height:0!important;overflow-y:visible}
+.factory-coa-section .factory-coa-toggle{transition:transform .18s ease,background .18s ease}
+.factory-coa-section .factory-coa-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+.factory-coa-section .factory-coa-toggle svg{transition:transform .18s ease}
