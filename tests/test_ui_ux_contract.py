@@ -1036,3 +1036,9 @@ def test_movement_detail_shows_edit_button_or_explicit_eligibility_reason():
     assert "فاتورة الشراء مرتبطة بسداد" in app
     assert "لا يمكن تعديل أمر إنتاج بدأ التنفيذ أو اكتمل" in app
     assert "editableRecord" in app and "التعديل غير متاح" in app
+
+
+def test_report_search_shows_an_empty_state_when_no_results_match():
+    reports = read("legacy/js/ui/screens/reports.js")
+    assert 'id="factory-report-empty"' in reports
+    assert 'empty.hidden=count>0' in reports
