@@ -161,4 +161,5 @@ def test_manager_source_object_list_rpc_qualifies_job_id_away_from_out_parameter
     assert "j.company_id=p_company_id" in definition
     assert "j.source='manager_local_file'" in definition
     assert "WHERE id=p_job_id" not in definition
-    assert "RETURNS TABLE(\\n  id bigint," in definition
+    returns_clause = definition.split("RETURNS TABLE(", 1)[1].split(")", 1)[0]
+    assert returns_clause.lstrip().startswith("id bigint,")
