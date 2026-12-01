@@ -12,6 +12,8 @@ function factoryFilterReports(value){
  });
  const output=document.querySelector("#factory-report-count");
  if(output)output.textContent=count+(LANGEN?" reports":" تقريرًا");
+ const empty=document.querySelector("#factory-report-empty");
+ if(empty)empty.hidden=count>0;
 }
 /* MSFactory UI — reports screen renderer. */
 function factoryRenderReportsScreen(){
@@ -26,7 +28,7 @@ function factoryRenderReportsScreen(){
   const search='<div class="factory-report-search"><label for="factory-report-search">بحث في التقارير</label><input id="factory-report-search" type="search" placeholder="اكتب اسم التقرير أو جزءًا منه" aria-label="بحث في التقارير" oninput="factoryFilterReports(this.value)"><span id="factory-report-count">'+nRep+' تقريرًا</span></div>';
   return ph(N.rep,'<span class="factory-report-chip">'+nRep+(LANGEN?' reports available':' تقريرًا متاحًا')+'</span>')+search+
    '<div class="preview-report-intro"><b>القوائم المالية الكاملة</b><span>قائمة الدخل والمركز المالي وميزان المراجعة في شاشات مترابطة، مع احتساب القيم من السجلات الفعلية.</span><button type="button" onclick="go(\'statements\')">عرض القوائم المالية</button></div>'+
-   '<div class="factory-report-grid">'+groups.map(group=>'<article class="factory-report-group"><h3>'+group.title+'<span>'+group.ids.length+(LANGEN?' reports':' تقارير')+'</span></h3><ul>'+group.ids.map(id=>{const item=RL.find(row=>row[0]===id);return item?'<li data-report-title="'+item[1]+'"><button type="button" data-report-open="'+id+'" onclick="R.rep=\''+id+'\';render()">'+item[1]+'</button></li>':''}).join('')+'</ul></article>').join('')+'</div>';
+   '<div class="factory-report-grid">'+groups.map(group=>'<article class="factory-report-group"><h3>'+group.title+'<span>'+group.ids.length+(LANGEN?' reports':' تقارير')+'</span></h3><ul>'+group.ids.map(id=>{const item=RL.find(row=>row[0]===id);return item?'<li data-report-title="'+item[1]+'"><button type="button" data-report-open="'+id+'" onclick="R.rep=\''+id+'\';render()">'+item[1]+'</button></li>':''}).join('')+'</ul></article>').join('')+'</div><p id="factory-report-empty" class="mu" hidden>لا توجد تقارير مطابقة لبحثك.</p>';
  }
  const sqlButton=["tb","is","bs","sv"].includes(R.rep)?'<button type="button" class="g" data-sql-report="'+R.rep+'" onclick="loadSqlReport(this.dataset.sqlReport)">عرض التقرير من قاعدة البيانات</button>':"";
  FL.reports=FL.reports||{from:R.from||"",to:R.to||td(),cat:R.cat||"all"};
