@@ -34,6 +34,9 @@ EXPECTED = {
     ("public", "cancel_work_order"): "integer,integer,text",
     ("public", "allocate_manager_import_payments"): "integer",
     ("public", "reconcile_manager_import_stock"): "integer",
+    ("public", "factory_load_bootstrap"): "integer",
+    ("private", "has_any_screen_access"): "integer,text[],text",
+    ("public", "link_manager_import_source_objects_to_masters"): "integer,integer",
 }
 
 SQL = """
@@ -62,7 +65,10 @@ where (n.nspname, p.proname) in (
   ('public','add_work_order_cost'),
   ('public','cancel_work_order'),
   ('public','allocate_manager_import_payments'),
-  ('public','reconcile_manager_import_stock')
+  ('public','reconcile_manager_import_stock'),
+  ('public','factory_load_bootstrap'),
+  ('private','has_any_screen_access'),
+  ('public','link_manager_import_source_objects_to_masters')
 )
 order by 1,2;
 """
@@ -78,13 +84,18 @@ select
   has_function_privilege('authenticated','private.start_work_order_manager_atomic_internal(integer,integer)','EXECUTE') as authenticated_private_start_internal,
   has_function_privilege('authenticated','private.complete_work_order_manager_atomic_internal(integer,integer,jsonb)','EXECUTE') as authenticated_private_complete_internal,
   has_function_privilege('authenticated','private.add_work_order_cost_manager_atomic_internal(integer,integer,jsonb)','EXECUTE') as authenticated_private_cost_internal,
-  has_function_privilege('authenticated','private.cancel_work_order_manager_atomic_internal(integer,integer,text)','EXECUTE') as authenticated_private_cancel_internal;
+  has_function_privilege('authenticated','private.cancel_work_order_manager_atomic_internal(integer,integer,text)','EXECUTE') as authenticated_private_cancel_internal,
+  has_function_privilege('anon','private.has_any_screen_access(integer,text[],text)','EXECUTE') as anon_screen_access,
+  has_function_privilege('authenticated','private.has_any_screen_access(integer,text[],text)','EXECUTE') as authenticated_screen_access,
+  has_function_privilege('anon','public.link_manager_import_source_objects_to_masters(integer,integer)','EXECUTE') as anon_source_link,
+  has_function_privilege('authenticated','public.link_manager_import_source_objects_to_masters(integer,integer)','EXECUTE') as authenticated_source_link,
+  has_function_privilege('service_role','public.link_manager_import_source_objects_to_masters(integer,integer)','EXECUTE') as service_source_link;
 """
 
 MIGRATION_VERSIONS = (
     "20261129220000", "20261129230000", "20261130180000",
     "20261130190000", "20261130200000", "20261130210000",
-    "20261130220000",
+    "20261130220000", "20261201020000", "20261201030000", "20261201040000",
 )
 HISTORY_SQL = (
     "select version from supabase_migrations.schema_migrations "
@@ -133,10 +144,11 @@ else:
     for key in ("anon_update_payment", "anon_update_invoice",
                 "authenticated_private_provenance", "authenticated_private_work_order_guard",
                 "authenticated_private_start_internal", "authenticated_private_complete_internal",
-                "authenticated_private_cost_internal", "authenticated_private_cancel_internal"):
+                "authenticated_private_cost_internal", "authenticated_private_cancel_internal",
+                "anon_screen_access", "anon_source_link", "authenticated_source_link"):
         if grants.get(key) is not False:
             problems.append(f"least-privilege grant check failed: {key}={grants.get(key)}")
-    for key in ("authenticated_update_payment", "authenticated_update_invoice"):
+    for key in ("authenticated_update_payment", "authenticated_update_invoice", "authenticated_screen_access", "service_source_link"):
         if grants.get(key) is not True:
             problems.append(f"authenticated RPC grant missing: {key}={grants.get(key)}")
 

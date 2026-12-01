@@ -400,7 +400,8 @@ def test_factory_bootstrap_uses_single_rls_invoker_rpc():
     assert "supabase.rpc('factory_load_bootstrap'" in loader
     assert "rows('accounts'" not in loader
     assert "rows('employee_profiles'" not in loader
-    assert "createSignedUrl" in loader
+    assert ".createSignedUrls(paths, 3600)" in client
+    assert ".createSignedUrl(" not in client
     assert "SECURITY INVOKER" in migration
     assert "auth.uid()" in migration
     assert "GRANT EXECUTE ON FUNCTION public.factory_load_bootstrap(integer) TO authenticated" in migration

@@ -1,42 +1,60 @@
-# Cloudflare deployment for MSFactory
+# Cloudflare deployment — MSFactory
 
-The active deployment target is **Cloudflare Workers Static Assets**. The application is built from the Supabase-backed PWA in legacy/ and copied to dist/app.
+## Active deployment architecture
 
-## Workers and account
+MSFactory is deployed as **Cloudflare Workers Static Assets**. The application source is the Supabase-backed PWA in `legacy/`, built to `dist/app/`.
 
-- Verified account: b104119c82a95a362525a2c1467cf7e0 (the connected mahmoud.mongi86@outlook.com Cloudflare account). The account currently contains Production Worker msfactory and Preview Worker msfactory-static-preview.
-- Configured Preview Worker name: msfactory-static-preview
-- Configured Production Worker name: msfactory
+- Production Worker: `msfactory`
+- Production URL: https://msfactory.mahmoud-mongi86.workers.dev/app/
+- Preview Worker: `msfactory-static-preview`
+- Preview URL: https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/
+- Verified Cloudflare account: `b104119c82a95a362525a2c1467cf7e0`
+- Connected deployment account: `mahmoud.mongi86@outlook.com`
 
-These names are deployment targets from Wrangler configuration, not evidence that MSFactory has been deployed. The deployment workflows now require the GitHub repository variable `MSFACTORY_CLOUDFLARE_ACCOUNT_ID` and compare it with `wrangler whoami`; set it only after confirming the correct account in the Cloudflare dashboard.
-- Preview config: wrangler.jsonc
-- Production config: wrangler.production.jsonc
+## Environment separation
 
-The old FastAPI/container runtime, including cloudflare/worker.js and Dockerfile-based assets, is not part of the current Static Assets deployment. Its source remains in the repository for tests and migration reference; do not treat Dockerfile, docker-compose, render.yaml or the old worker runtime as the active deployment path.
+| Environment | Supabase Project Ref | Wrangler config | Worker |
+|---|---|---|---|
+| Preview / Testing | `lwdoxnetioqtgmkloygp` | `wrangler.jsonc` | `msfactory-static-preview` |
+| Production | `wgdldjvmjrvpzqivauii` | `wrangler.production.jsonc` | `msfactory` |
+
+The build chooses the correct Supabase configuration through `MSFACTORY_ENV`. Never publish Preview configuration to Production.
+
+## Verified Production deployment
+
+Latest verified deployment at this documentation update:
+
+- Deployment ID: `bab35b2d-7ebb-4237-84f0-6e5e8e082109`
+- Worker version: **15**
+- Traffic: **100%**
+- Created: `2026-11-30T23:34:54Z`
+- Main commit: `51fcec8e4131614400c6e197db9d5f0008463d88` (PR #38 Manager archive)
+
+This verifies that the Manager archive feature in PR #38 was deployed. It does not imply that a later open PR has been deployed.
 
 ## Build and deploy
 
 From the repository root:
 
-1. npm run build
-2. npm ci --prefix cloudflare
-3. Deploy Preview with the GitHub Actions workflow or Wrangler using the Preview config.
-4. Production is a separate manual workflow and requires the explicit YES confirmation.
+1. `npm ci`
+2. `npm run build`
+3. For local Wrangler tooling: `npm ci --prefix cloudflare`
+4. Preview deployment uses `.github/workflows/deploy-preview.yml`.
+5. Production deployment uses `.github/workflows/deploy-production.yml` after successful Main CI and the workflow's account/project checks.
 
-## Release safety state — 26 November 2026
+Production deployment must use the configured Cloudflare account and the Production Supabase project. Do not bypass the workflow's checks or manually upload Preview assets to Production.
 
-- Main is the only source-of-truth branch.
-- preview/msfactory-mainline-2026-11-23 was 41 commits behind Main at the last comparison.
-- legacy/api-config.js currently points to the Supabase testing project MSFactory-Testing (lwdoxnetioqtgmkloygp), not the production project MSFactory (wgdldjvmjrvpzqivauii).
-- Do not deploy Production until the selected branch contains current Main and the built API config points to the verified production project.
-- PR #21 was merged into Main on 26 November 2026. It adds workflow guards for stale branches, the Preview/Production Supabase project split, and Cloudflare account verification. The account ID is verified as b104119c82a95a362525a2c1467cf7e0; keep the GitHub repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID aligned with it. The workflow blocks deployment if the token resolves to a different account. These protections are active in Main, but they do not deploy anything by themselves.
+## Retired runtime
 
-An isolated Preview Worker was previously deployed from `audit/stability-performance-20261126` at commit `4fcf3682068d2abf99672ffe876eb3c727b15040`. That preview predates the later PR #24, #25, #26, and #27 merges and is not proof that the final Main build has been visually accepted or deployed. No Production deployment was performed, and no deployment was run after these merges. The account ID was verified on 30 November 2026; the latest Production deployment still requires post-merge workflow confirmation. See docs/PROJECT_GUIDE_AR.md and ../DEPLOY-AR.md for the current release checklist.
+The old FastAPI/Container deployment is not part of the current application runtime. Its deployment-only artifacts (`Dockerfile`, `.dockerignore`, `render.yaml`, `scripts/start.sh`, `app/seed.py`, `scripts/seed_demo.py`, and `cloudflare/worker.js`) have been removed from the active tree. The legacy Python source under `app/` and Alembic migrations remain only for Python tests and migration reference; they are not deployed by Workers.
 
+## Cache and PWA release checklist
 
-## Post-merge release status — 30 November 2026
+When changing frontend assets:
 
-- PR #35 was merged to Main at merge commit 76456bb6f032f18841d42a0d95b0c6d19677495a.
-- Supabase migrations and the 21 RPC/helper signature and privilege checks were completed before the merge.
-- The verified account is b104119c82a95a362525a2c1467cf7e0. The Production Worker msfactory exists, but the latest deployment currently recorded by Cloudflare is 2026-11-30 21:46:04 UTC (version 13), before the PR #35 merge at 22:05 UTC. Do not claim PR #35 is deployed until a newer Production deployment is confirmed.
-- Verify Main CI and the protected Production deployment workflow after the merge. Do not bypass account matching or CI checks.
+1. Update asset query versions in `legacy/index.html` where used.
+2. Increment `factory-vNNN` in `legacy/sw.js` so installed clients activate the new cache.
+3. Run the static build and frontend regression tests.
+4. Verify the deployed Worker version and, when a browser session is available, confirm Service Worker activation and asset refresh on Desktop and Mobile.
+
+The Service Worker caches static application assets only. It does not cache Supabase API responses or operational company data.

@@ -211,13 +211,18 @@ def main() -> None:
             raise RuntimeError("Live RPC reconciliation migration did not install all nine canonical functions")
         expected_rpc_hashes = {
             "update_item": "a27bf2742e2655456bdb44473210245e",
-            "factory_load_bootstrap": "118607c3f060b8bf6954f378f44ae3a2",
+            "factory_load_bootstrap": "8e306b46fd593bb5e24c30da58dfe2b4",
             "archive_manager_import_copy": "d803923786a78dc75c76ed582eb52038",
             "import_manager_transactions": "1fe5501c71a40c82bdd01373d02e88dd",
             "value_manager_import_stock": "ccef9b93bd3bd4ba7655c1b8934f1831",
             "record_manual_stock_movement": "5e995f7db8acc6cc0391f97de0f30bb1",
             "record_inventory_damage": "98f2f48f4c72644dbd5d2357aa313825",
         }
+        # The recovered production history intentionally replays the
+        # pre-compaction bootstrap RPC from its reconciliation candidate.
+        # The active migration chain below replaces it with the compact payload.
+        if os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            expected_rpc_hashes["factory_load_bootstrap"] = "118607c3f060b8bf6954f378f44ae3a2"
         actual_rpc_hashes = conn.execute(
             """SELECT p.proname, md5(pg_get_functiondef(p.oid))
                FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -229,6 +234,68 @@ def main() -> None:
             raise RuntimeError(
                 f"Canonical RPC definition hashes differ from the verified replay: {actual_rpc_hashes}"
             )
+        if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
+            path.name == "20261201030000_optimize_rls_screen_access_checks.sql" for path in MIGRATIONS
+        ):
+            optimized_screen_access = conn.execute(
+                "SELECT pg_get_functiondef('private.has_any_screen_access(integer,text[],text)'::regprocedure)"
+            ).fetchone()[0]
+            for required_fragment in (
+                "WHEN m.role IN ('owner','admin') THEN TRUE",
+                "FROM public.memberships AS m",
+                "LEFT JOIN public.employee_profiles AS ep",
+                "WHERE private.has_screen_access(p_company_id,s.screen,p_mode)",
+            ):
+                if required_fragment not in optimized_screen_access:
+                    raise RuntimeError(
+                        f"Optimized screen-access helper is missing required behavior: {required_fragment}"
+                    )
+            if "bool_or(private.has_screen_access" in optimized_screen_access:
+                raise RuntimeError("Screen-access helper still performs one nested permission lookup per screen")
+            screen_access_privileges = conn.execute(
+                """SELECT p.prosecdef,
+                          has_function_privilege('authenticated',p.oid,'EXECUTE'),
+                          has_function_privilege('anon',p.oid,'EXECUTE')
+                   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   WHERE n.nspname='private' AND p.proname='has_any_screen_access'
+                     AND pg_get_function_identity_arguments(p.oid)='p_company_id integer, p_screens text[], p_mode text'"""
+            ).fetchone()
+            if screen_access_privileges != (True, True, False):
+                raise RuntimeError(
+                    f"Optimized screen-access helper has unexpected security/execute grants: {screen_access_privileges}"
+                )
+        if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
+            path.name == "20261201040000_fix_manager_source_account_link_normalization.sql" for path in MIGRATIONS
+        ):
+            source_link_definition = conn.execute(
+                "SELECT pg_get_functiondef('public.link_manager_import_source_objects_to_masters(integer,integer)'::regprocedure)"
+            ).fetchone()[0]
+            for required_fragment in (
+                "SECURITY DEFINER",
+                "auth.role()",
+                "SELECT lower(btrim(a.source_name)) AS source_key",
+                "GROUP BY lower(btrim(a.source_name))",
+                "count(DISTINCT lower(btrim(a2.source_name)))",
+            ):
+                if required_fragment not in source_link_definition:
+                    raise RuntimeError(
+                        f"Manager source linker is missing normalized account matching: {required_fragment}"
+                    )
+            if "SELECT lower(a.source_name) AS source_key" in source_link_definition:
+                raise RuntimeError("Manager source linker still selects a non-grouped account-name expression")
+            source_link_grants = conn.execute(
+                """SELECT p.prosecdef,
+                          has_function_privilege('service_role',p.oid,'EXECUTE'),
+                          has_function_privilege('authenticated',p.oid,'EXECUTE'),
+                          has_function_privilege('anon',p.oid,'EXECUTE')
+                   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   WHERE n.nspname='public' AND p.proname='link_manager_import_source_objects_to_masters'
+                     AND pg_get_function_identity_arguments(p.oid)='p_company_id integer, p_job_id integer'"""
+            ).fetchone()
+            if source_link_grants != (True, True, False, False):
+                raise RuntimeError(
+                    f"Manager source linker has unexpected security/execute grants: {source_link_grants}"
+                )
         stock_reconcile_definition = conn.execute(
             "SELECT pg_get_functiondef('public.reconcile_manager_import_stock(integer)'::regprocedure)"
         ).fetchone()[0]

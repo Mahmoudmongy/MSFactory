@@ -67,21 +67,15 @@
   });
 })();
 </script>
-</head>
-<script type="module" src="./js/auth-bootstrap.js?v=1"></script>
-<body>
-<div id="factory-boot-screen" role="status" aria-live="polite"><div class="factory-boot-card"><img id="factory-boot-logo" src="./assets/icon.svg" alt="شعار الشركة"><div class="factory-boot-copy"><strong>MS Factory</strong><small id="factory-boot-phase">جاري التحميل</small></div><span class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div><script>
+<script>
 (function(){
  function applyCachedFactoryBrand(){
   try{
    const saved=JSON.parse(localStorage.getItem('factory-branding')||'{}')||{};
-   const legacy=JSON.parse(localStorage.getItem('mgr6')||'{}')||{};
-   const nameValue=saved.name||legacy.name||legacy.company_name||legacy.biz?.name;
-   const logoValue=saved.logo||legacy.logo||legacy.biz?.logo||legacy.company?.logo;
    const card=document.querySelector('.factory-boot-card');if(!card)return;
    const name=card.querySelector('.factory-boot-copy strong'),logo=card.querySelector('img'),phase=document.getElementById('factory-boot-phase');
-   if(name&&nameValue)name.textContent=String(nameValue).slice(0,120);
-   if(logo&&typeof logoValue==='string'&&/^data:image\//i.test(logoValue))logo.src=logoValue;
+   if(name&&saved.name)name.textContent=String(saved.name).slice(0,120);
+   if(logo&&typeof saved.logo==='string'&&/^data:image\//i.test(saved.logo))logo.src=saved.logo;
    if(phase)phase.textContent='جاري التحميل';
   }catch(_){}
  }
@@ -89,6 +83,10 @@
  window.addEventListener('factory-database-ready',applyCachedFactoryBrand);
 })();
 </script>
+</head>
+<script type="module" src="./js/auth-bootstrap.js?v=1"></script>
+<body>
+<div id="factory-boot-screen" role="status" aria-live="polite"><div class="factory-boot-card"><img id="factory-boot-logo" src="./assets/icon.svg" alt="شعار الشركة"><div class="factory-boot-copy"><strong>MS Factory</strong><small id="factory-boot-phase">جاري التحميل</small></div><span class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
 
 <div id="app">
   <div id="sb-overlay" onclick="closeSB()"></div>

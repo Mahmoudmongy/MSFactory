@@ -81,6 +81,33 @@ const ROLE_PERMISSIONS = {
 let contextPromise = null;
 let bootstrapPromise = null;
 
+/**
+ * Sign employee document paths in one Storage request rather than one request
+ * per employee. Deduplicating paths also avoids repeated signatures for shared
+ * document objects. The image URLs are short-lived and never persisted.
+ */
+async function attachEmployeeDocumentUrls(storageClient, employees) {
+  const paths = [...new Set((employees || [])
+    .map((employee) => String(employee?.id_image_path || '').trim())
+    .filter(Boolean))];
+  if (!paths.length) return;
+
+  const { data, error } = await storageClient
+    .from('employee-documents')
+    .createSignedUrls(paths, 3600);
+  if (error) {
+    console.warn('Employee document URL signing failed:', error);
+    return;
+  }
+
+  const urls = new Map((data || [])
+    .filter((entry) => entry?.path && entry?.signedUrl)
+    .map((entry) => [entry.path, entry.signedUrl]));
+  for (const employee of employees || []) {
+    employee.id_image_url = urls.get(String(employee?.id_image_path || '').trim()) || '';
+  }
+}
+
 async function productionReadOnlyRequest(resource = 'bootstrap', params = {}) {
   if (!productionReadOnlyClient || !config.productionReadOnlyApiUrl) {
     throw new Error('واجهة قراءة Production غير مهيأة في إعدادات المعاينة.');
@@ -110,12 +137,7 @@ async function productionReadOnlyRequest(resource = 'bootstrap', params = {}) {
   try { payload = await response.json(); } catch (_) {}
   if (!response.ok) throw new Error(payload.error || 'تعذر قراءة بيانات Production (' + response.status + ').');
   if (resource === 'employee-profiles' && window.__factoryAuthProfile?.is_admin && Array.isArray(payload.data)) {
-    await Promise.all(payload.data.map(async (employee) => {
-      if (!employee.id_image_path) return;
-      const { data: signed } = await productionReadOnlyClient.storage
-        .from('employee-documents').createSignedUrl(employee.id_image_path, 3600);
-      employee.id_image_url = signed?.signedUrl || '';
-    }));
+    await attachEmployeeDocumentUrls(productionReadOnlyClient.storage, payload.data);
   }
   return payload;
 }
@@ -363,13 +385,7 @@ export function loadBootstrap({ fresh = false } = {}) {
         window.__factoryStorageSigningMs = 0;
         if (productionLegacyProfile.is_admin) {
           const signingStartedAt = performance.now();
-          await Promise.all(team.map(async (employee) => {
-            if (!employee.id_image_path) return;
-            const { data: signed } = await productionReadOnlyClient.storage
-              .from('employee-documents')
-              .createSignedUrl(employee.id_image_path, 3600);
-            employee.id_image_url = signed?.signedUrl || '';
-          }));
+          await attachEmployeeDocumentUrls(productionReadOnlyClient.storage, team);
           window.__factoryStorageSigningMs = Math.round(performance.now() - signingStartedAt);
         }
         window.MSFACTORY_PRODUCTION_READ_ONLY = true;
@@ -431,13 +447,7 @@ export function loadBootstrap({ fresh = false } = {}) {
       const team = Array.isArray(bootstrapData.team) ? bootstrapData.team : [];
       const signingStartedAt = performance.now();
       if (ctx.legacyProfile.is_admin) {
-        await Promise.all(team.map(async (employee) => {
-          if (!employee.id_image_path) return;
-          const { data: signed } = await supabase.storage
-            .from('employee-documents')
-            .createSignedUrl(employee.id_image_path, 3600);
-          employee.id_image_url = signed?.signedUrl || '';
-        }));
+        await attachEmployeeDocumentUrls(supabase.storage, team);
       }
       window.__factoryStorageSigningMs = Math.round(performance.now() - signingStartedAt);
       console.info('[MSFactory startup] bootstrap request complete', {
@@ -848,11 +858,7 @@ export async function apiJson(path, options = {}) {
         };
       });
       if(ctx.legacyProfile?.is_admin){
-        await Promise.all(joined.map(async(row)=>{
-          if(!row.id_image_path)return;
-          const {data}=await supabase.storage.from('employee-documents').createSignedUrl(row.id_image_path,3600);
-          row.id_image_url=data?.signedUrl||'';
-        }));
+        await attachEmployeeDocumentUrls(supabase.storage, joined);
       }
       return result(joined);
     }

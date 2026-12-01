@@ -1,57 +1,48 @@
-# دليل البناء والمعاينة — MSFactory
+# البناء والمعاينة والنشر — MSFactory
 
-**المرجع الملزم:** `AGENTS.md` (v2.0). هذه الوثيقة تفاصيل تنفيذية فقط، ولا تضيف قواعد.
+**المرجع الحالي:** [دليل الحالة والبنية](PROJECT_GUIDE_AR.md)، [دليل Cloudflare](../cloudflare/README.md)، و[AGENTS.md](../AGENTS.md).
 
-## تسلسل البناء (الترتيب إلزامي)
+## مسار البناء الحالي
 
-```bash
-bash scripts/build_static.sh          # legacy/ -> dist/app/
-bash .openhands/preview/build.sh      # build + rewrite dist/api-config.js
-bash .openhands/preview/start.sh      # serve on :12000
-```
+- المصدر الفعلي للواجهة: `legacy/`.
+- ناتج البناء: `dist/app/` عبر `npm run build` (يستدعي `scripts/build_static.sh`).
+- لا تعدّل `dist/` يدوياً.
+- مجلد `app/` ليس ناتج بناء الواجهة؛ هو تطبيق FastAPI تاريخي ما زال مستخدماً في اختبارات Python ومراجع الترحيل، وليس مسار نشر Workers الحالي.
 
-**الترتيب مهم:** `.openhands/preview/build.sh` يجب أن يُشغَّل **أخيراً**، لأنه يعيد كتابة
-`dist/api-config.js` ليشير إلى `/supabase` على نفس الأصل (same-origin proxy).
-تشغيله قبل `scripts/build_static.sh` يمسح هذا التعديل، فيفشل تسجيل الدخول برسالة:
-`Failed to send a request to the Edge Function`.
+## فصل البيئات
 
-## مصادر الملفات
+| البيئة | Supabase | إعداد البناء | Worker |
+|---|---|---|---|
+| Preview | `lwdoxnetioqtgmkloygp` | `MSFACTORY_ENV=preview` | `msfactory-static-preview` |
+| Production | `wgdldjvmjrvpzqivauii` | `MSFACTORY_ENV=production` | `msfactory` |
 
-- `legacy/` هو المصدر الوحيد. لا تُعدّل `app/` ولا `dist/` يدوياً؛ كلاهما ناتج بناء.
-- أي تعديل يدوي في `dist/` يُفقد عند أول بناء.
+- Preview: `legacy/api-config.js` و`cloudflare/wrangler.jsonc`.
+- Production: `legacy/api-config.production.js` و`cloudflare/wrangler.production.jsonc`.
+- لا تستخدم proxy `/supabase` القديم أو خطوات `.openhands/preview/build.sh` لمسار النشر الحالي.
 
-## كسر الكاش
+## المعاينة
 
-عند تعديل أي أصل (CSS/JS)، يجب:
+المعاينة المنشورة هي Worker مستقل متصل بقاعدة Testing:
+https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/
 
-1. رفع رقم `?v=` لذلك الأصل في `legacy/index.html`.
-2. رفع اسم كاش الـservice worker (`factory-vNNN`) في `legacy/sw.js`.
+يتم النشر عبر GitHub Actions في `.github/workflows/deploy-preview.yml`. لا تنشر حزمة Preview إلى Worker الإنتاج.
 
-بدون ذلك يخدم المتصفح الملف القديم من الكاش، ويظهر التعديل كأنه لم يحدث.
+## الإنتاج
 
-## بيئة المعاينة
+رابط الإنتاج:
+https://msfactory.mahmoud-mongi86.workers.dev/app/
 
-- المعاينة المعتمدة: `https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/`.
-- عند عدم وجود جلسة مصادق عليها، يحول التطبيق `/app/` إلى `/app/auth`؛ لا تُدرج بيانات دخول الاختبار أو مفاتيح سرية في هذا الدليل أو في المستودع.
+يتم النشر عبر GitHub Actions في `.github/workflows/deploy-production.yml` بعد نجاح CI على Main، مع فحوص حساب Cloudflare وProject Ref. النشر اليدوي يتطلب التأكيد الموجود في Workflow.
+
+## الكاش وPWA
+
+عند تعديل أصول الواجهة:
+1. حدّث query version للأصل إذا كان مستخدماً في HTML.
+2. ارفع `factory-vNNN` في `legacy/sw.js` حتى لا يستمر المتصفح في استخدام Cache قديم.
+3. اختبر تحديث Service Worker بعد النشر على متصفح فعلي.
 
 ## الاختبارات
 
-- اختبارات العقود المصدرية تُقرأ من `legacy/` مباشرة ولا تحتاج قاعدة بيانات.
-- في CI يجب تشغيل `python -m alembic upgrade head` قبل أول أمر `pytest`؛ لأن `tests/conftest.py` ينفذ fixture جلسة يعيد إنشاء مخطط قاعدة الاختبار، وتشغيله قبل Alembic يؤدي إلى `DuplicateTable`.
-- اختبارات قاعدة البيانات تحتاج PostgreSQL الاختبارية/المؤقتة المخصصة. لا تستخدم Production لتشغيلها. إذا ظهر
-  `ENOTFOUND tenant/user postgres... not found` فالسبب بنية تحتية لا كود.
-  عندها شغّل اختبارات المصدر وحدها من مجلد مؤقت داخل المستودع مع `conftest.py` فارغ
-  لتجاوز fixtures قاعدة البيانات في `tests/conftest.py`، واذكر صراحةً أن اختبارات
-  قاعدة البيانات لم تُشغَّل.
+CI يشغّل بناء Workers، اختبارات JavaScript وDeno، فحوص SQL/RLS، واختبارات Python مع قاعدة PostgreSQL مؤقتة. لا تستخدم Production لتشغيل الاختبارات.
 
-## قياس الواجهة قبل وبعد
-
-هذه الواجهة تحتوي عدة ملفات CSS متداخلة وسلاسل وراثة طويلة، فالقاعدة التي تبدو صحيحة
-في المصدر كثيراً ما تُلغى في وقت التشغيل. أثبت كل إصلاح بصري بقراءة
-`getComputedStyle` والأبعاد الفعلية من الصفحة الحية، لا بقراءة CSS فقط.
-
-بعد كل تعديل واجهة، أعد الفحص على عرض الموبايل (390px) والتابلت وسطح المكتب، وتأكد أن:
-لا نص يخرج خارج حدود الزر أو البطاقة، ولا عنصر يتجاوز حافة الشاشة، ولا شيء يُقص أو
-يُنكسر منتصف الكلمة، والمسافات ما زالت مقصودة. لا تُسجل المراجعة البصرية مكتملة إلا بعد
-فتح الشاشات الداخلية بجلسة مصادق عليها وقراءة `getComputedStyle` والأبعاد الفعلية؛
-اختبارات العقود المصدرية لا تغني عن هذه المراجعة.
+للتفاصيل الدقيقة وأوامر التحقق، راجع [دليل الحالة الحالي](PROJECT_GUIDE_AR.md) و[دليل Cloudflare](../cloudflare/README.md).

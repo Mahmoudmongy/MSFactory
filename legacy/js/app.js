@@ -52,16 +52,14 @@ window.factoryResetPeriodCycle=factoryResetPeriodCycle;
 const prs=fn=>U([["d","اليوم"],["w","الأسبوع"],["m","الشهر"]],x=>'<button class="g" onclick="'+fn+"(\'"+x[0]+"\')"+'">'+x[1]+'</button>');
 const GEO0={"القاهرة":["القاهرة الجديدة","مدينة نصر","المعادي","شبرا","مصر الجديدة"],"الجيزة":["الدقي","6 أكتوبر","الشيخ زايد","الهرم","إمبابة"],"الإسكندرية":["المنتزه","سموحة","العجمي","برج العرب"],"الدقهلية":["المنصورة","ميت غمر","السنبلاوين","طلخا"],"الشرقية":["الزقازيق","العاشر من رمضان","بلبيس","فاقوس"],"القليوبية":["بنها","شبرا الخيمة","قليوب","العبور"],"الغربية":["طنطا","المحلة الكبرى","كفر الزيات"],"المنوفية":["شبين الكوم","السادات","منوف"],"البحيرة":["دمنهور","كفر الدوار","رشيد"],"كفر الشيخ":["كفر الشيخ","دسوق"],"دمياط":["دمياط","دمياط الجديدة","رأس البر"],"بورسعيد":["بورسعيد","بورفؤاد"],"الإسماعيلية":["الإسماعيلية","التل الكبير"],"السويس":["السويس"],"الفيوم":["الفيوم","سنورس"],"بني سويف":["بني سويف","الواسطي"],"المنيا":["المنيا","ملوي","مغاغة"],"أسيوط":["أسيوط","ديروط"],"سوهاج":["سوهاج","جرجا"],"قنا":["قنا","نجع حمادي"],"الأقصر":["الأقصر","إسنا"],"أسوان":["أسوان","كوم أمبو"],"البحر الأحمر":["الغردقة","سفاجا"],"الوادي الجديد":["الخارجة","الداخلة"],"مطروح":["مرسى مطروح","العلمين"],"شمال سيناء":["العريش"],"جنوب سيناء":["شرم الشيخ","الطور"]};
 const mk=(id,code,name,t,k,cash)=>({id,code,name,t,k:k||"",cash:cash||0,cur:"EGP"});
-function seed(){const d0=td(),n0=Date.now(),op=(a,dr,cr)=>({d:d0,ts:n0,ref:"JE-0001",desc:"رصيد افتتاحي",a,dr,cr,pid:0,src:"je"});
-const s={name:"MS Factory",logo:"",pct:{w:20,r:40},geo:JSON.parse(JSON.stringify(GEO0)),per:{from:d0.slice(0,4)+"-01-01",to:d0},hide:[],
-accts:[mk(1,"1001","الخزنة","A","",1),mk(2,"1002","بنك","A","",1),mk(3,"1003","فودافون كاش","A","",1),mk(4,"1100","العملاء","A","ar"),mk(5,"1200","المخزون","A","inv"),mk(6,"1250","تحت التصنيع","A","wip"),mk(7,"2100","الموردون","L","ap"),mk(8,"3001","رأس المال","Q","cap"),mk(9,"4100","المبيعات","I","sales"),mk(10,"5100","تكلفة المبيعات","X","cogs"),mk(11,"5200","مصروفات التصنيع لدى الغير","X"),mk(12,"5210","نثريات إنتاج","X"),mk(13,"5300","هالك مخزن","X","waste"),mk(14,"5400","مصروفات تحويل بنك","X"),mk(15,"5410","مصروفات فودافون كاش","X"),mk(16,"5500","مصروفات شحن","X"),mk(17,"5600","دعاية وإعلان","X"),mk(18,"5150","خصومات المبيعات","X","sdisc"),mk(19,"4200","خصومات المشتريات","I","pdisc")],
-wh:[{id:1,name:"قماش"},{id:2,name:"مستلزمات"},{id:3,name:"منتج نهائي"}],
-items:[{id:1,name:"قماش جيرسي",sku:"FB001",wh:1,unit:"متر",buy:90,retail:0,wholesale:0,img:"",st:{"أبيض":120},val:10800},{id:2,name:"زراير",sku:"AC001",wh:2,unit:"قطعة",buy:2,retail:0,wholesale:0,img:"",st:{"-":500},val:1000},{id:3,name:"تيشيرت",sku:"TS001",wh:3,unit:"قطعة",buy:120,retail:250,wholesale:190,img:"",st:{"أبيض / M":20},val:2400}],
-partners:[{id:1,name:"عميل قطاعي (نقدي)",phone:"",c:1,s:0,type:"r",gov:"",city:"",adr:""},{id:2,name:"محلات الأمل",phone:"01000000000",c:1,s:1,type:"w",gov:"القاهرة",city:"شبرا",adr:"شارع الترعة"},{id:3,name:"شركة النسيج الحديثة",phone:"",c:0,s:1,type:"w",gov:"الغربية",city:"المحلة الكبرى",adr:""}],
-docs:[],po:[],vch:[],wo:[],codes:[],je:[{no:"JE-0001",date:d0,ts:n0,desc:"رصيد افتتاحي"}],emp:[],mv:[],L:[op(1,50000,0),op(2,150000,0),op(5,14200,0),op(8,0,214200)]};
-s.items.forEach(i=>Object.entries(i.st).forEach(([v,q])=>s.mv.push({d:d0,ts:n0,iid:i.id,v,q,val:q*i.buy,ref:"رصيد افتتاحي",pid:0})));return s}
-let S=seed(); // Legacy local snapshots are intentionally ignored; Supabase hydrates the state.
-const SYS_ACCOUNTS=(S.accts||[]).map(x=>({...x}));
+// Empty state shell only. Operational data is hydrated from Supabase; no demo
+// accounts, opening balances, sample items, partners or offline queue are seeded.
+let S = {
+ name:"MS Factory",logo:"",pct:{w:20,r:40},geo:JSON.parse(JSON.stringify(GEO0)),
+ per:{from:td().slice(0,4)+"-01-01",to:td()},hide:[],
+ accts:[],wh:[],items:[],partners:[],docs:[],po:[],vch:[],wo:[],
+ codes:[],je:[],emp:[],mv:[],L:[],groups:[],units:[]
+};
 window.__factoryDatabaseFirst=true;
 window.__factoryGetState=()=>S;
 window.__factoryReplaceArrays=(data)=>{if(!data||typeof data!=="object")return;for(const [k,v] of Object.entries(data)){if(Array.isArray(v))S[k]=v;else if(k==="__meta"&&v&&typeof v==="object"){Object.assign(S,v);S.__hydrated=true;}}
@@ -69,7 +67,15 @@ window.__factoryReplaceArrays=(data)=>{if(!data||typeof data!=="object")return;f
  // already showing, so splitting ``per`` and ``rep`` is not a visible change.
  if(!S.rep&&S.per&&(S.per.from||S.per.to))S.rep={from:S.per.from||"",to:S.per.to||""};
  cachePublicFactoryBranding();try{render()}catch(e){}};
-const sv=()=>{try{S.pend=(S.pend||0)+1;if(window.__factoryDatabaseFirstFailed&&navigator.onLine){alert("تعذر الاتصال بقاعدة البيانات. لم يتم تأكيد حفظ العملية؛ حاول مرة أخرى بعد عودة الاتصال.");return Promise.resolve(false);}if(window.__factoryDatabaseFirstReady&&typeof window.__factoryPersistState==="function"){return Promise.resolve(window.__factoryPersistState(S)).then(result=>result!==false).catch(e=>{console.error("Database save failed:",e);alert(arError(e, "تعذر حفظ التغييرات في قاعدة البيانات"));return false;});}else if(!navigator.onLine){localStorage.setItem("mgr6",JSON.stringify(S));localStorage.setItem("mgr6-sync-pending",JSON.stringify({at:Date.now(),pend:S.pend}));return Promise.resolve(true);}else{alert("البرنامج لسه بيجهز الاتصال بقاعدة البيانات. انتظر لحظات ثم أعد المحاولة.");return Promise.resolve(false);}}catch(e){console.error("State save failed:",e);return Promise.resolve(false)}};
+const sv=()=>{try{
+ if(window.__factoryDatabaseFirstFailed){alert("تعذر الاتصال بقاعدة البيانات. لم يتم تأكيد حفظ العملية؛ أعد الاتصال ثم حاول مرة أخرى.");return Promise.resolve(false);}
+ if(window.__factoryDatabaseFirstReady&&typeof window.__factoryPersistState==="function"){
+  return Promise.resolve(window.__factoryPersistState(S)).then(result=>result!==false).catch(e=>{console.error("Database save failed:",e);alert(arError(e,"تعذر حفظ التغييرات في قاعدة البيانات"));return false;});
+ }
+ if(!navigator.onLine){alert("لا يوجد اتصال بالإنترنت. لا يحفظ MSFactory عمليات دون اتصال؛ أعد الاتصال ثم حاول مرة أخرى.");return Promise.resolve(false);}
+ alert("البرنامج لسه بيجهز الاتصال بقاعدة البيانات. انتظر لحظات ثم أعد المحاولة.");
+ return Promise.resolve(false);
+}catch(e){console.error("State save failed:",e);return Promise.resolve(false)}};
 const FACTORY_SAVE_LOCKS=new Set();
 function lockFactorySave(key){if(FACTORY_SAVE_LOCKS.has(key))return false;FACTORY_SAVE_LOCKS.add(key);return true}
 function unlockFactorySave(key){FACTORY_SAVE_LOCKS.delete(key)}
@@ -86,7 +92,7 @@ window.esc=window.esc||function(v){return String(v??"").replace(/[&<>"']/g,ch=>(
 
 /* ===== ledger + stock core ===== */
 const ACCOUNT_AR={"Accounts receivable":"العملاء","Accounts payable":"الموردون","Cash & cash equivalents":"النقدية وما في حكمها","Cash and cash equivalents":"النقدية وما في حكمها","Inventory":"المخزون","Inventory - cost":"تكلفة المخزون","Sales":"المبيعات","Cost of sales":"تكلفة المبيعات","Retained earnings":"الأرباح المحتجزة","Owners equity":"حقوق الملكية"},accountLabel=a=>!LANGEN?(ACCOUNT_AR[a?.name]||a?.name||""):(a?.name||"");
-const ak=k=>{let a=S.accts.find(x=>x.k==k);if(!a){const t=SYS_ACCOUNTS.find(x=>x.k==k);if(!t)throw new Error("الحساب الافتراضي غير معروف: "+k);a={...t,id:uid()};S.accts.push(a)}return a.id},ac_=id=>S.accts.find(a=>a.id==id)||{},an=id=>accountLabel(ac_(id)),nat=a=>"AX".includes(a.t)?1:-1;
+const ak=k=>{const a=S.accts.find(x=>x.k==k);if(!a)throw new Error("الحساب المرتبط بالعملية غير موجود في قاعدة البيانات: "+k);return a.id},ac_=id=>S.accts.find(a=>a.id==id)||{},an=id=>accountLabel(ac_(id)),nat=a=>"AX".includes(a.t)?1:-1;
 /* Account balances are summed per tree node, so the ledger is grouped by
    account once per render instead of being scanned for every node. A range
    query still walks the (much shorter) per-account bucket. */
@@ -538,15 +544,7 @@ function voucherLedgerRows(id){
  return (S.L||[]).filter(l=>l&&(l.src==="payment"||(v.manager_read_only&&l.src==="manager_import"))&&l.ref&&v.no&&l.ref===v.no);
 }
 function delRef(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}sh(`<h3>تأكيد الحذف</h3><p>سيتم حذف الحركة وعكس أثرها على الحسابات والمخزون. لا يمكن التراجع.</p><div class="row fpage-actions"><button class="rd" onclick="delGo('${src}',${id})">نعم، احذف</button>${bk}</div>`)}
-function queueCloudEffectTombstone(src,id){
- if(!["doc","po","vch","je","wo"].includes(src)||id==null)return;
- try{
-  const key="mgr6-cloud-effect-tombstones",items=JSON.parse(localStorage.getItem(key)||"[]");
-  if(!items.some(x=>x&&x.sourceType===src&&String(x.sourceId)===String(id)))items.push({sourceType:src,sourceId:String(id),queuedAt:Date.now()});
-  localStorage.setItem(key,JSON.stringify(items));
- }catch(e){console.error("Could not queue cloud effect tombstone",e)}
-}
-function delGo(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}const cp=cloudProfile(),effectPermission=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];if(cp&&!cp.is_admin&&((src!=="vch"&&cp.permissions?.inventory!==true)||cp.permissions?.[effectPermission]!==true)){toast("حذف الحركة يتطلب صلاحية القسم المرتبط بها"+(src==="vch"?"":" وصلاحية المخزون"));return}queueCloudEffectTombstone(src,id);rev(id,src);if(src=="doc")S.docs=S.docs.filter(x=>x.id!=id);else if(src=="vch")S.vch=S.vch.filter(x=>x.id!=id);else if(src=="po")S.po=S.po.filter(x=>x.id!=id);else if(src=="je")S.je=S.je.filter(x=>x.id!=id);else if(src=="wo"){const w=S.wo.find(x=>x.id==id);if(w&&w.po){const o=S.po.find(x=>x.id==w.po);if(o)o.wc-=w.c}S.wo=S.wo.filter(x=>x.id!=id)}sv();toast("تم الحذف");cl()}
+function delGo(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}const cp=cloudProfile(),effectPermission=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];if(cp&&!cp.is_admin&&((src!=="vch"&&cp.permissions?.inventory!==true)||cp.permissions?.[effectPermission]!==true)){toast("حذف الحركة يتطلب صلاحية القسم المرتبط بها"+(src==="vch"?"":" وصلاحية المخزون"));return}rev(id,src);if(src=="doc")S.docs=S.docs.filter(x=>x.id!=id);else if(src=="vch")S.vch=S.vch.filter(x=>x.id!=id);else if(src=="po")S.po=S.po.filter(x=>x.id!=id);else if(src=="je")S.je=S.je.filter(x=>x.id!=id);else if(src=="wo"){const w=S.wo.find(x=>x.id==id);if(w&&w.po){const o=S.po.find(x=>x.id==w.po);if(o)o.wc-=w.c}S.wo=S.wo.filter(x=>x.id!=id)}sv();toast("تم الحذف");cl()}
 function tpr(k){[TL.from,TL.to]=factoryCyclePeriod("timeline",k);render()}
 function setTimelinePeriod(period){[TL.from,TL.to]=factoryCyclePeriod("timeline",period);render();}
 function vTl(){return factoryRenderTimelineScreen();}
@@ -1458,9 +1456,8 @@ function cachePublicFactoryBranding(){
  const name=String(S?.name||"").trim().slice(0,120);
  if(!name)return;
  const logo=typeof S.logo==="string"&&/^data:image\//i.test(S.logo)?S.logo:"";
- // Before the database answers, S is still the seed. Writing that over a
- // stored brand would replace the company logo with the placeholder on the
- // boot and sign-in screens, which is exactly where it is most visible.
+ // S starts as an empty shell. Keep the last database-confirmed brand until
+ // the current session has hydrated, then replace it with the current DB data.
  let previous=null;
  try{previous=JSON.parse(localStorage.getItem("factory-branding")||"null");}catch(_){}
  const unhydrated=!S?.__hydrated;
@@ -1489,7 +1486,7 @@ function TPL0(){
 let TPO=null;
 const tsh=(k,field)=>{const t=(TPO&&Array.isArray(TPO.hide)?TPO:(TPO&&TPO[k])||S.tpl?.[k]||TPL0()[k]);return !((t?.hide||[]).includes(field));};
 /* ------------------------------------------------------------------ */
-function migrate(){S.curs=S.curs||["EGP","USD","EUR"];S.codes=S.codes||[];S.accts.forEach(a=>{if(!a.cur)a.cur="EGP"});S.items.forEach(i=>{if(i.model===undefined)i.model="";Object.keys(i.st).forEach(v=>codeFor(i.id,v))});if(!S.tpl)S.tpl=TPL0();else Object.values(S.tpl).forEach(t=>{if(t.fs===14)t.fs=12});S.pend=S.pend||0}
+function migrate(){S.curs=S.curs||["EGP","USD","EUR"];S.codes=S.codes||[];S.accts.forEach(a=>{if(!a.cur)a.cur="EGP"});S.items.forEach(i=>{if(i.model===undefined)i.model="";Object.keys(i.st).forEach(v=>codeFor(i.id,v))});if(!S.tpl)S.tpl=TPL0();else Object.values(S.tpl).forEach(t=>{if(t.fs===14)t.fs=12})}
 /* ---- unified balance display: positive = due to company, negative = due to partner ---- */
 function pvh(v){const s=`${f(Math.abs(v))} ج.م`;return Math.abs(v)<.005?`${f(0)} ج.م`:v<0?`<span class="neg">-${s}</span>`:s}
 function lgTbl(ls,sg,pm){let b=0;const rows=srtAsc(ls||[]).map(l=>{b+=(l.dr-l.cr)*sg;const detail=l.rid?`refView(${JSON.stringify(String(l.rid))},${JSON.stringify(l.src||"")})`:"";return `<tr><td>${dfm(l.d||(l.ts?lday(new Date(l.ts)):""))}</td><td>${l.ref}</td><td>${l.desc||""}</td><td>${l.pid?pn(l.pid):""}</td><td>${l.dr?(l.rid?lk(f(l.dr),detail):f(l.dr)):""}</td><td>${l.cr?(l.rid?lk(f(l.cr),detail):f(l.cr)):""}</td><td>${pm?pvh(b):f(b)}</td><td>${rb(l)}</td></tr>`});return `<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>الطرف</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th></th></tr>${rows.reverse().join("")}</table>`}
@@ -2414,8 +2411,6 @@ async function setFiscalPeriodStatus(year,month,status){
   periodForm();
  }catch(error){console.error("Fiscal period update failed:",error);toast(arError(error, "تعذر تحديث الفترة المحاسبية"))}
 }
-function resetAsk(){sh(`<h3>تأكيد إعادة الضبط</h3><p>سيتم حذف كل البيانات المسجلة في هذا الـ Demo والعودة للبيانات الافتراضية.</p><div class="row fpage-actions"><button class="rd" onclick="resetAll()">نعم، أعد الضبط</button>${bk}</div>`)}
-function resetAll(){try{localStorage.removeItem("mgr6")}catch(e){}S=seed();for(const k of ["accts","wh","items","partners","docs","po","vch","wo","codes","je","emp","mv","L"])S[k]=[];migrate();TB.filter(t=>t.kind=="page").forEach(t=>closeTab(t,1));go("home")}
 function bizForm(){const b=S.biz||{},safe=v=>String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");sh(`<h3>بيانات الشركة</h3><p class="mu">بيانات الشركة القانونية والاتصالية، مع الاسم التجاري والشعار، تظهر في المستندات والتقارير الرسمية.</p><div class="g2"><div><label>اسم الشركة</label><input id="biz_name" value="${safe(S.name)}" placeholder="اسم الشركة"></div><div><label>شعار الشركة</label><input type="file" accept="image/*" onchange="pick(this,v=>{S.logo=v;sv();nav()})"><small class="mu">اتركه دون اختيار للاحتفاظ بالشعار الحالي.</small>${S.logo?`<img src="${S.logo}" alt="شعار الشركة" style="max-width:100px;max-height:65px;object-fit:contain">`:""}</div><div><label>رقم السجل التجاري</label><input id="biz_cr" value="${b.commercial_no||""}" placeholder="رقم السجل التجاري"></div><div><label>رقم البطاقة الضريبية</label><input id="biz_tax" value="${b.tax_no||""}" placeholder="رقم البطاقة الضريبية"></div><div><label>رقم التسجيل الضريبي / القيمة المضافة</label><input id="biz_vat" value="${b.vat_no||""}" placeholder="رقم التسجيل الضريبي"></div><div><label>الشكل القانوني</label><input id="biz_legal" value="${b.legal_form||""}" placeholder="منشأة فردية / شركة ..."></div><div><label>النشاط التجاري</label><input id="biz_activity" value="${b.activity||""}" placeholder="تصنيع وتجارة الملابس"></div><div><label>رقم الهاتف</label><input id="biz_phone" value="${b.phone||""}" placeholder="رقم التواصل"></div><div><label>البريد الإلكتروني</label><input id="biz_email" type="email" value="${b.email||""}" placeholder="البريد الإلكتروني"></div><div><label>الموقع الإلكتروني</label><input id="biz_web" value="${b.website||""}" placeholder="www.example.com"></div><div><label>المحافظة</label><input id="biz_gov" value="${b.governorate||""}" placeholder="المحافظة"></div><div><label>المدينة</label><input id="biz_city" value="${b.city||""}" placeholder="المدينة"></div></div><label>العنوان التفصيلي</label><textarea id="biz_address" rows="2" placeholder="العنوان المسجل">${b.address||""}</textarea><label>ملاحظات وبيانات إضافية</label><textarea id="biz_notes" rows="2" placeholder="بيانات إضافية">${b.notes||""}</textarea><div class="row fpage-actions"><button onclick="saveBiz()">حفظ البيانات</button>${bk}</div>`)}
 function saveBiz(){const companyName=$("#biz_name")?.value.trim();if(companyName)S.name=companyName;S.biz={commercial_no:$("#biz_cr").value.trim(),tax_no:$("#biz_tax").value.trim(),vat_no:$("#biz_vat").value.trim(),legal_form:$("#biz_legal").value.trim(),activity:$("#biz_activity").value.trim(),phone:$("#biz_phone").value.trim(),email:$("#biz_email").value.trim(),website:$("#biz_web").value.trim(),governorate:$("#biz_gov").value.trim(),city:$("#biz_city").value.trim(),address:$("#biz_address").value.trim(),notes:$("#biz_notes").value.trim()};sv();nav();toast("تم حفظ بيانات الشركة");cl()}
 function pctForm(){sh(`<h3>هامش الربح المقترح</h3><p class="mu">على أساس متوسط التكلفة، ويُستخدم لاقتراح سعر البيع.</p><label>نسبة الجملة %</label><input id="pw" type="number" value="${S.pct.w}" placeholder="20"><label>نسبة القطاعي %</label><input id="pr_" type="number" value="${S.pct.r}" placeholder="40"><div class="row fpage-actions"><button onclick="savePct()">حفظ</button>${bk}</div>`)}

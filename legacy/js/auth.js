@@ -22,8 +22,8 @@ function setRecoveryError(text) {
 function applyFactoryBranding() {
   const nameNode = $('auth-brand-name');
   const logoNode = $('auth-brand-logo');
-  if (nameNode) nameNode.textContent = 'مدير الشركة';
-  document.title = 'مدير الشركة - تسجيل الدخول';
+  if (nameNode) nameNode.textContent = 'MS Factory';
+  document.title = 'MS Factory - تسجيل الدخول';
   if (logoNode) { logoNode.src = './assets/icon.svg'; logoNode.hidden = false; }
   try {
     const brand = JSON.parse(localStorage.getItem('factory-branding') || '{}');

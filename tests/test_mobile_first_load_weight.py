@@ -178,3 +178,63 @@ def test_index_stylesheet_order_remains_explicit_and_stable():
         "msfactory-rebuild.css",
         "dialogs.css",
     ]
+
+
+def test_employee_document_urls_are_signed_in_one_deduplicated_storage_request():
+    source = (LEGACY / "js" / "supabase.js").read_text(encoding="utf-8")
+    assert "async function attachEmployeeDocumentUrls(storageClient, employees)" in source
+    assert ".createSignedUrls(paths, 3600)" in source
+    assert "new Set((employees || [])" in source
+    assert "attachEmployeeDocumentUrls(productionReadOnlyClient.storage, team)" in source
+    assert "attachEmployeeDocumentUrls(supabase.storage, joined)" in source
+    assert "attachEmployeeDocumentUrls(productionReadOnlyClient.storage, payload.data)" in source
+
+
+def test_employee_document_signing_has_no_per_record_requests_left():
+    source = (LEGACY / "js" / "supabase.js").read_text(encoding="utf-8")
+    assert ".createSignedUrl(" not in source
+    assert source.count("attachEmployeeDocumentUrls(") == 5
+
+
+def test_startup_does_not_read_legacy_local_factory_workspace():
+    index = (LEGACY / "index.html").read_text(encoding="utf-8")
+    storage = (LEGACY / "js" / "account-storage.js").read_text(encoding="utf-8")
+    assert "localStorage.getItem('mgr6')" not in index
+    assert "factory-branding" in index
+    app = (LEGACY / "js" / "app.js").read_text(encoding="utf-8")
+    app = (LEGACY / "js" / "app.js").read_text(encoding="utf-8")
+    auth = (LEGACY / "js" / "auth.js").read_text(encoding="utf-8")
+    assert "factory-branding" in auth
+    assert "factory-branding" in app
+    assert 'key === "mgr6pref"' in storage
+    assert 'const cleanupFlag = "msfactory-legacy-workspace-cleaned-v2"' in storage
+    assert "nativeRemove.call(storage, key)" in storage
+    for stale_key in ("mgr6-cloud-effect-tombstones", "mgr6-sync-pending", "mgr6-cloud-", "mgr6-backup-", "mgr6-legacy-owner", "mgr6-legacy-unassigned"):
+        assert stale_key in storage
+    assert "mgr6pref" in storage
+    assert "String(profile.id).trim()" in storage
+    assert "Operational factory data is loaded from Supabase" in storage
+
+
+def test_service_worker_cache_version_is_bumped_for_this_release():
+    source = (LEGACY / "sw.js").read_text(encoding="utf-8")
+    assert "const VERSION = 'factory-v419';" in source
+
+
+def test_legacy_seed_data_and_offline_write_queue_are_removed():
+    app = (LEGACY / "js" / "app.js").read_text(encoding="utf-8")
+    reader = (LEGACY / "js" / "read-bridge.js").read_text(encoding="utf-8")
+    assert "function seed()" not in app
+    assert "const mk=(id,code,name,t,k,cash)" in app
+    assert "SYS_ACCOUNTS" not in app
+    assert 'localStorage.setItem("mgr6"' not in app
+    assert 'localStorage.setItem("mgr6-sync-pending"' not in app
+    assert "mgr6-cloud-effect-tombstones" not in app
+    assert "cachePublicFactoryBranding" in app
+    assert "resetAsk" not in app and "resetAll" not in app
+    assert "S.pend" not in app
+    assert "no demo" in app
+    assert "لا يحفظ MSFactory عمليات دون اتصال" in app
+    assert "الحساب المرتبط بالعملية غير موجود في قاعدة البيانات" in app
+    assert "'MGR5-E96D642908': 'sdisc'" in reader
+    assert "'MGR5-A895DB6D14': 'pdisc'" in reader

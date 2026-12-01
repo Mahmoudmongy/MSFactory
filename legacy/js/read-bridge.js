@@ -35,6 +35,8 @@ const KIND_BY_CODE = {
   3100: 'cap',
   4100: 'sales',
   5100: 'cogs',
+  'MGR5-E96D642908': 'sdisc',
+  'MGR5-A895DB6D14': 'pdisc',
 };
 
 const DOC_TYPE_BY_KIND = { sales: 'sale', purchase: 'pur' };
@@ -65,7 +67,7 @@ function mapAccounts(rows) {
     name: txt(a.name_ar || a.name),
     name_en: a.name,
     t: { asset: 'A', liability: 'L', equity: 'Q', income: 'I', expense: 'X' }[a.type] || 'A',
-    k: KIND_BY_CODE[Number(a.code)] || '',
+    k: KIND_BY_CODE[String(a.code || '').trim()] || '',
     cash: Number(a.code) === 1010 || Number(a.code) === 1020 || String(a.code || '').startsWith('MGR5-CASH-') ? 1 : 0,
     cur: a.currency || 'EGP',
     parentId: a.parent_id ?? null,

@@ -1,6 +1,6 @@
 # FOLLOW-UP-ISSUES.md
 
-> **سجل تاريخي — لا يمثل الحالة الحالية للمشروع.** قد تكون حالات التنفيذ والفروع ونتائج CI وحالة Supabase الواردة أدناه قديمة. المرجع الحالي هو [دليل المشروع](docs/PROJECT_GUIDE_AR.md) و[تقرير الأداء](docs/UI-PERFORMANCE-AUDIT-2026-11-26.md).
+> **سجل متابعة تاريخي ومحدث جزئياً — 1 ديسمبر 2026.** الحالات القديمة في هذا السجل لا تمثل الحالة الحالية إلا إذا وُسمت صراحةً بأنها مغلقة. المرجع الحالي هو [دليل المشروع](docs/PROJECT_GUIDE_AR.md) و[تقرير الأداء](docs/PERFORMANCE-AND-CLEANUP-2026-12-01.md).
 
 
 Issues found during the Supabase Auth / Cloudflare Workers Static Assets migration. This log is not a reason to stop the migration; each item is revisited after the current migration slice is complete.
@@ -30,11 +30,11 @@ Issues found during the Supabase Auth / Cloudflare Workers Static Assets migrati
 - **Reproduction:** Inspect Supabase Authentication → URL Configuration and SMTP settings in the new project's dashboard.
 - **Status:** Open — verify before Preview acceptance.
 
-## FU-005 — Former Container runtime files remain in the repository
+## FU-005 — Former Container runtime files (CLOSED — 1 December 2026)
 - **Evidence:** `Dockerfile`, `server.py`, `cloudflare/worker.js`, and Python application packages remain in Git history and the working tree. The Pages build does not invoke them.
 - **Impact:** They are not required by the new static deployment, but deleting them before all feature parity checks would destroy useful migration references.
 - **Reproduction:** Inspect Cloudflare Pages build command and `scripts/build_static.sh`; neither starts FastAPI nor builds a Container.
-- **Status:** Open — archive/remove from active packaging only after all legacy API dependencies have been replaced and tests prove no references remain.
+- **Status:** Closed for deployment artifacts: Dockerfile, .dockerignore, render.yaml, scripts/start.sh, app/seed.py, scripts/seed_demo.py, and cloudflare/worker.js were removed from the active tree after confirming Workers Static Assets is the only deployment path and replacing the old startup test with an absence guard. The legacy app/ source remains for Python tests and migration references; this does not make it a deployment target.
 
 ## FU-006 — Employee provisioning needs remote function deployment and invite lifecycle
 - **Evidence:** The branch now includes `supabase/functions/create-employee-account/index.ts`, company-scoped `employee_profiles`, atomic `create_employee_membership()`, explicit `membership_permissions`, `update_employee_profile()`, and audited permission changes. The browser's `saveE` uses the new Edge Function and RPCs; Deno type-check and PostgreSQL permission tests are part of CI.

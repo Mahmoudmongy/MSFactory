@@ -15,6 +15,9 @@ EXPECTED_VERSIONS = (
     "20261130200000",
     "20261130210000",
     "20261130220000",
+    "20261201020000",
+    "20261201030000",
+    "20261201040000",
 )
 
 EXPECTED_FUNCTIONS = {
@@ -39,6 +42,9 @@ EXPECTED_FUNCTIONS = {
     ("public", "cancel_work_order"),
     ("public", "allocate_manager_import_payments"),
     ("public", "reconcile_manager_import_stock"),
+    ("public", "factory_load_bootstrap"),
+    ("private", "has_any_screen_access"),
+    ("public", "link_manager_import_source_objects_to_masters"),
 }
 
 

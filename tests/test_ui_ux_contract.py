@@ -571,22 +571,17 @@ def test_filter_controls_share_available_horizontal_space_before_wrapping() -> N
     assert ".filter-card>.filter-controls>.filter-actions" in LEGACY_CSS
     assert "@media(max-width:420px)" in LEGACY_CSS
 
-def test_boot_branding_is_not_overwritten_by_the_seed_before_hydration() -> None:
-    """The loading screen kept showing the placeholder logo and "MS Factory".
-
-    ``nav()`` calls ``cachePublicFactoryBranding()`` on every render, including
-    the first one, which runs before the database answers. At that moment ``S``
-    is still the seed, so the stored company brand was replaced with the
-    placeholder name and an empty logo -- on the boot and sign-in screens,
-    which are the two places the brand is most visible.
-    """
+def test_boot_branding_cache_waits_for_database_hydration() -> None:
+    """A cached DB-confirmed logo survives the empty startup shell."""
     start = LEGACY_JS.index("function cachePublicFactoryBranding()")
     block = LEGACY_JS[start : LEGACY_JS.index("function nav()", start)]
-    assert "!S?.__hydrated" in block, "the guard must key off the hydration flag"
-    assert "previous.logo" in block, "a stored logo must survive the seed write"
-
+    assert "!S?.__hydrated" in block
+    assert "previous.logo" in block
     replace = LEGACY_JS[LEGACY_JS.index("window.__factoryReplaceArrays=") : LEGACY_JS.index("const sv=")]
-    assert "S.__hydrated=true" in replace, "hydration must set the flag the guard reads"
+    assert "S.__hydrated=true" in replace
+    assert "cachePublicFactoryBranding()" in replace
+    assert "resetAsk" not in LEGACY_JS and "resetAll" not in LEGACY_JS
+    assert "mgr6-cloud-effect-tombstones" not in LEGACY_JS
 
 
 def test_new_document_and_production_forms_do_not_preselect_choices() -> None:

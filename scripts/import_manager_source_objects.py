@@ -81,8 +81,8 @@ def get_all(client: Supabase, path: str, page_size: int = 1000) -> list[dict]:
         separator = "&" if "?" in path else "?"
         _, _, content = client.request(
             "GET",
-            f"{path}{separator}limit={page_size}",
-            headers={"Range": f"{start}-{start + page_size - 1}", "Prefer": "count=exact"},
+            f"{path}{separator}limit={page_size}&offset={start}",
+            headers={"Prefer": "count=exact"},
         )
         batch = json.loads(content or b"[]", use_decimal=True)
         result.extend(batch)
@@ -114,11 +114,11 @@ def archive_state(client: Supabase, company_id: int, job_id: int):
     expected_hash = str(source_file["sha256"]).strip()
     object_path = (
         "/rest/v1/manager_import_source_objects?select=source_object_key,source_file_sha256"
-        f"&company_id=eq.{company_id}&job_id=eq.{job_id}"
+        f"&company_id=eq.{company_id}&job_id=eq.{job_id}&order=id.asc"
     )
     change_path = (
         "/rest/v1/manager_import_source_changes?select=source_change_key,source_file_sha256"
-        f"&company_id=eq.{company_id}&job_id=eq.{job_id}"
+        f"&company_id=eq.{company_id}&job_id=eq.{job_id}&order=id.asc"
     )
     existing_objects = get_all(client, object_path)
     existing_changes = get_all(client, change_path)
@@ -144,7 +144,7 @@ def set_github_output(name: str, value: str) -> None:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as output:
-            output.write(f"{name}={value}\\n")
+            output.write(f"{name}={value}\n")
 
 
 def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: pathlib.Path):
@@ -234,11 +234,11 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
 
         object_path = (
             "/rest/v1/manager_import_source_objects?select=source_object_key,source_file_sha256"
-            f"&company_id=eq.{company_id}&job_id=eq.{job_id}"
+            f"&company_id=eq.{company_id}&job_id=eq.{job_id}&order=id.asc"
         )
         change_path = (
             "/rest/v1/manager_import_source_changes?select=source_change_key,source_file_sha256"
-            f"&company_id=eq.{company_id}&job_id=eq.{job_id}"
+            f"&company_id=eq.{company_id}&job_id=eq.{job_id}&order=id.asc"
         )
         existing_object_keys = {row["source_object_key"] for row in existing_objects}
         existing_change_keys = {row["source_change_key"] for row in existing_changes}
@@ -313,6 +313,12 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             raise RuntimeError("Import job report could not be found after source archive upload.")
         report = dict(jobs[0].get("report") or {})
         report["manager_database_semantic_decode"] = "complete"
+        source_report = dict(report.get("source") or {})
+        source_report["manager_semantic_decode"] = "complete"
+        report["source"] = source_report
+        financial_report = dict(report.get("financial_import") or {})
+        financial_report["manager_database_semantic_decode"] = "complete"
+        report["financial_import"] = financial_report
         report["manager_source_archive"] = {
             "status": "complete",
             "source_file_id": source_file_id,
