@@ -82,7 +82,32 @@ input[type="file"]{min-height:48px;padding:10px}
 .ph h2{font-size:16px}
 }
 
-@media print{body *{visibility:hidden}#pr,#pr *{visibility:visible}#pr{position:absolute;top:0;inset-inline:0}.lb{break-inside:avoid}}
+@media print{
+  html,body{height:auto!important;min-height:0!important;overflow:visible!important}
+  body *{visibility:hidden!important}
+  /* Print content is often inside a scrollable modal. Every ancestor of the
+     paper sheet must release its clipping/height/transform constraints, or
+     the browser prints only the visible viewport and leaves the rest blank. */
+  body:has(#pr) *:has(#pr){
+    position:static!important;overflow:visible!important;max-height:none!important;
+    height:auto!important;transform:none!important;contain:none!important;
+    clip:auto!important;clip-path:none!important;
+  }
+  #pr,#pr *{visibility:visible!important}
+  #pr{
+    position:absolute!important;top:0!important;inset-inline:0!important;bottom:auto!important;
+    width:100%!important;max-width:none!important;min-width:0!important;
+    height:auto!important;max-height:none!important;margin:0!important;
+    overflow:visible!important;transform:none!important;contain:none!important;
+    break-inside:auto!important;page-break-inside:auto!important;
+  }
+  #pr table{width:100%!important;max-width:100%!important;break-inside:auto}
+  #pr thead{display:table-header-group}
+  #pr tfoot{display:table-footer-group}
+  #pr tr{break-inside:avoid;page-break-inside:avoid}
+  #pr img{max-width:100%!important}
+  .lb{break-inside:avoid}
+}
 .neg{color:var(--err);font-weight:bold}
 #tabs{display:flex;gap:4px;overflow-x:auto;padding:6px 10px 0;background:var(--bg);border-bottom:1px solid var(--bd)}
 #tabs .tb{max-width:240px;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px;white-space:nowrap;padding:6px 10px;border:1px solid var(--bd);border-bottom:0;border-radius:8px 8px 0 0;background:var(--card);cursor:pointer;font-size:14px}
