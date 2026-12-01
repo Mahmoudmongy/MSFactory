@@ -22,7 +22,7 @@
 | Production | wgdldjvmjrvpzqivauii | legacy/api-config.production.js وMSFACTORY_ENV=production | msfactory |
 
 **هذان هما مسارا النشر الوحيدان:**
-1. Preview: أي تحديث يصل إلى فرع `preview` ينشر إلى Worker المعاينة وقاعدة Testing فقط.
+1. Preview: أي تحديث يصل إلى فرع `preview` ينشر إلى Worker المعاينة المتصل بقاعدة Supabase Production نفسها.
 2. Production: لا ينشر إلا بعد نجاح CI الناتج عن Push إلى `main`، ويتحقق Workflow من SHA الحالي وإعداد Supabase وحساب Cloudflare قبل النشر.
 
 **المعاينة والإنتاج واجهتان منفصلتان لكنهما تتصلان بقاعدة Production نفسها وبنفس Auth.** أي كتابة أو حذف ناجح من المعاينة يؤثر فوراً على البيانات الحية ويخضع لصلاحيات المستخدم وRLS وقيود PostgreSQL. لا توجد قاعدة Testing مستقلة لمسار المعاينة حالياً.
