@@ -320,7 +320,6 @@ DECLARE
   v_reversal_id integer;
   v_new_journal_id integer;
   v_line_source_id integer;
-  v_line_import_source_id integer;
   v_line_item_id integer;
   v_line_account_id integer;
   v_line_variant_id integer;
@@ -979,14 +978,6 @@ BEGIN
     FOR v_line IN SELECT value FROM jsonb_array_elements(v_lines)
     LOOP
       v_line_source_id:=NULLIF(v_line->>'source_line_id','')::integer;
-      v_line_import_source_id:=NULL;
-      IF v_line_source_id IS NOT NULL THEN
-        SELECT NULLIF(old_line->>'source_line_id','')::integer
-        INTO v_line_import_source_id
-        FROM jsonb_array_elements(v_old_lines) old_line
-        WHERE NULLIF(old_line->>'id','')::integer=v_line_source_id
-        LIMIT 1;
-      END IF;
       v_line_item_id:=NULLIF(v_line->>'item_id','')::integer;
       v_line_qty:=COALESCE(NULLIF(v_line->>'quantity','')::numeric,0);
       v_line_price:=COALESCE(NULLIF(v_line->>'unit_price','')::numeric,0);
@@ -1056,7 +1047,7 @@ BEGIN
         CASE WHEN v_item_type='manufactured' THEN 0 ELSE v_line_cost END,
         CASE WHEN v_item_type='manufactured' AND v_line_warehouse_id IS NOT NULL THEN v_line_qty ELSE 0 END,
         CASE WHEN v_item_type<>'manufactured' AND v_line_warehouse_id IS NOT NULL THEN v_line_qty ELSE 0 END,
-        v_line_import_source_id
+        NULL
       );
     END LOOP;
   END IF;
