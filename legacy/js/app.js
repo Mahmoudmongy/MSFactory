@@ -118,7 +118,7 @@ function factoryHasAccountMovement(id,from,to){
  );
 }
 function factoryStatementAccountVisible(account,balance,from,to){
- return Math.abs(Number(balance)||0)>1e-9||factoryHasAccountMovement(account.id,from,to);
+ return factoryShowZeroAccounts()||Math.abs(Number(balance)||0)>1e-9||factoryHasAccountMovement(account.id,from,to);
 }
 const it_=id=>S.items.find(i=>i.id==id);
 let stockMoveSrc=null,stockMoveLen=-1,stockMoveGen=-1,stockMoveIdx=new Map();
@@ -431,7 +431,35 @@ function lsz(){const[w,h]=$("#lsz").value.split("x");$g("#pgst").textContent=`@m
 function drawLb(){const n=Math.max(1,+$("#cp").value||1);let h="";LB.forEach(l=>{for(let i=0;i<n;i++)h+=`<div class="lb"><b>${l.t}</b><div>${l.s||""}</div>${bc(l.c)}<code>${l.c}</code></div>`});$("#pr").innerHTML=`<div class="lbls">${h}</div>`}
 
 /* ===== Summary ===== */
-const card=(t,tot,rows)=>`<div class="sc"><div class="row sp sh"><b>${t}</b><b>${f(tot)} ج.م</b></div>${rows?`<details class="summary-details"><summary>عرض التفاصيل</summary><div style="padding:6px 0">${rows}</div></details>`:""}</div>`,lr=(n,v,fn)=>`<div class="row sp lr"><span>${n}</span>${fn?lk(f(v),fn):`<span>${f(v)}</span>`}</div>`;
+function factoryStatementPreferenceKey(){
+ let scope=window.__factoryPreferenceScope||{};
+ if(!scope.userId||!scope.companyId){try{scope=JSON.parse(sessionStorage.getItem('msfactory.preference-scope')||'{}')}catch(_){}}
+ const company=scope.companyId||localStorage.getItem('msfactory.active-company')||'unknown-company';
+ const profile=scope.profileId||scope.userId||'unknown-user';
+ return 'msfactory:statement-ui:'+String(company)+':'+String(profile);
+}
+function factoryReadStatementPreferences(){
+ try{return Object.assign({showZero:false,details:{}},JSON.parse(localStorage.getItem(factoryStatementPreferenceKey())||'{}'))}
+ catch(_){return {showZero:false,details:{}}}
+}
+function factoryWriteStatementPreferences(value){
+ try{localStorage.setItem(factoryStatementPreferenceKey(),JSON.stringify(value))}catch(_){}
+}
+function factoryShowZeroAccounts(){return factoryReadStatementPreferences().showZero===true}
+function factorySetShowZeroAccounts(value){
+ const preferences=factoryReadStatementPreferences();preferences.showZero=!!value;
+ factoryWriteStatementPreferences(preferences);render();
+}
+function factorySummaryDetailOpen(title){
+ const preferences=factoryReadStatementPreferences(),key=encodeURIComponent(String(title||''));
+ return preferences.details[key]===true;
+}
+function factoryPersistSummaryDetail(element){
+ const key=element?.dataset?.summaryKey;if(!key)return;
+ const preferences=factoryReadStatementPreferences();preferences.details=preferences.details||{};
+ preferences.details[key]=!!element.open;factoryWriteStatementPreferences(preferences);
+}
+const card=(t,tot,rows)=>`<div class="sc"><div class="row sp sh"><b>${t}</b><b>${f(tot)} ج.م</b></div>${rows?`<details class="summary-details" data-summary-key="${encodeURIComponent(String(t||''))}" ${factorySummaryDetailOpen(t)?'open':''} ontoggle="factoryPersistSummaryDetail(this)"><summary>عرض التفاصيل</summary><div style="padding:6px 0">${rows}</div></details>`:""}</div>`,lr=(n,v,fn)=>`<div class="row sp lr"><span>${n}</span>${fn?lk(f(v),fn):`<span>${f(v)}</span>`}</div>`;
 function isHtml(fr,to){const B=a=>bal(a.id,fr,to),I_=S.accts.filter(a=>a.t=="I"&&factoryStatementAccountVisible(a,B(a),fr,to)),X_=S.accts.filter(a=>a.t=="X"&&factoryStatementAccountVisible(a,B(a),fr,to)),row=a=>lr(accountLabel(a),B(a),`drillAcct(${a.id},'${fr}','${to}')`),iT=I_.reduce((s,a)=>s+B(a),0),xT=X_.reduce((s,a)=>s+B(a),0);
  return `<h4 class="mu">قائمة الدخل — للفترة من ${fr?dfm(fr):"البداية"} إلى ${dfm(to)}</h4>`+card("الدخل",iT,U(I_,row))+card("يخصم المصروفات",xT,U(X_,row))+card("صافي الربح (الخسارة)",iT-xT,"")}
 let HOME_PERIOD_OVERRIDE=null;
