@@ -431,6 +431,7 @@ def main():
             "already_complete": complete,
             "objects": len(objects),
             "changes": len(changes),
+            "images": len(images),
         }, ensure_ascii=False, indent=2))
         return
     if args.decoder_dll is None:
