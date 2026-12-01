@@ -82,6 +82,7 @@ function sh(h,ti){
  t.restoreScroll=rememberScroll();
  actTab(t);enh();
  const panel=t.el.querySelector(".factory-modal-panel");
+ if(/فاتورة\s*(?:بيع|شراء)|(?:sales|purchase)\s+invoice/i.test(title||""))panel?.classList.add("factory-modal-invoice");
  panel?.scrollTo(0,0);
  /* Focus the panel, not the close button. Autofocusing the × meant the first
    tap on a touch screen landed on an already-focused control, which some
