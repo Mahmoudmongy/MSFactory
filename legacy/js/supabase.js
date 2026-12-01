@@ -596,11 +596,22 @@ export async function apiJson(path, options = {}) {
       });
       if (error) throw error;
       return result(data);
+    }
     if ((match = path.match(/^\/journal\/(\d+)$/)) && method === 'PATCH') {
       const { data, error } = await supabase.rpc('update_journal_entry', {
         p_company_id: companyId,
         p_entry_id: Number(match[1]),
         p_payload: body,
+      });
+      if (error) throw error;
+      return result(data);
+    }
+    if ((match = path.match(/^\\/journal\\/(\\d+)\\/reverse$/)) && method === 'POST') {
+      const { data, error } = await supabase.rpc('reverse_journal_entry', {
+        p_company_id: companyId,
+        p_entry_id: Number(match[1]),
+        p_entry_date: body.entry_date,
+        p_idempotency_key: body.idempotency_key,
       });
       if (error) throw error;
       return result(data);
