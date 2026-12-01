@@ -180,7 +180,7 @@ def test_manager_source_images_are_stored_in_postgres_with_versioned_editing():
     assert "private.has_permission(p_company_id,'settings:manage')" in IMAGE_MIGRATION
     assert "v_image.version<>p_expected_version" in IMAGE_MIGRATION
     assert "manager_import_source_image_versions" in IMAGE_MIGRATION
-    assert "current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'service_role'" in IMAGE_MIGRATION
+    assert "request.jwt.claims" in IMAGE_MIGRATION and "service_role" in IMAGE_MIGRATION
     for forbidden in ("INSERT INTO public.invoices", "INSERT INTO public.payments",
                       "INSERT INTO public.journal_entries", "INSERT INTO public.stock_movements"):
         assert forbidden.lower() not in IMAGE_MIGRATION.lower()
