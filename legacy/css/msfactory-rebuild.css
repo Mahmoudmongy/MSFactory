@@ -1982,3 +1982,14 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-party-statement .factory-row-actions{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap}
 .factory-party-statement .factory-row-actions button{min-width:28px;min-height:28px;padding:3px 5px}
 @media(max-width:760px){.factory-party-statement-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-party-statement-summary>div:last-child{grid-column:1/-1}}
+
+/* Invoice line items must remain a real table at every row count. The legacy
+   global table rule used display:block for scrolling, which can collapse table
+   row groups and hide the header/footer in short one- and two-line invoices. */
+.factory-doc-lines{display:block!important;width:100%;min-width:0;max-width:100%;height:auto!important;max-height:none!important;overflow-x:auto!important;overflow-y:visible!important}
+.factory-doc-lines>table.l{display:table!important;width:100%!important;min-width:720px!important;max-width:none!important;table-layout:auto!important;overflow:visible!important;border-collapse:separate!important}
+.factory-doc-lines>table.l>thead{display:table-header-group!important}
+.factory-doc-lines>table.l>tbody{display:table-row-group!important;width:auto!important}
+.factory-doc-lines>table.l>tfoot{display:table-footer-group!important}
+.factory-doc-lines>table.l>thead>tr,.factory-doc-lines>table.l>tbody>tr,.factory-doc-lines>table.l>tfoot>tr{display:table-row!important}
+.factory-doc-lines>table.l th,.factory-doc-lines>table.l td{display:table-cell!important;min-width:64px;vertical-align:middle}
