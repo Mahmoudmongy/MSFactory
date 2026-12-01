@@ -915,7 +915,7 @@ async function saveManualStockMove(){
  if(button)button.disabled=true;
  if(errorNode)errorNode.textContent="جارٍ ترحيل الحركة والتحقق من الرصيد...";
  try{
-  const {apiJson}=await import("./supabase.js?v=26");
+  const {apiJson}=await import("./supabase.js?v=27");
   const {hydrateLegacyState}=await import("./read-bridge.js?v=11");
   const payload={kind,item_id:Number(item.cloudId||item.id),variant_id:variantId,warehouse_id:warehouseId,
    to_warehouse_id:kind==="transfer"?toWarehouseId:null,quantity:kind==="count"?null:quantity,
@@ -944,35 +944,35 @@ async function refreshInventoryMasters(){
 }
 async function saveInventoryGroup(){
  const name=$("#ig-name")?.value.trim();if(!name)return toast("اكتب اسم المجموعة");
- try{const {apiJson}=await import("./supabase.js?v=26");const {error}=await apiJson("/inventory/groups",{method:"POST",body:JSON.stringify({name,parent_id:Number($("#ig-parent")?.value)||null})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تمت إضافة المجموعة");}
+ try{const {apiJson}=await import("./supabase.js?v=27");const {error}=await apiJson("/inventory/groups",{method:"POST",body:JSON.stringify({name,parent_id:Number($("#ig-parent")?.value)||null})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تمت إضافة المجموعة");}
  catch(e){toast(arError(e, "تعذر حفظ المجموعة"));}
 }
 async function editInventoryGroup(id){
  const row=(S.itemGroups||[]).find(g=>Number(g.id)===Number(id));if(!row)return;
  const name=prompt("اسم مجموعة الأصناف",row.name);if(name===null)return;
- try{const {apiJson}=await import("./supabase.js?v=26");const {error}=await apiJson("/inventory/groups/"+id,{method:"PATCH",body:JSON.stringify({name})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم تعديل المجموعة");}
+ try{const {apiJson}=await import("./supabase.js?v=27");const {error}=await apiJson("/inventory/groups/"+id,{method:"PATCH",body:JSON.stringify({name})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم تعديل المجموعة");}
  catch(e){toast(arError(e, "تعذر تعديل المجموعة"));}
 }
 async function deleteInventoryGroup(id){
  if(!confirm("حذف مجموعة الأصناف؟ لا يمكن حذف مجموعة مرتبطة بأصناف أو مجموعات فرعية."))return;
- try{const {apiJson}=await import("./supabase.js?v=26");const {error}=await apiJson("/inventory/groups/"+id,{method:"DELETE"});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم حذف المجموعة");}
+ try{const {apiJson}=await import("./supabase.js?v=27");const {error}=await apiJson("/inventory/groups/"+id,{method:"DELETE"});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم حذف المجموعة");}
  catch(e){toast(arError(e, "تعذر حذف المجموعة"));}
 }
 async function saveInventoryUnit(){
  const code=$("#iu-code")?.value.trim().toUpperCase(),name=$("#iu-name")?.value.trim(),nameEn=$("#iu-en")?.value.trim()||name;
  if(!code||!name)return toast("أدخل كود الوحدة واسمها");
- try{const {apiJson}=await import("./supabase.js?v=26");const {error}=await apiJson("/inventory/units",{method:"POST",body:JSON.stringify({code,name:nameEn,name_ar:name})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تمت إضافة وحدة القياس");}
+ try{const {apiJson}=await import("./supabase.js?v=27");const {error}=await apiJson("/inventory/units",{method:"POST",body:JSON.stringify({code,name:nameEn,name_ar:name})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تمت إضافة وحدة القياس");}
  catch(e){toast(arError(e, "تعذر حفظ الوحدة"));}
 }
 async function editInventoryUnit(id){
  const row=(S.units||[]).find(u=>Number(u.id)===Number(id));if(!row)return;
  const name=prompt("اسم الوحدة بالعربية",row.name_ar||row.name);if(name===null)return;
  const code=prompt("كود الوحدة",row.code);if(code===null)return;
- try{const {apiJson}=await import("./supabase.js?v=26");const {error}=await apiJson("/inventory/units/"+id,{method:"PATCH",body:JSON.stringify({name,name_ar:name,code})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم تعديل الوحدة");}
+ try{const {apiJson}=await import("./supabase.js?v=27");const {error}=await apiJson("/inventory/units/"+id,{method:"PATCH",body:JSON.stringify({name,name_ar:name,code})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم تعديل الوحدة");}
  catch(e){toast(arError(e, "تعذر تعديل الوحدة"));}
 }
 async function toggleInventoryUnit(id,active){
- try{const row=(S.units||[]).find(u=>Number(u.id)===Number(id));if(!row)return;const {apiJson}=await import("./supabase.js?v=26");const {error}=await apiJson("/inventory/units/"+id,{method:"PATCH",body:JSON.stringify({is_active:!!active})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast(active?"تم تفعيل الوحدة":"تم إيقاف الوحدة");}
+ try{const row=(S.units||[]).find(u=>Number(u.id)===Number(id));if(!row)return;const {apiJson}=await import("./supabase.js?v=27");const {error}=await apiJson("/inventory/units/"+id,{method:"PATCH",body:JSON.stringify({is_active:!!active})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast(active?"تم تفعيل الوحدة":"تم إيقاف الوحدة");}
  catch(e){toast(arError(e, "تعذر تغيير حالة الوحدة"));}
 }
 async function editItemVariant(itemId,variantId){
@@ -982,7 +982,7 @@ async function editItemVariant(itemId,variantId){
  const size=prompt("المقاس",variant.size||"");if(size===null)return;
  const barcode=prompt("الباركود",variant.barcode||"");if(barcode===null)return;
  const active=confirm("اضغط موافق لإبقاء المتغير نشطًا، أو إلغاء لإيقافه. إيقاف متغير له رصيد متاح مرفوض.");
- try{const {apiJson}=await import("./supabase.js?v=26");const {error}=await apiJson("/inventory/items/"+itemId+"/variants/"+variantId,{method:"PATCH",body:JSON.stringify({colour,size,barcode,is_active:active})});if(error)throw error;await refreshInventoryMasters();itemForm(itemId);toast("تم تحديث المتغير");}
+ try{const {apiJson}=await import("./supabase.js?v=27");const {error}=await apiJson("/inventory/items/"+itemId+"/variants/"+variantId,{method:"PATCH",body:JSON.stringify({colour,size,barcode,is_active:active})});if(error)throw error;await refreshInventoryMasters();itemForm(itemId);toast("تم تحديث المتغير");}
  catch(e){toast(arError(e, "تعذر تحديث المتغير"));}
 }
 function recalc(){S.items.forEach(i=>{i.st={};i.val=0});S.mv.forEach(m=>{const i=it_(m.iid);if(i){i.st[m.v]=(i.st[m.v]||0)+m.q;i.val+=m.val}});sv();toast("تمت إعادة احتساب الأصناف (لا تتأثر الفواتير المنتهية)");render()}
@@ -1001,7 +1001,7 @@ async function saveWh(id){
  if(S.wh.some(x=>String(x.id)!==String(id)&&String(x.name||"").trim()===n)){toast("اسم المخزن موجود بالفعل");return}
  if(!guard())return;
  try{
-  const {apiJson}=await import("./supabase.js?v=26");
+  const {apiJson}=await import("./supabase.js?v=27");
   const {data,error}=await apiJson("/inventory/warehouses/"+Number(w.cloudId||w.id),{
    method:"PATCH",body:JSON.stringify({name:n,name_ar:n})
   });
@@ -1198,7 +1198,7 @@ async function saveE(id){
  let employeeProfileId=old?.id||null;
  let imagePath=old?.idImagePath||"";
  try{
-  const {supabase,getCurrentContext}=await import("./supabase.js?v=26");
+  const {supabase,getCurrentContext}=await import("./supabase.js?v=27");
   const ctx=await getCurrentContext();
   const companyId=ctx.company.id;
   const employeePayload={
@@ -1294,7 +1294,7 @@ async function loadSqlReport(key){
  if(key==="bs")query.set("as_of",R.to||td());
  if(key==="sv"&&R.wh)query.set("warehouse_id",String(R.wh));
  try{
-  const {apiJson}=await import("./supabase.js?v=26");
+  const {apiJson}=await import("./supabase.js?v=27");
   const {data,error}=await apiJson("/reports/"+route+"?"+query.toString());
   if(error)throw error;
   const labels={tb:"ميزان المراجعة — قاعدة البيانات",is:"قائمة الدخل — قاعدة البيانات",bs:"المركز المالي — قاعدة البيانات",sv:"تقييم المخزون — قاعدة البيانات"};
@@ -2412,7 +2412,7 @@ async function loadManagerBusinesses(){
  if(!apiKey){if(status)status.textContent="أدخل مفتاح Manager API أولًا.";return}
  if(status)status.textContent="جارٍ الاتصال بـ Manager Cloud...";
  try{
-  const {supabase}=await import("./supabase.js?v=26");
+  const {supabase}=await import("./supabase.js?v=27");
   const {data,error}=await supabase.functions.invoke("manager-import",{body:{action:"businesses",api_key:apiKey}});
   if(error)throw error;
   if(!data?.success)throw new Error(data?.error||"تعذر جلب الشركات");
@@ -2429,7 +2429,7 @@ async function runManagerImport(action){
  const selected=managerImportState.businesses.find(b=>b.key===business);
  if(status)status.textContent=action==="stage"?"جارٍ جلب البيانات وحفظ نسخة المراجعة...":"جارٍ قراءة أعداد السجلات وعينات منها...";
  try{
-  const {supabase,getCurrentContext}=await import("./supabase.js?v=26");
+  const {supabase,getCurrentContext}=await import("./supabase.js?v=27");
   const ctx=await getCurrentContext({fresh:true});
   const {data,error}=await supabase.functions.invoke("manager-import",{body:{
    action,api_key:apiKey,business,business_name:selected?.name||"",
@@ -2459,7 +2459,7 @@ async function setFiscalPeriodFromForm(status){
 async function setFiscalPeriodStatus(year,month,status){
  if(!["open","closed"].includes(status))return;
  try{
-  const {apiJson}=await import("./supabase.js?v=26");
+  const {apiJson}=await import("./supabase.js?v=27");
   const {data,error}=await apiJson(`/fiscal-periods/${year}/${month}`,{method:"POST",body:{status}});
   if(error)throw error;
   const row=data||{};
@@ -2966,7 +2966,7 @@ async function signOutNow(skipConfirm=false){
  if(typeof HOME_PERIOD_OVERRIDE!=="undefined")HOME_PERIOD_OVERRIDE=null;
  if(typeof HOME_PERIOD_PENDING!=="undefined")HOME_PERIOD_PENDING=null;
  if(typeof R!=="undefined"){R.from=S.per?.from||"2025-01-01";R.to=S.per?.to||td();}
- try{const {supabase}=await import("./supabase.js?v=26");if(supabase)await supabase.auth.signOut();}
+ try{const {supabase}=await import("./supabase.js?v=27");if(supabase)await supabase.auth.signOut();}
  catch(e){console.error("Sign out failed",e)}
  location.replace("auth.html")
 }
