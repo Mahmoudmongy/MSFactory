@@ -1009,3 +1009,21 @@ def test_manager_import_party_statements_resolve_source_documents_by_journal_id(
     assert 'sourceType==="manager_import"' in app
     assert 'String(x.jeId)===String(journal?.id||"")' in app
     assert "partnerStatementActions(row)" in app
+
+
+def test_account_tree_cards_follow_visible_rows_and_expansion_state():
+    screen = read("legacy/js/ui/screens/chart-of-accounts.js")
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert "factory-coa-section" in screen
+    assert "toggleAccountTree" in screen
+    assert "localStorage" in screen
+    assert ".factory-coa-section{height:auto!important;min-height:0!important;align-self:start}" in css
+    assert ".factory-coa-section>.factory-table-scroll{height:auto!important;max-height:none!important" in css
+
+
+def test_global_form_density_scales_down_with_viewport_width():
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert "--fs-md:clamp(13px" in css
+    assert "--ctl-h:clamp(37px" in css
+    assert "@media(max-width:480px)" in css
+    assert "--tbl-cell-x:7px" in css
