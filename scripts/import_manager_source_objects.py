@@ -380,7 +380,10 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             "objects_decode_errors": manifest.get("objects_decode_errors", 0),
             "changes_decoded": manifest.get("changes_decoded", 0),
             "changes_partial_or_failed": manifest.get("changes_partial_or_failed", 0),
-            "images_preserved_in_private_source_file": manifest.get("images_preserved_in_source_file", 0),
+            "images": len(final_images),
+            "images_bytes_total": int(manifest.get("images_bytes_total") or 0),
+            "images_storage": "postgres_bytea",
+            "images_preserved_in_private_source_file": len(image_rows),
             "imported_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         }
         client.patch(
@@ -394,6 +397,8 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             "source_file_sha256": expected_hash,
             "objects": len(final_objects),
             "changes": len(final_changes),
+            "images": len(final_images),
+            "images_bytes_total": int(manifest.get("images_bytes_total") or 0),
             "master_links": master_links,
             "object_types": manifest.get("object_type_counts", {}),
             "decode_errors": manifest.get("objects_decode_errors", 0),
