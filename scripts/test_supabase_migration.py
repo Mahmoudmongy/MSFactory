@@ -3296,6 +3296,7 @@ def main() -> None:
                 "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
                 (company_a,manager_edit_invoice_id,json.dumps(note_only_payload)),
             ).fetchone()[0])
+        conn.execute("RESET ROLE")
         assert note_only_result["journal_entry_id"]==manager_edit_new_journal_id
         assert note_only_result["reversal_journal_id"] is None
 
@@ -3323,6 +3324,7 @@ def main() -> None:
             assert "below the amount already collected" in (exc.diag.message_primary or "")
         else:
             raise AssertionError("Imported invoice total below allocated receipts was accepted")
+        conn.execute("RESET ROLE")
         assert conn.execute(
             "SELECT total,journal_entry_id FROM public.invoices WHERE id=%s",
             (manager_edit_invoice_id,),
@@ -3358,6 +3360,7 @@ def main() -> None:
             assert "FIFO cost of a later imported sale" in (exc.diag.message_primary or "")
         else:
             raise AssertionError("Edit that changes downstream FIFO cost was accepted")
+        conn.execute("RESET ROLE")
         assert conn.execute(
             "SELECT total,journal_entry_id FROM public.invoices WHERE id=%s",
             (manager_edit_invoice_id,),
