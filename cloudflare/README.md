@@ -8,6 +8,8 @@ MSFactory is deployed as **Cloudflare Workers Static Assets**. The application s
 - Production URL: https://msfactory.mahmoud-mongi86.workers.dev/app/
 - Preview Worker: `msfactory-static-preview`
 - Preview URL: https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/
+
+These are the only two active deployment Workers. The obsolete `msfactory-pr16-preview` Worker has been retired.
 - Verified Cloudflare account: `b104119c82a95a362525a2c1467cf7e0`
 - Connected deployment account: `mahmoud.mongi86@outlook.com`
 
@@ -19,6 +21,15 @@ MSFactory is deployed as **Cloudflare Workers Static Assets**. The application s
 | Production | `wgdldjvmjrvpzqivauii` | `wrangler.production.jsonc` | `msfactory` |
 
 The build chooses the correct Supabase configuration through `MSFACTORY_ENV`. Never publish Preview configuration to Production.
+
+## The only two deployment paths
+
+| Path | Git ref / trigger | Workflow | Target |
+|---|---|---|---|
+| Preview | Push to `preview` only | `.github/workflows/deploy-preview.yml` | `msfactory-static-preview` + Testing Supabase |
+| Production | Successful CI workflow run caused by a push to `main` only | `.github/workflows/deploy-production.yml` | `msfactory` + Production Supabase |
+
+There is no manual production deployment. Promote a tested Preview change by merging it to `main`; successful Main CI then triggers Production. Feature branches and pull requests do not deploy directly. The Preview workflow rejects a branch that does not contain current Main and verifies the Testing project before deployment.
 
 ## Verified Production deployment
 
@@ -40,10 +51,10 @@ From the repository root:
 1. `npm ci`
 2. `npm run build`
 3. For local Wrangler tooling: `npm ci --prefix cloudflare`
-4. Preview deployment uses `.github/workflows/deploy-preview.yml`.
-5. Production deployment uses `.github/workflows/deploy-production.yml` after successful Main CI and the workflow's account/project checks.
+4. Merge tested changes into the dedicated `preview` branch to deploy Preview.
+5. Merge the verified change into `main`; successful Main CI automatically deploys Production.
 
-Production deployment must use the configured Cloudflare account and the Production Supabase project. Do not bypass the workflow's checks or manually upload Preview assets to Production.
+Both deployments must use the configured Cloudflare account and their matching Supabase project. Do not bypass workflow checks or manually upload assets. Do not create additional Workers for feature branches or PR previews.
 
 ## Retired runtime
 
