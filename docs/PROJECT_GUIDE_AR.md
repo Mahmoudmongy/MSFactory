@@ -111,8 +111,17 @@ Migration إصلاح RPC رقم `20261201050000` مطبقة ومسجلة على 
 
 ## تحديث حالة العمل — استكمال 1 ديسمبر 2026
 
-- Main baseline عند بدء هذه الشريحة: 09233ffb0ea5e82852937ee0077033c5602721ef. التغييرات التالية محفوظة في PR #44 إلى أن يدمج.
+- تم دمج PR #44 في Main عند commit `7715b4e64ad4edbc140e96ce8a14effe9e8686dc`؛ Migration `20261201090000` طُبقت على Production وسُجلت بعد التحقق من السياسات الحية.
 - أرشيف Manager.io في Production: 1,315 كائناً decoded مع raw payload، و3,147 تغييراً decoded، و1,315 إصداراً أولياً. توجد 118 روابط master غير مطبقة (67 صنفاً و35 جهة اتصال و16 حساباً). من أصل 1,197 كائناً غير مرتبط، 14 مرشح master ينتظر المراجعة و1,183 سجل حركة/تقرير/إعداد محفوظ في الأرشيف دون سجل master مباشر. كل هذه الكائنات decoded وقابلة للتحرير من شاشة السجل التاريخي.
 - الملف الأصلي MS-Factory.manager وملف معاملات Manager.xlsx محفوظان في Storage الخاص مع بصماتهما. الصور الـ24 (5,647,489 بايت) ما زالت داخل ملف Manager في Storage ولم تُنقل إلى PostgreSQL؛ جداول Emails وBlobs وBlobs2 فارغة في المصدر.
-- PR #44 يضيف Migration 20261201090000_consolidate_select_rls_policies لدمج 11 حالة تداخل في SELECT policies مع فصل INSERT/UPDATE/DELETE والحفاظ على شروط الصلاحية وسياسات الحذف التقييدية. اختبارات replay وRLS وCI ناجحة؛ تطبيق Production يأتي بعد دمج PR.
+- PR #44 مدمج. Migration `20261201090000_consolidate_select_rls_policies` مطبقة ومسجلة على Production. التحقق الحي: لكل جدول من الجداول الـ11 سياسة SELECT permissive واحدة، لا توجد سياسة ALL، وسياسات INSERT/UPDATE/DELETE بقيت مستقلة حيث كانت موجودة، وسياسات DELETE التقييدية الثماني بقيت موجودة.
 - الأداء المؤكد: تقليل حجم JSON bootstrap من 2,255,965 إلى 1,071,498 بايت (52.5%)، وتقليل زمن EXPLAIN التجريبي من 15,418 إلى 1,766 ms بعد تحسين RLS وإسقاط الحقول. لم تتوفر قياسات Network waterfall أو CPU/LCP/INP على هاتف وكمبيوتر فعليين، وCloudflare Worker Observability لم يعرض عينات في نافذة القياس؛ لا تُعتبر هذه القياسات مكتملة.
+
+
+### نتيجة تطبيق Migration RLS — 1 ديسمبر 2026
+
+- Main بعد دمج PR #44: `7715b4e64ad4edbc140e96ce8a14effe9e8686dc`.
+- Production Project Ref: `wgdldjvmjrvpzqivauii`.
+- Migration `20261201090000` مطبقة ومسجلة في `supabase_migrations.schema_migrations`.
+- التحقق المباشر من `pg_policies`: SELECT permissive=1 وALL=0 في كل واحد من الجداول الـ11؛ سياسات الكتابة مستقلة، وسياسات DELETE التقييدية الثماني محفوظة.
+- لم تُعدّل أي بيانات تشغيلية أو مالية خلال التطبيق والتحقق.
