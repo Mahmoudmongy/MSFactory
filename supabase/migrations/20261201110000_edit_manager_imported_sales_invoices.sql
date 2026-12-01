@@ -849,8 +849,7 @@ BEGIN
     -- Some Manager.io exports carry a sales-discount journal line but leave
     -- both invoice.discount_total and invoice-line discount rates at zero.
     -- Preserve that historical discount proportionally on the first edit.
-    IF v_invoice.discount_total=0 AND v_existing_line_discount=0
-       AND v_payload_discount_total=0 THEN
+    IF v_invoice.discount_total=0 AND v_existing_line_discount=0 THEN
       SELECT COALESCE(sum(jl.debit) FILTER (WHERE a.code='MGR5-E96D642908'),0),
              COALESCE(sum(jl.credit) FILTER (WHERE a.code='4100'),0)
       INTO v_old_discount,v_old_revenue
