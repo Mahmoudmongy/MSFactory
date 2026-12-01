@@ -572,17 +572,18 @@ def test_vendored_supabase_client_matches_locked_dependency_version():
 
 
 
-def test_preview_keeps_test_as_primary_and_allows_only_the_separate_production_readonly_api():
+def test_preview_requires_direct_production_database_access():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
+    config = (root / "legacy" / "api-config.js").read_text(encoding="utf-8")
 
-    assert "lwdoxnetioqtgmkloygp" in source
     assert "wgdldjvmjrvpzqivauii.supabase.co" in source
     assert "MSFACTORY_SUPABASE_URL" in source
-    assert "MSFACTORY_PRODUCTION_READONLY_URL" in source
-    assert "functions/v1/msfactory-readonly-bootstrap" in source
-    assert "Preview must keep its primary data/auth client on the verified MSFactory-Testing project." in source
-    assert "The Preview app's primary Supabase client must never point to Production." in source
+    assert "MSFACTORY_SUPABASE_PUBLISHABLE_KEY" in source
+    assert "Preview must read and write through the verified Production Supabase project." in source
+    assert "lwdoxnetioqtgmkloygp.supabase.co" not in config
+    assert "service_role" not in config
+    assert "sb_secret_" not in config
 
 
 def test_preview_deploy_fails_when_cloudflare_token_is_missing():
