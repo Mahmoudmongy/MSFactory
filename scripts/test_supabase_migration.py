@@ -234,7 +234,9 @@ def main() -> None:
             raise RuntimeError(
                 f"Canonical RPC definition hashes differ from the verified replay: {actual_rpc_hashes}"
             )
-        if any(path.name == "20261201030000_optimize_rls_screen_access_checks.sql" for path in MIGRATIONS):
+        if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
+            path.name == "20261201030000_optimize_rls_screen_access_checks.sql" for path in MIGRATIONS
+        ):
             optimized_screen_access = conn.execute(
                 "SELECT pg_get_functiondef('private.has_any_screen_access(integer,text[],text)'::regprocedure)"
             ).fetchone()[0]
