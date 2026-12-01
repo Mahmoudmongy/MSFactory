@@ -547,6 +547,7 @@ export function installWriteBridge() {
           contact_id: contactId,
           issue_date: day(doc.date),
           notes: doc.note || '',
+          discount_total: Number(doc.disc) || 0,
           lines: invoiceLines(doc, items, codes),
           idempotency_key: managerImportedEdit
             ? 'manager-invoice-edit:' + String(doc.id) + ':' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
