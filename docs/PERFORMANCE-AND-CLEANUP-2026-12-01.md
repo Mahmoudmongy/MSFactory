@@ -119,7 +119,7 @@
 
 - الجداول الـ11: company_settings, employee_profiles, fiscal_periods, import_jobs, item_groups, item_variants, items, profiles, tax_codes, units_of_measure, warehouses.
 - أضيفت اختبارات PostgreSQL تتحقق من وجود SELECT permissive واحدة فقط لكل جدول، وعدم بقاء سياسة ALL، وبقاء سياسة منفصلة لكل من INSERT/UPDATE/DELETE في جداول الإدارة، وبقاء سياسات الحذف التقييدية.
-- CI على PR #44 نجح: 788 اختبار Python، تغطية 88.39%، ونجاح replay لسلسلة Supabase النشطة وسلسلة reconciliation المستعادة (44 و41 جدولاً محمياً بـRLS في الاختبارين). Migration ما زالت بانتظار تطبيق Production بعد الدمج والتحقق النهائي.
+- CI على PR #44 نجح: 788 اختبار Python، تغطية 88.39%، ونجاح replay لسلسلة Supabase النشطة وسلسلة reconciliation المستعادة (44 و41 جدولاً محمياً بـRLS في الاختبارين). تم تطبيق Migration على Production بالإصدار الفعلي 20261201091254، وأظهر pg_policies سياسة SELECT permissive واحدة لكل جدول من الجداول الـ11 مع بقاء سياسات الكتابة والحذف التقييدية.
 
 ## حدود قياس الأداء الحي
 
