@@ -2031,7 +2031,7 @@ function partnerStatementRows(pid){
   const type=doc?(TN[doc.t]||"فاتورة"):voucher?(voucher.dir==="in"?"سند قبض":"سند دفع"):sourceType==="manual"||row.src==="je"?"قيد يومية":sourceType==="reversal"?"قيد عكسي":sourceType==="opening"?"رصيد افتتاحي":sourceType==="manager_import"?"حركة مستوردة":"حركة حساب";
   const detail=row.desc||(doc&&Array.isArray(doc.lines)?doc.lines.map(x=>(x.name||"بند")+(x.qty?" × "+qf(x.qty):"")).join("، "):"")||(voucher&&voucher.desc)||(journal&&journal.desc)||"";
   const record=doc||voucher||journal||null;
-  const actionSrc=doc?"doc":voucher?"vch":journal?"je":row.src;
+  const actionSrc=doc?"doc":voucher?"vch":journal?(sourceType==="manager_import"?"manager_import":"je"):row.src;
   const actionId=doc?.id??voucher?.id??journal?.id??row.rid;
   return {...row,type,detail,delta:row.cr-row.dr,record,journal,actionSrc,actionId};
  }).sort((a,b)=>String(b.d).localeCompare(String(a.d))||b.ts-a.ts||String(b.ref).localeCompare(String(a.ref),"ar"));
