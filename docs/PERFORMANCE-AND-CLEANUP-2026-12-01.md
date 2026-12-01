@@ -93,3 +93,21 @@
 - اختبارات الوزن الحالية تضع سقفاً قدره 1,250,000 بايت لشجرة JavaScript الأولى و300,000 بايت لـCSS. الأرقام أعلاه هي أحجام ملفات Git غير المضغوطة، وليست قياساً لحجم النقل الفعلي بعد gzip/Brotli.
 - Service Worker يرفع نسخة cache إلى `factory-v419`، ويستخدم طلبات precache متزامنة ومجمعة، ويغطي صفحات التطبيق وتسجيل الدخول واستعادة كلمة المرور. استجابات API المصادق عليها لا تُخزّن في cache.
 - لا توجد حتى الآن قياسات Network waterfall أو CPU profile على هاتف/كمبيوتر فعلي من هذه الجلسة. لذلك لا أزعم رقماً لزمن LCP أو حجم النقل الفعلي. بقي فصل وحدات الشاشات وتحميل التفاصيل عند الطلب تحسيناً معمارياً لاحقاً، لا يُنفذ بإضافة LIMIT عشوائي أو حذف بيانات لازمة للتقارير.
+
+
+## تحقق Production بعد تطبيق migrations — 1 ديسمبر 2026
+
+بعد دمج PR #39 ونشر Main على Worker (run `46602317561`)، طُبقت migrations `20261201020000` و`20261201030000` و`20261201040000` على Supabase Production، مع مطابقة سجل `schema_migrations` لأرقام الملفات.
+
+اختُبر `factory_load_bootstrap(1)` داخل معاملة قراءة، تحت `SET LOCAL ROLE authenticated` مع هوية مالك الشركة:
+- Execution Time: 2,136.917 ms
+- Shared buffers: 88,167 hits
+- حجم JSON: 1,159,776 bytes
+- Baseline السابق على بيانات Production: 2,255,965 bytes
+- الانخفاض الفعلي في الحجم: 48.6%
+
+هذا اختبار قاعدة بيانات بصلاحيات مستخدم مصادق عليه، وليس قياس نقل HTTP مضغوطاً أو Lighthouse/CPU trace على هاتف/كمبيوتر. بعد migrations لم يظهر timeout في اختبار SQL؛ يلزم إعادة فتح Main من متصفح فعلي لالتقاط سجل Edge جديد وتأكيد التجربة end-to-end.
+
+Advisor بعد التحسين لم يعد يعرض auth_initplan warning الخاص بسياسات Manager source/employee، لكنه ما زال يعرض 11 تحذيراً من multiple permissive policies و59 SECURITY DEFINER warnings. هذه ليست كلها تعارضات؛ بعضها يمثل مسارات صلاحيات OR مقصودة. لا تُحذف أو تُدمج دون اختبارات تثبت تكافؤ الصلاحيات. تحذير leaked-password protection منفصل عن الأداء ولم يتغير.
+
+قاعدة Preview/Testing أقدم من Production، وتفتقد helper `private.has_screen_access` وجداول أرشيف Manager في تاريخها الحالي. فشلت محاولة تطبيق Migration 0300 عليها بسبب الاعتماد المفقود، ولم تُسجل Migration جزئية. تحقق migrations الكامل تم على PostgreSQL مؤقت في CI؛ مزامنة Preview تحتاج خطة reconciliation منفصلة.
