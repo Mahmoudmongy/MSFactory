@@ -557,8 +557,10 @@ function refView(id,src){
  }
  const detail=rows.length?lgTbl(srt(rows),1):'<div class="card mu">لا توجد سطور دفتر أستاذ مرتبطة بهذه الحركة. قد تكون الحركة تاريخية أو غير مرحّلة إلى دفتر الأستاذ.</div>';
  const record=(src==="vch"?(S.vch||[]):(src==="je"||src==="manager_import"?(S.je||[]):[])).find(item=>String(item.id)===key);
- const editButton=record&&!record.manager_read_only&&can("edit")&&(src==="vch"||(src==="je"&&record.source_type==="manual"&&!record.reversed_by_entry_id))
-  ?`<button class="g" onclick="editRef('${src}',${JSON.stringify(key)})" title="تعديل الحركة">${ico("edit")}<span>تعديل</span></button>`:"";
+ const editableRecord=record&&!record.manager_read_only&&((src==="vch")||(src==="je"&&record.source_type==="manual"&&!record.reversed_by_entry_id));
+ const showEdit=record&&can("edit")&&(src==="vch"||src==="je");
+ const editReason=record?.manager_read_only?"الحركة مستوردة ومحفوظة":record?.source_type==="reversal"?"القيد العكسي غير قابل للتعديل":record?.reversed_by_entry_id?"تم عكس القيد ولا يمكن تعديله":"هذا النوع من القيود لا يعدل مباشرة";
+ const editButton=showEdit?(editableRecord?`<button type="button" class="g factory-icon-action" onclick="editRef('${src}',${JSON.stringify(key)})" title="تعديل الحركة">${ico("edit")}<span>تعديل</span></button>`:`<button type="button" class="g factory-icon-action" disabled title="${esc(editReason)}" aria-label="التعديل غير متاح">${ico("edit")}<span>غير متاح</span></button>`):"";
  sh(`<div class="ph"><h3>تفاصيل الحركة</h3><div class="row">${editButton}${bk}</div></div>${detail}`);
 }
 // A voucher posts a journal entry, and the ledger rows carry that entry's id and
@@ -1967,7 +1969,7 @@ async function confRcv(id){
   labels(rec.filter(r=>r.qty).map(r=>({c:codeFor(it.id,r.v),t:it.name,s:(it.model?it.model+" · ":"")+(r.v!=="-"?r.v+" · ":"")+qf(r.qty)+" قطعة مستلمة"})));
  }finally{unlockFactorySave(lockKey)}
 }
-function poView(id){const o=S.po.find(x=>x.id==id),ps=S.docs.filter(d=>d.t=="pur"&&d.dest==o.id),q=o.st==2?o.rec.reduce((a,r)=>a+r.qty,0):poQty(o),editButton=Number(o.st)===0&&!o.manager_read_only&&can("edit")?`<button class="g" onclick="editRef('po',${JSON.stringify(String(id))})" title="تعديل أمر الإنتاج">${ico("edit")}<span>تعديل</span></button>`:"";sh(`<div class="ph"><h3>${o.no} — ${pnm(o)}</h3><div class="row">${editButton}<button class="g" onclick="poLb(${id})">🏷️ باركود</button><button class="g" onclick="poPrint(${id})">🖨️ طباعة</button>${bk}</div></div><p>${o.desc||""}</p><h4>المخطط والمستلم</h4>${poTbl(o)}<h4>التكلفة</h4><table class="l"><tr><th>البند</th><th>البيان</th><th>الكمية</th><th>التكلفة</th></tr>${U(o.mats,m=>`<tr><td>${whPath(m.wh||it_(m.iid).wh)} · ${it_(m.iid).name}</td><td></td><td>${qf(m.qty)} ${it_(m.iid).unit}</td><td>${f(m.cost||avAt(it_(m.iid),m.wh||it_(m.iid).wh)*m.qty)}</td></tr>`)}${U(o.x,x=>`<tr><td>${an(x.a)}</td><td>${x.note||""}</td><td></td><td>${f(x.amt)}</td></tr>`)}${U(ps,d=>`<tr><td>فاتورة شراء ${d.no}</td><td>${d.note||""}</td><td></td><td>${f(d.total)}</td></tr>`)}${o.wc?`<tr><td>هالك محمّل على الأمر</td><td></td><td></td><td>${f(o.wc)}</td></tr>`:""}<tr><th colspan="3">الإجمالي — تكلفة القطعة ${f(q?poCost(o)/q:0)}</th><th>${f(poCost(o))} ج.م</th></tr></table>`)}
+function poView(id){const o=S.po.find(x=>x.id==id),ps=S.docs.filter(d=>d.t=="pur"&&d.dest==o.id),q=o.st==2?o.rec.reduce((a,r)=>a+r.qty,0):poQty(o),poEditable=Number(o.st)===0&&!o.manager_read_only&&can("edit"),poReason=o.manager_read_only?"أمر إنتاج تاريخي مستورد ومحفوظ": "لا يمكن تعديل أمر إنتاج بدأ التنفيذ أو اكتمل؛ استخدم الإلغاء الآمن ثم أنشئ أمرًا بديلاً",editButton=can("edit")?(poEditable?`<button type="button" class="g factory-icon-action" onclick="editRef('po',${JSON.stringify(String(id))})" title="تعديل أمر الإنتاج">${ico("edit")}<span>تعديل</span></button>`:`<button type="button" class="g factory-icon-action" disabled title="${esc(poReason)}" aria-label="التعديل غير متاح">${ico("edit")}<span>غير متاح</span></button>`):"";sh(`<div class="ph"><h3>${o.no} — ${pnm(o)}</h3><div class="row">${editButton}<button class="g" onclick="poLb(${id})">🏷️ باركود</button><button class="g" onclick="poPrint(${id})">🖨️ طباعة</button>${bk}</div></div><p>${o.desc||""}</p><h4>المخطط والمستلم</h4>${poTbl(o)}<h4>التكلفة</h4><table class="l"><tr><th>البند</th><th>البيان</th><th>الكمية</th><th>التكلفة</th></tr>${U(o.mats,m=>`<tr><td>${whPath(m.wh||it_(m.iid).wh)} · ${it_(m.iid).name}</td><td></td><td>${qf(m.qty)} ${it_(m.iid).unit}</td><td>${f(m.cost||avAt(it_(m.iid),m.wh||it_(m.iid).wh)*m.qty)}</td></tr>`)}${U(o.x,x=>`<tr><td>${an(x.a)}</td><td>${x.note||""}</td><td></td><td>${f(x.amt)}</td></tr>`)}${U(ps,d=>`<tr><td>فاتورة شراء ${d.no}</td><td>${d.note||""}</td><td></td><td>${f(d.total)}</td></tr>`)}${o.wc?`<tr><td>هالك محمّل على الأمر</td><td></td><td></td><td>${f(o.wc)}</td></tr>`:""}<tr><th colspan="3">الإجمالي — تكلفة القطعة ${f(q?poCost(o)/q:0)}</th><th>${f(poCost(o))} ج.م</th></tr></table>`)}
 /* ---- item movement report: grouped by item, details per color/size/barcode ---- */
 function repIm(){const k="im",q=fv(k,"q"),w=fv(k,"wh");const wids=w?[w,...whDescendants(w).map(x=>x.id)]:null;const rows=S.items.filter(i=>(!wids||wids.includes(i.wh))&&(!q||ci(i.name,q)||ci(i.sku,q)||S.codes.some(c=>c.iid==i.id&&ci(c.code,q)))).map(i=>{const m=S.mv.filter(x=>x.iid==i.id),op=m.filter(x=>R.from&&x.d<R.from).reduce((a,x)=>a+x.q,0),r=m.filter(x=>inR(x.d)),ins=r.filter(x=>x.q>0).reduce((a,x)=>a+x.q,0),outs=r.filter(x=>x.q<0).reduce((a,x)=>a-x.q,0);return [lk(i.name,`itemDet(${i.id})`),whn(i.wh),i.model||"",i.unit,qf(op),qf(ins),qf(outs),qf(op+ins-outs)]});
 
@@ -2170,9 +2172,14 @@ function invoiceEditAction(d){
  const status=String(d.st||d.status||"").toLowerCase();
  const eligible=status==="draft"||!!d.manager_editable||
   (d.t==="pur"&&status==="issued"&&!d.manager_read_only&&Number(d.paid||0)===0);
- if(!eligible)return"";
  const arg=JSON.stringify(String(d.id));
- return `<button type="button" class="g" onclick="editRef('doc',${arg})" aria-label="تعديل الفاتورة" title="تعديل الفاتورة">${ico("edit")}<span>تعديل</span></button>`;
+ if(!eligible){
+  const reason=d.manager_read_only?"مستند تاريخي من Manager.io لا يسمح هذا المسار بتعديله":
+   d.t==="pur"&&status==="issued"&&Number(d.paid||0)>0?"فاتورة الشراء مرتبطة بسداد؛ سوِّ السداد أولاً قبل التعديل":
+   "لا يمكن تعديل الفاتورة في حالتها الحالية";
+  return `<button type="button" class="g factory-icon-action" disabled aria-label="التعديل غير متاح" title="${esc(reason)}">${ico("edit")}<span>غير متاح</span></button>`;
+ }
+ return `<button type="button" class="g factory-icon-action" onclick="editRef('doc',${arg})" aria-label="تعديل الفاتورة" title="تعديل الفاتورة">${ico("edit")}<span>تعديل</span></button>`;
 }
 function inv(id){const d=S.docs.find(x=>x.id==id);ppage(`${TN[d.t]} ${d.no}`,docPrintHtml(d),invoiceEditAction(d)+cloneActionFor(d),pn(d.pid))}
 // Cloning opens the normal invoice form pre-filled with the same party, items,
