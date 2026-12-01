@@ -176,7 +176,7 @@ test("every select can be typed into to filter its own options", () => {
 test("supplier statement display sign is positive for purchases and negative for payments", () => {
   assert.match(source, /function partnerStatementSign\(pid,kind\)/);
   assert.match(source, /if\(kind==="supplier"\)return 1/);
-  assert.match(source, /delta=row\.delta\*sign/);
+  assert.match(source, /const delta=\(Number\(row\.delta\)\|\|0\)\*sign/);
 });
 test("zipper 15 cm entries resolve to the canonical zipper item", () => {
   assert.match(source, /function canonicalItemName\(name\)/);
