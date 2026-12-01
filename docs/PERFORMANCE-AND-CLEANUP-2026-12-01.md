@@ -119,9 +119,17 @@
 
 - الجداول الـ11: company_settings, employee_profiles, fiscal_periods, import_jobs, item_groups, item_variants, items, profiles, tax_codes, units_of_measure, warehouses.
 - أضيفت اختبارات PostgreSQL تتحقق من وجود SELECT permissive واحدة فقط لكل جدول، وعدم بقاء سياسة ALL، وبقاء سياسة منفصلة لكل من INSERT/UPDATE/DELETE في جداول الإدارة، وبقاء سياسات الحذف التقييدية.
-- CI على PR #44 نجح: 788 اختبار Python، تغطية 88.39%، ونجاح replay لسلسلة Supabase النشطة وسلسلة reconciliation المستعادة (44 و41 جدولاً محمياً بـRLS في الاختبارين). Migration ما زالت بانتظار تطبيق Production بعد الدمج والتحقق النهائي.
+- PR #44 مدمج في Main عند `7715b4e64ad4edbc140e96ce8a14effe9e8686dc`. CI وDecoder على HEAD الخاص بالـPR نجحا: 788 اختبار Python، تغطية 88.39%، ونجاح replay لسلسلة Supabase النشطة وسلسلة reconciliation المستعادة (44 و41 جدولاً محمياً بـRLS في الاختبارين). Migration `20261201090000` طُبقت وسُجلت على Production؛ التحقق الحي أثبت SELECT permissive واحدة وغياب ALL في الجداول الـ11، مع بقاء أوامر الكتابة وسياسات الحذف التقييدية.
 
 ## حدود قياس الأداء الحي
 
 - استعلام Cloudflare Workers Observability لفترة 24 ساعة أعاد events=0، ولم تتوفر عينات invocation/subrequest لهذا الـWorker في نافذة القياس. كما أن عمود TTFB في HTTP Analytics لم يكن متاحاً لصلاحية الحساب. لذلك لا توجد أرقام حديثة موثوقة لزمن استجابة الزائر أو حجم النقل الفعلي.
 - القياسات المؤكدة ما زالت قياسات PostgreSQL ووزن الأصول المذكورة أعلاه. لم يتم إجراء CPU profile أو Network waterfall أو LCP/INP على هاتف وكمبيوتر فعليين من هذه الجلسة؛ لا ندعي أن قياس الجهاز قد اكتمل.
+
+
+### تطبيق Production بعد PR #44
+
+- Migration `20261201090000_consolidate_select_rls_policies` نُفذت على مشروع Production `wgdldjvmjrvpzqivauii`، ثم سُجلت النسخة `20261201090000` في سجل migrations.
+- قراءة `pg_policies` بعد التطبيق: الجداول الـ11 كلها لديها `select_count=1` و`all_count=0`. جداول الإدارة احتفظت بسياسة واحدة لكل INSERT/UPDATE/DELETE، والجداول الثمانية احتفظت بسياسة DELETE التقييدية.
+- أرشيف Manager بعد التحقق: 1,315/1,315 object decoded، و3,147/3,147 change decoded، و1,315 version؛ modified=0 وapplied=0.
+- runtime_errors: 0 total / 0 unresolved في آخر فحص مباشر.
