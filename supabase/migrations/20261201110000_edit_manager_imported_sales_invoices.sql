@@ -284,7 +284,7 @@ BEGIN
 END
 $$;
 
-REVOKE ALL ON FUNCTION private.rebuild_manager_import_stock_layers(integer,integer)
+REVOKE ALL ON FUNCTION private.rebuild_manager_import_stock_layers(integer,integer,bigint)
   FROM PUBLIC,anon,authenticated;
 
 CREATE OR REPLACE FUNCTION private.update_manager_import_sales_invoice_internal(
