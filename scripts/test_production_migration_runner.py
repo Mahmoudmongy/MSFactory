@@ -93,6 +93,8 @@ assert "already_versions" in apply_source
 assert "has_function_privilege" in verify_source
 assert "POLICIES_SQL" in verify_source
 assert "select_count" in verify_source and "restrictive_delete_count" in verify_source
+assert "company_settings" in verify_source and "warehouses" in verify_source
+assert "20261201090000" in verify_source
 
 print(
     f"Production migration runner verified: {len(expected_versions)} ordered migrations, "
