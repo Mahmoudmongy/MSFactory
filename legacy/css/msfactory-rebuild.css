@@ -1948,3 +1948,27 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 @media(max-width:520px){
  .factory-settings-groups{grid-template-columns:minmax(0,1fr)}
 }
+
+/* The application switches to its drawer navigation at 860px. Match that
+   breakpoint here so the closed sidebar never keeps a flex column reserved. */
+@media(max-width:860px){
+  #app{display:block}
+  #sb{
+    position:fixed;
+    inset-block:0;
+    inset-inline-start:0;
+    width:min(268px,78vw);
+    height:100dvh;
+    flex:none;
+    transform:translateX(105%);
+    transition:transform .24s ease;
+    z-index:31;
+    box-shadow:var(--shadow-lg);
+    border-start-end-radius:var(--card-radius);
+    border-end-end-radius:var(--card-radius);
+  }
+  #sb.open{transform:translateX(0)}
+  #sb-overlay{position:fixed;inset:0;display:none;background:var(--overlay);z-index:29}
+  #sb-overlay.on{display:block}
+  #cn{width:100%;min-width:0;min-height:100dvh}
+}
