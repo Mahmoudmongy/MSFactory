@@ -62,12 +62,12 @@ where (n.nspname, p.proname) in (
   ('private','update_payment_batch_screen_internal'),
   ('private','is_manager_imported_record'),
   ('private','rebuild_manager_import_stock_layers'),
-  ('private','update_manager_import_sales_invoice_internal'),
+  ('private','update_manager_import_sales_invoice_internal'),\n  ('private','void_invoice_screen_internal'),
   ('public','update_invoice_draft'),
   ('public','delete_invoice_draft'),
   ('public','issue_invoice'),
   ('public','void_invoice'),
-  ('public','reverse_journal_entry'),
+  ('public','reverse_journal_entry'),\n  ('public','update_journal_entry'),\n  ('public','update_work_order'),
   ('private','assert_manager_work_order_mutable'),
   ('private','start_work_order_manager_atomic_internal'),
   ('private','complete_work_order_manager_atomic_internal'),
@@ -97,7 +97,7 @@ select
   has_function_privilege('anon','public.update_payment_batch(integer,integer,jsonb)','EXECUTE') as anon_update_payment,
   has_function_privilege('authenticated','public.update_payment_batch(integer,integer,jsonb)','EXECUTE') as authenticated_update_payment,
   has_function_privilege('anon','public.update_invoice_draft(integer,integer,jsonb)','EXECUTE') as anon_update_invoice,
-  has_function_privilege('authenticated','public.update_invoice_draft(integer,integer,jsonb)','EXECUTE') as authenticated_update_invoice,
+  has_function_privilege('authenticated','public.update_invoice_draft(integer,integer,jsonb)','EXECUTE') as authenticated_update_invoice,\n  has_function_privilege('anon','public.update_journal_entry(integer,integer,jsonb)','EXECUTE') as anon_update_journal,\n  has_function_privilege('authenticated','public.update_journal_entry(integer,integer,jsonb)','EXECUTE') as authenticated_update_journal,\n  has_function_privilege('anon','public.update_work_order(integer,integer,jsonb)','EXECUTE') as anon_update_work_order,\n  has_function_privilege('authenticated','public.update_work_order(integer,integer,jsonb)','EXECUTE') as authenticated_update_work_order,
   has_function_privilege('authenticated','private.is_manager_imported_record(integer,text,integer)','EXECUTE') as authenticated_private_provenance,
   has_function_privilege('authenticated','private.rebuild_manager_import_stock_layers(integer,integer,bigint)','EXECUTE') as authenticated_private_stock_rebuild,
   has_function_privilege('authenticated','private.update_manager_import_sales_invoice_internal(integer,integer,jsonb)','EXECUTE') as authenticated_private_invoice_edit,
@@ -149,7 +149,7 @@ order by tablename;
 MIGRATION_VERSIONS = (
     "20261129220000", "20261129230000", "20261130180000",
     "20261130190000", "20261130200000", "20261130210000",
-    "20261130220000", "20261201020000", "20261201030000", "20261201040000", "20261201050000", "20261201091254", "20261201110000", "20261201170000",
+    "20261130220000", "20261201020000", "20261201030000", "20261201040000", "20261201050000", "20261201091254", "20261201110000", "20261201170000", "20261201190000",\n    "20261201200000", "20261201210000",
 )
 HISTORY_SQL = (
     "select version from supabase_migrations.schema_migrations "
@@ -195,14 +195,14 @@ if status not in (200, 201) or not grant_rows:
     problems.append("could not verify RPC grants")
 else:
     grants = grant_rows[0]
-    for key in ("anon_update_payment", "anon_update_invoice",
+    for key in ("anon_update_payment", "anon_update_invoice", "anon_update_journal", "anon_update_work_order",
                 "authenticated_private_provenance", "authenticated_private_stock_rebuild", "authenticated_private_invoice_edit", "authenticated_private_work_order_guard",
                 "authenticated_private_start_internal", "authenticated_private_complete_internal",
                 "authenticated_private_cost_internal", "authenticated_private_cancel_internal",
                 "anon_screen_access", "anon_source_link", "authenticated_source_link", "anon_source_list", "anon_source_types", "anon_source_image_upsert", "authenticated_source_image_upsert", "anon_source_image_list", "anon_source_image_read", "anon_source_image_update"):
         if grants.get(key) is not False:
             problems.append(f"least-privilege grant check failed: {key}={grants.get(key)}")
-    for key in ("authenticated_update_payment", "authenticated_update_invoice", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types", "authenticated_source_image_list", "authenticated_source_image_read", "authenticated_source_image_update", "service_source_image_upsert"):
+    for key in ("authenticated_update_payment", "authenticated_update_invoice",\n                "authenticated_update_journal", "authenticated_update_work_order", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types", "authenticated_source_image_list", "authenticated_source_image_read", "authenticated_source_image_update", "service_source_image_upsert"):
         if grants.get(key) is not True:
             problems.append(f"authenticated RPC grant missing: {key}={grants.get(key)}")
 
