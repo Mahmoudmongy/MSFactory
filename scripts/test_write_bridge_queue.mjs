@@ -125,7 +125,7 @@ test('manual journal entries support complete audited edits while imported journ
   assert.match(bridge, /wrapSave\('saveJ'/);
   assert.match(bridge, /json\('\/journal\/' \+ serverRef\(row\), 'PATCH', payload\)/);
   assert.match(client, /rpc\('update_journal_entry'/);
-  assert.match(migration, /v_entry\.source_type<>'manual'/);
+  assert.match(migration, /v_entry\.source_type IS DISTINCT FROM 'manual'/);
   assert.match(migration, /reversed_by_entry_id IS NOT NULL/);
   assert.match(migration, /journal_entry\.update/);
   assert.match(migration, /jsonb_build_object\([\s\S]*'before'[\s\S]*'after'/);
@@ -227,12 +227,16 @@ test('item edits and variant additions use tenant-checked atomic RPCs', async ()
 test('master-record lifecycle supports warehouse rename, deactivate and safe delete fallback', async () => {
   const { readFile } = await import('node:fs/promises');
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const lifecycle = await readFile(new URL('../legacy/js/lifecycle.js', import.meta.url), 'utf8');
   const warehouseMigration = await readFile(new URL('../supabase/migrations/20261122134953_202611220016_atomic_warehouse_update.sql', import.meta.url), 'utf8');
-  assert.match(bridge, /wrapSave\('saveWh'/);
-  assert.match(bridge, /parent_id: row\.parentId \? serverIdOf\(state\.wh \|\| \[\], row\.parentId\) : null/);
-  assert.match(bridge, /inventory\/warehouses\/.*PATCH/);
+  assert.match(app, /async function saveWh\(id\)/);
+  assert.match(app, /if\(!field\)/);
+  assert.match(app, /apiJson\(\"\/inventory\/warehouses\/\"/);
+  assert.doesNotMatch(app, /function factorySaveWh\(/);
+  assert.doesNotMatch(bridge, /wrapSave\('saveWh'/);
+  assert.doesNotMatch(bridge, /parent_id: row\.parentId/);
   assert.ok(client.includes("path.match(/^\\/inventory\\/warehouses\\/(\\d+)$/)"));
   assert.match(client, /rpc\('create_warehouse'/);
   assert.match(client, /rpc\('update_warehouse'/);
