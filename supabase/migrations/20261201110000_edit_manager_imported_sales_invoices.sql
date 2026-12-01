@@ -385,6 +385,18 @@ BEGIN
   WHERE id=v_job_id AND company_id=p_company_id
   FOR UPDATE;
 
+  SELECT count(*)
+  INTO v_source_journal_count
+  FROM public.manager_import_postings p
+  JOIN public.journal_entries je
+    ON je.id=p.record_id AND je.company_id=p.company_id
+  WHERE p.job_id=v_job_id AND p.company_id=p_company_id
+    AND p.staging_id=v_staging_id AND p.record_type='journal'
+    AND je.source_type='manager_import';
+  IF v_source_journal_count<>1 THEN
+    RAISE EXCEPTION 'Manager.io source journal mapping is missing or ambiguous'
+      USING ERRCODE='55000';
+  END IF;
   SELECT je.id,je.reversed_by_entry_id
   INTO v_source_journal_id,v_source_journal_reversed_by
   FROM public.manager_import_postings p
@@ -439,7 +451,7 @@ BEGIN
     FROM public.journal_lines jl
     JOIN public.accounts a ON a.id=jl.account_id AND a.company_id=jl.company_id
     WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id
-      AND a.code NOT IN ('1100','4100','5100','1200','MGR5-E96D642908','2200')
+      AND (a.code IS NULL OR a.code NOT IN ('1100','4100','5100','1200','MGR5-E96D642908','2200'))
   ) THEN
     RAISE EXCEPTION 'The source invoice journal contains unsupported accounts; reconcile it before editing'
       USING ERRCODE='55000';
