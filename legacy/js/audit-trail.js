@@ -129,9 +129,7 @@ function ensureUi() {
     const source=button.dataset.source,id=button.dataset.recordId,action=button.dataset.auditAction;
     if(action==='view'&&typeof window.openRef==='function')window.openRef(source,Number(id));
     else if(action==='reverse'&&typeof window.delRef==='function')window.delRef(source,Number(id));
-    else if(action==='delete-draft'&&typeof window.delGo==='function'){
-      if(confirm(text('حذف مسودة الفاتورة نهائيًا؟ لن يؤثر ذلك على فاتورة مرحّلة.','Permanently delete this invoice draft? Issued invoices are not affected.')))window.delGo('doc',Number(id));
-    }
+    else if(action==='delete-draft'&&typeof window.delRef==='function')window.delRef(source,Number(id));
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && panel.style.display !== 'none') closePanel();
@@ -222,7 +220,7 @@ function auditActions(row) {
   const posted=source==='doc'
     ? !['draft',''].includes(String(record.st||record.status||'').toLowerCase())
     : source==='po' ? Number(record.st)>0
-    : source==='je' ? (window.__factoryGetState?.().L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='je')
+    : source==='je' ? record.source_type==='manual' && !record.reversed_by_entry_id && (window.__factoryGetState?.().L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='je')
     : source==='wo' ? (window.__factoryGetState?.().L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='wo')
     : true;
   const state=window.__factoryGetState?.()||{};
@@ -236,6 +234,8 @@ function auditActions(row) {
     html+='<button type="button" class="g factory-icon-action" data-audit-action="reverse" data-source="'+source+'" data-record-id="'+id+'" title="'+text('تراجع آمن','Safe reversal')+'">'+text('تراجع','Reverse')+'</button>';
   if(source==='doc'&&String(record.st||record.status||'').toLowerCase()==='draft'&&!record.manager_read_only)
     html+='<button type="button" class="d factory-icon-action" data-audit-action="delete-draft" data-source="doc" data-record-id="'+id+'" title="'+text('حذف المسودة','Delete draft')+'">'+text('حذف','Delete')+'</button>';
+  if(source==='po'&&Number(record.st)===0&&!record.manager_read_only)
+    html+='<button type="button" class="d factory-icon-action" data-audit-action="delete-draft" data-source="po" data-record-id="'+id+'" title="'+text('إلغاء مسودة أمر الإنتاج','Cancel production draft')+'">'+text('إلغاء','Cancel')+'</button>';
   html+='</span>';
   return html;
 }
