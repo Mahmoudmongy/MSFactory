@@ -461,10 +461,10 @@ BEGIN
         ON old_line.id=x.source_line_id AND old_line.invoice_id=p_invoice_id
        AND old_line.company_id=p_company_id
       WHERE old_line.id IS NULL
-         OR old_line.quantity IS DISTINCT FROM x.quantity
-         OR old_line.unit_price IS DISTINCT FROM x.unit_price
-         OR old_line.discount_rate IS DISTINCT FROM COALESCE(x.discount_rate,0)
-         OR old_line.tax_rate IS DISTINCT FROM COALESCE(x.tax_rate,0)
+         OR round(old_line.quantity,4) IS DISTINCT FROM round(x.quantity,4)
+         OR round(old_line.unit_price,4) IS DISTINCT FROM round(x.unit_price,4)
+         OR COALESCE(old_line.discount_rate,0) IS DISTINCT FROM COALESCE(x.discount_rate,0)
+         OR COALESCE(old_line.tax_rate,0) IS DISTINCT FROM COALESCE(x.tax_rate,0)
          OR old_line.item_id IS DISTINCT FROM x.item_id
     ) OR EXISTS (
       SELECT 1 FROM public.invoice_lines old_line
@@ -488,10 +488,10 @@ BEGIN
        AND old_line.company_id=p_company_id
       WHERE old_line.id IS NULL
          OR old_line.description IS DISTINCT FROM COALESCE(x.description,'')
-         OR old_line.quantity IS DISTINCT FROM x.quantity
-         OR old_line.unit_price IS DISTINCT FROM x.unit_price
-         OR old_line.discount_rate IS DISTINCT FROM COALESCE(x.discount_rate,0)
-         OR old_line.tax_rate IS DISTINCT FROM COALESCE(x.tax_rate,0)
+         OR round(old_line.quantity,4) IS DISTINCT FROM round(x.quantity,4)
+         OR round(old_line.unit_price,4) IS DISTINCT FROM round(x.unit_price,4)
+         OR COALESCE(old_line.discount_rate,0) IS DISTINCT FROM COALESCE(x.discount_rate,0)
+         OR COALESCE(old_line.tax_rate,0) IS DISTINCT FROM COALESCE(x.tax_rate,0)
          OR old_line.item_id IS DISTINCT FROM x.item_id
     ) OR EXISTS (
       SELECT 1 FROM public.invoice_lines old_line
@@ -537,6 +537,18 @@ BEGIN
   WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id;
   IF v_sales_account_id IS NULL THEN
     RAISE EXCEPTION 'The source invoice journal has no sales account; invoice edit is blocked'
+      USING ERRCODE='55000';
+  END IF;
+
+  IF v_stock_movement_count>0 AND EXISTS (
+    SELECT 1
+    FROM public.manager_import_postings p
+    JOIN public.stock_movements sm ON sm.id=p.record_id AND sm.company_id=p.company_id
+    WHERE p.job_id=v_job_id AND p.company_id=p_company_id
+      AND p.staging_id=v_staging_id AND p.record_type='stock_movement'
+      AND (sm.source_type<>'manager_import' OR sm.source_id<>v_staging_id OR sm.quantity>=0)
+  ) THEN
+    RAISE EXCEPTION 'The source stock movement is not a valid Manager.io sales movement'
       USING ERRCODE='55000';
   END IF;
 
