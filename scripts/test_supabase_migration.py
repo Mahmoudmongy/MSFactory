@@ -265,6 +265,36 @@ def main() -> None:
                     f"Optimized screen-access helper has unexpected security/execute grants: {screen_access_privileges}"
                 )
         if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
+            path.name == "20261201050000_fix_manager_source_object_list_rpc.sql" for path in MIGRATIONS
+        ):
+            source_list_definition = conn.execute(
+                "SELECT pg_get_functiondef('public.get_manager_import_source_objects(integer,integer,text,text,integer,integer)'::regprocedure)"
+            ).fetchone()[0]
+            for required_fragment in (
+                "FROM public.import_jobs AS j",
+                "WHERE j.id=p_job_id",
+                "j.company_id=p_company_id",
+                "j.source='manager_local_file'",
+                "ORDER BY o.source_type,o.source_label,o.source_code,o.id",
+            ):
+                if required_fragment not in source_list_definition:
+                    raise RuntimeError(
+                        f"Manager source list RPC is missing qualified job lookup: {required_fragment}"
+                    )
+            if "WHERE id=p_job_id" in source_list_definition:
+                raise RuntimeError("Manager source list RPC still has an ambiguous OUT parameter reference")
+            source_list_privileges = conn.execute(
+                """SELECT has_function_privilege('authenticated',p.oid,'EXECUTE'),
+                          has_function_privilege('anon',p.oid,'EXECUTE')
+                   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   WHERE n.nspname='public' AND p.proname='get_manager_import_source_objects'
+                     AND pg_get_function_identity_arguments(p.oid)='p_company_id integer, p_job_id integer, p_source_type text, p_search text, p_limit integer, p_offset integer'"""
+            ).fetchone()
+            if source_list_privileges != (True, False):
+                raise RuntimeError(
+                    f"Manager source list RPC has unexpected execute grants: {source_list_privileges}"
+                )
+        if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
             path.name == "20261201040000_fix_manager_source_account_link_normalization.sql" for path in MIGRATIONS
         ):
             source_link_definition = conn.execute(
