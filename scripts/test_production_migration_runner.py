@@ -21,6 +21,7 @@ EXPECTED_VERSIONS = (
     "20261201050000",
     "20261201091254",
     "20261201110000",
+    "20261201170000",
 )
 
 EXPECTED_FUNCTIONS = {
@@ -52,6 +53,10 @@ EXPECTED_FUNCTIONS = {
     ("public", "link_manager_import_source_objects_to_masters"),
     ("public", "get_manager_import_source_objects"),
     ("public", "get_manager_import_source_object_types"),
+    ("public", "upsert_manager_import_source_image"),
+    ("public", "get_manager_import_source_images"),
+    ("public", "get_manager_import_source_image"),
+    ("public", "update_manager_import_source_image"),
 }
 
 

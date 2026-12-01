@@ -57,6 +57,7 @@ internal static class Program
         var sourceHash = HashFile(input);
         var objectPath = Path.Combine(output, "objects.jsonl");
         var changePath = Path.Combine(output, "changes.jsonl");
+        var imagePath = Path.Combine(output, "images.jsonl");
         var typeCounts = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var decodedObjects = 0;
         var failedObjects = 0;
@@ -64,6 +65,7 @@ internal static class Program
         var decodedChanges = 0;
         var failedChanges = 0;
         var imagesCount = 0;
+        long imagesBytes = 0;
 
         using (var database = new SQLiteConnection(input))
         {
@@ -95,7 +97,17 @@ internal static class Program
                 }
             }
 
-            imagesCount = TryReadTable<ApplicationData.Image>(database).Length;
+            var images = TryReadTable<ApplicationData.Image>(database);
+            imagesCount = images.Length;
+            using (var writer = new StreamWriter(imagePath, false, new UTF8Encoding(false)))
+            {
+                foreach (var image in images)
+                {
+                    var record = DecodeImageRow(image);
+                    writer.WriteLine(JsonSerializer.Serialize(record, JsonOptions));
+                    imagesBytes += Convert.ToInt64(record["byte_size"]);
+                }
+            }
         }
 
         var manifest = new Dictionary<string, object?>
@@ -110,7 +122,8 @@ internal static class Program
             ["changes_total"] = decodedChanges + failedChanges,
             ["changes_decoded"] = decodedChanges,
             ["changes_partial_or_failed"] = failedChanges,
-            ["images_preserved_in_source_file"] = imagesCount,
+            ["images_total"] = imagesCount,
+            ["images_bytes_total"] = imagesBytes,
             ["decoder"] = "ManagerServer protobuf model reflection",
             ["manager_server_source_commit"] = "9d7dee5a3843bca190356ddfe519cec826f6f7fc"
         };
@@ -178,6 +191,20 @@ internal static class Program
             ["source_hash"] = HashBytes(beforeBytes.Concat(afterBytes).ToArray()),
             ["decode_status"] = status,
             ["decode_error"] = string.Join("; ", errors)
+        };
+    }
+
+    private static Dictionary<string, object?> DecodeImageRow(ApplicationData.Image row)
+    {
+        var bytes = row.Content ?? [];
+        return new Dictionary<string, object?>
+        {
+            ["source_image_key"] = row.Key.ToString(),
+            ["content_type"] = string.IsNullOrWhiteSpace(row.ContentType) ? "application/octet-stream" : row.ContentType,
+            ["source_timestamp"] = row.Timestamp,
+            ["content_sha256"] = HashBytes(bytes),
+            ["byte_size"] = bytes.LongLength,
+            ["content_base64"] = Convert.ToBase64String(bytes)
         };
     }
 
@@ -374,8 +401,16 @@ internal static class Program
             {
                 transaction.CreateTable<ApplicationData.Object>();
                 transaction.CreateTable<ApplicationData.Change>();
+                transaction.CreateTable<ApplicationData.Image>();
                 var sourceRow = ApplicationData.Object.From(item);
                 transaction.InsertOrReplace(sourceRow);
+                transaction.InsertOrReplace(new ApplicationData.Image
+                {
+                    Key = Guid.NewGuid(),
+                    ContentType = "image/png",
+                    Content = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+                    Timestamp = DateTime.UtcNow.Ticks
+                });
                 transaction.InsertOrReplace(new ApplicationData.Change
                 {
                     Key = Guid.NewGuid(),
@@ -405,6 +440,16 @@ internal static class Program
                     || Convert.ToDecimal(payload["DefaultPurchaseUnitPrice"]) != 12.50m
                     || Convert.ToDecimal(payload["DefaultSalesUnitPrice"]) != 20.75m)
                     throw new InvalidOperationException("Self-test did not recover item identity and default prices.");
+
+                var imageRows = database.Table<ApplicationData.Image>().ToArray();
+                if (imageRows.Length != 1) throw new InvalidOperationException("Self-test fixture did not persist one Manager image.");
+                var image = DecodeImageRow(imageRows[0]);
+                var imageBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+                if (Convert.ToString(image["content_type"]) != "image/png"
+                    || Convert.ToInt64(image["byte_size"]) != 8
+                    || Convert.ToString(image["content_base64"]) != "iVBORw0KGgo="
+                    || Convert.ToString(image["content_sha256"]) != HashBytes(imageBytes))
+                    throw new InvalidOperationException("Self-test did not preserve Manager image bytes and metadata.");
 
                 var changes = database.Table<ApplicationData.Change>().ToArray();
                 if (changes.Length != 1) throw new InvalidOperationException("Self-test fixture did not persist one Manager change.");

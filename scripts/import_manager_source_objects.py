@@ -120,9 +120,14 @@ def archive_state(client: Supabase, company_id: int, job_id: int):
         "/rest/v1/manager_import_source_changes?select=source_change_key,source_file_sha256"
         f"&company_id=eq.{company_id}&job_id=eq.{job_id}&order=id.asc"
     )
+    image_path = (
+        "/rest/v1/manager_import_source_images?select=source_image_key,source_hash,source_file_sha256"
+        f"&company_id=eq.{company_id}&job_id=eq.{job_id}&order=id.asc"
+    )
     existing_objects = get_all(client, object_path)
     existing_changes = get_all(client, change_path)
-    for existing in existing_objects + existing_changes:
+    existing_images = get_all(client, image_path)
+    for existing in existing_objects + existing_changes + existing_images:
         if str(existing.get("source_file_sha256", "")).strip() != expected_hash:
             raise RuntimeError(
                 "This job already contains Manager source rows from a different file hash. "
@@ -131,13 +136,16 @@ def archive_state(client: Supabase, company_id: int, job_id: int):
     metadata = source_file.get("metadata") or {}
     expected_objects = int(metadata.get("decoded_objects") or 0)
     expected_changes = int(metadata.get("decoded_changes") or 0)
+    expected_images = metadata.get("images_total")
+    images_complete = expected_images is not None and int(expected_images) == len(existing_images)
     complete = (
         metadata.get("semantic_decode") == "complete"
         and expected_objects == len(existing_objects)
         and expected_changes == len(existing_changes)
-        and (expected_objects > 0 or expected_changes > 0)
+        and images_complete
+        and (expected_objects > 0 or expected_changes > 0 or int(expected_images or 0) > 0)
     )
-    return complete, source_file, existing_objects, existing_changes
+    return complete, source_file, existing_objects, existing_changes, existing_images
 
 
 def set_github_output(name: str, value: str) -> None:
@@ -148,7 +156,7 @@ def set_github_output(name: str, value: str) -> None:
 
 
 def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: pathlib.Path):
-    already_complete, source_file, existing_objects, existing_changes = archive_state(client, company_id, job_id)
+    already_complete, source_file, existing_objects, existing_changes, existing_images = archive_state(client, company_id, job_id)
     if already_complete:
         print(json.dumps({
             "company_id": company_id,
@@ -209,6 +217,32 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
                 "mapping_status": "unreviewed",
             })
 
+        image_rows = list(read_jsonl(output_dir / "images.jsonl"))
+        existing_image_hashes = {row["source_image_key"]: str(row["source_hash"]).strip() for row in existing_images}
+        for row in image_rows:
+            image_key = row["source_image_key"]
+            existing_hash = existing_image_hashes.get(image_key)
+            if existing_hash is not None:
+                if existing_hash != str(row["content_sha256"]).strip():
+                    raise RuntimeError("An existing Manager source image differs from the source file hash.")
+                continue
+            client.request(
+                "POST",
+                "/rest/v1/rpc/upsert_manager_import_source_image",
+                {
+                    "p_company_id": company_id,
+                    "p_job_id": job_id,
+                    "p_source_file_id": source_file_id,
+                    "p_source_image_key": image_key,
+                    "p_content_type": row.get("content_type") or "application/octet-stream",
+                    "p_source_timestamp": int(row.get("source_timestamp") or 0),
+                    "p_source_hash": row["content_sha256"],
+                    "p_source_file_sha256": expected_hash,
+                    "p_content_base64": row.get("content_base64") or "",
+                },
+                timeout=180,
+            )
+
         change_rows = []
         for row in read_jsonl(output_dir / "changes.jsonl"):
             change_rows.append({
@@ -261,8 +295,15 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
 
         final_objects = get_all(client, object_path)
         final_changes = get_all(client, change_path)
+        final_image_path = (
+            "/rest/v1/manager_import_source_images?select=source_image_key,source_hash,source_file_sha256"
+            f"&company_id=eq.{company_id}&job_id=eq.{job_id}&order=id.asc"
+        )
+        final_images = get_all(client, final_image_path)
         final_object_keys = {row["source_object_key"] for row in final_objects}
         final_change_keys = {row["source_change_key"] for row in final_changes}
+        final_image_hashes = {row["source_image_key"]: str(row["source_hash"]).strip() for row in final_images}
+        expected_image_hashes = {row["source_image_key"]: row["content_sha256"] for row in image_rows}
         expected_object_keys = {row["source_object_key"] for row in object_rows}
         expected_change_keys = {row["source_change_key"] for row in change_rows}
         if final_object_keys != expected_object_keys:
@@ -272,6 +313,10 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
         if final_change_keys != expected_change_keys:
             raise RuntimeError(
                 f"Change history key mismatch: expected {len(expected_change_keys)}, got {len(final_change_keys)}."
+            )
+        if final_image_hashes != expected_image_hashes:
+            raise RuntimeError(
+                f"Image archive hash mismatch: expected {len(expected_image_hashes)}, got {len(final_image_hashes)}."
             )
 
         _, _, link_content = client.request(
@@ -289,6 +334,10 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             "manager_server_source_commit": manifest.get("manager_server_source_commit"),
             "decoded_objects": len(object_rows),
             "decoded_changes": len(change_rows),
+            "images_total": len(image_rows),
+            "images_imported": len(final_images),
+            "images_bytes_total": int(manifest.get("images_bytes_total") or 0),
+            "images_storage": "postgres_bytea",
             "linked_master_records": master_links,
             "object_type_counts": manifest.get("object_type_counts", {}),
             "decode_errors": {
@@ -331,7 +380,10 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             "objects_decode_errors": manifest.get("objects_decode_errors", 0),
             "changes_decoded": manifest.get("changes_decoded", 0),
             "changes_partial_or_failed": manifest.get("changes_partial_or_failed", 0),
-            "images_preserved_in_private_source_file": manifest.get("images_preserved_in_source_file", 0),
+            "images": len(final_images),
+            "images_bytes_total": int(manifest.get("images_bytes_total") or 0),
+            "images_storage": "postgres_bytea",
+            "images_preserved_in_private_source_file": len(image_rows),
             "imported_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         }
         client.patch(
@@ -345,6 +397,8 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             "source_file_sha256": expected_hash,
             "objects": len(final_objects),
             "changes": len(final_changes),
+            "images": len(final_images),
+            "images_bytes_total": int(manifest.get("images_bytes_total") or 0),
             "master_links": master_links,
             "object_types": manifest.get("object_type_counts", {}),
             "decode_errors": manifest.get("objects_decode_errors", 0),
@@ -373,7 +427,7 @@ def main():
         )
 
     client = Supabase(supabase_url, service_key)
-    complete, source_file, objects, changes = archive_state(client, args.company_id, args.job_id)
+    complete, source_file, objects, changes, images = archive_state(client, args.company_id, args.job_id)
     if args.check_only:
         set_github_output("already_complete", "true" if complete else "false")
         print(json.dumps({
@@ -382,6 +436,7 @@ def main():
             "already_complete": complete,
             "objects": len(objects),
             "changes": len(changes),
+            "images": len(images),
         }, ensure_ascii=False, indent=2))
         return
     if args.decoder_dll is None:
