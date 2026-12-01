@@ -1,5 +1,5 @@
 import { supabase, getCurrentContext } from './supabase.js?v=2';
-import { scopeFactoryStorage } from './account-storage.js';
+import { scopeFactoryStorage } from './account-storage.js?v=2';
 
 window.__factoryAuthReady = false;
 window.__factoryBootStartedAt = performance.now();
