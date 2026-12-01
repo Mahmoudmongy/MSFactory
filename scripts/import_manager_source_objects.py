@@ -120,9 +120,14 @@ def archive_state(client: Supabase, company_id: int, job_id: int):
         "/rest/v1/manager_import_source_changes?select=source_change_key,source_file_sha256"
         f"&company_id=eq.{company_id}&job_id=eq.{job_id}&order=id.asc"
     )
+    image_path = (
+        "/rest/v1/manager_import_source_images?select=source_image_key,source_hash,source_file_sha256"
+        f"&company_id=eq.{company_id}&job_id=eq.{job_id}&order=id.asc"
+    )
     existing_objects = get_all(client, object_path)
     existing_changes = get_all(client, change_path)
-    for existing in existing_objects + existing_changes:
+    existing_images = get_all(client, image_path)
+    for existing in existing_objects + existing_changes + existing_images:
         if str(existing.get("source_file_sha256", "")).strip() != expected_hash:
             raise RuntimeError(
                 "This job already contains Manager source rows from a different file hash. "
@@ -131,13 +136,16 @@ def archive_state(client: Supabase, company_id: int, job_id: int):
     metadata = source_file.get("metadata") or {}
     expected_objects = int(metadata.get("decoded_objects") or 0)
     expected_changes = int(metadata.get("decoded_changes") or 0)
+    expected_images = metadata.get("images_total")
+    images_complete = expected_images is not None and int(expected_images) == len(existing_images)
     complete = (
         metadata.get("semantic_decode") == "complete"
         and expected_objects == len(existing_objects)
         and expected_changes == len(existing_changes)
-        and (expected_objects > 0 or expected_changes > 0)
+        and images_complete
+        and (expected_objects > 0 or expected_changes > 0 or int(expected_images or 0) > 0)
     )
-    return complete, source_file, existing_objects, existing_changes
+    return complete, source_file, existing_objects, existing_changes, existing_images
 
 
 def set_github_output(name: str, value: str) -> None:
@@ -148,7 +156,7 @@ def set_github_output(name: str, value: str) -> None:
 
 
 def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: pathlib.Path):
-    already_complete, source_file, existing_objects, existing_changes = archive_state(client, company_id, job_id)
+    already_complete, source_file, existing_objects, existing_changes, existing_images = archive_state(client, company_id, job_id)
     if already_complete:
         print(json.dumps({
             "company_id": company_id,
@@ -373,7 +381,7 @@ def main():
         )
 
     client = Supabase(supabase_url, service_key)
-    complete, source_file, objects, changes = archive_state(client, args.company_id, args.job_id)
+    complete, source_file, objects, changes, images = archive_state(client, args.company_id, args.job_id)
     if args.check_only:
         set_github_output("already_complete", "true" if complete else "false")
         print(json.dumps({
