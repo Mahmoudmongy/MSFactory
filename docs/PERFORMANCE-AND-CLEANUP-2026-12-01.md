@@ -111,3 +111,17 @@
 - اختبار فعلي تحت `authenticated`: 50 صفاً في أول صفحة، وتجميع الأنواع أعاد 1,315 كائناً و1,315 decoded؛ `anon` لا يملك EXECUTE.
 - CI على SHA النهائي للـPR: 788 اختبار Python ناجح، تغطية 88.39%، واختبار Decoder ناجح.
 - جداول الأرشيف لم تتغير أثناء الإصلاح: 1,315 كائناً، 3,147 تغييراً، 1,315 إصداراً أولياً؛ لا يوجد كائن معدل أو مطبق حتى الآن.
+
+
+## إزالة تداخل سياسات RLS — 1 ديسمبر 2026
+
+أظهر Supabase Advisor 11 جدولاً بها أكثر من permissive SELECT policy. السبب أن سياسة الإدارة FOR ALL كانت تدخل في SELECT أيضاً بجانب سياسة القراءة، كما كان import_jobs وprofiles يحتويان سياستي قراءة متوازيتين. أُضيفت Migration 20261201090000_consolidate_select_rls_policies.sql لتفصل صلاحيات الكتابة إلى INSERT/UPDATE/DELETE، ثم تجمع شروط SELECT الأصلية باستخدام OR في سياسة واحدة لكل جدول. لم تتغير صلاحيات الجدول أو شروط الحذف التقييدية، ولم تُمنح صلاحية كتابة لمستخدم القراءة.
+
+- الجداول الـ11: company_settings, employee_profiles, fiscal_periods, import_jobs, item_groups, item_variants, items, profiles, tax_codes, units_of_measure, warehouses.
+- أضيفت اختبارات PostgreSQL تتحقق من وجود SELECT permissive واحدة فقط لكل جدول، وعدم بقاء سياسة ALL، وبقاء سياسة منفصلة لكل من INSERT/UPDATE/DELETE في جداول الإدارة، وبقاء سياسات الحذف التقييدية.
+- CI على PR #44 نجح: 788 اختبار Python، تغطية 88.39%، ونجاح replay لسلسلة Supabase النشطة وسلسلة reconciliation المستعادة (44 و41 جدولاً محمياً بـRLS في الاختبارين). Migration ما زالت بانتظار تطبيق Production بعد الدمج والتحقق النهائي.
+
+## حدود قياس الأداء الحي
+
+- استعلام Cloudflare Workers Observability لفترة 24 ساعة أعاد events=0، ولم تتوفر عينات invocation/subrequest لهذا الـWorker في نافذة القياس. كما أن عمود TTFB في HTTP Analytics لم يكن متاحاً لصلاحية الحساب. لذلك لا توجد أرقام حديثة موثوقة لزمن استجابة الزائر أو حجم النقل الفعلي.
+- القياسات المؤكدة ما زالت قياسات PostgreSQL ووزن الأصول المذكورة أعلاه. لم يتم إجراء CPU profile أو Network waterfall أو LCP/INP على هاتف وكمبيوتر فعليين من هذه الجلسة؛ لا ندعي أن قياس الجهاز قد اكتمل.

@@ -19,6 +19,7 @@ EXPECTED_VERSIONS = (
     "20261201030000",
     "20261201040000",
     "20261201050000",
+    "20261201090000",
 )
 
 EXPECTED_FUNCTIONS = {
@@ -90,6 +91,8 @@ assert "on:\n  push:" not in workflow_source
 assert "on conflict do nothing" in apply_source.lower()
 assert "already_versions" in apply_source
 assert "has_function_privilege" in verify_source
+assert "POLICIES_SQL" in verify_source
+assert "select_count" in verify_source and "restrictive_delete_count" in verify_source
 
 print(
     f"Production migration runner verified: {len(expected_versions)} ordered migrations, "
