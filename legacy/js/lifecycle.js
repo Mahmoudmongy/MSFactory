@@ -10,7 +10,7 @@
  * Exposed as window.__factoryLifecycle for the classic screens in app.js, which
  * cannot import modules.
  */
-import { apiJson } from './supabase.js?v=266';
+import { apiJson } from './supabase.js?v=26';
 import { hydrateLegacyState } from './read-bridge.js?v=11';
 
 const ENDPOINTS = {
