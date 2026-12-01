@@ -44,7 +44,7 @@ function translate(error, fallback) {
 async function getClient() {
   if (client) return client;
   try {
-    const module = await import('./supabase.js?v=2');
+    const module = await import('./supabase.js?v=26');
     client = module.supabase;
   } catch { client = null; }
   return client;
