@@ -971,3 +971,30 @@ def test_action_icons_have_semantic_color_and_motion_states():
     assert ".factory-icon-action:hover" in css
     assert ".factory-icon-action:focus-visible" in css
     assert "prefers-reduced-motion:reduce" in css
+
+
+def test_settings_screen_uses_compact_content_driven_groups():
+    css = read("legacy/css/msfactory-rebuild.css")
+    screen = read("legacy/js/ui/screens/settings.js")
+    assert "factory-settings-groups" in screen
+    assert ".factory-settings-groups{display:grid" in css
+    assert ".factory-settings-group{min-width:0;min-height:0" in css
+    assert "align-content:start" in css
+
+
+def test_reports_catalogue_is_searchable_and_groups_collapse_when_empty():
+    reports = read("legacy/js/ui/screens/reports.js")
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert "function factoryFilterReports(value)" in reports
+    assert 'oninput="factoryFilterReports(this.value)"' in reports
+    assert "group.hidden=visible===0" in reports
+    assert ".factory-report-group[hidden]" in css
+
+
+def test_assistant_uses_in_screen_partner_and_work_order_selectors():
+    assistant = read("legacy/js/ui/screens/assistant.js")
+    app = read("legacy/js/app.js")
+    assert "assistant-partner-kind" in assistant and "assistant-partner-id" in assistant
+    assert "assistant-production-order" in assistant
+    assert "function assistantQuickProductionCost()" in app
+    assert "prompt(" not in assistant
