@@ -108,6 +108,7 @@ test("Manager account mappings are read through an owner/admin-guarded RPC", () 
 
 test("Imported Manager sales invoices use the controlled edit path while other imported documents remain protected", async () => {
   assert.match(readBridge, /manager_editable:.*inv\.kind === 'sales'/s);
+  assert.match(readBridge, /Math\.max\(0, num\(inv\.discount_total\) - importedLineDiscount\)/);
   const editStart = legacyApp.indexOf("function editDoc(");
   const editEnd = legacyApp.indexOf("function docForm(", editStart);
   assert.ok(editStart >= 0 && editEnd > editStart, "Invoice editor handler is missing");
@@ -125,6 +126,7 @@ test("Imported Manager sales invoices use the controlled edit path while other i
 
   const writeBridge = await readFile(new URL("../legacy/js/write-bridge.js", import.meta.url), "utf8");
   assert.match(writeBridge, /manager-invoice-edit:/);
+  assert.match(writeBridge, /discount_total: Number\(doc\.disc\) \|\| 0/);
   assert.match(writeBridge, /previousDoc\?\.manager_editable === true/);
 
   const editMigration = await readFile(new URL("../supabase/migrations/20261201110000_edit_manager_imported_sales_invoices.sql", import.meta.url), "utf8");
