@@ -266,6 +266,13 @@ DECLARE
   v_subtotal numeric(18,4);
   v_discount numeric(18,4);
   v_tax numeric(18,4);
+  v_payload_discount_total numeric(18,4) := 0;
+  v_payload_gross numeric(18,4) := 0;
+  v_payload_doc_rate numeric(18,8) := 0;
+  v_existing_line_discount numeric(18,4) := 0;
+  v_existing_doc_discount numeric(18,4) := 0;
+  v_old_discount numeric(18,4) := 0;
+  v_old_revenue numeric(18,4) := 0;
   v_total numeric(18,4);
   v_cost_total numeric(18,4) := 0;
   v_old_debit numeric(18,4) := 0;
@@ -520,8 +527,21 @@ BEGIN
       USING ERRCODE='22023';
   END IF;
 
+  SELECT round(COALESCE(sum(x.quantity*x.unit_price),0),2)
+  INTO v_payload_gross
+  FROM jsonb_to_recordset(v_lines) AS x(quantity numeric,unit_price numeric);
+  v_payload_discount_total:=COALESCE(NULLIF(p_payload->>'discount_total','')::numeric,0);
+  v_payload_doc_rate:=CASE WHEN v_payload_gross>0
+    THEN v_payload_discount_total/v_payload_gross*100 ELSE 0 END;
+  SELECT round(COALESCE(sum(il.quantity*il.unit_price*COALESCE(il.discount_rate,0)/100),0),2)
+  INTO v_existing_line_discount
+  FROM public.invoice_lines il
+  WHERE il.invoice_id=p_invoice_id AND il.company_id=p_company_id;
+  v_existing_doc_discount:=GREATEST(0,round(v_invoice.discount_total-v_existing_line_discount,2));
+
   SELECT
-    EXISTS (
+    round(v_payload_discount_total,2) IS DISTINCT FROM round(v_existing_doc_discount,2)
+    OR EXISTS (
       SELECT 1
       FROM jsonb_to_recordset(v_lines) AS x(
         source_line_id integer,quantity numeric,unit_price numeric,
@@ -533,7 +553,7 @@ BEGIN
       WHERE old_line.id IS NULL
          OR round(old_line.quantity,4) IS DISTINCT FROM round(x.quantity,4)
          OR round(old_line.unit_price,4) IS DISTINCT FROM round(x.unit_price,4)
-         OR COALESCE(round(old_line.discount_rate,4),0) IS DISTINCT FROM COALESCE(round(x.discount_rate,4),0)
+         OR COALESCE(round(old_line.discount_rate,4),0) IS DISTINCT FROM COALESCE(round(COALESCE(x.discount_rate,0)-v_payload_doc_rate,4),0)
          OR COALESCE(round(old_line.tax_rate,4),0) IS DISTINCT FROM COALESCE(round(x.tax_rate,4),0)
          OR old_line.item_id IS DISTINCT FROM x.item_id
     ) OR EXISTS (
@@ -796,6 +816,23 @@ BEGIN
     FROM jsonb_to_recordset(v_lines) AS x(
       quantity numeric,unit_price numeric,discount_rate numeric,tax_rate numeric
     );
+
+    -- Some Manager.io exports carry a sales-discount journal line but leave
+    -- both invoice.discount_total and invoice-line discount rates at zero.
+    -- Preserve that historical discount proportionally on the first edit.
+    IF v_invoice.discount_total=0 AND v_existing_line_discount=0
+       AND v_payload_discount_total=0 THEN
+      SELECT COALESCE(sum(jl.debit) FILTER (WHERE a.code='MGR5-E96D642908'),0),
+             COALESCE(sum(jl.credit) FILTER (WHERE a.code='4100'),0)
+      INTO v_old_discount,v_old_revenue
+      FROM public.journal_lines jl
+      JOIN public.accounts a ON a.id=jl.account_id AND a.company_id=jl.company_id
+      WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id;
+      IF v_old_discount>0 AND v_old_revenue>0 THEN
+        v_discount:=round(v_discount+(v_subtotal*v_old_discount/v_old_revenue),2);
+      END IF;
+    END IF;
+
     v_total:=round(v_subtotal-v_discount+v_tax,2);
     IF v_total<=0 THEN
       RAISE EXCEPTION 'The edited invoice total must be greater than zero'
@@ -908,7 +945,7 @@ BEGIN
       v_line_item_id:=NULLIF(v_line->>'item_id','')::integer;
       v_line_qty:=COALESCE(NULLIF(v_line->>'quantity','')::numeric,0);
       v_line_price:=COALESCE(NULLIF(v_line->>'unit_price','')::numeric,0);
-      v_line_discount_rate:=COALESCE(NULLIF(v_line->>'discount_rate','')::numeric,0);
+      v_line_discount_rate:=GREATEST(0,round(COALESCE(NULLIF(v_line->>'discount_rate','')::numeric,0)-v_payload_doc_rate,4));
       v_line_tax_rate:=COALESCE(NULLIF(v_line->>'tax_rate','')::numeric,0);
       v_line_account_id:=NULL;
       v_line_variant_id:=NULL;
