@@ -58,6 +58,21 @@ jobs:
           MSFACTORY_ENV: preview
         run: npm run build
 
+      - name: Verify the built Preview bundle targets Production
+        run: |
+          if ! grep -Fq "MSFACTORY_SUPABASE_URL = 'https://wgdldjvmjrvpzqivauii.supabase.co'" dist/api-config.js; then
+            echo "::error::The built Preview bundle does not target Production."
+            exit 1
+          fi
+          if ! grep -Fq "MSFACTORY_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_oZVoq2ST0dE46uMseGPY6g_wsXDb-zG'" dist/api-config.js; then
+            echo "::error::The built Preview bundle does not use the approved publishable key."
+            exit 1
+          fi
+          if grep -Eq 'service_role|sb_secret_' dist/api-config.js; then
+            echo "::error::A privileged Supabase key was found in the Preview browser bundle."
+            exit 1
+          fi
+
       - name: Deploy isolated Preview Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
