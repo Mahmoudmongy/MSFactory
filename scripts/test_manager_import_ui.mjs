@@ -107,7 +107,7 @@ test("Manager account mappings are read through an owner/admin-guarded RPC", () 
 });
 
 test("Imported Manager sales invoices use the controlled edit path while other imported documents remain protected", async () => {
-  assert.match(readBridge, /manager_editable:.*inv\.kind === 'sales'/s);
+  assert.match(readBridge, /manager_editable: \(inv\.source_type === 'manager_import' \|\| String\(inv\.notes \|\| ''\)\.startsWith\('مستورد من Manager\\.io'\)\) && inv\.kind === 'sales'/);
   assert.match(readBridge, /warehouseId: l\.warehouse_id \?\? inv\.warehouse_id \?\? 0/);
   assert.match(readBridge, /Math\.max\(0, num\(inv\.discount_total\) - importedLineDiscount\)/);
   const editStart = legacyApp.indexOf("function editDoc(");
