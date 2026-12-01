@@ -776,10 +776,8 @@ BEGIN
     JOIN public.items it ON it.id=x.item_id AND it.company_id=p_company_id
     WHERE it.track_inventory;
     IF v_old_item_ids IS DISTINCT FROM v_new_item_ids THEN
-      RAISE EXCEPTION 'Changing or removing an imported stock item is not supported; edit its quantity or price while keeping the original item'
-        USING ERRCODE='55000',
-        DETAIL=format('Existing tracked item IDs: %s; requested tracked item IDs: %s',
-          v_old_item_ids,v_new_item_ids);
+      RAISE EXCEPTION 'Changing or removing an imported stock item is not supported; edit its quantity or price while keeping the original item. Existing IDs: %, requested IDs: %',
+        v_old_item_ids,v_new_item_ids USING ERRCODE='55000';
     END IF;
 
     IF EXISTS (
