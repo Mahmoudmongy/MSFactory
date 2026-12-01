@@ -132,7 +132,7 @@ def test_manager_archive_pagination_uses_query_offsets_without_conflicting_range
     get_all_source = IMPORTER[start:end]
     assert 'limit={page_size}&offset={start}' in get_all_source
     assert '"Range":' not in get_all_source
-    assert IMPORTER.count("&order=id.asc") == 4, "all archive pagination reads must use a stable primary-key order"
+    assert IMPORTER.count("&order=id.asc") == 6, "all archive pagination reads must use a stable primary-key order"
 
 
 def test_manager_archive_completion_reconciles_legacy_report_flags():
