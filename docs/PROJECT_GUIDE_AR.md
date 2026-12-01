@@ -21,7 +21,11 @@
 | Preview / Testing | lwdoxnetioqtgmkloygp | legacy/api-config.js وMSFACTORY_ENV=preview | msfactory-static-preview |
 | Production | wgdldjvmjrvpzqivauii | legacy/api-config.production.js وMSFACTORY_ENV=production | msfactory |
 
-لا تنشر حزمة Preview إلى Production. Workflow الإنتاج يتحقق من أن البناء يستخدم Project Ref الإنتاج، ويتحقق من حساب Cloudflare، ويعمل تلقائياً بعد نجاح CI على Main. النشر اليدوي له مسار منفصل محمي بتأكيد صريح.
+**هذان هما مسارا النشر الوحيدان:**
+1. Preview: أي تحديث يصل إلى فرع `preview` ينشر إلى Worker المعاينة وقاعدة Testing فقط.
+2. Production: لا ينشر إلا بعد نجاح CI الناتج عن Push إلى `main`، ويتحقق Workflow من SHA الحالي وإعداد Supabase وحساب Cloudflare قبل النشر.
+
+لا يوجد نشر يدوي إلى Production ولا نشر من فروع الميزات/PRs مباشرة. ترقية النسخة المختبرة تتم بدمجها إلى `main`. لا تنشئ Workers مؤقتة أو بيئات نشر إضافية.
 
 ## 3. مسار البناء والتشغيل
 
