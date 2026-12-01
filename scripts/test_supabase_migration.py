@@ -2912,7 +2912,7 @@ def main() -> None:
             (company_a,),
         ).fetchone()[0]
         with conn.transaction():
-            conn.execute("SET LOCAL ROLE service_role")
+            conn.execute("RESET ROLE")
             conn.execute("""
                 INSERT INTO public.accounts
                   (company_id,code,name,name_ar,type,parent_id,is_group,is_active,currency,description)
