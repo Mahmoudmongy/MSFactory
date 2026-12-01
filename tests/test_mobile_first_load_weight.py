@@ -215,7 +215,7 @@ def test_startup_does_not_read_legacy_local_factory_workspace():
 
 def test_service_worker_cache_version_is_bumped_for_this_release():
     source = (LEGACY / "sw.js").read_text(encoding="utf-8")
-    assert "const VERSION = 'factory-v418';" in source
+    assert "const VERSION = 'factory-v419';" in source
 
 
 def test_legacy_seed_data_and_offline_write_queue_are_removed():
