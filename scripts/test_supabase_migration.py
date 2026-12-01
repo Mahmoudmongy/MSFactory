@@ -2911,6 +2911,10 @@ def main() -> None:
             "SELECT id FROM public.accounts WHERE company_id=%s AND code='1200'",
             (company_a,),
         ).fetchone()[0]
+        discount_account_id=conn.execute(
+            "SELECT id FROM public.accounts WHERE company_id=%s AND code='MGR5-E96D642908'",
+            (company_a,),
+        ).fetchone()[0]
         with conn.transaction():
             conn.execute("SET LOCAL ROLE service_role")
             import_wh=conn.execute("""
@@ -2939,7 +2943,7 @@ def main() -> None:
             """,(manager_edit_job_id,company_a,profile_a))
 
         manager_edit_invoice_payload={
-            "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),
+            "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),"discount_total":0,
             "idempotency_key":"manager-invoice-edit-create-0001",
             "lines":[{
                 "description":"Imported invoice edit test","quantity":2,"unit_price":50,
@@ -2990,9 +2994,18 @@ def main() -> None:
             conn.execute("""
                 UPDATE public.invoices
                 SET notes='مستورد من Manager.io',subtotal=100,discount_total=0,
-                    tax_total=0,total=100,amount_paid=0,status='issued'
+                    tax_total=0,total=95,amount_paid=0,status='issued'
                 WHERE id=%s AND company_id=%s
             """,(manager_edit_invoice_id,company_a))
+            conn.execute("""
+                UPDATE public.journal_lines SET debit=95
+                WHERE entry_id=%s AND account_id=%s AND debit=100
+            """,(manager_edit_original_journal_id,ar_account_id))
+            conn.execute("""
+                INSERT INTO public.journal_lines
+                  (entry_id,account_id,contact_id,description,debit,credit,company_id)
+                VALUES (%s,%s,NULL,'خصم مبيعات تاريخي غير ظاهر في الفاتورة',5,0,%s)
+            """,(manager_edit_original_journal_id,discount_account_id,company_a))
             conn.execute("""
                 UPDATE public.journal_entries
                 SET source_type='manager_import',source_id=%s
@@ -3091,7 +3104,7 @@ def main() -> None:
             (manager_edit_invoice_id,),
         ).fetchone()[0]
         manager_edit_payload={
-            "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),
+            "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),"discount_total":0,
             "notes":"مستورد من Manager.io — تعديل اختبار",
             "idempotency_key":"manager-invoice-edit-apply-0001",
             "lines":[{
@@ -3112,7 +3125,7 @@ def main() -> None:
                 (company_a,manager_edit_invoice_id,json.dumps(manager_edit_payload)),
             ).fetchone()[0])
         assert manager_edit_result["updated"] is True
-        assert float(manager_edit_result["total"])==180
+        assert float(manager_edit_result["total"])==171
         assert manager_edit_result["journal_entry_id"]==manager_edit_replay["journal_entry_id"]
         manager_edit_new_journal_id=manager_edit_result["journal_entry_id"]
         manager_edit_reversal_id=manager_edit_result["reversal_journal_id"]
@@ -3121,7 +3134,7 @@ def main() -> None:
             SELECT total,amount_paid,status,journal_entry_id
             FROM public.invoices WHERE id=%s
         """,(manager_edit_invoice_id,)).fetchone()
-        assert float(edited_invoice_state[0])==180
+        assert float(edited_invoice_state[0])==171
         assert float(edited_invoice_state[1])==20 and edited_invoice_state[2]=="partially_paid"
         assert edited_invoice_state[3]==manager_edit_new_journal_id
         assert conn.execute(
@@ -3166,8 +3179,9 @@ def main() -> None:
         ).fetchone()[0]
         note_only_payload=dict(manager_edit_payload)
         note_only_payload["idempotency_key"]="manager-invoice-edit-note-0001"
+        note_only_payload["discount_total"]=9
         note_only_payload["notes"]="مستورد من Manager.io — تعديل ملاحظة فقط"
-        note_only_payload["lines"]=[dict(manager_edit_payload["lines"][0],source_line_id=manager_edit_line_id)]
+        note_only_payload["lines"]=[dict(manager_edit_payload["lines"][0],source_line_id=manager_edit_line_id,discount_rate=5)]
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
@@ -3205,7 +3219,7 @@ def main() -> None:
         assert conn.execute(
             "SELECT total,journal_entry_id FROM public.invoices WHERE id=%s",
             (manager_edit_invoice_id,),
-        ).fetchone()==(180,manager_edit_new_journal_id)
+        ).fetchone()==(171,manager_edit_new_journal_id)
         assert conn.execute(
             "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
             (sale_movement_id,),
