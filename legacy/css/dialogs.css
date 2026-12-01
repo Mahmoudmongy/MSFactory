@@ -202,3 +202,16 @@ body.factory-modal-active #tabs{display:none!important}
  #factory-audit-panel .factory-audit-filters>*{grid-column:1}
  #factory-audit-panel .factory-audit-payload-row{grid-template-columns:1fr;gap:3px}
 }
+
+/* Invoice editing is a dense data-entry task; keep it narrower than generic
+   dialogs while retaining the full viewport width on phones. */
+.factory-modal-panel.factory-modal-invoice{
+  width:min(880px,calc(100vw - 28px));
+  max-width:880px;
+}
+@media(max-width:640px){
+  .factory-modal-panel.factory-modal-invoice{
+    width:calc(100vw - 16px);
+    max-height:calc(100dvh - 16px);
+  }
+}
