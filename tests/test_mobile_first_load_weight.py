@@ -201,6 +201,7 @@ def test_startup_does_not_read_legacy_local_factory_workspace():
     storage = (LEGACY / "js" / "account-storage.js").read_text(encoding="utf-8")
     assert "localStorage.getItem('mgr6')" not in index
     assert "factory-branding" in index
+    app = (LEGACY / "js" / "app.js").read_text(encoding="utf-8")
     auth = (LEGACY / "js" / "auth.js").read_text(encoding="utf-8")
     assert "factory-branding" in auth
     assert "factory-branding" in app
