@@ -201,6 +201,7 @@ function mapInvoices(rows, items, codes, defaultCurrency = 'EGP') {
     const legacyType = isReturn
       ? RETURN_TYPE_BY_KIND[inv.kind] || 'sret'
       : DOC_TYPE_BY_KIND[inv.kind] || 'sale';
+    const importedLineDiscount = (inv.lines || []).reduce((sum, line) => sum + (num(line.quantity) * num(line.unit_price) * num(line.discount_rate) / 100), 0);
     return {
       id: inv.id,
       no: inv.number,
@@ -212,7 +213,9 @@ function mapInvoices(rows, items, codes, defaultCurrency = 'EGP') {
       due: day(inv.due_date),
       total: num(inv.total),
       sub: num(inv.subtotal),
-      disc: num(inv.discount_total),
+      disc: inv.source_type === 'manager_import'
+        ? Math.max(0, num(inv.discount_total) - importedLineDiscount)
+        : num(inv.discount_total),
       tax: num(inv.tax_total),
       paid: num(inv.amount_paid),
       note: inv.notes || '',
