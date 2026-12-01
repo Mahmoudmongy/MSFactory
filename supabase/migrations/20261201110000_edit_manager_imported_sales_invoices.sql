@@ -764,31 +764,22 @@ BEGIN
   END IF;
 
   IF v_financial_changed THEN
-    IF EXISTS (
-      SELECT 1
-      FROM public.invoice_lines old_line
-      JOIN public.items it ON it.id=old_line.item_id AND it.company_id=old_line.company_id
-      WHERE old_line.invoice_id=p_invoice_id AND old_line.company_id=p_company_id
-        AND it.track_inventory
-      EXCEPT
-      SELECT DISTINCT x.item_id
-      FROM jsonb_to_recordset(v_lines) AS x(item_id integer)
-      JOIN public.items it ON it.id=x.item_id AND it.company_id=p_company_id
-      WHERE it.track_inventory
-    ) OR EXISTS (
-      SELECT DISTINCT x.item_id
-      FROM jsonb_to_recordset(v_lines) AS x(item_id integer)
-      JOIN public.items it ON it.id=x.item_id AND it.company_id=p_company_id
-      WHERE it.track_inventory
-      EXCEPT
-      SELECT old_line.item_id
-      FROM public.invoice_lines old_line
-      JOIN public.items it ON it.id=old_line.item_id AND it.company_id=old_line.company_id
-      WHERE old_line.invoice_id=p_invoice_id AND old_line.company_id=p_company_id
-        AND it.track_inventory
-    ) THEN
+    SELECT COALESCE(array_agg(DISTINCT old_line.item_id ORDER BY old_line.item_id),'{}'::integer[])
+    INTO v_old_item_ids
+    FROM public.invoice_lines old_line
+    JOIN public.items it ON it.id=old_line.item_id AND it.company_id=old_line.company_id
+    WHERE old_line.invoice_id=p_invoice_id AND old_line.company_id=p_company_id
+      AND it.track_inventory;
+    SELECT COALESCE(array_agg(DISTINCT x.item_id ORDER BY x.item_id),'{}'::integer[])
+    INTO v_new_item_ids
+    FROM jsonb_to_recordset(v_lines) AS x(item_id integer)
+    JOIN public.items it ON it.id=x.item_id AND it.company_id=p_company_id
+    WHERE it.track_inventory;
+    IF v_old_item_ids IS DISTINCT FROM v_new_item_ids THEN
       RAISE EXCEPTION 'Changing or removing an imported stock item is not supported; edit its quantity or price while keeping the original item'
-        USING ERRCODE='55000';
+        USING ERRCODE='55000',
+        DETAIL=format('Existing tracked item IDs: %s; requested tracked item IDs: %s',
+          v_old_item_ids,v_new_item_ids);
     END IF;
 
     IF EXISTS (
