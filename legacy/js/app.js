@@ -62,11 +62,11 @@ let S = {
 };
 window.__factoryDatabaseFirst=true;
 window.__factoryGetState=()=>S;
-window.__factoryReplaceArrays=(data)=>{if(!data||typeof data!=="object")return;for(const [k,v] of Object.entries(data)){if(Array.isArray(v))S[k]=v;else if(k==="__meta"&&v&&typeof v==="object"){Object.assign(S,v);}}
+window.__factoryReplaceArrays=(data)=>{if(!data||typeof data!=="object")return;for(const [k,v] of Object.entries(data)){if(Array.isArray(v))S[k]=v;else if(k==="__meta"&&v&&typeof v==="object"){Object.assign(S,v);S.__hydrated=true;}}
  // A session that predates the master reporting period keeps the date it was
  // already showing, so splitting ``per`` and ``rep`` is not a visible change.
  if(!S.rep&&S.per&&(S.per.from||S.per.to))S.rep={from:S.per.from||"",to:S.per.to||""};
- try{render()}catch(e){}};
+ cachePublicFactoryBranding();try{render()}catch(e){}};
 const sv=()=>{try{
  if(window.__factoryDatabaseFirstFailed){alert("تعذر الاتصال بقاعدة البيانات. لم يتم تأكيد حفظ العملية؛ أعد الاتصال ثم حاول مرة أخرى.");return Promise.resolve(false);}
  if(window.__factoryDatabaseFirstReady&&typeof window.__factoryPersistState==="function"){
@@ -1451,6 +1451,20 @@ function syncBrandIcons(){
  });
  const boot=document.getElementById("factory-boot-logo");
  if(boot&&logo.startsWith("data:image/"))boot.src=logo;
+}
+function cachePublicFactoryBranding(){
+ const name=String(S?.name||"").trim().slice(0,120);
+ if(!name)return;
+ const logo=typeof S.logo==="string"&&/^data:image\//i.test(S.logo)?S.logo:"";
+ // S starts as an empty shell. Keep the last database-confirmed brand until
+ // the current session has hydrated, then replace it with the current DB data.
+ let previous=null;
+ try{previous=JSON.parse(localStorage.getItem("factory-branding")||"null");}catch(_){}
+ const unhydrated=!S?.__hydrated;
+ if(unhydrated&&previous&&previous.name&&!logo&&previous.logo)return;
+ const value=JSON.stringify({name,logo});
+ try{if(localStorage.getItem("factory-branding")!==value)localStorage.setItem("factory-branding",value);}
+ catch(error){try{localStorage.setItem("factory-branding",JSON.stringify({name,logo:""}));}catch(_){}}
 }
 function nav(){return factoryRenderSidebar();}
 window.setFactoryAuthProfile=function(profile){window.__factoryAuthProfile=profile||null;if(profile&&!profile.is_admin){who="0";const tabs=allowed();if(!tabs.some(t=>t[0]===tab))tab=tabs[0]?.[0]||"home";}nav();render();};
