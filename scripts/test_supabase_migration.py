@@ -2523,6 +2523,30 @@ def main() -> None:
             """,(purchase_item_id,purchase_variant_id,raw_wh,profile_a,company_a,
                   purchase_item_id,purchase_variant_id,fg_wh,profile_a,company_a))
             conn.execute("SET LOCAL ROLE authenticated")
+            moved_stock_edit_payload=dict(purchase_edit_payload)
+            moved_stock_edit_payload["idempotency_key"]="purchase-edit-after-transfer-0001"
+            moved_stock_edit_payload["lines"]=[{
+                "description":"محاولة تعديل بعد التحويل","quantity":2,"unit_price":14,
+                "discount_rate":0,"tax_rate":0,"item_id":purchase_item_id,
+                "variant_id":purchase_variant_id,"warehouse_id":raw_wh
+            }]
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                        (company_a,purchase_draft["id"],json.dumps(moved_stock_edit_payload))
+                    )
+            except psycopg.Error:
+                pass
+            else:
+                raise AssertionError("Issued purchase invoice edit ignored stock transferred from its source warehouse")
+            assert float(conn.execute(
+                "SELECT total FROM public.invoices WHERE id=%s",(purchase_draft["id"],)
+            ).fetchone()[0])==26
+            assert conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (purchase_issued["journal_entry_id"],)
+            ).fetchone()[0] is None
             try:
                 with conn.transaction():
                     conn.execute(
