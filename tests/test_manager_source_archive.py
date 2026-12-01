@@ -178,7 +178,9 @@ def test_manager_source_images_are_stored_in_postgres_with_versioned_editing():
     assert "public.get_manager_import_source_image" in IMAGE_MIGRATION
     assert "public.update_manager_import_source_image" in IMAGE_MIGRATION
     assert "private.has_permission(p_company_id,'settings:manage')" in IMAGE_MIGRATION
-    assert "v_image.version<>p_expected_version" in IMAGE_MIGRATION
+    assert "p_expected_version IS NULL OR v_image.version<>p_expected_version" in IMAGE_MIGRATION
+    assert "p_source_image_key IS NULL" in IMAGE_MIGRATION
+    assert "p_source_file_sha256" in IMAGE_MIGRATION
     assert "manager_import_source_image_versions" in IMAGE_MIGRATION
     assert "request.jwt.claims" in IMAGE_MIGRATION and "service_role" in IMAGE_MIGRATION
     for forbidden in ("INSERT INTO public.invoices", "INSERT INTO public.payments",
