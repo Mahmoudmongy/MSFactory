@@ -41,7 +41,8 @@
 - 540 ملفاً متتبعاً في Main عند SHA 51fcec8e4131614400c6e197db9d5f0008463d88.
 - 64 ملفاً تحت legacy/.
 - لم تظهر ملفات preview-ui أو preview.html أو مخلفات مؤقتة/نسخ احتياطية بالأنماط الشائعة.
-- لم يتم حذف app/ أو alembic/ أو Dockerfile لأنها ما زالت مستخدمة في اختبارات Python ومراجع الترحيل.
+- تم حذف آثار مسار الحاويات القديم غير المستخدم: Dockerfile و.dockerignore وrender.yaml وscripts/start.sh وscripts/seed_demo.py وapp/seed.py وcloudflare/worker.js. بقي app/ وalembic/ لأن اختبارات Python ومراجع الترحيل ما زالت تعتمد عليهما؛ لا يعني ذلك أنهما جزء من تشغيل Workers.
+- تم تحديث اختبار التسجيل القديم ليؤكد غياب نقاط تشغيل الحاويات وبيانات الدخول التجريبية بدلاً من افتراض وجود scripts/start.sh.
 - لم يتم حذف مجلدات migrations التاريخية أو recovery؛ هي أدلة لازمة لمطابقة مخطط Production وإعادة بناء السجل.
 - README وDEPLOY-AR وDEPLOY-CLOUDFLARE-AR القديمة تصف مسار FastAPI Containers ولم تعد تمثل النشر الحالي؛ ستصبح صفحات إحالة مختصرة إلى الدليل الحالي بدلاً من إبقاء تعليمات تشغيل مضللة.
 
@@ -52,4 +53,4 @@
 - إضافة snapshot محلي مشفر/مقيد بالحساب للقراءة فقط دون offline writes، إذا تم اعتمادها هندسياً واختبار فصل بيانات المستخدمين. لا يُستخدم localStorage العام لهذا الغرض.
 - اختبار فعلي على متصفح Desktop وهاتف: CPU profile، Network waterfall، transfer size، LCP/INP، وإعادة التحميل مع Service Worker قديم/جديد.
 - قياس جديد على Production لزمن bootstrap وحجم JSON بعد اكتمال أرشيف Manager.
-- التأكد من اكتمال Workflow استيراد Manager ومطابقة counts مع Manifest.
+- أرشيف Manager موجود فعلياً في Production: 1,315 كائناً، و3,147 تغييراً، و1,315 إصداراً؛ كل الكائنات والتغييرات decode_status=decoded. ما زالت mapping_status=unreviewed لجميع الكائنات، وهذا يعني أنها محفوظة وقابلة للمراجعة/الربط من الواجهة وليست مطبقة تلقائياً على السجلات الرئيسية. يجب إعادة تشغيل Workflow بعد دمج إصلاح metadata لتحديث أعلام semantic_decode في سجل الاستيراد.
