@@ -1542,17 +1542,20 @@ function migrate(){S.curs=S.curs||["EGP","USD","EUR"];S.codes=S.codes||[];S.acct
 function pvh(v){const s=`${f(Math.abs(v))} ج.م`;return Math.abs(v)<.005?`${f(0)} ج.م`:v<0?`<span class="neg">-${s}</span>`:s}
 function lgTbl(ls,sg,pm){let b=0;const rows=srtAsc(ls||[]).map(l=>{b+=(l.dr-l.cr)*sg;const detail=l.rid?`refView(${JSON.stringify(String(l.rid))},${JSON.stringify(l.src||"")})`:"";return `<tr><td>${dfm(l.d||(l.ts?lday(new Date(l.ts)):""))}</td><td>${l.ref}</td><td>${l.desc||""}</td><td>${l.pid?pn(l.pid):""}</td><td>${l.dr?(l.rid?lk(f(l.dr),detail):f(l.dr)):""}</td><td>${l.cr?(l.rid?lk(f(l.cr),detail):f(l.cr)):""}</td><td>${pm?pvh(b):f(b)}</td><td>${rb(l)}</td></tr>`});return `<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>الطرف</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th></th></tr>${rows.reverse().join("")}</table>`}
 function drillPartner(id,kind){
- const rows=partnerStatementRows(id),sign=partnerStatementSign(id,kind);let balance=0;
+ const rows=partnerStatementRows(id),sign=partnerStatementSign(id,kind);let balance=0,totalDebit=0,totalCredit=0;
  const partyLabel=kind==="supplier"?"المورد":kind==="customer"?"العميل":"العميل / المورد";
- // The running balance only makes sense oldest-first, so it is accumulated in
- // that order and the finished rows are shown newest-first.
  const bodyRows=srtAsc(rows).map(row=>{
-  const delta=row.delta*sign;balance+=delta;
-  const movement=delta<-.005?"مستحق للطرف "+f(-delta):delta>.005?"مستحق من الطرف "+f(delta):"—";
-  return `<tr><td>${dfm(row.d||(row.ts?lday(new Date(row.ts)):""))}</td><td>${row.type}</td><td>${row.ref}</td><td>${row.detail}</td><td>${movement}</td><td style="${balance<-.005?"color:#c0392b;":""}">${f(balance)}</td><td>${rb(row)}</td></tr>`;
+  const delta=(Number(row.delta)||0)*sign;balance+=delta;
+  const debit=sign===-1?Math.max(0,delta):Math.max(0,-delta);
+  const credit=sign===-1?Math.max(0,-delta):Math.max(0,delta);
+  totalDebit+=debit;totalCredit+=credit;
+  return `<tr><td>${dfm(row.d||(row.ts?lday(new Date(row.ts)):""))}</td><td>${factoryEsc(row.ref||"—")}</td><td>${factoryEsc(row.type)}</td><td>${factoryEsc(row.detail||"")}</td><td class="num">${debit>.005?f(debit):"—"}</td><td class="num">${credit>.005?f(credit):"—"}</td><td class="num" style="${balance<-.005?"color:var(--err);":""}">${f(balance)}</td><td>${partnerStatementActions(row)}</td></tr>`;
  }).reverse().join("");
- sh(`<div class="ph"><h3>كشف حساب ${partyLabel}: ${pn(id)}</h3><div class="row fpage-actions"><button class="g" onclick="stPrint(${id})">🖨️ طباعة</button>${bk}</div></div>
- <table class="l"><tr><th>التاريخ</th><th>نوع الحركة</th><th>رقم المستند</th><th>البيان</th><th>قيمة الحركة</th><th>الرصيد</th><th></th></tr>${bodyRows}</table><b>الرصيد النهائي: ${btxt(sign===1?-pbal(id):pbal(id))}</b><p class="mu">${sign===1?"الرصيد الموجب = مستحق للمورد، والسالب بالأحمر = رصيد مدين للمورد.":"الرصيد الموجب = مستحق للشركة، والسالب بالأحمر = مستحق للعميل."}</p>`);
+ const closing=sign===1?-pbal(id):pbal(id);
+ sh(`<div class="ph"><h3>كشف حساب ${partyLabel}: ${factoryEsc(pn(id))}</h3><div class="row fpage-actions"><button class="g" onclick="stPrint(${id})">🖨️ طباعة</button>${bk}</div></div>
+ <div class="factory-party-statement-summary"><div><span>إجمالي المدين</span><b>${f(totalDebit)} ج.م</b></div><div><span>إجمالي الدائن</span><b>${f(totalCredit)} ج.م</b></div><div><span>الرصيد النهائي</span><b>${btxt(closing)} ج.م</b></div></div>
+ <div class="factory-table-scroll"><table class="l factory-party-statement"><thead><tr><th>التاريخ</th><th>رقم المستند</th><th>النوع</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th><th>الإجراءات</th></tr></thead><tbody>${bodyRows||'<tr><td colspan="8" class="mu">لا توجد حركات لهذا الطرف.</td></tr>'}</tbody><tfoot><tr><td colspan="4">الإجمالي</td><td>${f(totalDebit)}</td><td>${f(totalCredit)}</td><td>${btxt(closing)}</td><td></td></tr></tfoot></table></div>
+ <p class="mu">${sign===1?"المورد: المدين يقلل الرصيد المستحق للمورد، والدائن يزيده.":"العميل: المدين يزيد المبلغ المستحق من العميل، والدائن يقلله."}</p>`);
 }
 /* ---- currencies per account (no mixing of different currencies in one total) ---- */
 const cur_=a=>(typeof a=="object"?a:ac_(a)).cur||"EGP",cf=(a,v)=>`${f(v)} ${cur_(a)=="EGP"?"ج.م":cur_(a)}`;
@@ -2008,7 +2011,7 @@ function poPrintHtml(o){const sw=x=>tsh("po",x);return pw("po","أمر إنتا�
 function partnerStatementRows(pid){
  const groups=new Map();
  partnerLedger(pid).forEach(l=>{
-  const key=[l.src||"",String(l.rid??""),String(l.ref||""),String(l.d||"")].join("\u0001");
+  const key=[l.src||"",String(l.rid??""),String(l.ref||""),String(l.d||"")].join("\\u0001");
   let row=groups.get(key);
   if(!row){row={src:l.src||"",rid:l.rid,ref:l.ref||"",d:l.d||"",ts:Number(l.ts)||0,desc:l.desc||"",dr:0,cr:0};groups.set(key,row)}
   row.dr+=Number(l.dr)||0;row.cr+=Number(l.cr)||0;
@@ -2016,12 +2019,38 @@ function partnerStatementRows(pid){
   if(Number(l.ts)&&(!row.ts||Number(l.ts)<row.ts))row.ts=Number(l.ts);
  });
  return [...groups.values()].map(row=>{
-  const doc=row.src==="doc"?(S.docs.find(x=>String(x.id)===String(row.rid))||S.docs.find(x=>x.no==row.ref&&x.pid==pid)):null;
-  const voucher=row.src==="vch"?(S.vch.find(x=>String(x.id)===String(row.rid))||S.vch.find(x=>x.no==row.ref&&x.pid==pid)):null;
-  const type=doc?(TN[doc.t]||"فاتورة"):voucher?(voucher.dir==="in"?"سند قبض":"سند دفع"):row.src==="je"?"قيد يومية":row.src==="manager"?"حركة مستوردة":"حركة حساب";
-  const detail=row.desc||(doc&&Array.isArray(doc.lines)?doc.lines.map(x=>(x.name||"بند")+(x.qty?" × "+qf(x.qty):"")).join("، "):"")||(voucher&&voucher.desc)||"";
-  return {...row,type,detail,delta:row.cr-row.dr};
+  const journal=(S.je||[]).find(x=>String(x.id)===String(row.rid));
+  const sourceType=journal?.source_type||row.src;
+  const sourceId=journal?.sourceId??row.rid;
+  const doc=(sourceType==="invoice"||sourceType==="return"||row.src==="doc")
+   ?(S.docs.find(x=>String(x.id)===String(sourceId))||S.docs.find(x=>x.no==row.ref&&String(x.pid)===String(pid))):null;
+  const voucher=(sourceType==="payment"||row.src==="vch")
+   ?(S.vch.find(x=>String(x.jeId)===String(journal?.id||""))||S.vch.find(x=>String(x.id)===String(sourceId))||S.vch.find(x=>x.no==row.ref&&String(x.pid)===String(pid))):null;
+  const type=doc?(TN[doc.t]||"فاتورة"):voucher?(voucher.dir==="in"?"سند قبض":"سند دفع"):sourceType==="manual"||row.src==="je"?"قيد يومية":sourceType==="reversal"?"قيد عكسي":sourceType==="opening"?"رصيد افتتاحي":sourceType==="manager_import"?"حركة مستوردة":"حركة حساب";
+  const detail=row.desc||(doc&&Array.isArray(doc.lines)?doc.lines.map(x=>(x.name||"بند")+(x.qty?" × "+qf(x.qty):"")).join("، "):"")||(voucher&&voucher.desc)||(journal&&journal.desc)||"";
+  const record=doc||voucher||journal||null;
+  const actionSrc=doc?"doc":voucher?"vch":journal?"je":row.src;
+  const actionId=doc?.id??voucher?.id??journal?.id??row.rid;
+  return {...row,type,detail,delta:row.cr-row.dr,record,journal,actionSrc,actionId};
  }).sort((a,b)=>String(b.d).localeCompare(String(a.d))||b.ts-a.ts||String(b.ref).localeCompare(String(a.ref),"ar"));
+}
+function partnerStatementActions(row){
+ if(row.actionId==null)return "";
+ const id=JSON.stringify(String(row.actionId)),src=row.actionSrc||row.src,record=row.record;
+ const actions=[`<button type="button" class="g factory-icon-action" aria-label="عرض" title="عرض" onclick="openRef('${src}',${id})">عرض</button>`];
+ if(src==="doc"&&record){
+  const edit=invoiceEditAction(record);if(edit)actions.push(edit);
+  const status=String(record.st??record.status??"").toLowerCase();
+  if(can("del")&&!record.manager_read_only&&["sale","pur"].includes(record.t)&&["draft","issued"].includes(status))
+   actions.push(`<button type="button" class="g factory-icon-action" aria-label="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" title="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" onclick="delRef('doc',${id})">${status==="draft"?"حذف":"تراجع"}</button>`);
+ }else if(src==="vch"&&record&&!record.manager_read_only){
+  if(can("edit"))actions.push(`<button type="button" class="g factory-icon-action" aria-label="تعديل" title="تعديل" onclick="editRef('vch',${id})">تعديل</button>`);
+  if(can("del"))actions.push(`<button type="button" class="g factory-icon-action" aria-label="التراجع عن السند" title="التراجع عن السند" onclick="delRef('vch',${id})">تراجع</button>`);
+ }else if(src==="je"&&record&&record.source_type==="manual"&&!record.manager_read_only){
+  if(can("edit"))actions.push(`<button type="button" class="g factory-icon-action" aria-label="تعديل" title="تعديل" onclick="editRef('je',${id})">تعديل</button>`);
+  if(can("del")&&!record.reversed_by_entry_id)actions.push(`<button type="button" class="g factory-icon-action" aria-label="التراجع عن القيد" title="التراجع عن القيد" onclick="delRef('je',${id})">تراجع</button>`);
+ }
+ return '<div class="factory-row-actions">'+actions.join("")+'</div>';
 }
 function partnerStatementSign(pid,kind){const p=S.partners.find(x=>String(x.id)===String(pid));if(kind==="supplier")return 1;if(kind==="customer")return -1;return p&&p.s&&(tab==="supp"||!p.c)?1:-1;}
 function partnerStatementPdfPartyLabel(id,from="",to=""){const range=[from||"البداية",to||"آخر_حركة"];return "كشف_حساب_"+pn(id)+"_"+range.join("_");}
@@ -2041,10 +2070,17 @@ function partnerStatementPeriod(rows,from,to,sign=1){
 }
 function stmtHtml(pid,from="",to=""){
  const statement=partnerStatementPeriod(partnerStatementRows(pid),from,to,partnerStatementSign(pid));
+ const sign=partnerStatementSign(pid);
  const periodLabel=from||to?"من "+(from?dfm(from):"البداية")+" إلى "+(to?dfm(to):"آخر حركة"):"كامل الفترة";
- const body=[...statement.rows].reverse().map(row=>{const delta=row.statementDelta,movement=delta<-.005?"مستحق للطرف "+f(-delta):delta>.005?"مستحق من الطرف "+f(delta):"—";return "<tr><td>"+dfm(row.d||(row.ts?lday(new Date(row.ts)):""))+"</td><td>"+factoryEsc(row.type)+"</td><td>"+factoryEsc(row.ref)+"</td><td>"+factoryEsc(row.detail)+"</td><td>"+movement+"</td><td style=\""+(row.runningBalance<-.005?"color:#c0392b;":"")+"\">"+f(row.runningBalance)+"</td></tr>";}).join("");
- const openingLabel=statement.opening<-.005?"(مستحق للطرف)":statement.opening>.005?"(مستحق من الطرف)":"";const closingLabel=statement.closing<-.005?"(مستحق للطرف)":statement.closing>.005?"(مستحق من الطرف)":"";
- return pw("stmt","كشف حساب",pn(pid),"<div>الفترة: "+periodLabel+"</div><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>رقم المستند</th><th>البيان</th><th>قيمة الحركة</th><th>الرصيد</th></tr></thead><tbody>"+(body||"<tr><td colspan=\"6\">لا توجد حركات في الفترة المحددة</td></tr>")+"</tbody><tfoot><tr><td colspan=\"5\"><b>رصيد بداية الفترة "+openingLabel+"</b></td><td><b style=\""+(statement.opening<-.005?"color:#c0392b;":"")+"\">"+f(statement.opening)+"</b></td></tr></tfoot></table><div>إجمالي المستحق من الطرف: "+f(statement.dueFromParty)+" ج.م — إجمالي المستحق للطرف: "+f(statement.dueToParty)+" ج.م — صافي حركة الفترة: "+f(statement.movementTotal)+" ج.م</div><h3>الرصيد الختامي: <span style=\""+(statement.closing<-.005?"color:#c0392b;":"")+"\">"+f(statement.closing)+"</span> ج.م "+closingLabel+"</h3>");
+ const body=[...statement.rows].reverse().map(row=>{
+  const delta=row.statementDelta,debit=sign===-1?Math.max(0,delta):Math.max(0,-delta),credit=sign===-1?Math.max(0,-delta):Math.max(0,delta);
+  return "<tr><td>"+dfm(row.d||(row.ts?lday(new Date(row.ts)):""))+"</td><td>"+factoryEsc(row.ref)+"</td><td>"+factoryEsc(row.type)+"</td><td>"+factoryEsc(row.detail)+"</td><td>"+(debit>.005?f(debit):"—")+"</td><td>"+(credit>.005?f(credit):"—")+"</td><td>"+f(row.runningBalance)+"</td></tr>";
+ }).join("");
+ const debitTotal=statement.rows.reduce((sum,row)=>sum+(sign===-1?Math.max(0,row.statementDelta):Math.max(0,-row.statementDelta)),0);
+ const creditTotal=statement.rows.reduce((sum,row)=>sum+(sign===-1?Math.max(0,-row.statementDelta):Math.max(0,row.statementDelta)),0);
+ const openingLabel=statement.opening<-.005?"(مستحق للطرف)":statement.opening>.005?"(مستحق من الطرف)":"";
+ const closingLabel=statement.closing<-.005?"(مستحق للطرف)":statement.closing>.005?"(مستحق من الطرف)":"";
+ return pw("stmt","كشف حساب",pn(pid),"<div>الفترة: "+periodLabel+"</div><table><thead><tr><th>التاريخ</th><th>رقم المستند</th><th>النوع</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>"+(body||"<tr><td colspan=\"7\">لا توجد حركات في الفترة المحددة</td></tr>")+"</tbody><tfoot><tr><td colspan=\"4\"><b>رصيد بداية الفترة "+openingLabel+"</b></td><td colspan=\"3\"><b>"+f(statement.opening)+"</b></td></tr><tr><td colspan=\"4\"><b>الإجمالي</b></td><td><b>"+f(debitTotal)+"</b></td><td><b>"+f(creditTotal)+"</b></td><td><b>"+f(statement.closing)+"</b></td></tr></tfoot></table><div>إجمالي المدين: "+f(debitTotal)+" ج.م — إجمالي الدائن: "+f(creditTotal)+" ج.م — صافي حركة الفترة: "+f(statement.movementTotal)+" ج.م</div><h3>الرصيد الختامي: "+f(statement.closing)+" ج.م "+closingLabel+"</h3>");
 }
 function sampleHtml(k){if(k=="sale"||k=="pur"){const d=[...S.docs].reverse().find(x=>k=="sale"?(x.t=="sale"||x.t=="sret"):(x.t=="pur"||x.t=="pret"))||{t:k,no:(k=="sale"?"SA":"PU")+"-0001",date:td(),ts:Date.now(),pid:(S.partners[1]||S.partners[0]||{id:0}).id,lines:[{name:"تيشيرت قطن",v:"أبيض / M",unit:"قطعة",qty:2,price:250,note:"مثال"}],disc:0,total:500,note:"ملاحظات",img:""};return docPrintHtml(d)}
  if(k=="receipt"||k=="payment"){const v=[...S.vch].reverse().find(x=>x.dir==(k=="receipt"?"in":"out"))||{no:"RC-0001",date:td(),ts:Date.now(),dir:k=="receipt"?"in":"out",title:TK[k],who:"محلات الأمل",desc:"دفعة تحت الحساب",ac:[{a:1,m:1000}],ln:[{a:"p",d:"سداد",m:1000,x:0,lbl:"حساب الطرف"}],total:1000};return vchPrintHtml(v)}
