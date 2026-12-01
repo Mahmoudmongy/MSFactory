@@ -2,7 +2,7 @@
 
 ## نطاق التدقيق
 
-تم فحص Main قبل وبعد PR #39، مع مراجعة AGENTS.md، وقراءة AGENTS.md، وتحليل مسار index.html وService Worker وSupabase bootstrap وread-bridge، وجرد شجرة GitHub كاملة.
+تم فحص Main قبل وبعد PR #39، مع مراجعة AGENTS.md وتحليل مسار index.html وService Worker وSupabase bootstrap وread-bridge، وجرد شجرة GitHub كاملة.
 
 ## نتائج مثبتة
 
