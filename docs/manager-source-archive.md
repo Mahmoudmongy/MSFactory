@@ -109,9 +109,9 @@
 - جدول Images في ملف Manager يحتوي 24 صورة بإجمالي 5,647,489 بايت. هذه الصور لا تُفك حالياً إلى PostgreSQL؛ تبقى آمنة داخل الملف الأصلي الخاص في Storage. جداول Emails وBlobs وBlobs2 فارغة في المصدر. لذلك الأرشيف البنيوي وسجل التغييرات وإصدارات التحرير موجودة في PostgreSQL بالكامل، بينما الصور الثنائية ما زالت في ملف Storage الأصلي.
 
 
-## تحقق الاستمرارية بعد أحدث نشر — 1 ديسمبر 2026، 09:36 UTC
+## تحقق استمرارية أرشيف Manager على Main baseline قبل PR #48 — 1 ديسمبر 2026، 09:36 UTC
 
-- Main الحالي: `c3d9226910287d6fcdd795c4e52e5bf7d9e2492d`.
+- Main baseline الذي تم التحقق منه: `c3d9226910287d6fcdd795c4e52e5bf7d9e2492d`.
 - Production deployment: [run 46618068762](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46618068762)، Worker Version 22، بنسبة 100%.
 - إعادة تشغيل الأرشيف بعد هذا النشر: [run 46618156282](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46618156282) — success. فحص الاكتمال أثبت وجود الأرشيف وتخطى decode/stage، فلم يكتب نسخاً مكررة ولم يستبدل تعديلات لاحقة.
 - تحقق SQL مباشر على Production: 1,315 كائناً decoded، 3,147 تغييراً decoded، و1,315 إصداراً. 118 كائناً مرتبطاً (67 items و35 contacts و16 accounts)، و1,197 غير مرتبط. جميع الكائنات لها raw payload؛ لا يوجد حالياً أي كائن modified أو applied، وجميع سجلات applied_at ما زالت NULL.
