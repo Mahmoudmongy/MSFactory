@@ -13,19 +13,20 @@
 
 | البيئة | Supabase | إعداد البناء | Worker |
 |---|---|---|---|
-| Preview | `lwdoxnetioqtgmkloygp` | `MSFACTORY_ENV=preview` | `msfactory-static-preview` |
+| Preview | `wgdldjvmjrvpzqivauii` | `MSFACTORY_ENV=preview` | `msfactory-static-preview` |
 | Production | `wgdldjvmjrvpzqivauii` | `MSFACTORY_ENV=production` | `msfactory` |
 
 - Preview: `legacy/api-config.js` و`cloudflare/wrangler.jsonc`.
 - Production: `legacy/api-config.production.js` و`cloudflare/wrangler.production.jsonc`.
+- الملفان يستخدمان مشروع Supabase Production نفسه ومفتاح Publishable العام نفسه؛ اختلافهما خاص بمسار البناء وليس بقاعدة البيانات.
 - لا تستخدم proxy `/supabase` القديم أو خطوات `.openhands/preview/build.sh` لمسار النشر الحالي.
 
 ## المعاينة
 
-المعاينة المنشورة هي Worker مستقل متصل بقاعدة Testing:
+المعاينة المنشورة هي Worker مستقل بواجهة منفصلة، لكنه متصل مباشرة بقاعدة Supabase Production نفسها مثل التطبيق الرئيسي:
 https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/
 
-يتم النشر فقط عند Push إلى الفرع `preview` عبر GitHub Actions في `.github/workflows/deploy-preview.yml`. لا تنشر فروع الميزات أو PRs إلى Workers منفصلة. لا تنشر حزمة Preview إلى Worker الإنتاج.
+يتم النشر فقط عند Push إلى الفرع `preview` عبر GitHub Actions في `.github/workflows/deploy-preview.yml`. لا تنشر فروع الميزات أو PRs إلى Workers منفصلة. المعاينة تقرأ وتكتب مباشرة على Production؛ أي تعديل أو حذف منها يؤثر على البيانات الحية.
 
 ## الإنتاج
 
