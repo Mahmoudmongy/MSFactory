@@ -3240,6 +3240,14 @@ def main() -> None:
             "SELECT (report->'financial_import'->'stock_valuation'->>'remaining_stock_value')::numeric FROM public.import_jobs WHERE id=%s",
             (manager_edit_job_id,),
         ).fetchone()[0])==120
+        assert float(conn.execute(
+            "SELECT cost_amount FROM public.invoice_lines WHERE invoice_id=%s",
+            (manager_edit_invoice_id,),
+        ).fetchone()[0])==40
+        assert conn.execute(
+            "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
+            (downstream_movement_id,),
+        ).fetchone()==(-1,20)
         assert conn.execute(
             "SELECT count(*) FROM public.audit_logs WHERE action='invoice.manager_import.edit' AND entity_id=%s",
             (manager_edit_invoice_id,),
@@ -3297,7 +3305,46 @@ def main() -> None:
         assert conn.execute(
             "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
             (sale_movement_id,),
-        ).fetchone()==(-3,30)
+        ).fetchone()==(-3,40)
+
+        # A quantity edit that would shift a later sale onto a cheaper FIFO
+        # layer must be rejected before any invoice, journal, or stock change.
+        manager_edit_line_id=conn.execute(
+            "SELECT id FROM public.invoice_lines WHERE invoice_id=%s",
+            (manager_edit_invoice_id,),
+        ).fetchone()[0]
+        fifo_block_payload=dict(manager_edit_payload)
+        fifo_block_payload["idempotency_key"]="manager-invoice-edit-fifo-block-0001"
+        fifo_block_payload["discount_total"]=9
+        fifo_block_payload["lines"]=[dict(manager_edit_payload["lines"][0],
+                                          source_line_id=manager_edit_line_id,
+                                          quantity=1,unit_price=60,discount_rate=15)]
+        try:
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                        (company_a,manager_edit_invoice_id,json.dumps(fifo_block_payload)),
+                    )
+        except psycopg.Error as exc:
+            assert exc.sqlstate=="55000", (exc.sqlstate,exc.diag.message_primary)
+            assert "FIFO cost of a later imported sale" in (exc.diag.message_primary or "")
+        else:
+            raise AssertionError("Edit that changes downstream FIFO cost was accepted")
+        assert conn.execute(
+            "SELECT total,journal_entry_id FROM public.invoices WHERE id=%s",
+            (manager_edit_invoice_id,),
+        ).fetchone()==(171,manager_edit_new_journal_id)
+        assert conn.execute(
+            "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
+            (sale_movement_id,),
+        ).fetchone()==(-3,40)
+        assert conn.execute(
+            "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
+            (downstream_movement_id,),
+        ).fetchone()==(-1,20)
 
         # Clean up only the isolated regression fixture.
         with conn.transaction():
