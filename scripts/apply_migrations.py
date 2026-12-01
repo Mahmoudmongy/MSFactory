@@ -25,6 +25,7 @@ MIGRATIONS = [
     "supabase/migrations/20261201020000_compact_factory_bootstrap_payload.sql",
     "supabase/migrations/20261201030000_optimize_rls_screen_access_checks.sql",
     "supabase/migrations/20261201040000_fix_manager_source_account_link_normalization.sql",
+    "supabase/migrations/20261201050000_fix_manager_source_object_list_rpc.sql",
 ]
 
 
