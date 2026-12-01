@@ -1,6 +1,6 @@
 # الحالة الحالية لمشروع MSFactory
 
-**آخر تحديث:** 1 ديسمبر 2026، 13:05 UTC  
+**آخر تحديث:** 1 ديسمبر 2026، 13:12 UTC  
 **المستودع:** Mahmoudmongy/MSFactory  
 **الفرع المعتمد:** main  
 **Main الحالي:** `c1d01355da395a49397dbf6e20e54946098d3292` (بعد دمج PR #51).
@@ -141,7 +141,7 @@ Migration إصلاح RPC رقم `20261201050000` مطبقة ومسجلة على 
 
 ### تعديل فواتير مبيعات Manager.io المستوردة — PR #51
 
-<badge color="success">MERGED · MIGRATED · DEPLOYED</badge>
+**الحالة: MERGED / MIGRATED / DEPLOYED**
 
 - PR #51 مدمج في Main عند SHA `c1d01355da395a49397dbf6e20e54946098d3292`.
 - Migration `20261201110000_edit_manager_imported_sales_invoices.sql` مطبقة ومسجلة في Supabase Production بالإصدار `20261201110000`.
