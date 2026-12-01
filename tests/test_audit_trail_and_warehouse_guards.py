@@ -4,7 +4,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT = (ROOT / "legacy/js/audit-trail.js").read_text(encoding="utf-8")
-APP = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+APP = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")\nBRIDGE = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")\nSUPABASE = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")
 
 
 def test_audit_details_are_structured_and_not_raw_json():
@@ -45,3 +45,13 @@ def test_movement_detail_pages_offer_contextual_edit_actions():
 def test_audit_guidance_matches_the_available_safe_actions():
     assert "الحذف الفعلي متاح للمسودات غير المرحلة فقط" in AUDIT
     assert "التراجع العام غير متاح حاليًا" not in AUDIT
+
+
+def test_manual_journal_reversal_is_server_first_and_audited():
+    assert "reverseJournalEntry" in BRIDGE
+    assert "journal-reverse:" in BRIDGE
+    assert "reverse_journal_entry" in SUPABASE
+    assert "path.match(/^\\\\/journal\\\\/(\\\\d+)\\\\/reverse$/)" not in SUPABASE
+    assert "v_entry.source_type IS DISTINCT FROM 'manual'" in (
+        ROOT / "supabase/migrations/20261201200000_update_manual_journal_entries.sql"
+    ).read_text(encoding="utf-8")
