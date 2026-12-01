@@ -39,3 +39,6 @@ def test_preview_deployment_fails_closed_unless_it_targets_production_with_a_pub
     assert "service_role" in WORKFLOW
     assert "sb_secret_" in WORKFLOW
     assert "lwdoxnetioqtgmkloygp.supabase.co" not in WORKFLOW
+    assert "MSFACTORY_ENV: preview" in WORKFLOW
+    assert "Verify the built Preview bundle targets Production" in WORKFLOW
+    assert "dist/api-config.js" in WORKFLOW
