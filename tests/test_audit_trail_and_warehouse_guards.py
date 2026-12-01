@@ -4,7 +4,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT = (ROOT / "legacy/js/audit-trail.js").read_text(encoding="utf-8")
-APP = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")\nBRIDGE = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")\nSUPABASE = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")
+APP = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")\nBRIDGE = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")\nSUPABASE = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")\nREAD_BRIDGE = (ROOT / "legacy/js/read-bridge.js").read_text(encoding="utf-8")
 
 
 def test_audit_details_are_structured_and_not_raw_json():
@@ -55,3 +55,12 @@ def test_manual_journal_reversal_is_server_first_and_audited():
     assert "v_entry.source_type IS DISTINCT FROM 'manual'" in (
         ROOT / "supabase/migrations/20261201200000_update_manual_journal_entries.sql"
     ).read_text(encoding="utf-8")
+
+
+def test_manual_journals_hydrate_with_editable_source_and_database_identity():
+    start = READ_BRIDGE.index("function mapJournal(rows)")
+    body = READ_BRIDGE[start:READ_BRIDGE.index("function mapDamageEvents", start)]
+    assert "entry.source_type === 'manual' ? 'je'" in body
+    assert "cloudId: String(entry.id)" in body
+    assert "source_type: entry.source_type || ''" in body
+    assert "reversed_by_entry_id: entry.reversed_by_entry_id ?? null" in body
