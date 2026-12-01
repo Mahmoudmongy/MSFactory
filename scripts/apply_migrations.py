@@ -29,6 +29,9 @@ MIGRATIONS = [
     "supabase/migrations/20261201091254_consolidate_select_rls_policies.sql",
     "supabase/migrations/20261201110000_edit_manager_imported_sales_invoices.sql",
     "supabase/migrations/20261201170000_manager_source_images_in_postgres.sql",
+    "supabase/migrations/20261201190000_update_draft_work_orders.sql",
+    "supabase/migrations/20261201200000_update_manual_journal_entries.sql",
+    "supabase/migrations/20261201210000_edit_issued_purchase_invoices.sql",
 ]
 
 
