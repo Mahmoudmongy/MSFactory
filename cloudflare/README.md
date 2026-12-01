@@ -22,7 +22,7 @@ The build chooses the correct Supabase configuration through `MSFACTORY_ENV`. Ne
 
 ## Verified Production deployment
 
-Latest verified deployment:
+Latest verified application-code deployment before the documentation-only PR #48:
 
 - Deployment ID: `6dc21f85-12bd-4c9b-a2d9-7be9566567f0`
 - Worker version: **22**
@@ -31,7 +31,7 @@ Latest verified deployment:
 - Main commit: `c3d9226910287d6fcdd795c4e52e5bf7d9e2492d`
 - GitHub Actions: [Deploy MSFactory Production run 46618068762](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46618068762) — success.
 
-The deployment follows successful Main CI and validates that the build targets the Production Supabase project and the approved Cloudflare account. The most recent Manager archive workflow also completed successfully on this Main SHA and skipped re-import because the verified archive was already complete.
+The deployment follows successful Main CI and validates that the build targets the Production Supabase project and the approved Cloudflare account. The most recent Manager archive workflow also completed successfully on this Main SHA and skipped re-import because the verified archive was already complete. A documentation-only merge may create a newer Worker version with the same application bundle; this section records the verified application-code baseline, not a claim that documentation changes alter runtime code.
 
 ## Build and deploy
 
