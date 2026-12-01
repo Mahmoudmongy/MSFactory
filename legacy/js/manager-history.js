@@ -2,7 +2,7 @@ import { supabase, getCurrentContext } from "./supabase.js?v=2";
 
 const $ = (selector, root=document) => root.querySelector(selector);
 let context=null, jobs=[], activeJob=null, stagedRows=[], stagedRowsById=new Map(), searchText="", mounted=false, payloadSearchLoadPromise=null;
-let sourceTypes=[],sourceObjects=[],sourceTypeFilter="",sourceSearch="",sourceOffset=0,sourceArchiveVisible=false,sourceEditor=null;
+let sourceTypes=[],sourceObjects=[],sourceImages=[],sourceTypeFilter="",sourceSearch="",sourceOffset=0,sourceArchiveVisible=false,sourceEditor=null;
 const rowSearchCache = new WeakMap();
 
 function esc(value){
@@ -224,6 +224,37 @@ async function loadSourceTypes(){
  if(error)throw error;
  sourceTypes=data||[];
 }
+async function loadSourceImages(){
+ const {data,error}=await supabase.rpc("get_manager_import_source_images",{
+  p_company_id:Number(context.company.id),p_job_id:Number(activeJob.id),p_limit:100,p_offset:0
+ });
+ if(error)throw error;
+ sourceImages=data||[];
+}
+async function viewSourceImage(key){
+ const {data,error}=await supabase.rpc("get_manager_import_source_image",{
+  p_company_id:Number(context.company.id),p_job_id:Number(activeJob.id),p_source_image_key:key
+ });
+ if(error)throw error;
+ const image=Array.isArray(data)?data[0]:data;
+ if(!image?.content_base64)throw new Error("لم يتم العثور على بيانات الصورة داخل قاعدة البيانات.");
+ let viewer=$("#manager-source-image-viewer");
+ if(!viewer){
+  viewer=document.createElement("div");
+  viewer.id="manager-source-image-viewer";
+  viewer.style.cssText="position:fixed;inset:0;z-index:100700;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px";
+  viewer.innerHTML='<div class="card" style="max-width:min(900px,96vw);max-height:94vh;overflow:auto;text-align:center"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><b>صورة من أرشيف Manager.io داخل PostgreSQL</b><button type="button" class="g" id="manager-source-image-close">إغلاق</button></div><p class="mu" id="manager-source-image-meta"></p><img id="manager-source-image-preview" alt="Manager source image" style="display:block;max-width:100%;max-height:75vh;object-fit:contain;margin:12px auto"></div>';
+  document.body.appendChild(viewer);
+  $("#manager-source-image-close",viewer).addEventListener("click",()=>viewer.remove());
+  viewer.addEventListener("click",event=>{if(event.target===viewer)viewer.remove();});
+ }
+ $("#manager-source-image-meta",viewer).textContent=(image.content_type||"image")+
+  " — "+money(Number(image.byte_size||0)/1024)+" KB — الإصدار "+image.version;
+ $("#manager-source-image-preview",viewer).src="data:"+(image.content_type||"application/octet-stream")+";base64,"+
+  String(image.content_base64).replace(/\s/g,"");
+ viewer.style.display="flex";
+}
+
 async function loadSourceObjects(){
  const {data,error}=await supabase.rpc("get_manager_import_source_objects",{
   p_company_id:Number(context.company.id),p_job_id:Number(activeJob.id),
