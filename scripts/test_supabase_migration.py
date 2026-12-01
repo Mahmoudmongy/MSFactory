@@ -3195,6 +3195,28 @@ def main() -> None:
             WHERE it.track_inventory
         """,(json.dumps(manager_edit_payload["lines"]),company_a)).fetchone()[0]
         assert old_tracked_ids==new_tracked_ids,(old_tracked_ids,new_tracked_ids)
+        manager_edit_eligibility=conn.execute("""
+            SELECT
+              (SELECT kind FROM public.invoices WHERE id=%s AND company_id=%s),
+              (SELECT COALESCE(source,'') FROM public.import_jobs WHERE id=%s AND company_id=%s),
+              (SELECT COALESCE(status,'') FROM public.import_jobs WHERE id=%s AND company_id=%s),
+              (SELECT COALESCE(source_type,'') FROM public.journal_entries WHERE id=%s AND company_id=%s),
+              (SELECT count(*) FROM public.manager_import_postings
+               WHERE company_id=%s AND job_id=%s AND staging_id=%s
+                 AND record_type='invoice' AND record_id=%s),
+              (SELECT count(*) FROM public.manager_import_postings p
+               JOIN public.journal_entries je ON je.id=p.record_id AND je.company_id=p.company_id
+               WHERE p.company_id=%s AND p.job_id=%s AND p.staging_id=%s
+                 AND p.record_type='journal' AND je.source_type='manager_import'),
+              private.is_manager_imported_record(%s,'invoice',%s)
+        """,(
+            manager_edit_invoice_id,company_a,manager_edit_job_id,company_a,
+            manager_edit_job_id,company_a,manager_edit_original_journal_id,company_a,
+            company_a,manager_edit_job_id,invoice_staging_id,manager_edit_invoice_id,
+            company_a,manager_edit_job_id,invoice_staging_id,
+            company_a,manager_edit_invoice_id,
+        )).fetchone()
+        assert manager_edit_eligibility==("sales","manager_local_file","completed","manager_import",1,1,True), manager_edit_eligibility
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
             conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
