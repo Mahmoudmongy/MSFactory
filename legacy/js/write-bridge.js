@@ -791,16 +791,33 @@ export function installWriteBridge() {
   // --- manual journal entries ----------------------------------------------
   wrapSave('saveJ', {
     watch: ['je'],
-    plan: ({ state, created }) => created
-      .filter((row) => row.key === 'je')
-      .map(({ row }) => {
-        const payload = journalPayload(state, row, 'journal');
-        return payload ? {
-          entity: row,
-          request: () => json('/journal', 'POST', payload),
-        } : null;
-      })
-      .filter(Boolean),
+    plan: ({ state, created, before }) => {
+      const previousEntries = new Map((before.je || []).map((entry) => [String(entry.id), entry]));
+      return created
+        .filter((row) => row.key === 'je')
+        .map(({ row }) => {
+          const previous = previousEntries.get(String(row.id));
+          const payload = journalPayload(state, row, previous ? 'journal-edit' : 'journal');
+          if (!payload) return null;
+          if (previous) {
+            if (previous.manager_read_only || previous.source_type && previous.source_type !== 'manual') {
+              return {
+                entity: row,
+                request: () => ({ data: null, error: new Error('القيد مرتبط بمصدر تاريخي أو مستند آخر؛ صحّح المستند الأصلي أو أنشئ قيدًا عكسيًا') }),
+              };
+            }
+            row.cloudId = String(previous.cloudId || previous.id);
+            payload.idempotency_key = 'journal-edit:' + String(row.id) + ':' + Date.now().toString(36);
+          }
+          return {
+            entity: row,
+            request: () => previous
+              ? json('/journal/' + serverRef(row), 'PATCH', payload)
+              : json('/journal', 'POST', payload),
+          };
+        })
+        .filter(Boolean);
+    },
   });
 
   // Cash transfers create a balanced journal directly instead of using saveJ.
