@@ -150,7 +150,7 @@
 - ما زال قياس الأجهزة الفعلية غير متاح: لا CPU profile أو Network waterfall أو LCP/INP من هاتف وكمبيوتر. لا تُفسر أرقام EXPLAIN وpayload على أنها قياس لتجربة المستخدم النهائية.
 
 
-## تحديث الحالة بعد PR #51 — 1 ديسمبر 2026، 13:05 UTC
+## تحديث الحالة بعد PR #51 — 1 ديسمبر 2026، 13:12 UTC
 
 - Main الحالي: `c1d01355da395a49397dbf6e20e54946098d3292`. PR #51 الخاص بتعديل فواتير مبيعات Manager.io المستوردة مدمج.
 - Migration `20261201110000_edit_manager_imported_sales_invoices.sql` مطبقة على Supabase Production ومسجلة بالإصدار `20261201110000`. تم التحقق من توقيع RPC وصلاحياته: `authenticated` فقط يستطيع تنفيذ `public.update_invoice_draft`، والدوال الداخلية الخاصة غير قابلة للتنفيذ مباشرة من `anon` أو `authenticated`.
