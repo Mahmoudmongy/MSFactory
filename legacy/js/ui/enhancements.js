@@ -71,7 +71,9 @@ function factoryEnhanceCombos(root){
    if(!rows.length){
     const empty=document.createElement("li");
     empty.className="fc-empty";empty.textContent="لا توجد نتائج";
-    list.appendChild(empty);active=-1;return;
+    list.appendChild(empty);active=-1;
+    if(open)requestAnimationFrame(positionList);
+    return;
    }
    rows.forEach(({index,text})=>{
     const li=document.createElement("li");
