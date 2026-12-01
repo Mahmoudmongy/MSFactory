@@ -211,13 +211,18 @@ def main() -> None:
             raise RuntimeError("Live RPC reconciliation migration did not install all nine canonical functions")
         expected_rpc_hashes = {
             "update_item": "a27bf2742e2655456bdb44473210245e",
-            "factory_load_bootstrap": "118607c3f060b8bf6954f378f44ae3a2",
+            "factory_load_bootstrap": "8e306b46fd593bb5e24c30da58dfe2b4",
             "archive_manager_import_copy": "d803923786a78dc75c76ed582eb52038",
             "import_manager_transactions": "1fe5501c71a40c82bdd01373d02e88dd",
             "value_manager_import_stock": "ccef9b93bd3bd4ba7655c1b8934f1831",
             "record_manual_stock_movement": "5e995f7db8acc6cc0391f97de0f30bb1",
             "record_inventory_damage": "98f2f48f4c72644dbd5d2357aa313825",
         }
+        # The recovered production history intentionally replays the
+        # pre-compaction bootstrap RPC from its reconciliation candidate.
+        # The active migration chain below replaces it with the compact payload.
+        if os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            expected_rpc_hashes["factory_load_bootstrap"] = "118607c3f060b8bf6954f378f44ae3a2"
         actual_rpc_hashes = conn.execute(
             """SELECT p.proname, md5(pg_get_functiondef(p.oid))
                FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
