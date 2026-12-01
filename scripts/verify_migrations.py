@@ -100,6 +100,26 @@ select
   has_function_privilege('authenticated','public.get_manager_import_source_object_types(integer,integer)','EXECUTE') as authenticated_source_types;
 """
 
+POLICIES_SQL = """
+select tablename,
+       count(*) filter (where cmd='SELECT' and permissive='PERMISSIVE') as select_count,
+       count(*) filter (where cmd='ALL' and permissive='PERMISSIVE') as all_count,
+       count(*) filter (where cmd='INSERT' and permissive='PERMISSIVE') as insert_count,
+       count(*) filter (where cmd='UPDATE' and permissive='PERMISSIVE') as update_count,
+       count(*) filter (where cmd='DELETE' and permissive='PERMISSIVE') as delete_count,
+       count(*) filter (where cmd='DELETE' and permissive='RESTRICTIVE') as restrictive_delete_count
+from pg_policies
+where schemaname='public'
+  and 'authenticated'=any(roles)
+  and tablename in (
+    'company_settings','employee_profiles','fiscal_periods','import_jobs',
+    'item_groups','item_variants','items','profiles','tax_codes',
+    'units_of_measure','warehouses'
+  )
+group by tablename
+order by tablename;
+"""
+
 MIGRATION_VERSIONS = (
     "20261129220000", "20261129230000", "20261130180000",
     "20261130190000", "20261130200000", "20261130210000",
@@ -179,4 +199,46 @@ if problems:
         print("PROBLEM:", problem)
     sys.exit(1)
 
-print(f"all {len(EXPECTED)} functions, critical grants, and {len(MIGRATION_VERSIONS)} migration versions verified")
+status, policy_rows = run(POLICIES_SQL)
+if status not in (200, 201):
+    problems.append("could not verify consolidated RLS policies")
+else:
+    policies = {row["tablename"]: row for row in policy_rows}
+    expected_policy_tables = {
+        "company_settings", "employee_profiles", "fiscal_periods", "import_jobs",
+        "item_groups", "item_variants", "items", "profiles", "tax_codes",
+        "units_of_measure", "warehouses",
+    }
+    missing_policy_tables = sorted(expected_policy_tables - set(policies))
+    if missing_policy_tables:
+        problems.append("missing RLS policy tables: " + ", ".join(missing_policy_tables))
+    for table_name, row in policies.items():
+        if row["select_count"] != 1 or row["all_count"] != 0:
+            problems.append(
+                f"{table_name} must have one SELECT and no ALL permissive policy: "
+                f"SELECT={row['select_count']} ALL={row['all_count']}"
+            )
+    for table_name in (
+        "company_settings", "employee_profiles", "fiscal_periods", "item_groups",
+        "item_variants", "items", "tax_codes", "units_of_measure", "warehouses",
+    ):
+        row = policies.get(table_name)
+        if row and (row["insert_count"], row["update_count"], row["delete_count"]) != (1, 1, 1):
+            problems.append(
+                f"{table_name} write policies changed unexpectedly: "
+                f"INSERT={row['insert_count']} UPDATE={row['update_count']} DELETE={row['delete_count']}"
+            )
+    for table_name in (
+        "company_settings", "employee_profiles", "fiscal_periods", "item_groups",
+        "item_variants", "items", "units_of_measure", "warehouses",
+    ):
+        row = policies.get(table_name)
+        if row and row["restrictive_delete_count"] != 1:
+            problems.append(f"{table_name} lost its restrictive document-delete policy")
+
+if problems:
+    for problem in problems:
+        print("PROBLEM:", problem)
+    sys.exit(1)
+
+print(f"all {len(EXPECTED)} functions, critical grants, {len(MIGRATION_VERSIONS)} migration versions, and consolidated RLS policies verified")
