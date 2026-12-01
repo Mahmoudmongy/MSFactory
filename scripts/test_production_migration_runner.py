@@ -42,6 +42,9 @@ EXPECTED_FUNCTIONS = {
     ("public", "cancel_work_order"),
     ("public", "allocate_manager_import_payments"),
     ("public", "reconcile_manager_import_stock"),
+    ("public", "factory_load_bootstrap"),
+    ("private", "has_any_screen_access"),
+    ("public", "link_manager_import_source_objects_to_masters"),
 }
 
 
