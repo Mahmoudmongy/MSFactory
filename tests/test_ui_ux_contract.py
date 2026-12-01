@@ -880,7 +880,7 @@ def test_extracted_screens_keep_required_runtime_dependencies() -> None:
 
 
 def test_business_mutations_stay_out_of_ui_enhancements() -> None:
-    for name in ("factorySaveAcc", "factorySaveAccName", "factorySaveWh", "factoryAddWh", "undoRef"):
+    for name in ("factorySaveAcc", "factorySaveAccName", "factoryAddWh", "undoRef"):
         assert f"function {name}(" in LEGACY_JS or f"async function {name}(" in LEGACY_JS
         assert f"function {name}(" not in LEGACY_ENHANCEMENTS_JS
         assert f"async function {name}(" not in LEGACY_ENHANCEMENTS_JS
@@ -888,7 +888,7 @@ def test_business_mutations_stay_out_of_ui_enhancements() -> None:
         assert f"function {name}(" not in LEGACY_ENHANCEMENTS_JS
     assert "saveAcc=factorySaveAcc;" in LEGACY_JS
     assert "saveAccName=factorySaveAccName;" in LEGACY_JS
-    assert "saveWh=factorySaveWh;" in LEGACY_JS
+    assert "saveWh=factorySaveWh;" not in LEGACY_JS\n    assert "function factorySaveWh(" not in LEGACY_JS
     assert "addWh=factoryAddWh;" in LEGACY_JS
     assert "function factoryDelRef(" in LEGACY_ENHANCEMENTS_JS
     assert "function factoryDelRef(" not in LEGACY_JS
@@ -948,3 +948,16 @@ def test_customer_supplier_statement_has_running_debit_credit_and_document_actio
     assert "delRef('vch'," in LEGACY_JS and "delRef('je'," in LEGACY_JS
     assert "factory-party-statement-summary" in LEGACY_JS
     assert "function mapJournal(rows)" in (ROOT / "legacy/js/read-bridge.js").read_text(encoding="utf-8")
+
+
+def test_warehouse_name_edit_uses_one_guarded_server_first_handler():
+    start = LEGACY_JS.index("async function saveWh(id)")
+    end = LEGACY_JS.index("function addWh()", start)
+    handler = LEGACY_JS[start:end]
+    assert 'const w=S.wh.find' in handler
+    assert 'field=$("#wn2")' in handler
+    assert 'if(!field){' in handler
+    assert 'apiJson("/inventory/warehouses/"' in handler
+    assert 'await sv()' not in handler
+    assert '$("#wnparent2").value' not in handler
+    assert "function factorySaveWh(" not in LEGACY_JS
