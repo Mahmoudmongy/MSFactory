@@ -115,7 +115,7 @@
 
 ## إزالة تداخل سياسات RLS — 1 ديسمبر 2026
 
-أظهر Supabase Advisor 11 جدولاً بها أكثر من permissive SELECT policy. السبب أن سياسة الإدارة FOR ALL كانت تدخل في SELECT أيضاً بجانب سياسة القراءة، كما كان import_jobs وprofiles يحتويان سياستي قراءة متوازيتين. أُضيفت Migration 20261201090000_consolidate_select_rls_policies.sql لتفصل صلاحيات الكتابة إلى INSERT/UPDATE/DELETE، ثم تجمع شروط SELECT الأصلية باستخدام OR في سياسة واحدة لكل جدول. لم تتغير صلاحيات الجدول أو شروط الحذف التقييدية، ولم تُمنح صلاحية كتابة لمستخدم القراءة.
+أظهر Supabase Advisor 11 جدولاً بها أكثر من permissive SELECT policy. السبب أن سياسة الإدارة FOR ALL كانت تدخل في SELECT أيضاً بجانب سياسة القراءة، كما كان import_jobs وprofiles يحتويان سياستي قراءة متوازيتين. أُضيفت Migration 20261201091254_consolidate_select_rls_policies.sql لتفصل صلاحيات الكتابة إلى INSERT/UPDATE/DELETE، ثم تجمع شروط SELECT الأصلية باستخدام OR في سياسة واحدة لكل جدول. لم تتغير صلاحيات الجدول أو شروط الحذف التقييدية، ولم تُمنح صلاحية كتابة لمستخدم القراءة.
 
 - الجداول الـ11: company_settings, employee_profiles, fiscal_periods, import_jobs, item_groups, item_variants, items, profiles, tax_codes, units_of_measure, warehouses.
 - أضيفت اختبارات PostgreSQL تتحقق من وجود SELECT permissive واحدة فقط لكل جدول، وعدم بقاء سياسة ALL، وبقاء سياسة منفصلة لكل من INSERT/UPDATE/DELETE في جداول الإدارة، وبقاء سياسات الحذف التقييدية.
