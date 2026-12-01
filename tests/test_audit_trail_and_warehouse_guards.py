@@ -31,3 +31,17 @@ def test_warehouse_editor_is_null_safe_and_server_first():
     assert 'await apiJson("/inventory/warehouses/"+Number(w.cloudId||w.id)' in body
     assert body.index("if(error)throw error") < body.index("w.name=data?.name||n")
     assert "sv()" not in body
+
+
+def test_movement_detail_pages_offer_contextual_edit_actions():
+    assert "function invoiceEditAction(d)" in APP
+    assert "editRef('doc'," in APP
+    assert "editRef('po'," in APP
+    assert "editRef('${src}'," in APP
+    assert "تأكيد التراجع" in APP
+    assert "لا يمكن التراجع." not in APP
+
+
+def test_audit_guidance_matches_the_available_safe_actions():
+    assert "الحذف الفعلي متاح للمسودات غير المرحلة فقط" in AUDIT
+    assert "التراجع العام غير متاح حاليًا" not in AUDIT
