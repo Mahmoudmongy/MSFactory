@@ -999,3 +999,13 @@ def test_assistant_uses_in_screen_partner_and_work_order_selectors():
     assert "assistant-production-order" in assistant
     assert "function assistantQuickProductionCost()" in app
     assert "prompt(" not in assistant
+
+
+def test_manager_import_party_statements_resolve_source_documents_by_journal_id():
+    read_bridge = read("legacy/js/read-bridge.js")
+    app = read("legacy/js/app.js")
+    assert "jeId: inv.journal_entry_id ?? null" in read_bridge
+    assert "['manual','reversal','manager_import'].includes(entry.source_type)" in read_bridge
+    assert 'sourceType==="manager_import"' in app
+    assert 'String(x.jeId)===String(journal?.id||"")' in app
+    assert "partnerStatementActions(row)" in app
