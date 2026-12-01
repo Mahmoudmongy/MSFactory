@@ -3,7 +3,7 @@
 **آخر تحديث:** 1 ديسمبر 2026  
 **المستودع:** Mahmoudmongy/MSFactory  
 **الفرع المعتمد:** main  
-**آخر Main عند إعداد هذا الدليل:** 7bfa544359cc24f903fb137d5088e2b36a1bb1db
+**آخر Main عند إعداد هذا الدليل:** 1af1049ecdb14a76af34ecdeef377938aa7714de
 
 ## 1. هوية المشروع ومصادر الحقيقة
 
@@ -56,7 +56,7 @@
 
 ## 5. استيراد Manager.io
 
-PR #38 وPR #39 مدمجان في Main. يحفظ الأرشيف المنظم داخل PostgreSQL في:
+PR #38 وPR #39 وPR #42 مدمجة في Main. يحفظ الأرشيف المنظم داخل PostgreSQL في:
 - manager_import_source_objects
 - manager_import_source_changes
 - manager_import_source_object_versions
