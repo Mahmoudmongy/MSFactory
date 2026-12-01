@@ -1,63 +1,41 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-API = (ROOT / "supabase" / "functions" / "msfactory-readonly-bootstrap" / "index.ts").read_text(encoding="utf-8")
-CONFIG = (ROOT / "supabase" / "config.toml").read_text(encoding="utf-8")
-BROWSER_CONFIG = (ROOT / "legacy" / "api-config.js").read_text(encoding="utf-8")
+PREVIEW_CONFIG = (ROOT / "legacy" / "api-config.js").read_text(encoding="utf-8")
+PRODUCTION_CONFIG = (ROOT / "legacy" / "api-config.production.js").read_text(encoding="utf-8")
 SUPABASE = (ROOT / "legacy" / "js" / "supabase.js").read_text(encoding="utf-8")
-APP = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
 SETTINGS = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js").read_text(encoding="utf-8")
+APP = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+WORKFLOW = (ROOT / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
 
 
-def test_production_readonly_endpoint_is_jwt_authenticated_and_get_only():
-    assert "[functions.msfactory-readonly-bootstrap]" in CONFIG
-    assert "verify_jwt = true" in CONFIG
-    assert 'request.method !== "GET"' in API
-    assert '"Access-Control-Allow-Methods": "GET, OPTIONS"' in API
-    assert "supabase.auth.getUser(token)" in API
-    assert 'supabase.rpc("factory_load_bootstrap"' in API
-    assert "SUPABASE_SERVICE_ROLE_KEY" not in API
-    assert ".from(\"profiles\")" in API
-    assert ".from(\"memberships\")" in API
+def test_preview_and_production_use_the_same_production_supabase_project():
+    project_url = "https://wgdldjvmjrvpzqivauii.supabase.co"
+    publishable_key = "sb_publishable_oZVoq2ST0dE46uMseGPY6g_wsXDb-zG"
+    assert project_url in PREVIEW_CONFIG
+    assert project_url in PRODUCTION_CONFIG
+    assert publishable_key in PREVIEW_CONFIG
+    assert publishable_key in PRODUCTION_CONFIG
+    assert "lwdoxnetioqtgmkloygp.supabase.co" not in PREVIEW_CONFIG
+    assert "service_role" not in PREVIEW_CONFIG
+    assert "sb_secret_" not in PREVIEW_CONFIG
 
 
-def test_production_readonly_endpoint_exposes_only_allowlisted_selects_and_stable_reports():
-    for resource in (
-        "bootstrap",
-        "inventory/units",
-        "inventory/groups",
-        "inventory/damage-events",
-        "employee-profiles",
-        "reports/trial-balance",
-        "reports/profit-loss",
-        "reports/balance-sheet",
-        "reports/stock-valuation",
-    ):
-        assert resource in API
-    assert "request.method !== \"GET\"" in API
-    assert "factory_load_bootstrap" in API
-    assert "get_trial_balance" in API
-    assert "get_profit_loss" in API
-    assert "get_balance_sheet" in API
-    assert "get_stock_valuation" in API
+def test_preview_uses_the_normal_authenticated_supabase_client_for_reads_and_writes():
+    assert "export const supabase = createClient(config.supabaseUrl, config.supabasePublishableKey" in SUPABASE
+    assert "supabase.rpc('factory_load_bootstrap'" in SUPABASE
+    assert "productionReadOnlyRequest" not in SUPABASE
+    assert "MSFACTORY_PRODUCTION_READ_ONLY" not in SUPABASE
+    assert "factoryConnectProductionReadOnly" not in SUPABASE
+    assert "تم منع أي عملية تعديل" not in SUPABASE
+    assert "MSFACTORY_PRODUCTION_READ_ONLY" not in APP
+    assert "factoryProductionReadOnlyForm" not in SETTINGS
+    assert "بيانات Production (قراءة فقط)" not in SETTINGS
 
 
-def test_preview_keeps_test_database_separate_and_uses_production_publishable_key_only_for_read_api():
-    assert "lwdoxnetioqtgmkloygp.supabase.co" in BROWSER_CONFIG
-    assert "wgdldjvmjrvpzqivauii.supabase.co" in BROWSER_CONFIG
-    assert "MSFACTORY_PRODUCTION_READONLY_PUBLISHABLE_KEY" in BROWSER_CONFIG
-    assert "SUPABASE_SERVICE_ROLE_KEY" not in BROWSER_CONFIG
-    assert "productionReadOnlyRequest" in SUPABASE
-    assert "factoryConnectProductionReadOnly" in SUPABASE
-    assert "window.MSFACTORY_PRODUCTION_READ_ONLY" in SUPABASE
-    assert "primaryRpc = supabase.rpc.bind(supabase)" in SUPABASE
-    assert "primaryStorageFrom = supabase.storage.from.bind(supabase.storage)" in SUPABASE
-    assert "primaryFunctionInvoke = supabase.functions.invoke.bind(supabase.functions)" in SUPABASE
-
-
-def test_production_preview_disables_all_legacy_writes_and_edit_permissions():
-    assert 'if(window.MSFACTORY_PRODUCTION_READ_ONLY===true&&(p==="edit"||p==="del"))return false;' in APP
-    assert "if (method !== 'GET')" in SUPABASE
-    assert "تم منع أي عملية تعديل" in SUPABASE
-    assert "factoryProductionReadOnlyForm" in SETTINGS
-    assert "factoryDisconnectProductionReadOnly" in SETTINGS
+def test_preview_deployment_fails_closed_unless_it_targets_production_with_a_public_key():
+    assert "wgdldjvmjrvpzqivauii.supabase.co" in WORKFLOW
+    assert "MSFACTORY_SUPABASE_PUBLISHABLE_KEY" in WORKFLOW
+    assert "service_role" in WORKFLOW
+    assert "sb_secret_" in WORKFLOW
+    assert "lwdoxnetioqtgmkloygp.supabase.co" not in WORKFLOW
