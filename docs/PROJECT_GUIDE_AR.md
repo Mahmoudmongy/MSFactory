@@ -57,6 +57,7 @@
 ## 5. استيراد Manager.io
 
 PR #38 وPR #39 وPR #42 مدمجة في Main. يحفظ الأرشيف المنظم داخل PostgreSQL في:
+Migration إصلاح RPC رقم `20261201050000` مطبقة ومسجلة على Production. اختبارها تحت دور `authenticated` أعاد 50 كائناً في الصفحة الأولى و1,315 كائناً عبر تجميع الأنواع؛ صلاحية التنفيذ متاحة لـ`authenticated` ومرفوضة لـ`anon`.
 - manager_import_source_objects
 - manager_import_source_changes
 - manager_import_source_object_versions
