@@ -2071,3 +2071,16 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-coa-section>.factory-table-scroll{height:auto!important;max-height:none!important;min-height:0!important;overflow-y:visible}
 .factory-coa-section .account-tree-toggle{display:inline-grid;place-items:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border-radius:8px;color:var(--brand-ink);background:var(--brand-soft);font-size:18px;line-height:1}
 .factory-coa-section .account-tree-toggle[aria-expanded="true"]{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-bd)}
+
+/* Shared filter layout: field/search row first, action row below. The clear
+   button stays at the end of the field row; quick periods remain visible. */
+#cn main .filter-card,#m .filter-card{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important;gap:8px!important}
+#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important;align-items:end!important;gap:8px 10px!important;width:100%!important;min-width:0}
+#cn main .filter-card>.filter-actions,#m .filter-card>.filter-actions{display:flex!important;grid-column:1/-1!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;flex-wrap:wrap!important;width:100%!important;padding-top:7px;border-top:1px solid var(--bd);direction:rtl}
+#cn main .filter-card .filter-actions .filter-date-toggle,#m .filter-card .filter-actions .filter-date-toggle{margin-inline-start:auto!important}
+#cn main .filter-card>.filter-date-panel,#m .filter-card>.filter-date-panel,#cn main .filter-card>.filter-advanced,#m .filter-card>.filter-advanced{grid-column:1/-1!important;width:100%;min-width:0}
+#cn main .filter-card .filter-controls>.filter-clear,#m .filter-card .filter-controls>.filter-clear{align-self:end;min-height:var(--ctl-h,38px);height:var(--ctl-h,38px);padding:7px 12px;border-radius:8px;background:var(--pr2);color:var(--pr);border:1px solid var(--bd);font-weight:700;white-space:nowrap}
+#cn main .filter-card .filter-date-actions,#m .filter-card .filter-date-actions{display:flex;align-items:center;justify-content:flex-start;grid-column:1/-1}
+#cn main .filter-card .filter-date-actions button,#m .filter-card .filter-date-actions button{min-height:36px;padding:7px 14px;border-radius:8px}
+@media(max-width:760px){#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important}#cn main .filter-card>.filter-actions,#m .filter-card>.filter-actions{justify-content:flex-start!important}}
+@media(max-width:420px){#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{grid-template-columns:minmax(0,1fr)!important}}
