@@ -1972,3 +1972,13 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
   #sb-overlay.on{display:block}
   #cn{width:100%;min-width:0;min-height:100dvh}
 }
+
+/* Dense customer/supplier statement with a compact balance summary and actions. */
+.factory-party-statement-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.factory-party-statement-summary>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:11px 13px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
+.factory-party-statement-summary span{color:var(--mu);font-size:12px}
+.factory-party-statement-summary b{font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.factory-party-statement td.num,.factory-party-statement tfoot td:not(:first-child){text-align:left;direction:ltr;font-variant-numeric:tabular-nums;white-space:nowrap}
+.factory-party-statement .factory-row-actions{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap}
+.factory-party-statement .factory-row-actions button{min-width:28px;min-height:28px;padding:3px 5px}
+@media(max-width:760px){.factory-party-statement-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-party-statement-summary>div:last-child{grid-column:1/-1}}
