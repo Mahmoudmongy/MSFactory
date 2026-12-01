@@ -533,6 +533,10 @@ BEGIN
   v_payload_discount_total:=COALESCE(NULLIF(p_payload->>'discount_total','')::numeric,0);
   v_payload_doc_rate:=CASE WHEN v_payload_gross>0
     THEN v_payload_discount_total/v_payload_gross*100 ELSE 0 END;
+  IF v_payload_discount_total<0 OR v_payload_discount_total>v_payload_gross THEN
+    RAISE EXCEPTION 'The document discount cannot be negative or exceed the invoice gross amount'
+      USING ERRCODE='22023';
+  END IF;
   SELECT round(COALESCE(sum(il.quantity*il.unit_price*COALESCE(il.discount_rate,0)/100),0),2)
   INTO v_existing_line_discount
   FROM public.invoice_lines il
@@ -829,6 +833,10 @@ BEGIN
       JOIN public.accounts a ON a.id=jl.account_id AND a.company_id=jl.company_id
       WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id;
       IF v_old_discount>0 AND v_old_revenue>0 THEN
+        IF v_old_discount>v_old_revenue THEN
+          RAISE EXCEPTION 'The source journal discount exceeds its sales revenue; reconcile before editing'
+            USING ERRCODE='55000';
+        END IF;
         v_discount:=round(v_discount+(v_subtotal*v_old_discount/v_old_revenue),2);
       END IF;
     END IF;
