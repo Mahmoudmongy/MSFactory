@@ -1,4 +1,4 @@
-import { supabase, getCurrentContext } from "./supabase.js?v=2";
+import { supabase, getCurrentContext } from "./supabase.js?v=26";
 
 const $ = (selector, root=document) => root.querySelector(selector);
 let context=null, jobs=[], activeJob=null, stagedRows=[], stagedRowsById=new Map(), searchText="", mounted=false, payloadSearchLoadPromise=null;
