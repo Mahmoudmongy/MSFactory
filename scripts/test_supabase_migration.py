@@ -3227,8 +3227,9 @@ def main() -> None:
                          ([manager_edit_original_journal_id,manager_edit_reversal_id,
                            manager_edit_new_journal_id,payment_journal_id],))
             conn.execute("DELETE FROM public.journal_entries WHERE id=ANY(%s)",
-                         ([manager_edit_reversal_id,manager_edit_new_journal_id,
-                           manager_edit_original_journal_id,payment_journal_id],))
+                         ([manager_edit_reversal_id,manager_edit_new_journal_id,payment_journal_id],))
+            conn.execute("DELETE FROM public.journal_entries WHERE id=%s",
+                         (manager_edit_original_journal_id,))
             conn.execute("DELETE FROM public.stock_layers WHERE warehouse_id=%s",(import_wh,))
             conn.execute("DELETE FROM public.stock_movements WHERE warehouse_id=%s",(import_wh,))
             conn.execute("DELETE FROM public.manager_import_postings WHERE job_id=%s",(manager_edit_job_id,))
