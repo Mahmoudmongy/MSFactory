@@ -472,21 +472,6 @@ export function installWriteBridge() {
         })),
   });
 
-  wrapSave('saveWh', {
-    watch: ['wh'],
-    plan: ({ state, args }) => {
-      const row = (state.wh || []).find((warehouse) => String(warehouse.id) === String(args[0]));
-      if (!row) return [];
-      return [{
-        entity: row,
-        request: () => json('/inventory/warehouses/' + serverRef(row), 'PATCH', {
-          name: row.name,
-          name_ar: row.name,
-          parent_id: row.parentId ? serverIdOf(state.wh || [], row.parentId) : null,
-        }),
-      }];
-    },
-  });
 
   // --- sales and purchase invoices -----------------------------------------
   // The form removes the edited row and pushes a new one with the same id, so
