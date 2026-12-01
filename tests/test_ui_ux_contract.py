@@ -912,7 +912,7 @@ def test_searchable_dropdowns_are_portalled_and_positioned_outside_modal_clippin
     start = LEGACY_ENHANCEMENTS_JS.index("const render=query=>")
     end = LEGACY_ENHANCEMENTS_JS.index("const choose=index=>", start)
     assert "list.dataset.factoryDropdownPortal='1'" in LEGACY_ENHANCEMENTS_JS
-    assert "requestAnimationFrame(positionList)" in LEGACY_ENHANCEMENTS_JS[start:end]
+    assert "requestAnimationFrame(positionList)" in LEGACY_ENHANCEMENTS_JS[start:end]\n    assert "list.appendChild(empty);active=-1;\\n    if(open)requestAnimationFrame(positionList);" in LEGACY_ENHANCEMENTS_JS
     assert "list.style.position='fixed'" in LEGACY_ENHANCEMENTS_JS
     assert 'event.target?.closest?.("[data-factory-dropdown-portal]")' in LEGACY_DIALOGS_JS
 
