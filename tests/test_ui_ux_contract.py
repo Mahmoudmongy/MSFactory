@@ -1042,3 +1042,23 @@ def test_report_search_shows_an_empty_state_when_no_results_match():
     reports = read("legacy/js/ui/screens/reports.js")
     assert 'id="factory-report-empty"' in reports
     assert 'empty.hidden=count>0' in reports
+
+
+def test_filter_row_order_actions_and_persisted_period_visibility():
+    app = read("legacy/js/app.js")
+    css = read("legacy/css/msfactory-rebuild.css")
+    start = app.index("function factoryFbar(k,cfg)")
+    end = app.index("function filterAdvancedToggle", start)
+    fbar = app[start:end]
+    assert "restoreFilterDateUi(k)" in fbar
+    assert 'mainCfg.filter(c=>c[1]!=="date"' in fbar
+    assert "search+fields+clearButton" in fbar
+    assert "filter-actions" in fbar and "periods+dateToggle" in fbar
+    assert 'class="g filter-clear"' in fbar
+    assert "clearFactoryFilters" in fbar
+    assert "commitFilterDateGroup" in fbar
+    assert "function persistFilterDateUi(key,open)" in app
+    assert "localStorage.setItem(FILTER_DATE_UI_KEY" in app
+    assert "function restoreFilterDateUi(key)" in app
+    assert "#cn main .filter-card>.filter-actions" in css
+    assert "filter-date-toggle{margin-inline-start:auto" in css
