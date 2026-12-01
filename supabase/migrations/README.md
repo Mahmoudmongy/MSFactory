@@ -20,7 +20,7 @@
 
 ## Manager.io
 
-Migration `20261130230356_manager_source_objects` تضيف جداول أرشيف كائنات Manager وتاريخ التغييرات وإصدارات التحرير. راجع `docs/manager-source-archive.md` لمعرفة نطاقها وحالة الاستيراد. لا تكتب هذه الجداول مباشرة من المتصفح؛ استخدم RPCs المحمية وService Role داخل Workflow الاستيراد فقط.
+Migration `20261130230356_manager_source_objects` تضيف جداول أرشيف كائنات Manager وتاريخ التغييرات وإصدارات التحرير. Migration `20261201020000_compact_factory_bootstrap_payload` تقلص حقول استجابة تحميل الشركة دون تغيير البيانات أو صلاحيات القراءة. Migration `20261201030000_optimize_rls_screen_access_checks` تقلل تكرار استدعاءات فحص صلاحيات الشاشات داخل RLS مع الحفاظ على نفس منطق الوصول. راجع `docs/manager-source-archive.md` لمعرفة نطاقها وحالة الاستيراد. لا تكتب هذه الجداول مباشرة من المتصفح؛ استخدم RPCs المحمية وService Role داخل Workflow الاستيراد فقط.
 
 ## مراجع المطابقة
 
