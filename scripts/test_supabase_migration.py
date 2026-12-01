@@ -973,6 +973,20 @@ def main() -> None:
                     'Payment Provenance Test','completed',false,now(),now(),%s,'{}'::jsonb,'')""",
                 (company_a,profile_a),
             )
+            # The source-object list RPC returns an OUT column named id.
+            # Its job-existence guard must qualify import_jobs.id to avoid
+            # PL/pgSQL variable/column ambiguity under an authenticated owner.
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            assert conn.execute(
+                "SELECT count(*) FROM public.get_manager_import_source_objects(%s,%s,NULL,'',50,0)",
+                (company_a,999997),
+            ).fetchone()[0] == 0, "An empty Manager source archive should return an empty page"
+            assert conn.execute(
+                "SELECT count(*) FROM public.get_manager_import_source_object_types(%s,%s)",
+                (company_a,999997),
+            ).fetchone()[0] == 0, "An empty Manager source archive should return no object types"
+            conn.execute("RESET ROLE")
             payment_staging_id=conn.execute(
                 """INSERT INTO public.manager_import_staging
                    (company_id,job_id,entity,external_key,label,payload)
