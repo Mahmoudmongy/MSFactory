@@ -7,18 +7,6 @@ on:
     workflows: ["CI"]
     types: [completed]
     branches: [main]
-  # Manual promotion stays available as an escape hatch, still gated by an
-  # explicit YES and by every verification step below.
-  workflow_dispatch:
-    inputs:
-      confirm_production_deploy:
-        description: "Type YES to authorize deployment to the Production Worker"
-        required: true
-        default: "NO"
-        type: choice
-        options:
-          - "NO"
-          - "YES"
 
 permissions:
   contents: read
@@ -29,13 +17,12 @@ concurrency:
 
 jobs:
   preflight:
-    # Only a green CI run on a push to main may promote, or an explicit manual
-    # confirmation. A failing CI run never reaches the deploy job.
+    # Only successful CI caused by a push to main can reach Production.
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.confirm_production_deploy == 'YES') ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push')
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.resolve.outputs.sha }}
@@ -44,13 +31,8 @@ jobs:
       - name: Resolve the production commit and require Main
         id: resolve
         run: |
-          if [ "${{ github.event_name }}" = "workflow_run" ]; then
-            ref="${{ github.event.workflow_run.head_branch }}"
-            sha="${{ github.event.workflow_run.head_sha }}"
-          else
-            ref="${GITHUB_REF#refs/heads/}"
-            sha="$GITHUB_SHA"
-          fi
+          ref="${{ github.event.workflow_run.head_branch }}"
+          sha="${{ github.event.workflow_run.head_sha }}"
           if [ "$ref" != "main" ]; then
             echo "::error::Production deploys from main only, but this run resolved to '$ref'."
             exit 1

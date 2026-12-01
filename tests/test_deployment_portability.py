@@ -506,7 +506,9 @@ def test_production_deploy_requires_current_main_and_live_supabase_target():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
 
-    assert "confirm_production_deploy == 'YES'" in source
+    assert "workflow_dispatch" not in source
+    assert "github.event.workflow_run.event == 'push'" in source
+    assert "github.event.workflow_run.head_branch == 'main'" in source
     assert "git merge-base --is-ancestor origin/main HEAD" in source
     assert "lwdoxnetioqtgmkloygp" in source
     assert "wgdldjvmjrvpzqivauii.supabase.co" in source
@@ -593,3 +595,14 @@ def test_preview_deploy_fails_when_cloudflare_token_is_missing():
     token_check = source[start:end]
     assert 'echo "::error::CLOUDFLARE_API_TOKEN is not configured' in token_check
     assert "exit 1" in token_check
+
+
+def test_preview_deploy_only_triggers_on_the_dedicated_preview_branch():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
+
+    assert "workflow_dispatch" not in source
+    assert "branches:\n      - preview" in source
+    assert "preview/msfactory-mainline-2026-11-23" not in source
+    assert "feature/msfactory-ui-rebuild-20261126" not in source
+    assert "MSFACTORY_ENV: preview" in source

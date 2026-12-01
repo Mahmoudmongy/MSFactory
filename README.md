@@ -31,10 +31,12 @@ CI يشغّل أيضاً اختبارات JavaScript وDeno، وفحوص Postgre
 
 ## البيئات
 
-- Preview: `MSFACTORY_ENV=preview` ويستخدم `legacy/api-config.js` وWorker `msfactory-static-preview`.
-- Production: `MSFACTORY_ENV=production` ويستخدم `legacy/api-config.production.js` وWorker `msfactory`.
+يوجد مساران فقط للنشر:
 
-لا ترفع إعداد Preview إلى Production. استخدم GitHub Actions المعتمدة للنشر.
+1. **Preview:** فرع `preview` ← GitHub Actions `deploy-preview.yml` ← Worker `msfactory-static-preview` ← Supabase Testing (`lwdoxnetioqtgmkloygp`).
+2. **Production:** فرع `main` بعد نجاح CI ← GitHub Actions `deploy-production.yml` ← Worker `msfactory` ← Supabase Production (`wgdldjvmjrvpzqivauii`).
+
+لا يوجد نشر يدوي أو نشر من فروع أخرى إلى Production، ولا توجد بيئة نشر ثالثة. لا ترفع إعداد Preview إلى Production.
 
 ## ملاحظة حول المكونات القديمة
 
