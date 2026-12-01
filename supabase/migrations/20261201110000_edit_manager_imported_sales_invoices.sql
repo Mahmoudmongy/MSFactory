@@ -280,6 +280,7 @@ DECLARE
   v_line_cost numeric(18,4);
   v_unit_cost numeric(18,4);
   v_item_type text;
+  v_item_tracks_inventory boolean;
   v_audit_payload jsonb;
 BEGIN
   IF auth.uid() IS NULL THEN
@@ -422,7 +423,8 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.contacts c
     WHERE c.id=v_contact_id AND c.company_id=p_company_id
-      AND c.kind IN ('customer','both') AND c.is_active
+      AND c.kind IN ('customer','both')
+      AND (v_contact_id=v_invoice.contact_id OR c.is_active)
   ) THEN
     RAISE EXCEPTION 'Select an active customer in this company'
       USING ERRCODE='23503';
@@ -517,6 +519,26 @@ BEGIN
     ON sm.id=p.record_id AND sm.company_id=p.company_id
   WHERE p.job_id=v_job_id AND p.company_id=p_company_id
     AND p.staging_id=v_staging_id AND p.record_type='stock_movement';
+
+  SELECT COALESCE(jsonb_agg(to_jsonb(jl) ORDER BY jl.id),'[]'::jsonb)
+  INTO v_old_journal_lines
+  FROM public.journal_lines jl
+  WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id;
+
+  SELECT max(a.id) FILTER (WHERE a.code='1100'),
+         max(a.id) FILTER (WHERE a.code='4100'),
+         max(a.id) FILTER (WHERE a.code='5100'),
+         max(a.id) FILTER (WHERE a.code='1200'),
+         max(a.id) FILTER (WHERE a.code='MGR5-E96D642908')
+  INTO v_ar_account_id,v_sales_account_id,v_cogs_account_id,
+       v_inventory_account_id,v_discount_account_id
+  FROM public.journal_lines jl
+  JOIN public.accounts a ON a.id=jl.account_id AND a.company_id=jl.company_id
+  WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id;
+  IF v_sales_account_id IS NULL THEN
+    RAISE EXCEPTION 'The source invoice journal has no sales account; invoice edit is blocked'
+      USING ERRCODE='55000';
+  END IF;
 
   IF v_stock_movement_count>0 AND (
     SELECT count(DISTINCT sm.warehouse_id)
@@ -673,7 +695,7 @@ BEGIN
           IF v_move_index=v_move_count THEN
             v_alloc_qty:=v_remaining_qty;
           ELSE
-            v_alloc_qty:=round(v_group.quantity*abs(v_move.quantity)/v_old_qty,4);
+            v_alloc_qty:=LEAST(v_remaining_qty,round(v_group.quantity*abs(v_move.quantity)/v_old_qty,4));
           END IF;
           IF v_alloc_qty<0 THEN
             RAISE EXCEPTION 'Invalid stock quantity allocation during invoice edit'
@@ -764,14 +786,14 @@ BEGIN
 
       IF v_line_item_id IS NOT NULL THEN
         SELECT item_type,track_inventory
-        INTO v_item_type,v_lines_changed
+        INTO v_item_type,v_item_tracks_inventory
         FROM public.items
         WHERE id=v_line_item_id AND company_id=p_company_id;
         IF NOT FOUND THEN
           RAISE EXCEPTION 'An invoice item is invalid or belongs to another company'
             USING ERRCODE='23503';
         END IF;
-        IF v_lines_changed THEN
+        IF v_item_tracks_inventory THEN
           SELECT min(sm.warehouse_id),
                  COALESCE(sum(sm.total_cost)/NULLIF(sum(abs(sm.quantity)),0),0)
           INTO v_line_warehouse_id,v_unit_cost
@@ -938,7 +960,7 @@ BEGIN
     ELSE 'issued'
   END;
   v_notes:=COALESCE(p_payload->>'notes',v_invoice.notes,'');
-  IF left(v_notes,22)<>'مستورد من Manager.io' THEN
+  IF v_notes NOT LIKE 'مستورد من Manager.io%' THEN
     v_notes:='مستورد من Manager.io — '||v_notes;
   END IF;
 
