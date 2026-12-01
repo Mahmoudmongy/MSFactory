@@ -45,3 +45,14 @@ def test_print_resets_all_ancestor_clipping_for_full_document():
     assert "overflow:visible!important" in css
     assert "#pr thead{display:table-header-group}" in css
     assert "#pr tfoot{display:table-footer-group}" in css
+
+
+def test_invoice_line_table_keeps_header_and_totals_for_one_or_two_items():
+    css = read("legacy/css/msfactory-rebuild.css")
+    app = read("legacy/js/app.js")
+    draw = app[app.index("drawL = function(){"):app.index("})();", app.index("drawL = function(){"))]
+    assert "factory-doc-lines" in draw
+    assert "<thead>" in draw and "<tfoot>" in draw
+    assert ".factory-doc-lines>table.l{display:table!important" in css
+    assert ".factory-doc-lines>table.l>thead{display:table-header-group!important}" in css
+    assert ".factory-doc-lines>table.l>tfoot{display:table-footer-group!important}" in css
