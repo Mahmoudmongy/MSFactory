@@ -2916,10 +2916,13 @@ def main() -> None:
             conn.execute("""
                 INSERT INTO public.accounts
                   (company_id,code,name,name_ar,type,parent_id,is_group,is_active,currency,description)
-                VALUES (%s,'MGR5-E96D642908','Sales discounts','خصم مبيعات','expense',
-                        NULL,FALSE,TRUE,'EGP','Test Manager.io sales discount account')
-                ON CONFLICT (company_id,code) DO NOTHING
-            """,(company_a,))
+                SELECT %s,'MGR5-E96D642908','Sales discounts','خصم مبيعات','expense',
+                       NULL,FALSE,TRUE,'EGP','Test Manager.io sales discount account'
+                WHERE NOT EXISTS (
+                  SELECT 1 FROM public.accounts
+                  WHERE company_id=%s AND code='MGR5-E96D642908'
+                )
+            """,(company_a,company_a))
         discount_account_id=conn.execute(
             "SELECT id FROM public.accounts WHERE company_id=%s AND code='MGR5-E96D642908'",
             (company_a,),
