@@ -52,6 +52,10 @@ function sh(h,ti){
      modal page fills the viewport), so containment of the target is not a
      reliable signal. Compare the press coordinates with the panel's box. */
  const outside=(event)=>{
+  // Only the top-most floating page handles outside presses. This keeps a
+  // nested child from closing its parent in the same pointer event.
+  if(CUR!==t)return false;
+  if(event.target?.closest?.("[data-factory-dropdown-portal]"))return false;
   if(document.getElementById("cfm"))return false;
   if(typeof event.clientX!=="number"||typeof event.clientY!=="number")return false;
   const r=panel?panel.getBoundingClientRect():null;
