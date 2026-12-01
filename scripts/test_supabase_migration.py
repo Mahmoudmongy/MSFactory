@@ -3265,10 +3265,11 @@ def main() -> None:
             "SELECT (report->'financial_import'->'stock_valuation'->>'remaining_stock_value')::numeric FROM public.import_jobs WHERE id=%s",
             (manager_edit_job_id,),
         ).fetchone()[0])==120
-        assert float(conn.execute(
+        edited_line_cost=conn.execute(
             "SELECT cost_amount FROM public.invoice_lines WHERE invoice_id=%s",
             (manager_edit_invoice_id,),
-        ).fetchone()[0])==40
+        ).fetchone()[0]
+        assert float(edited_line_cost)==40, f"Expected invoice line cost 40 after FIFO revaluation, got {edited_line_cost}"
         assert conn.execute(
             "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
             (downstream_movement_id,),
