@@ -3193,6 +3193,7 @@ def main() -> None:
                 "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
                 (company_a,manager_edit_invoice_id,json.dumps(manager_edit_payload)),
             ).fetchone()[0])
+        conn.execute("RESET ROLE")
         assert manager_edit_result["updated"] is True
         assert float(manager_edit_result["total"])==171
         assert manager_edit_result["journal_entry_id"]==manager_edit_replay["journal_entry_id"]
