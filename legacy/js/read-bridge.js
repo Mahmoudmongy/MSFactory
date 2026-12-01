@@ -304,15 +304,22 @@ function mapJournal(rows) {
   const L = [];
   for (const entry of rows) {
     const ref = entry.reference || entry.id;
+    // The legacy editor identifies user-entered journal lines as "je".
+    // Preserve the original DB source separately so source-generated journals
+    // remain protected and reversal state can be detected after hydration.
+    const legacySource = entry.source_type === 'manual' ? 'je' : (entry.source_type || 'je');
     je.push({
       id: entry.id,
+      cloudId: String(entry.id),
       no: ref,
       date: day(entry.entry_date),
       ts: entry.entry_date ? new Date(entry.entry_date).getTime() : Date.now(),
       desc: entry.memo || '',
-      src: entry.source_type || 'je',
-      // Lets the UI match an auto-generated entry to the document that made it.
+      src: legacySource,
+      source_type: entry.source_type || '',
       sourceId: entry.source_id ?? 0,
+      reversed_by_entry_id: entry.reversed_by_entry_id ?? null,
+      reverses_entry_id: entry.reverses_entry_id ?? null,
       manager_read_only: entry.source_type === 'manager_import',
     });
     for (const line of entry.lines || []) {
@@ -326,7 +333,7 @@ function mapJournal(rows) {
         cr: num(line.credit),
         pid: line.contact_id ?? 0,
         lineId: line.id,
-        src: entry.source_type || 'je',
+        src: legacySource,
         rid: entry.id,
       });
     }
