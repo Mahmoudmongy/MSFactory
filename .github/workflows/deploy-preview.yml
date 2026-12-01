@@ -25,22 +25,18 @@ jobs:
             exit 1
           fi
 
-      - name: Require isolated Test data and the explicit Production read-only API
+      - name: Require Preview to use the verified Production database directly
         run: |
-          if grep -Eq "MSFACTORY_SUPABASE_URL[[:space:]]*=[[:space:]]*'https://wgdldjvmjrvpzqivauii\\.supabase\\.co" legacy/api-config.js; then
-            echo "::error::The Preview app's primary Supabase client must never point to Production."
+          if ! grep -Fq "MSFACTORY_SUPABASE_URL = 'https://wgdldjvmjrvpzqivauii.supabase.co'" legacy/api-config.js; then
+            echo "::error::Preview must read and write through the verified Production Supabase project."
             exit 1
           fi
-          if ! grep -Eq "MSFACTORY_SUPABASE_URL[[:space:]]*=[[:space:]]*'https://lwdoxnetioqtgmkloygp\\.supabase\\.co" legacy/api-config.js; then
-            echo "::error::Preview must keep its primary data/auth client on the verified MSFactory-Testing project."
+          if ! grep -Fq "MSFACTORY_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_oZVoq2ST0dE46uMseGPY6g_wsXDb-zG'" legacy/api-config.js; then
+            echo "::error::Preview must use the Production publishable key with authenticated RLS access."
             exit 1
           fi
-          if ! grep -Fq "MSFACTORY_PRODUCTION_READONLY_URL = 'https://wgdldjvmjrvpzqivauii.supabase.co'" legacy/api-config.js; then
-            echo "::error::The separate Production read-only API project is not configured."
-            exit 1
-          fi
-          if ! grep -Fq "functions/v1/msfactory-readonly-bootstrap" legacy/api-config.js; then
-            echo "::error::Preview must use the isolated msfactory-readonly-bootstrap endpoint."
+          if grep -Eq "service_role|sb_secret_" legacy/api-config.js; then
+            echo "::error::A privileged Supabase key must never be shipped to the Preview browser."
             exit 1
           fi
 
@@ -61,6 +57,21 @@ jobs:
         env:
           MSFACTORY_ENV: preview
         run: npm run build
+
+      - name: Verify the built Preview bundle targets Production
+        run: |
+          if ! grep -Fq "MSFACTORY_SUPABASE_URL = 'https://wgdldjvmjrvpzqivauii.supabase.co'" dist/api-config.js; then
+            echo "::error::The built Preview bundle does not target Production."
+            exit 1
+          fi
+          if ! grep -Fq "MSFACTORY_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_oZVoq2ST0dE46uMseGPY6g_wsXDb-zG'" dist/api-config.js; then
+            echo "::error::The built Preview bundle does not use the approved publishable key."
+            exit 1
+          fi
+          if grep -Eq 'service_role|sb_secret_' dist/api-config.js; then
+            echo "::error::A privileged Supabase key was found in the Preview browser bundle."
+            exit 1
+          fi
 
       - name: Deploy isolated Preview Worker
         env:
