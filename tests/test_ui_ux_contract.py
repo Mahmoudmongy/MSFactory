@@ -1028,3 +1028,11 @@ def test_global_form_density_scales_down_with_viewport_width():
     assert "--ctl-h:clamp(37px" in css
     assert "@media(max-width:480px)" in css
     assert "--tbl-cell-x:7px" in css
+
+
+def test_movement_detail_shows_edit_button_or_explicit_eligibility_reason():
+    app = read("legacy/js/app.js")
+    assert 'class="g factory-icon-action" onclick="editRef(\'doc\'' in app
+    assert "فاتورة الشراء مرتبطة بسداد" in app
+    assert "لا يمكن تعديل أمر إنتاج بدأ التنفيذ أو اكتمل" in app
+    assert "editableRecord" in app and "التعديل غير متاح" in app
