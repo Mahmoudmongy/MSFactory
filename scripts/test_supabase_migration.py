@@ -2928,7 +2928,7 @@ def main() -> None:
             (company_a,),
         ).fetchone()[0]
         with conn.transaction():
-            conn.execute("SET LOCAL ROLE service_role")
+            conn.execute("RESET ROLE")
             import_wh=conn.execute("""
                 INSERT INTO public.warehouses
                   (code,name,name_ar,parent_id,is_group,address,notes,is_active,company_id,kind)
@@ -2978,7 +2978,7 @@ def main() -> None:
         manager_edit_original_journal_id=manager_edit_issued["journal_entry_id"]
 
         with conn.transaction():
-            conn.execute("SET LOCAL ROLE service_role")
+            conn.execute("RESET ROLE")
             invoice_staging_id=conn.execute("""
                 INSERT INTO public.manager_import_staging
                   (company_id,job_id,entity,external_key,label,payload)
