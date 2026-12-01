@@ -104,6 +104,11 @@ BEGIN
   IF coalesce(current_setting('request.jwt.claim.role',true),(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'role'),'') <> 'service_role' THEN
     RAISE EXCEPTION 'Service role required for Manager source image import' USING ERRCODE='42501';
   END IF;
+  IF p_company_id IS NULL OR p_job_id IS NULL OR p_source_file_id IS NULL
+     OR p_source_image_key IS NULL OR nullif(btrim(p_source_hash),'') IS NULL
+     OR nullif(btrim(p_source_file_sha256),'') IS NULL THEN
+    RAISE EXCEPTION 'Manager source image identity and hashes are required' USING ERRCODE='22023';
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.manager_import_source_files f
     WHERE f.id=p_source_file_id AND f.company_id=p_company_id AND f.job_id=p_job_id
@@ -270,7 +275,7 @@ BEGIN
     AND i.source_image_key=p_source_image_key AND j.source='manager_local_file'
   FOR UPDATE OF i;
   IF NOT FOUND THEN RAISE EXCEPTION 'Manager source image not found' USING ERRCODE='P0002'; END IF;
-  IF v_image.version<>p_expected_version THEN
+  IF p_expected_version IS NULL OR v_image.version<>p_expected_version THEN
     RAISE EXCEPTION 'Manager source image version conflict; reload before saving' USING ERRCODE='40001';
   END IF;
   SELECT p.id INTO v_profile_id FROM public.profiles p WHERE p.auth_user_id=auth.uid();
