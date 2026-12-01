@@ -197,7 +197,16 @@ export async function getCurrentContext({ fresh = false } = {}) {
       company: membership.company,
       legacyProfile: legacyProfile(profile, membership, permissionResult.data || [], employeeResult.data || null),
     };
-  })().catch((error) => {
+  })().then((ctx) => {
+    const scope = {
+      userId: ctx.user?.id || '',
+      profileId: ctx.profile?.id || '',
+      companyId: ctx.company?.id || '',
+    };
+    window.__factoryPreferenceScope = scope;
+    try { sessionStorage.setItem('msfactory.preference-scope', JSON.stringify(scope)); } catch (_) {}
+    return ctx;
+  }).catch((error) => {
     contextPromise = null;
     throw error;
   });
