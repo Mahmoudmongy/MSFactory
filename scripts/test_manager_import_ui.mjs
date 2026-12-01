@@ -107,6 +107,7 @@ test("Manager account mappings are read through an owner/admin-guarded RPC", () 
 });
 
 test("Imported Manager sales invoices use the controlled edit path while other imported documents remain protected", async () => {
+  assert.match(readBridge, /manager_editable:.*inv\.kind === 'sales'/s);
   const editStart = legacyApp.indexOf("function editDoc(");
   const editEnd = legacyApp.indexOf("function docForm(", editStart);
   assert.ok(editStart >= 0 && editEnd > editStart, "Invoice editor handler is missing");
