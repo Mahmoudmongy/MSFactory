@@ -124,6 +124,7 @@ test("Imported Manager sales invoices use the controlled edit path while other i
   assert.match(docForm, /D\.managerImportedEdit\?"disabled":""/);
   assert.match(docForm, /D\.lockContact\?"disabled":""/);
   assert.ok(docForm.includes('<select id="ct" ${D.managerImportedEdit?"disabled":""}>'));
+  assert.match(docForm, /<input id="dn".*D\.managerImportedEdit\?"disabled":""/);
   assert.match(docForm, /فاتورة مستوردة: يمكن تعديل الكميات والأسعار والخصومات/);
 
   const writeBridge = await readFile(new URL("../legacy/js/write-bridge.js", import.meta.url), "utf8");
