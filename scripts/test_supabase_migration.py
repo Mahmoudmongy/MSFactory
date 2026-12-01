@@ -3168,6 +3168,10 @@ def main() -> None:
             "SELECT id FROM public.invoice_lines WHERE invoice_id=%s",
             (manager_edit_invoice_id,),
         ).fetchone()[0]
+        assert conn.execute(
+            "SELECT item_id FROM public.invoice_lines WHERE id=%s",
+            (manager_edit_line_id,),
+        ).fetchone()[0] == imported_item_id, "The issued test invoice must retain its original imported stock item"
         manager_edit_payload={
             "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),"discount_total":0,
             "notes":"مستورد من Manager.io — تعديل اختبار",
