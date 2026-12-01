@@ -22,15 +22,16 @@ The build chooses the correct Supabase configuration through `MSFACTORY_ENV`. Ne
 
 ## Verified Production deployment
 
-Latest verified deployment at this documentation update:
+Latest verified deployment:
 
-- Deployment ID: `bab35b2d-7ebb-4237-84f0-6e5e8e082109`
-- Worker version: **15**
+- Deployment ID: `6dc21f85-12bd-4c9b-a2d9-7be9566567f0`
+- Worker version: **22**
 - Traffic: **100%**
-- Created: `2026-11-30T23:34:54Z`
-- Main commit: `51fcec8e4131614400c6e197db9d5f0008463d88` (PR #38 Manager archive)
+- Created: `2026-12-01T09:36:15Z`
+- Main commit: `c3d9226910287d6fcdd795c4e52e5bf7d9e2492d`
+- GitHub Actions: [Deploy MSFactory Production run 46618068762](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46618068762) — success.
 
-This verifies that the Manager archive feature in PR #38 was deployed. It does not imply that a later open PR has been deployed.
+The deployment follows successful Main CI and validates that the build targets the Production Supabase project and the approved Cloudflare account. The most recent Manager archive workflow also completed successfully on this Main SHA and skipped re-import because the verified archive was already complete.
 
 ## Build and deploy
 
