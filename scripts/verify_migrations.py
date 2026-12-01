@@ -149,10 +149,10 @@ else:
                 "authenticated_private_provenance", "authenticated_private_work_order_guard",
                 "authenticated_private_start_internal", "authenticated_private_complete_internal",
                 "authenticated_private_cost_internal", "authenticated_private_cancel_internal",
-                "anon_screen_access", "anon_source_link", "authenticated_source_link"):
+                "anon_screen_access", "anon_source_link", "authenticated_source_link", "anon_source_list"):
         if grants.get(key) is not False:
             problems.append(f"least-privilege grant check failed: {key}={grants.get(key)}")
-    for key in ("authenticated_update_payment", "authenticated_update_invoice", "authenticated_screen_access", "service_source_link"):
+    for key in ("authenticated_update_payment", "authenticated_update_invoice", "authenticated_screen_access", "service_source_link", "authenticated_source_list"):
         if grants.get(key) is not True:
             problems.append(f"authenticated RPC grant missing: {key}={grants.get(key)}")
 
