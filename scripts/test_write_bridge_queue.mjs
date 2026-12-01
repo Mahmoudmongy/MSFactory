@@ -98,7 +98,10 @@ test('production work orders persist their multi-variant outputs and lifecycle t
   assert.match(bridge, /code: itemCode \+ '-' \+ String\(index \+ 1\)/);
   assert.match(bridge, /barcode: itemCode \+ '-' \+ String\(index \+ 1\)/);
   assert.match(bridge, /production\/work-orders/);
-  assert.match(client, /rpc\('create_work_order'/);\n  assert.match(client, /rpc\('update_work_order'/);\n  assert.match(client, /method === 'PATCH'/);\n  assert.match(bridge, /json\('\/production\/work-orders\/' \+ serverRef\(order\), 'PATCH', payload\)/);
+  assert.match(client, /rpc\('create_work_order'/);
+  assert.match(client, /rpc\('update_work_order'/);
+  assert.match(client, /method === 'PATCH'/);
+  assert.match(bridge, /json\('\/production\/work-orders\/' \+ serverRef\(order\), 'PATCH', payload\)/);
   assert.match(client, /rpc\('start_work_order'/);
   assert.match(client, /rpc\('complete_work_order'/);
   assert.match(client, /rpc\('cancel_work_order'/);
