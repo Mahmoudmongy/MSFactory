@@ -241,6 +241,7 @@ DECLARE
   v_current_journal public.journal_entries%ROWTYPE;
   v_source_journal_id integer;
   v_source_journal_reversed_by integer;
+  v_source_journal_count integer := 0;
   v_job_id integer;
   v_staging_id bigint;
   v_invoice_map_count integer;
@@ -270,6 +271,7 @@ DECLARE
   v_old_debit numeric(18,4) := 0;
   v_old_credit numeric(18,4) := 0;
   v_old_cogs numeric(18,4) := 0;
+  v_old_inventory numeric(18,4) := 0;
   v_old_movement_cost numeric(18,4) := 0;
   v_new_status text;
   v_old_item_ids integer[];
@@ -358,21 +360,30 @@ BEGIN
       USING ERRCODE='55000';
   END IF;
 
-  SELECT p.job_id,p.staging_id,count(*) OVER()
-  INTO v_job_id,v_staging_id,v_invoice_map_count
+  SELECT count(*)
+  INTO v_invoice_map_count
+  FROM public.manager_import_postings p
+  JOIN public.import_jobs j
+    ON j.id=p.job_id AND j.company_id=p.company_id
+  WHERE p.company_id=p_company_id AND p.record_type='invoice'
+    AND p.record_id=p_invoice_id
+    AND j.source='manager_local_file' AND j.status='completed';
+  IF v_invoice_map_count<>1 THEN
+    RAISE EXCEPTION 'Manager.io-imported sales invoice is not eligible for direct editing; source mapping is incomplete'
+      USING ERRCODE='55000';
+  END IF;
+  SELECT p.job_id,p.staging_id
+  INTO v_job_id,v_staging_id
   FROM public.manager_import_postings p
   JOIN public.import_jobs j
     ON j.id=p.job_id AND j.company_id=p.company_id
   WHERE p.company_id=p_company_id AND p.record_type='invoice'
     AND p.record_id=p_invoice_id
     AND j.source='manager_local_file' AND j.status='completed'
-  ORDER BY p.id
-  LIMIT 1
-  FOR UPDATE OF j;
-  IF NOT FOUND OR v_invoice_map_count<>1 THEN
-    RAISE EXCEPTION 'Manager.io-imported sales invoice is not eligible for direct editing; source mapping is incomplete'
-      USING ERRCODE='55000';
-  END IF;
+  ORDER BY p.id LIMIT 1;
+  PERFORM 1 FROM public.import_jobs
+  WHERE id=v_job_id AND company_id=p_company_id
+  FOR UPDATE;
 
   SELECT je.id,je.reversed_by_entry_id
   INTO v_source_journal_id,v_source_journal_reversed_by
@@ -593,19 +604,19 @@ BEGIN
     JOIN public.stock_movements sm ON sm.id=p.record_id AND sm.company_id=p.company_id
     WHERE p.job_id=v_job_id AND p.company_id=p_company_id
       AND p.staging_id=v_staging_id AND p.record_type='stock_movement'
-      AND (sm.source_type<>'manager_import' OR sm.source_id<>v_staging_id OR sm.quantity>=0)
+      AND (sm.source_type<>'manager_import' OR sm.source_id IS DISTINCT FROM v_staging_id::integer OR sm.quantity>=0)
   ) THEN
     RAISE EXCEPTION 'The source stock movement is not a valid Manager.io sales movement'
       USING ERRCODE='55000';
   END IF;
 
   IF v_stock_movement_count>0 THEN
-    SELECT COALESCE(sum(jl.debit),0)
-    INTO v_old_cogs
+    SELECT COALESCE(sum(jl.debit) FILTER (WHERE a.code='5100'),0),
+           COALESCE(sum(jl.credit) FILTER (WHERE a.code='1200'),0)
+    INTO v_old_cogs,v_old_inventory
     FROM public.journal_lines jl
     JOIN public.accounts a ON a.id=jl.account_id AND a.company_id=jl.company_id
-    WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id
-      AND a.code='5100';
+    WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id;
     SELECT COALESCE(sum(sm.total_cost),0)
     INTO v_old_movement_cost
     FROM public.manager_import_postings p
@@ -613,8 +624,20 @@ BEGIN
       ON sm.id=p.record_id AND sm.company_id=p.company_id
     WHERE p.job_id=v_job_id AND p.company_id=p_company_id
       AND p.staging_id=v_staging_id AND p.record_type='stock_movement';
-    IF abs(round(v_old_cogs,2)-round(v_old_movement_cost,2))>0.01 THEN
-      RAISE EXCEPTION 'The imported invoice cost does not match its stock movements; reconcile before editing'
+    IF abs(round(v_old_cogs,2)-round(v_old_movement_cost,2))>0.01
+       OR abs(round(v_old_inventory,2)-round(v_old_movement_cost,2))>0.01 THEN
+      RAISE EXCEPTION 'The imported invoice cost and inventory journal do not match their stock movements; reconcile before editing'
+        USING ERRCODE='55000';
+    END IF;
+  ELSE
+    IF EXISTS (
+      SELECT 1
+      FROM public.journal_lines jl
+      JOIN public.accounts a ON a.id=jl.account_id AND a.company_id=jl.company_id
+      WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id
+        AND a.code IN ('5100','1200') AND (jl.debit>0 OR jl.credit>0)
+    ) THEN
+      RAISE EXCEPTION 'The source invoice has cost or inventory journal lines without mapped stock movements'
         USING ERRCODE='55000';
     END IF;
   END IF;
