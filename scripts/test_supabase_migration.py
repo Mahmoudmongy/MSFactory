@@ -283,6 +283,21 @@ def main() -> None:
                     )
             if "WHERE id=p_job_id" in source_list_definition:
                 raise RuntimeError("Manager source list RPC still has an ambiguous OUT parameter reference")
+            for column_cast in (
+                "o.source_type::text",
+                "o.decode_status::text",
+                "o.mapping_status::text",
+                "o.mapped_entity::text",
+            ):
+                if column_cast not in source_list_definition:
+                    raise RuntimeError(
+                        f"Manager source list RPC is missing explicit return-type cast: {column_cast}"
+                    )
+            source_types_definition = conn.execute(
+                "SELECT pg_get_functiondef('public.get_manager_import_source_object_types(integer,integer)'::regprocedure)"
+            ).fetchone()[0]
+            if "o.source_type::text" not in source_types_definition:
+                raise RuntimeError("Manager source type RPC is missing explicit varchar-to-text cast")
             source_list_privileges = conn.execute(
                 """SELECT has_function_privilege('authenticated',p.oid,'EXECUTE'),
                           has_function_privilege('anon',p.oid,'EXECUTE')
