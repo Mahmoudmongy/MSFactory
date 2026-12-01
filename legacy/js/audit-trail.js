@@ -279,8 +279,8 @@ function renderRows() {
 
   const warning = '<div class="card mu" role="note">' +
     text(
-      'السجل يعرض الحركات المسجلة في قاعدة البيانات. التراجع العام غير متاح حاليًا لأن المخطط الحالي لا يحتوي على لقطات قبل/بعد أو إجراء تراجع آمن؛ اعكس الفواتير والسندات وحركات المخزون من شاشة الحركة نفسها.',
-      'This log shows recorded database events. Generic undo is not currently available because the current schema has no before/after snapshots or safe undo procedure; reverse invoices, vouchers and stock movements from their own screens.'
+      'التراجع ينشئ حركة عكسية ويحافظ على المستند الأصلي وسجل التدقيق. الحذف الفعلي متاح للمسودات غير المرحلة فقط. تظهر الإجراءات وفق نوع الحركة وحالتها وصلاحيات المستخدم.',
+      'Reversal creates a compensating movement and preserves the original document and audit trail. Permanent deletion is limited to unposted drafts. Available actions depend on record type, status and permissions.'
     ) +
     '</div>';
 
