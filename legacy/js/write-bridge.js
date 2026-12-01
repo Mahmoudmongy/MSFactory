@@ -305,6 +305,41 @@ function wrapDocumentDelete() {
 
   const wrapped = function (source, id, ...args) {
     const state = window.__factoryGetState?.() || {};
+    if (source === 'je') {
+      const entry = (state.je || []).find((row) => String(row.id) === String(id));
+      if (!entry) {
+        notify('قيد اليومية غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+        return;
+      }
+      if (entry.manager_read_only) {
+        notify('القيد المستورد محفوظ تاريخيًا؛ لا يمكن عكسه من هذا المسار.');
+        return;
+      }
+      if (!entry.cloudId) {
+        notify('لا يمكن عكس قيد غير مرتبط بقاعدة البيانات؛ حدّث البيانات أولًا.');
+        return;
+      }
+      const now = new Date();
+      const entryDate = [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+      const work = [{
+        entity: null,
+        request: () => json(`/journal/${serverRef(entry)}/reverse`, 'POST', {
+          entry_date: entryDate,
+          idempotency_key: 'journal-reverse:' + String(serverRef(entry)),
+        }),
+      }];
+      void writeQueue.enqueue('reverseJournalEntry', work, runWork).then(async () => {
+        const refreshed = await refreshFromServer();
+        if (refreshed) {
+          if (typeof cl === 'function') cl();
+          if (typeof render === 'function') render();
+          notify('تم عكس قيد اليومية مع الاحتفاظ بالقيد الأصلي وسجل التدقيق.');
+        } else {
+          notify('تم عكس القيد في قاعدة البيانات، لكن تعذر تحديث الشاشة. أعد تحميل البيانات.');
+        }
+      }).catch((error) => notify(error?.message || 'تعذر عكس قيد اليومية.'));
+      return;
+    }
     if (source === 'wo') {
       const damage = (state.wo || []).find((row) => String(row.id) === String(id));
       if (!damage) {
