@@ -37,6 +37,20 @@ BEGIN
 
   IF EXISTS (
     SELECT 1
+    FROM public.manager_import_postings p
+    JOIN public.stock_movements sm
+      ON sm.id=p.record_id AND sm.company_id=p.company_id
+    WHERE p.job_id=p_job_id AND p.company_id=p_company_id
+      AND p.record_type='stock_movement'
+      AND (sm.source_type<>'manager_import'
+        OR sm.source_id IS DISTINCT FROM p.staging_id::integer)
+  ) THEN
+    RAISE EXCEPTION 'The import job contains stock movements whose source linkage is inconsistent'
+      USING ERRCODE='55000';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
     FROM public.stock_consumptions sc
     JOIN public.manager_import_postings p
       ON p.job_id=p_job_id AND p.company_id=p_company_id
