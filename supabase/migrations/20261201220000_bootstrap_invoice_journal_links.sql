@@ -266,3 +266,6 @@ BEGIN
   RETURN v_result;
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION public.factory_load_bootstrap(integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.factory_load_bootstrap(integer) TO authenticated;
