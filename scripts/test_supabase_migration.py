@@ -2911,6 +2911,15 @@ def main() -> None:
             "SELECT id FROM public.accounts WHERE company_id=%s AND code='1200'",
             (company_a,),
         ).fetchone()[0]
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE service_role")
+            conn.execute("""
+                INSERT INTO public.accounts
+                  (company_id,code,name,name_ar,type,parent_id,is_group,is_active,currency,description)
+                VALUES (%s,'MGR5-E96D642908','Sales discounts','خصم مبيعات','expense',
+                        NULL,FALSE,TRUE,'EGP','Test Manager.io sales discount account')
+                ON CONFLICT (company_id,code) DO NOTHING
+            """,(company_a,))
         discount_account_id=conn.execute(
             "SELECT id FROM public.accounts WHERE company_id=%s AND code='MGR5-E96D642908'",
             (company_a,),
@@ -3135,6 +3144,15 @@ def main() -> None:
             FROM public.invoices WHERE id=%s
         """,(manager_edit_invoice_id,)).fetchone()
         assert float(edited_invoice_state[0])==171
+        edited_discount=conn.execute(
+            "SELECT discount_total FROM public.invoices WHERE id=%s",
+            (manager_edit_invoice_id,),
+        ).fetchone()[0]
+        assert float(edited_discount)==9
+        assert float(conn.execute(
+            "SELECT discount_rate FROM public.invoice_lines WHERE invoice_id=%s",
+            (manager_edit_invoice_id,),
+        ).fetchone()[0])==0
         assert float(edited_invoice_state[1])==20 and edited_invoice_state[2]=="partially_paid"
         assert edited_invoice_state[3]==manager_edit_new_journal_id
         assert conn.execute(
