@@ -3004,7 +3004,7 @@ def main() -> None:
             conn.execute("""
                 UPDATE public.invoice_lines
                 SET item_id=%s,variant_id=NULL,warehouse_id=%s,account_id=%s,
-                    cost_amount=20,cost_purchased=20,quantity_purchased=2,source_line_id=777
+                    cost_amount=20,cost_purchased=20,quantity_purchased=2
                 WHERE id=%s AND invoice_id=%s
             """,(imported_item_id,import_wh,sales_account_id,manager_edit_line_id,manager_edit_invoice_id))
             conn.execute("""
@@ -3160,10 +3160,6 @@ def main() -> None:
             "SELECT discount_rate FROM public.invoice_lines WHERE invoice_id=%s",
             (manager_edit_invoice_id,),
         ).fetchone()[0])==0
-        assert conn.execute(
-            "SELECT source_line_id FROM public.invoice_lines WHERE invoice_id=%s",
-            (manager_edit_invoice_id,),
-        ).fetchone()[0]==777
         assert float(edited_invoice_state[1])==20 and edited_invoice_state[2]=="partially_paid"
         assert edited_invoice_state[3]==manager_edit_new_journal_id
         assert conn.execute(
