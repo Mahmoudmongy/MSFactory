@@ -27,6 +27,7 @@ MIGRATIONS = [
     "supabase/migrations/20261201040000_fix_manager_source_account_link_normalization.sql",
     "supabase/migrations/20261201050000_fix_manager_source_object_list_rpc.sql",
     "supabase/migrations/20261201091254_consolidate_select_rls_policies.sql",
+    "supabase/migrations/20261201110000_edit_manager_imported_sales_invoices.sql",
 ]
 
 
