@@ -22,10 +22,12 @@ def test_audit_rows_offer_safe_actions_and_only_delete_drafts():
     assert "String(record.st||record.status||'').toLowerCase()==='draft'" in AUDIT
 
 
-def test_warehouse_editor_checks_the_field_before_reading_value():
-    start = APP.index("function saveWh(id)")
+def test_warehouse_editor_is_null_safe_and_server_first():
+    start = APP.index("async function saveWh(id)")
     body = APP[start:APP.index("function addWh()", start)]
     assert 'field=$("#wn2")' in body
     assert "if(!field)" in body
     assert body.index("if(!field)") < body.index("field.value")
-    assert "const previousName=w.name" in body
+    assert 'await apiJson("/inventory/warehouses/"+Number(w.cloudId||w.id)' in body
+    assert body.index("if(error)throw error") < body.index("w.name=data?.name||n")
+    assert "sv()" not in body
