@@ -3,7 +3,8 @@
 **آخر تحديث:** 1 ديسمبر 2026  
 **المستودع:** Mahmoudmongy/MSFactory  
 **الفرع المعتمد:** main  
-**آخر Main عند إعداد هذا الدليل:** 1af1049ecdb14a76af34ecdeef377938aa7714de
+**آخر Main تم التحقق منه:** 5d57810dbfb32984f19943806269db0004cd670f
+**Production Worker:** msfactory — Version 21، بنسبة توجيه 100%، نُشر في 1 ديسمبر 2026 الساعة 09:25 UTC
 
 ## 1. هوية المشروع ومصادر الحقيقة
 
@@ -56,8 +57,8 @@
 
 ## 5. استيراد Manager.io
 
-PR #38 وPR #39 وPR #41 وPR #42 مدمجة في Main. يحفظ الأرشيف المنظم داخل PostgreSQL في:
-Migration إصلاح RPC رقم `20261201050000` مطبقة ومسجلة على Production. اختبارها تحت دور `authenticated` أعاد 50 كائناً في الصفحة الأولى و1,315 كائناً عبر تجميع الأنواع؛ صلاحية التنفيذ متاحة لـ`authenticated` ومرفوضة لـ`anon`.
+PR #38 وPR #39 وPR #41 وPR #42 وPR #43 وPR #44 وPR #45 مدمجة في Main. يحفظ الأرشيف المنظم داخل PostgreSQL في:
+Migration إصلاح RPC رقم `20261201050000` مطبقة ومسجلة على Production. واكتملت Migration توحيد سياسات SELECT بالإصدار المسجل `20261201091254` (PR #44، ومواءمة اسم الملف وقوائم التحقق في PR #45). اختبار RPC الأرشيف تحت دور `authenticated` أعاد 50 كائناً في الصفحة الأولى و1,315 كائناً عبر تجميع الأنواع؛ صلاحية التنفيذ متاحة لـ`authenticated` ومرفوضة لـ`anon`.
 - تم اختبار مسار تعديل الأرشيف نفسه تحت `authenticated` داخل معاملة `BEGIN/ROLLBACK`: ارتفع إصدار عينة تجريبية من 1 إلى 2، وسجلت دالة الإصدارات نسختين داخل المعاملة، ثم أُلغي الاختبار. تحققنا بعد الإلغاء أن قاعدة Production بقيت كما هي: 1,315 كائناً، 0 كائن معدل، 0 كائن مطبق، و1,315 إصداراً أولياً فقط.
 
 - manager_import_source_objects
@@ -116,3 +117,15 @@ Migration إصلاح RPC رقم `20261201050000` مطبقة ومسجلة على 
 - الملف الأصلي MS-Factory.manager وملف معاملات Manager.xlsx محفوظان في Storage الخاص مع بصماتهما. الصور الـ24 (5,647,489 بايت) ما زالت داخل ملف Manager في Storage ولم تُنقل إلى PostgreSQL؛ جداول Emails وBlobs وBlobs2 فارغة في المصدر.
 - PR #44 يضيف Migration 20261201091254_consolidate_select_rls_policies لدمج 11 حالة تداخل في SELECT policies مع فصل INSERT/UPDATE/DELETE والحفاظ على شروط الصلاحية وسياسات الحذف التقييدية. تم تطبيقها على Production في سجل migrations بالإصدار الفعلي 20261201091254، والتحقق من سياسة SELECT واحدة لكل جدول ومن بقاء سياسات الكتابة والحذف التقييدية.
 - الأداء المؤكد: تقليل حجم JSON bootstrap من 2,255,965 إلى 1,071,498 بايت (52.5%)، وتقليل زمن EXPLAIN التجريبي من 15,418 إلى 1,766 ms بعد تحسين RLS وإسقاط الحقول. لم تتوفر قياسات Network waterfall أو CPU/LCP/INP على هاتف وكمبيوتر فعليين، وCloudflare Worker Observability لم يعرض عينات في نافذة القياس؛ لا تُعتبر هذه القياسات مكتملة.
+
+
+## آخر حالة Main وProduction — 1 ديسمبر 2026
+
+- آخر Main: 5d57810dbfb32984f19943806269db0004cd670f (بعد دمج PR #45).
+- GitHub Actions CI: run 46615437843 — SUCCESS؛ 788 اختبار Python ناجح، تغطية 88.39%، واختبارات PostgreSQL/RLS وBuild ناجحة.
+- Production deployment: run 46616209545 — SUCCESS؛ Worker msfactory على Version 21، و100% من الزيارات موجّهة إليه.
+- Migration RLS: الإصدار المسجل في Supabase هو 20261201091254، واسمها في سجل Supabase هو 20261201090000_consolidate_select_rls_policies. ملف Git يطابق رقم الإصدار الفعلي: 20261201091254_consolidate_select_rls_policies.sql.
+- تحقق Production من الجداول الـ11: سياسة SELECT permissive واحدة، ولا توجد سياسة ALL متداخلة. سياسات الكتابة والحذف التقييدية بقيت كما كانت.
+- أرشيف Manager: 1,315 object decoded، و3,147 change decoded، و1,315 version؛ 0 modified و0 applied. الروابط الـ118 غير مطبقة بعد، و14 مرشح master تحتاج مراجعة.
+- سجل أخطاء التشغيل: 0 total / 0 unresolved. Supabase performance وhealth advisors بلا تحذيرات؛ security advisor ما زال يعرض تحذير leaked-password protection مع 59 دالة SECURITY DEFINER متاحة للمستخدم المسجل. كل 61 دالة SECURITY DEFINER في public لها search_path فارغ، وanon لا يملك EXECUTE عليها؛ هذه تحذيرات مراجعة وليست إثباتاً على وجود استغلال.
+- لا توجد حتى الآن قياسات CPU/Network waterfall/LCP/INP فعلية من جهاز كمبيوتر وهاتف. لا تعتبر نتائج تحليل قاعدة البيانات بديلاً عن trace جهاز حقيقي.

@@ -125,3 +125,14 @@
 
 - استعلام Cloudflare Workers Observability لفترة 24 ساعة أعاد events=0، ولم تتوفر عينات invocation/subrequest لهذا الـWorker في نافذة القياس. كما أن عمود TTFB في HTTP Analytics لم يكن متاحاً لصلاحية الحساب. لذلك لا توجد أرقام حديثة موثوقة لزمن استجابة الزائر أو حجم النقل الفعلي.
 - القياسات المؤكدة ما زالت قياسات PostgreSQL ووزن الأصول المذكورة أعلاه. لم يتم إجراء CPU profile أو Network waterfall أو LCP/INP على هاتف وكمبيوتر فعليين من هذه الجلسة؛ لا ندعي أن قياس الجهاز قد اكتمل.
+
+
+## آخر تحقق بعد دمج PR #45 — 1 ديسمبر 2026
+
+- Main SHA: 5d57810dbfb32984f19943806269db0004cd670f.
+- CI run 46615437843: success؛ 788 اختبار Python، coverage 88.39%، replay للمigrations النشطة والتاريخ المستعاد، وBuild ناجح.
+- Production deployment run 46616209545: success؛ Worker msfactory Version 21، 100% traffic.
+- Migration 20261201091254 مطبقة ومسجلة. تحقق pg_policies أكد SELECT واحدة وALL صفر في كل الجداول الـ11، مع بقاء سياسات الكتابة والحذف التقييدية.
+- Supabase advisors: لا تحذيرات Performance أو Health عند آخر فحص. لا توجد findings حرجة. تبقى تحذيرات أمنية غير حرجة: Leaked Password Protection معطل، و59 دالة SECURITY DEFINER متاحة للمستخدم المصادق؛ جميع 61 دالة في public لها search_path فارغ وanon لا يملك EXECUTE عليها.
+- سجل runtime_errors: صفر أخطاء، وصفر غير محلول.
+- لا توجد عينات Cloudflare Workers Observability في نافذة 24 ساعة، لذلك لا يمكن استنتاج حجم نقل الزوار أو TTFB منها. كما لم يتوفر trace CPU/Network/LCP/INP على أجهزة فعلية.
