@@ -849,6 +849,10 @@ BEGIN
       END IF;
     END IF;
 
+    IF v_discount<0 OR v_discount>v_subtotal THEN
+      RAISE EXCEPTION 'The total invoice discount cannot exceed the line gross amount'
+        USING ERRCODE='22023';
+    END IF;
     v_total:=round(v_subtotal-v_discount+v_tax,2);
     IF v_total<=0 THEN
       RAISE EXCEPTION 'The edited invoice total must be greater than zero'
