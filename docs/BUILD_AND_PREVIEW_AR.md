@@ -25,14 +25,14 @@
 المعاينة المنشورة هي Worker مستقل متصل بقاعدة Testing:
 https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/
 
-يتم النشر عبر GitHub Actions في `.github/workflows/deploy-preview.yml`. لا تنشر حزمة Preview إلى Worker الإنتاج.
+يتم النشر فقط عند Push إلى الفرع `preview` عبر GitHub Actions في `.github/workflows/deploy-preview.yml`. لا تنشر فروع الميزات أو PRs إلى Workers منفصلة. لا تنشر حزمة Preview إلى Worker الإنتاج.
 
 ## الإنتاج
 
 رابط الإنتاج:
 https://msfactory.mahmoud-mongi86.workers.dev/app/
 
-يتم النشر عبر GitHub Actions في `.github/workflows/deploy-production.yml` بعد نجاح CI على Main، مع فحوص حساب Cloudflare وProject Ref. النشر اليدوي يتطلب التأكيد الموجود في Workflow.
+يتم النشر حصرياً عبر GitHub Actions في `.github/workflows/deploy-production.yml` بعد نجاح CI الناتج عن Push إلى `main`، مع فحوص SHA الحالي وحساب Cloudflare وProject Ref. لا يوجد تشغيل يدوي أو نشر من فرع آخر إلى Production.
 
 ## الكاش وPWA
 
