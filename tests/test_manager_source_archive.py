@@ -8,6 +8,7 @@ except ImportError:  # The dedicated workflow installs the pinned runtime depend
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = (ROOT / "supabase/migrations/20261130230356_manager_source_objects.sql").read_text(encoding="utf-8")
+LINK_MIGRATION = (ROOT / "supabase/migrations/20261201040000_fix_manager_source_account_link_normalization.sql").read_text(encoding="utf-8")
 IMPORTER = (ROOT / "scripts/import_manager_source_objects.py").read_text(encoding="utf-8")
 DECODER = (ROOT / "tools/manager-source-decoder/Program.cs").read_text(encoding="utf-8")
 UI = (ROOT / "legacy/js/manager-history.js").read_text(encoding="utf-8")
@@ -129,9 +130,18 @@ def test_manager_archive_pagination_uses_query_offsets_without_conflicting_range
     get_all_source = IMPORTER[start:end]
     assert 'limit={page_size}&offset={start}' in get_all_source
     assert '"Range":' not in get_all_source
+    assert IMPORTER.count("&order=id.asc") == 4, "all archive pagination reads must use a stable primary-key order"
 
 
 def test_manager_archive_completion_reconciles_legacy_report_flags():
     assert 'source_report["manager_semantic_decode"] = "complete"' in IMPORTER
     assert 'financial_report["manager_database_semantic_decode"] = "complete"' in IMPORTER
     assert 'report["manager_database_semantic_decode"] = "complete"' in IMPORTER
+
+def test_manager_source_account_linker_uses_matching_group_expression_and_privileges():
+    assert "SELECT lower(btrim(a.source_name)) AS source_key" in LINK_MIGRATION
+    assert "GROUP BY lower(btrim(a.source_name))" in LINK_MIGRATION
+    assert "count(DISTINCT lower(btrim(a2.source_name)))" in LINK_MIGRATION
+    assert "SELECT lower(a.source_name) AS source_key" not in LINK_MIGRATION
+    assert "REVOKE ALL ON FUNCTION public.link_manager_import_source_objects_to_masters(integer,integer)" in LINK_MIGRATION
+    assert "GRANT EXECUTE ON FUNCTION public.link_manager_import_source_objects_to_masters(integer,integer)" in LINK_MIGRATION
