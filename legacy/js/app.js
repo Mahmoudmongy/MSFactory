@@ -556,7 +556,10 @@ function refView(id,src){
   }
  }
  const detail=rows.length?lgTbl(srt(rows),1):'<div class="card mu">لا توجد سطور دفتر أستاذ مرتبطة بهذه الحركة. قد تكون الحركة تاريخية أو غير مرحّلة إلى دفتر الأستاذ.</div>';
- sh(`<div class="ph"><h3>تفاصيل الحركة</h3>${bk}</div>${detail}`);
+ const record=(src==="vch"?(S.vch||[]):(src==="je"||src==="manager_import"?(S.je||[]):[])).find(item=>String(item.id)===key);
+ const editButton=record&&!record.manager_read_only&&can("edit")&&(src==="vch"||src==="je")
+  ?`<button class="g" onclick="editRef('${src}',${JSON.stringify(key)})" title="تعديل الحركة">${ico("edit")}<span>تعديل</span></button>`:"";
+ sh(`<div class="ph"><h3>تفاصيل الحركة</h3><div class="row">${editButton}${bk}</div></div>${detail}`);
 }
 // A voucher posts a journal entry, and the ledger rows carry that entry's id and
 // src="payment". Matching on the voucher id alone finds nothing, which left the
@@ -570,7 +573,7 @@ function voucherLedgerRows(id){
  // Imported vouchers predate the journal link; fall back to the reference.
  return (S.L||[]).filter(l=>l&&(l.src==="payment"||(v.manager_read_only&&l.src==="manager_import"))&&l.ref&&v.no&&l.ref===v.no);
 }
-function delRef(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}sh(`<h3>تأكيد الحذف</h3><p>سيتم حذف الحركة وعكس أثرها على الحسابات والمخزون. لا يمكن التراجع.</p><div class="row fpage-actions"><button class="rd" onclick="delGo('${src}',${id})">نعم، احذف</button>${bk}</div>`)}
+function delRef(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}sh(`<h3>تأكيد التراجع</h3><p>سيتم إنشاء حركة عكسية لإلغاء الأثر المحاسبي والمخزني للحركة الأصلية. سيظل المستند الأصلي وسجل التدقيق محفوظين.</p><div class="row fpage-actions"><button class="rd" onclick="delGo('${src}',${id})">تأكيد التراجع</button>${bk}</div>`)}
 function delGo(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}const cp=cloudProfile(),effectPermission=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];if(cp&&!cp.is_admin&&((src!=="vch"&&cp.permissions?.inventory!==true)||cp.permissions?.[effectPermission]!==true)){toast("حذف الحركة يتطلب صلاحية القسم المرتبط بها"+(src==="vch"?"":" وصلاحية المخزون"));return}rev(id,src);if(src=="doc")S.docs=S.docs.filter(x=>x.id!=id);else if(src=="vch")S.vch=S.vch.filter(x=>x.id!=id);else if(src=="po")S.po=S.po.filter(x=>x.id!=id);else if(src=="je")S.je=S.je.filter(x=>x.id!=id);else if(src=="wo"){const w=S.wo.find(x=>x.id==id);if(w&&w.po){const o=S.po.find(x=>x.id==w.po);if(o)o.wc-=w.c}S.wo=S.wo.filter(x=>x.id!=id)}sv();toast("تم الحذف");cl()}
 function tpr(k){[TL.from,TL.to]=factoryCyclePeriod("timeline",k);render()}
 function setTimelinePeriod(period){[TL.from,TL.to]=factoryCyclePeriod("timeline",period);render();}
@@ -1957,7 +1960,7 @@ async function confRcv(id){
   labels(rec.filter(r=>r.qty).map(r=>({c:codeFor(it.id,r.v),t:it.name,s:(it.model?it.model+" · ":"")+(r.v!=="-"?r.v+" · ":"")+qf(r.qty)+" قطعة مستلمة"})));
  }finally{unlockFactorySave(lockKey)}
 }
-function poView(id){const o=S.po.find(x=>x.id==id),ps=S.docs.filter(d=>d.t=="pur"&&d.dest==o.id),q=o.st==2?o.rec.reduce((a,r)=>a+r.qty,0):poQty(o);sh(`<div class="ph"><h3>${o.no} — ${pnm(o)}</h3><div class="row"><button class="g" onclick="poLb(${id})">🏷️ باركود</button><button class="g" onclick="poPrint(${id})">🖨️ طباعة</button>${bk}</div></div><p>${o.desc||""}</p><h4>المخطط والمستلم</h4>${poTbl(o)}<h4>التكلفة</h4><table class="l"><tr><th>البند</th><th>البيان</th><th>الكمية</th><th>التكلفة</th></tr>${U(o.mats,m=>`<tr><td>${whPath(m.wh||it_(m.iid).wh)} · ${it_(m.iid).name}</td><td></td><td>${qf(m.qty)} ${it_(m.iid).unit}</td><td>${f(m.cost||avAt(it_(m.iid),m.wh||it_(m.iid).wh)*m.qty)}</td></tr>`)}${U(o.x,x=>`<tr><td>${an(x.a)}</td><td>${x.note||""}</td><td></td><td>${f(x.amt)}</td></tr>`)}${U(ps,d=>`<tr><td>فاتورة شراء ${d.no}</td><td>${d.note||""}</td><td></td><td>${f(d.total)}</td></tr>`)}${o.wc?`<tr><td>هالك محمّل على الأمر</td><td></td><td></td><td>${f(o.wc)}</td></tr>`:""}<tr><th colspan="3">الإجمالي — تكلفة القطعة ${f(q?poCost(o)/q:0)}</th><th>${f(poCost(o))} ج.م</th></tr></table>`)}
+function poView(id){const o=S.po.find(x=>x.id==id),ps=S.docs.filter(d=>d.t=="pur"&&d.dest==o.id),q=o.st==2?o.rec.reduce((a,r)=>a+r.qty,0):poQty(o),editButton=Number(o.st)===0&&!o.manager_read_only&&can("edit")?`<button class="g" onclick="editRef('po',${JSON.stringify(String(id))})" title="تعديل أمر الإنتاج">${ico("edit")}<span>تعديل</span></button>`:"";sh(`<div class="ph"><h3>${o.no} — ${pnm(o)}</h3><div class="row">${editButton}<button class="g" onclick="poLb(${id})">🏷️ باركود</button><button class="g" onclick="poPrint(${id})">🖨️ طباعة</button>${bk}</div></div><p>${o.desc||""}</p><h4>المخطط والمستلم</h4>${poTbl(o)}<h4>التكلفة</h4><table class="l"><tr><th>البند</th><th>البيان</th><th>الكمية</th><th>التكلفة</th></tr>${U(o.mats,m=>`<tr><td>${whPath(m.wh||it_(m.iid).wh)} · ${it_(m.iid).name}</td><td></td><td>${qf(m.qty)} ${it_(m.iid).unit}</td><td>${f(m.cost||avAt(it_(m.iid),m.wh||it_(m.iid).wh)*m.qty)}</td></tr>`)}${U(o.x,x=>`<tr><td>${an(x.a)}</td><td>${x.note||""}</td><td></td><td>${f(x.amt)}</td></tr>`)}${U(ps,d=>`<tr><td>فاتورة شراء ${d.no}</td><td>${d.note||""}</td><td></td><td>${f(d.total)}</td></tr>`)}${o.wc?`<tr><td>هالك محمّل على الأمر</td><td></td><td></td><td>${f(o.wc)}</td></tr>`:""}<tr><th colspan="3">الإجمالي — تكلفة القطعة ${f(q?poCost(o)/q:0)}</th><th>${f(poCost(o))} ج.م</th></tr></table>`)}
 /* ---- item movement report: grouped by item, details per color/size/barcode ---- */
 function repIm(){const k="im",q=fv(k,"q"),w=fv(k,"wh");const wids=w?[w,...whDescendants(w).map(x=>x.id)]:null;const rows=S.items.filter(i=>(!wids||wids.includes(i.wh))&&(!q||ci(i.name,q)||ci(i.sku,q)||S.codes.some(c=>c.iid==i.id&&ci(c.code,q)))).map(i=>{const m=S.mv.filter(x=>x.iid==i.id),op=m.filter(x=>R.from&&x.d<R.from).reduce((a,x)=>a+x.q,0),r=m.filter(x=>inR(x.d)),ins=r.filter(x=>x.q>0).reduce((a,x)=>a+x.q,0),outs=r.filter(x=>x.q<0).reduce((a,x)=>a-x.q,0);return [lk(i.name,`itemDet(${i.id})`),whn(i.wh),i.model||"",i.unit,qf(op),qf(ins),qf(outs),qf(op+ins-outs)]});
 
@@ -2122,7 +2125,16 @@ function ppage(title,html,extra,partyName){
  sh(`<div class="ph"><h3>${title}</h3></div>${html}${paperBar}${row}`);
 }
 
-function inv(id){const d=S.docs.find(x=>x.id==id);ppage(`${TN[d.t]} ${d.no}`,docPrintHtml(d),cloneActionFor(d),pn(d.pid))}
+function invoiceEditAction(d){
+ if(!d||!can("edit")||!["sale","pur"].includes(d.t))return"";
+ const status=String(d.st||d.status||"").toLowerCase();
+ const eligible=status==="draft"||!!d.manager_editable||
+  (d.t==="pur"&&status==="issued"&&!d.manager_read_only&&Number(d.paid||0)===0);
+ if(!eligible)return"";
+ const arg=JSON.stringify(String(d.id));
+ return `<button type="button" class="g" onclick="editRef('doc',${arg})" aria-label="تعديل الفاتورة" title="تعديل الفاتورة">${ico("edit")}<span>تعديل</span></button>`;
+}
+function inv(id){const d=S.docs.find(x=>x.id==id);ppage(`${TN[d.t]} ${d.no}`,docPrintHtml(d),invoiceEditAction(d)+cloneActionFor(d),pn(d.pid))}
 // Cloning opens the normal invoice form pre-filled with the same party, items,
 // prices and discount, but with today's date, no id and no links back to the
 // source document, so saving creates a brand new invoice.
