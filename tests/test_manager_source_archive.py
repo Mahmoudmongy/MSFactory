@@ -152,6 +152,11 @@ def test_manager_source_object_list_rpc_qualifies_job_id_away_from_out_parameter
     start = LIST_RPC_MIGRATION.index("CREATE OR REPLACE FUNCTION public.get_manager_import_source_objects")
     definition = LIST_RPC_MIGRATION[start:]
     assert "FROM public.import_jobs AS j" in definition
+    assert "CREATE OR REPLACE FUNCTION public.get_manager_import_source_object_types" in LIST_RPC_MIGRATION
+    assert "o.source_type::text" in LIST_RPC_MIGRATION
+    assert "o.decode_status::text" in LIST_RPC_MIGRATION
+    assert "o.mapping_status::text" in LIST_RPC_MIGRATION
+    assert "o.mapped_entity::text" in LIST_RPC_MIGRATION
     assert "WHERE j.id=p_job_id" in definition
     assert "j.company_id=p_company_id" in definition
     assert "j.source='manager_local_file'" in definition
