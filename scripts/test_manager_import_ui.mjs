@@ -123,7 +123,7 @@ test("Imported Manager sales invoices use the controlled edit path while other i
   const docForm = legacyApp.slice(docFormStart, docFormEnd > docFormStart ? docFormEnd : undefined);
   assert.match(docForm, /D\.managerImportedEdit\?"disabled":""/);
   assert.match(docForm, /D\.lockContact\?"disabled":""/);
-  assert.match(docForm, /<select id="ct" \\$\{D\.managerImportedEdit\?"disabled":""\}>/);
+  assert.ok(docForm.includes('<select id="ct" ${D.managerImportedEdit?"disabled":""}>'));
   assert.match(docForm, /فاتورة مستوردة: يمكن تعديل الكميات والأسعار والخصومات/);
 
   const writeBridge = await readFile(new URL("../legacy/js/write-bridge.js", import.meta.url), "utf8");
