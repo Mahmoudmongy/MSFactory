@@ -69,13 +69,23 @@
   /* Column size follows the length of the selected period. Month-only buckets
      drew a single column for "today", "this week" and "this month", so changing
      the date looked like it had no effect on the chart. */
-  const bucketPlan = (days) => (days <= 31 ? 'day' : days <= 182 ? 'week' : 'month');
+  const bucketPlan = (days) => (days <= 31 ? 'day' : days <= 90 ? 'week' : 'month');
   const pad2 = (n) => String(n).padStart(2, '0');
 
   function periodBuckets(count) {
     const endValue=periodEnd(),fromValue=periodStart();
     const end=new Date(endValue+"T12:00:00");
-    const start=fromValue?new Date(fromValue+"T12:00:00"):new Date(end.getFullYear(),end.getMonth()-Math.max(0,(Number(count)||6)-1),1);
+    // With no lower date bound the dashboard totals are all-time, so the chart
+    // must not silently show only six months. Start at the oldest dated record
+    // already loaded; use the six-month fallback only for an empty data set.
+    const knownDates=[
+      ...postedDocs().map(row=>row.date),
+      ...movements().map(row=>row.d),
+      ...ledger().map(row=>row.d),
+      ...workOrders().map(row=>row.date)
+    ].filter(value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||''))).sort();
+    const fallbackStart=knownDates[0]||isoDay(new Date(end.getFullYear(),end.getMonth()-Math.max(0,(Number(count)||6)-1),1));
+    const start=new Date((fromValue||fallbackStart)+"T12:00:00");
     if(Number.isNaN(start.getTime())||Number.isNaN(end.getTime())||start>end)return [];
     const days=Math.floor((end-start)/86400000)+1;
     const plan=bucketPlan(days);
@@ -89,7 +99,8 @@
         const bucketFrom=fromValue&&fromValue>isoDay(first)?new Date(fromValue+"T12:00:00"):first;
         const lastDay=isoDay(last),bucketTo=endValue<lastDay?end:new Date(lastDay+"T12:00:00");
         const name=monthName(first.getMonth());
-        out.push({key,label:name,year:first.getFullYear(),tip:`${name} ${first.getFullYear()}`,
+        const label=start.getFullYear()!==end.getFullYear()?name+' '+first.getFullYear():name;
+        out.push({key,label,year:first.getFullYear(),tip:name+' '+first.getFullYear(),
           from:isoDay(bucketFrom),to:isoDay(bucketTo)});
         cursor.setMonth(cursor.getMonth()+1);
       }
