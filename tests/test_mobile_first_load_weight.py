@@ -226,6 +226,7 @@ def test_legacy_seed_data_and_offline_write_queue_are_removed():
     assert "SYS_ACCOUNTS" not in app
     assert 'localStorage.setItem("mgr6"' not in app
     assert 'localStorage.setItem("mgr6-sync-pending"' not in app
+    assert "S.pend" not in app
     assert "no demo" in app
     assert "لا يحفظ MSFactory عمليات دون اتصال" in app
     assert "الحساب المرتبط بالعملية غير موجود في قاعدة البيانات" in app
