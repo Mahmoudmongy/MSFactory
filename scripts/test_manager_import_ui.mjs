@@ -73,7 +73,7 @@ test("Manager import completion keeps unresolved stock valuation visible", () =>
   assert.match(source, /مطابقة المخزون بحاجة إلى مراجعة/);
 });
 
-test("Imported Manager invoices, vouchers, journals, movements and work orders are read-only in the legacy UI", () => {
+test("Imported Manager records retain source-protection metadata in the legacy UI", () => {
   assert.match(readBridge, /manager_read_only: inv\.source_type === 'manager_import'/);
   assert.match(readBridge, /manager_read_only: String\(p\.batch_key \|\| ''\)\.startsWith\('manager-import:'\)/);
   assert.match(readBridge, /manager_read_only: entry\.source_type === 'manager_import'/);
