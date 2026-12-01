@@ -133,6 +133,8 @@ test("Imported Manager sales invoices use the controlled edit path while other i
   const protectionMigration = await readFile(new URL("../supabase/migrations/20261130180000_protect_manager_imported_documents.sql", import.meta.url), "utf8");
   assert.match(editMigration, /private\.update_manager_import_sales_invoice_internal/);
   assert.match(editMigration, /private\.rebuild_manager_import_stock_layers/);
+  assert.match(editMigration, /p_edited_staging_id bigint/);
+  assert.match(editMigration, /FIFO cost of a later imported sale/);
   assert.match(editMigration, /private\.post_journal_entry_core/);
   assert.match(editMigration, /payment_allocations/);
   assert.match(editMigration, /stock_consumptions/);
