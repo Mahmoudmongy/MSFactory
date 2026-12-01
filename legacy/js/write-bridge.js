@@ -600,8 +600,13 @@ export function installWriteBridge() {
       return created.filter((row) => row.key === 'po').map(({ row: order }) => ({
         entity: order,
         request: async () => {
-          if (oldIds.has(String(order.id))) {
-            return { data: null, error: new Error('تعديل أمر إنتاج محفوظ غير متاح حتى يتم نقل مسار التعديل والعكس بأمان') };
+          const previousOrder = (before.po || []).find((row) => String(row.id) === String(order.id));
+          const isUpdate = oldIds.has(String(order.id));
+          if (isUpdate) {
+            if (!previousOrder || Number(previousOrder.st) !== 0 || previousOrder.manager_read_only) {
+              return { data: null, error: new Error('لا يمكن تعديل أمر إنتاج بدأ تنفيذه أو أمر تاريخي؛ عدّل المسودة فقط أو ألغِ الأمر وفق مسار الإلغاء') };
+            }
+            order.cloudId = String(previousOrder.cloudId || previousOrder.id);
           }
           let item = items.find((candidate) => String(candidate.id) === String(order.iid) ||
             (candidate.name === order.iname && String(candidate.wh) === String(order.wh)));
@@ -678,15 +683,19 @@ export function installWriteBridge() {
             });
           }
 
-          return json('/production/work-orders', 'POST', {
+          const payload = {
             item_id: serverRef(item),
             warehouse_id: serverIdOf(warehouses, order.wh) || null,
             start_date: day(order.date),
+            due_date: day(order.due) || null,
             notes: order.desc || '',
             outputs: outputRows,
             materials: materialRows,
-            idempotency_key: 'work-order:' + String(order.id),
-          });
+            idempotency_key: (isUpdate ? 'work-order-edit:' : 'work-order:') + String(order.id) + ':' + Date.now().toString(36),
+          };
+          return isUpdate
+            ? json('/production/work-orders/' + serverRef(order), 'PATCH', payload)
+            : json('/production/work-orders', 'POST', payload);
         },
       }));
     },
