@@ -2955,7 +2955,7 @@ def main() -> None:
                    started_at,finished_at,created_by_id,report,error)
                 VALUES (%s,%s,'manager_local_file','manager-invoice-edit-test',
                         'Manager invoice edit test','completed',false,now(),now(),%s,
-                        '{"financial_import":{"stock_valuation":{"status":"completed","stock_layers":1,"remaining_stock_value":80}}}'::jsonb,'')
+                        '{"financial_import":{"stock_valuation":{"status":"completed","stock_layers":2,"remaining_stock_value":140}}}'::jsonb,'')
             """,(manager_edit_job_id,company_a,profile_a))
 
         manager_edit_invoice_payload={
@@ -2995,6 +2995,20 @@ def main() -> None:
                   (company_id,job_id,entity,external_key,label,payload)
                 VALUES (%s,%s,'transaction','MGR-EDIT-RECEIPT-1','Manager stock receipt',
                         '{"operation":"Purchase","reference":"MGR-EDIT-RECEIPT"}'::jsonb)
+                RETURNING id
+            """,(company_a,manager_edit_job_id)).fetchone()[0]
+            receipt2_staging_id=conn.execute("""
+                INSERT INTO public.manager_import_staging
+                  (company_id,job_id,entity,external_key,label,payload)
+                VALUES (%s,%s,'transaction','MGR-EDIT-RECEIPT-2','Manager second stock receipt',
+                        '{"operation":"Purchase","reference":"MGR-EDIT-RECEIPT-2"}'::jsonb)
+                RETURNING id
+            """,(company_a,manager_edit_job_id)).fetchone()[0]
+            downstream_staging_id=conn.execute("""
+                INSERT INTO public.manager_import_staging
+                  (company_id,job_id,entity,external_key,label,payload)
+                VALUES (%s,%s,'transaction','MGR-EDIT-DOWNSTREAM-1','Manager downstream sale',
+                        '{"operation":"Sales Invoice","reference":"MGR-EDIT-DOWNSTREAM"}'::jsonb)
                 RETURNING id
             """,(company_a,manager_edit_job_id)).fetchone()[0]
             manager_edit_line_id=conn.execute(
@@ -3044,10 +3058,19 @@ def main() -> None:
                   (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
                    source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
                    created_by_id,created_at,company_id)
-                VALUES (%s,'manager_import',%s,NULL,%s,10,10,100,
+                VALUES (%s,'manager_import',%s,NULL,%s,2,10,20,
                         'manager_import',%s,'MGR-EDIT-RECEIPT','',NULL,NULL,%s,now(),%s)
                 RETURNING id
             """,(date.today(),imported_item_id,import_wh,receipt_staging_id,profile_a,company_a)).fetchone()[0]
+            receipt2_movement_id=conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                   created_by_id,created_at,company_id)
+                VALUES (%s,'manager_import',%s,NULL,%s,8,20,160,
+                        'manager_import',%s,'MGR-EDIT-RECEIPT-2','',NULL,NULL,%s,now(),%s)
+                RETURNING id
+            """,(date.today(),imported_item_id,import_wh,receipt2_staging_id,profile_a,company_a)).fetchone()[0]
             sale_movement_id=conn.execute("""
                 INSERT INTO public.stock_movements
                   (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
@@ -3057,13 +3080,29 @@ def main() -> None:
                         'manager_import',%s,'MGR-EDIT-TEST','',NULL,NULL,%s,now(),%s)
                 RETURNING id
             """,(date.today(),imported_item_id,import_wh,invoice_staging_id,profile_a,company_a)).fetchone()[0]
+            downstream_movement_id=conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                   created_by_id,created_at,company_id)
+                VALUES (%s,'manager_import',%s,NULL,%s,-1,20,20,
+                        'manager_import',%s,'MGR-EDIT-DOWNSTREAM','',NULL,NULL,%s,now(),%s)
+                RETURNING id
+            """,(date.today(),imported_item_id,import_wh,downstream_staging_id,profile_a,company_a)).fetchone()[0]
             initial_layer_id=conn.execute("""
                 INSERT INTO public.stock_layers
                   (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
                    warehouse_id,movement_id,source_type,source_id,created_at,company_id)
-                VALUES (%s,NULL,%s,10,8,10,%s,%s,'manager_import',%s,now(),%s)
+                VALUES (%s,NULL,%s,2,0,10,%s,%s,'manager_import',%s,now(),%s)
                 RETURNING id
             """,(imported_item_id,date.today(),import_wh,receipt_movement_id,receipt_staging_id,company_a)).fetchone()[0]
+            initial_layer2_id=conn.execute("""
+                INSERT INTO public.stock_layers
+                  (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+                   warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+                VALUES (%s,NULL,%s,8,7,20,%s,%s,'manager_import',%s,now(),%s)
+                RETURNING id
+            """,(imported_item_id,date.today(),import_wh,receipt2_movement_id,receipt2_staging_id,company_a)).fetchone()[0]
             conn.execute("""
                 INSERT INTO public.manager_import_postings
                   (company_id,job_id,staging_id,source_line_no,record_type,record_id)
@@ -3072,13 +3111,19 @@ def main() -> None:
                   (%s,%s,%s,0,'journal',%s),
                   (%s,%s,%s,2,'stock_movement',%s),
                   (%s,%s,%s,1,'stock_movement',%s),
+                  (%s,%s,%s,1,'stock_movement',%s),
+                  (%s,%s,%s,1,'stock_movement',%s),
+                  (%s,%s,%s,1,'stock_layer',%s),
                   (%s,%s,%s,1,'stock_layer',%s)
             """,(
                 company_a,manager_edit_job_id,invoice_staging_id,manager_edit_invoice_id,
                 company_a,manager_edit_job_id,invoice_staging_id,manager_edit_original_journal_id,
                 company_a,manager_edit_job_id,invoice_staging_id,sale_movement_id,
                 company_a,manager_edit_job_id,receipt_staging_id,receipt_movement_id,
+                company_a,manager_edit_job_id,receipt2_staging_id,receipt2_movement_id,
+                company_a,manager_edit_job_id,downstream_staging_id,downstream_movement_id,
                 company_a,manager_edit_job_id,receipt_staging_id,initial_layer_id,
+                company_a,manager_edit_job_id,receipt2_staging_id,initial_layer2_id,
             ))
 
             payment_journal_id=conn.execute("""
@@ -3174,19 +3219,19 @@ def main() -> None:
             "SELECT sum(debit),sum(credit) FROM public.journal_lines WHERE entry_id=%s",
             (manager_edit_new_journal_id,),
         ).fetchone()
-        assert float(new_journal_balance[0])==210 and float(new_journal_balance[1])==210
+        assert float(new_journal_balance[0])==220 and float(new_journal_balance[1])==220
         edited_movement=conn.execute(
             "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
             (sale_movement_id,),
         ).fetchone()
-        assert float(edited_movement[0])==-3 and float(edited_movement[1])==30
+        assert float(edited_movement[0])==-3 and float(edited_movement[1])==40
         rebuilt_layer=conn.execute("""
             SELECT sum(sl.quantity_remaining),sum(sl.quantity_remaining*sl.unit_cost)
             FROM public.manager_import_postings p
             JOIN public.stock_layers sl ON sl.id=p.record_id AND sl.company_id=p.company_id
             WHERE p.job_id=%s AND p.record_type='stock_layer'
         """,(manager_edit_job_id,)).fetchone()
-        assert float(rebuilt_layer[0])==7 and float(rebuilt_layer[1])==70
+        assert float(rebuilt_layer[0])==6 and float(rebuilt_layer[1])==120
         assert conn.execute(
             "SELECT sum(amount) FROM public.payment_allocations WHERE invoice_id=%s AND reversed_at IS NULL",
             (manager_edit_invoice_id,),
@@ -3194,7 +3239,7 @@ def main() -> None:
         assert float(conn.execute(
             "SELECT (report->'financial_import'->'stock_valuation'->>'remaining_stock_value')::numeric FROM public.import_jobs WHERE id=%s",
             (manager_edit_job_id,),
-        ).fetchone()[0])==70
+        ).fetchone()[0])==120
         assert conn.execute(
             "SELECT count(*) FROM public.audit_logs WHERE action='invoice.manager_import.edit' AND entity_id=%s",
             (manager_edit_invoice_id,),
