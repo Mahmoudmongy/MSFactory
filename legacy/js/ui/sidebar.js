@@ -21,6 +21,7 @@ window.factorySetSidebarOrder=factorySetSidebarOrder;
 
 function factoryRenderSidebar(){
  document.title=S.name;
+ cachePublicFactoryBranding();
  syncBrandIcons();
  const cp=cloudProfile();
  if(cp&&!cp.is_admin){$g("#who").innerHTML='<option value="0">حساب الموظف</option>';$g("#who").disabled=true;}
