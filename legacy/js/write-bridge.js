@@ -549,8 +549,9 @@ export function installWriteBridge() {
           notes: doc.note || '',
           discount_total: Number(doc.disc) || 0,
           lines: invoiceLines(doc, items, codes),
-          idempotency_key: managerImportedEdit
-            ? 'manager-invoice-edit:' + String(doc.id) + ':' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+          idempotency_key: existingIds.has(String(doc.id))
+            ? (managerImportedEdit ? 'manager-invoice-edit:' : 'invoice-edit:') +
+              String(doc.id) + ':' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
             : 'invoice:' + String(doc.id),
         };
         return {
