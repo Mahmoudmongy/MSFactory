@@ -18,6 +18,8 @@ EXPECTED = {
     ("private", "reverse_payment_screen_internal"): "integer,integer,jsonb",
     ("private", "update_payment_batch_screen_internal"): "integer,integer,jsonb",
     ("private", "is_manager_imported_record"): "integer,text,integer",
+    ("private", "rebuild_manager_import_stock_layers"): "integer,integer,bigint",
+    ("private", "update_manager_import_sales_invoice_internal"): "integer,integer,jsonb",
     ("public", "update_invoice_draft"): "integer,integer,jsonb",
     ("public", "delete_invoice_draft"): "integer,integer",
     ("public", "issue_invoice"): "integer,integer",
@@ -52,6 +54,8 @@ where (n.nspname, p.proname) in (
   ('private','reverse_payment_screen_internal'),
   ('private','update_payment_batch_screen_internal'),
   ('private','is_manager_imported_record'),
+  ('private','rebuild_manager_import_stock_layers'),
+  ('private','update_manager_import_sales_invoice_internal'),
   ('public','update_invoice_draft'),
   ('public','delete_invoice_draft'),
   ('public','issue_invoice'),
@@ -84,6 +88,8 @@ select
   has_function_privilege('anon','public.update_invoice_draft(integer,integer,jsonb)','EXECUTE') as anon_update_invoice,
   has_function_privilege('authenticated','public.update_invoice_draft(integer,integer,jsonb)','EXECUTE') as authenticated_update_invoice,
   has_function_privilege('authenticated','private.is_manager_imported_record(integer,text,integer)','EXECUTE') as authenticated_private_provenance,
+  has_function_privilege('authenticated','private.rebuild_manager_import_stock_layers(integer,integer,bigint)','EXECUTE') as authenticated_private_stock_rebuild,
+  has_function_privilege('authenticated','private.update_manager_import_sales_invoice_internal(integer,integer,jsonb)','EXECUTE') as authenticated_private_invoice_edit,
   has_function_privilege('authenticated','private.assert_manager_work_order_mutable(integer,integer)','EXECUTE') as authenticated_private_work_order_guard,
   has_function_privilege('authenticated','private.start_work_order_manager_atomic_internal(integer,integer)','EXECUTE') as authenticated_private_start_internal,
   has_function_privilege('authenticated','private.complete_work_order_manager_atomic_internal(integer,integer,jsonb)','EXECUTE') as authenticated_private_complete_internal,
@@ -123,7 +129,7 @@ order by tablename;
 MIGRATION_VERSIONS = (
     "20261129220000", "20261129230000", "20261130180000",
     "20261130190000", "20261130200000", "20261130210000",
-    "20261130220000", "20261201020000", "20261201030000", "20261201040000", "20261201050000", "20261201091254",
+    "20261130220000", "20261201020000", "20261201030000", "20261201040000", "20261201050000", "20261201091254", "20261201110000",
 )
 HISTORY_SQL = (
     "select version from supabase_migrations.schema_migrations "
@@ -170,7 +176,7 @@ if status not in (200, 201) or not grant_rows:
 else:
     grants = grant_rows[0]
     for key in ("anon_update_payment", "anon_update_invoice",
-                "authenticated_private_provenance", "authenticated_private_work_order_guard",
+                "authenticated_private_provenance", "authenticated_private_stock_rebuild", "authenticated_private_invoice_edit", "authenticated_private_work_order_guard",
                 "authenticated_private_start_internal", "authenticated_private_complete_internal",
                 "authenticated_private_cost_internal", "authenticated_private_cancel_internal",
                 "anon_screen_access", "anon_source_link", "authenticated_source_link", "anon_source_list", "anon_source_types"):

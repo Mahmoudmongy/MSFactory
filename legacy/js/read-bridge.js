@@ -201,23 +201,28 @@ function mapInvoices(rows, items, codes, defaultCurrency = 'EGP') {
     const legacyType = isReturn
       ? RETURN_TYPE_BY_KIND[inv.kind] || 'sret'
       : DOC_TYPE_BY_KIND[inv.kind] || 'sale';
+    const importedLineDiscount = (inv.lines || []).reduce((sum, line) => sum + (num(line.quantity) * num(line.unit_price) * num(line.discount_rate) / 100), 0);
     return {
       id: inv.id,
       no: inv.number,
       t: legacyType,
       cur: inv.currency || defaultCurrency,
       pid: inv.contact_id,
+      warehouseId: inv.warehouse_id ?? (inv.lines || []).find((line) => line.warehouse_id)?.warehouse_id ?? 0,
       date: day(inv.issue_date),
       ts: inv.issue_date ? new Date(inv.issue_date).getTime() : Date.now(),
       due: day(inv.due_date),
       total: num(inv.total),
       sub: num(inv.subtotal),
-      disc: num(inv.discount_total),
+      disc: inv.source_type === 'manager_import'
+        ? Math.max(0, num(inv.discount_total) - importedLineDiscount)
+        : num(inv.discount_total),
       tax: num(inv.tax_total),
       paid: num(inv.amount_paid),
       note: inv.notes || '',
       st: inv.status,
       manager_read_only: inv.source_type === 'manager_import' || String(inv.notes || '').startsWith('مستورد من Manager.io'),
+      manager_editable: inv.source_type === 'manager_import' && inv.kind === 'sales' && ['issued','partially_paid','paid'].includes(inv.status),
       originalId: inv.return_of_id ?? 0,
       lines: (inv.lines || []).map((l) => {
         const item = l.item_id ? itemById.get(String(l.item_id)) : null;
@@ -230,6 +235,7 @@ function mapInvoices(rows, items, codes, defaultCurrency = 'EGP') {
           variantId: l.variant_id ?? null,
           sourceLineId: l.source_line_id ?? null,
           wh: l.warehouse_id ?? inv.warehouse_id ?? 0,
+          warehouseId: l.warehouse_id ?? inv.warehouse_id ?? 0,
           qty: num(l.quantity),
           price: num(l.unit_price),
           disc: num(l.discount_rate),

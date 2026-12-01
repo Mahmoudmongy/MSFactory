@@ -501,6 +501,8 @@ export function installWriteBridge() {
 
       const write = (doc) => {
         const contactId = serverIdOf(partners, doc.pid);
+        const previousDoc = (before.docs || []).find((row) => String(row.id) === String(doc.id));
+        const managerImportedEdit = previousDoc?.manager_read_only === true && previousDoc?.manager_editable === true;
         if (doc.t === 'sret' || doc.t === 'pret') {
           if (existingIds.has(String(doc.id))) {
             return {
@@ -545,8 +547,11 @@ export function installWriteBridge() {
           contact_id: contactId,
           issue_date: day(doc.date),
           notes: doc.note || '',
+          discount_total: Number(doc.disc) || 0,
           lines: invoiceLines(doc, items, codes),
-          idempotency_key: 'invoice:' + String(doc.id),
+          idempotency_key: managerImportedEdit
+            ? 'manager-invoice-edit:' + String(doc.id) + ':' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+            : 'invoice:' + String(doc.id),
         };
         return {
           entity: doc,

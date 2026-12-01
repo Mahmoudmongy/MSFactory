@@ -2891,6 +2891,547 @@ def main() -> None:
                 conn.execute("DELETE FROM public.manager_import_postings WHERE job_id=%s",(manager_doc_job_id,))
                 conn.execute("DELETE FROM public.import_jobs WHERE id=%s",(manager_doc_job_id,))
 
+        manager_invoice_edit_rpc_available=conn.execute(
+            "SELECT to_regprocedure('private.update_manager_import_sales_invoice_internal(integer,integer,jsonb)') IS NOT NULL"
+        ).fetchone()[0]
+        if manager_invoice_edit_rpc_available:
+            # Imported sales invoices can be edited in place only through the
+            # atomic accounting + stock path. Preserve receipts and the original
+            # source journal, reverse/repost the ledger, and rebuild the import FIFO.
+            manager_edit_job_id=999990
+            sales_account_id=conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='4100'",
+                (company_a,),
+            ).fetchone()[0]
+            ar_account_id=conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='1100'",
+                (company_a,),
+            ).fetchone()[0]
+            cogs_account_id=conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='5100'",
+                (company_a,),
+            ).fetchone()[0]
+            inventory_account_id=conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='1200'",
+                (company_a,),
+            ).fetchone()[0]
+            discount_account_existing=conn.execute(
+                "SELECT EXISTS(SELECT 1 FROM public.accounts WHERE company_id=%s AND code='MGR5-E96D642908')",
+                (company_a,),
+            ).fetchone()[0]
+            with conn.transaction():
+                conn.execute("RESET ROLE")
+                conn.execute("""
+                    INSERT INTO public.accounts
+                      (company_id,code,name,name_ar,type,parent_id,is_group,is_active,currency,description)
+                    SELECT %s,'MGR5-E96D642908','Sales discounts','خصم مبيعات','expense',
+                           NULL,FALSE,TRUE,'EGP','Test Manager.io sales discount account'
+                    WHERE NOT EXISTS (
+                      SELECT 1 FROM public.accounts
+                      WHERE company_id=%s AND code='MGR5-E96D642908'
+                    )
+                """,(company_a,company_a))
+            discount_account_id=conn.execute(
+                "SELECT id FROM public.accounts WHERE company_id=%s AND code='MGR5-E96D642908'",
+                (company_a,),
+            ).fetchone()[0]
+            with conn.transaction():
+                conn.execute("RESET ROLE")
+                import_wh=conn.execute("""
+                    INSERT INTO public.warehouses
+                      (code,name,name_ar,parent_id,is_group,address,notes,is_active,company_id,kind)
+                    VALUES ('MGR-EDIT-TEST','Manager edit test','مخزن اختبار تعديل Manager',
+                            NULL,FALSE,'','',TRUE,%s,'manager_import')
+                    RETURNING id
+                """,(company_a,)).fetchone()[0]
+                imported_item_id=conn.execute("""
+                    INSERT INTO public.items
+                      (code,name,name_ar,description,item_type,item_group_id,base_unit_id,track_inventory,
+                       has_variants,purchase_price,sale_price,tax_code_id,reorder_level,default_warehouse_id,
+                       image_url,notes,is_active,company_id)
+                    VALUES ('MGR-EDIT-TEST-ITEM','Manager edit test item','صنف اختبار تعديل Manager','',
+                            'purchased',NULL,%s,FALSE,FALSE,10,50,NULL,0,%s,'','',TRUE,%s)
+                    RETURNING id
+                """,(unit_id,import_wh,company_a)).fetchone()[0]
+                conn.execute("""
+                    INSERT INTO public.import_jobs
+                      (id,company_id,source,business_key,business_name,status,dry_run,
+                       started_at,finished_at,created_by_id,report,error)
+                    VALUES (%s,%s,'manager_local_file','manager-invoice-edit-test',
+                            'Manager invoice edit test','completed',false,now(),now(),%s,
+                            '{"financial_import":{"stock_valuation":{"status":"completed","stock_layers":2,"remaining_stock_value":140}}}'::jsonb,'')
+                """,(manager_edit_job_id,company_a,profile_a))
+
+            manager_edit_invoice_payload={
+                "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),"discount_total":0,
+                "idempotency_key":"manager-invoice-edit-create-0001",
+                "lines":[{
+                    "description":"Imported invoice edit test","quantity":2,"unit_price":50,
+                    "discount_rate":0,"tax_rate":0,"account_id":sales_account_id,
+                    "item_id":imported_item_id,"variant_id":None,"warehouse_id":import_wh
+                }]
+            }
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                manager_edit_draft=unpack_json(conn.execute(
+                    "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                    (company_a,json.dumps(manager_edit_invoice_payload)),
+                ).fetchone()[0])
+                manager_edit_issued=unpack_json(conn.execute(
+                    "SELECT public.issue_invoice(%s,%s)",
+                    (company_a,manager_edit_draft["id"]),
+                ).fetchone()[0])
+            manager_edit_invoice_id=manager_edit_draft["id"]
+            manager_edit_original_journal_id=manager_edit_issued["journal_entry_id"]
+
+            with conn.transaction():
+                conn.execute("RESET ROLE")
+                invoice_staging_id=conn.execute("""
+                    INSERT INTO public.manager_import_staging
+                      (company_id,job_id,entity,external_key,label,payload)
+                    VALUES (%s,%s,'transaction','MGR-EDIT-INVOICE-1','Manager sales invoice',
+                            '{"operation":"Sales Invoice","reference":"MGR-EDIT-TEST"}'::jsonb)
+                    RETURNING id
+                """,(company_a,manager_edit_job_id)).fetchone()[0]
+                receipt_staging_id=conn.execute("""
+                    INSERT INTO public.manager_import_staging
+                      (company_id,job_id,entity,external_key,label,payload)
+                    VALUES (%s,%s,'transaction','MGR-EDIT-RECEIPT-1','Manager stock receipt',
+                            '{"operation":"Purchase","reference":"MGR-EDIT-RECEIPT"}'::jsonb)
+                    RETURNING id
+                """,(company_a,manager_edit_job_id)).fetchone()[0]
+                receipt2_staging_id=conn.execute("""
+                    INSERT INTO public.manager_import_staging
+                      (company_id,job_id,entity,external_key,label,payload)
+                    VALUES (%s,%s,'transaction','MGR-EDIT-RECEIPT-2','Manager second stock receipt',
+                            '{"operation":"Purchase","reference":"MGR-EDIT-RECEIPT-2"}'::jsonb)
+                    RETURNING id
+                """,(company_a,manager_edit_job_id)).fetchone()[0]
+                downstream_staging_id=conn.execute("""
+                    INSERT INTO public.manager_import_staging
+                      (company_id,job_id,entity,external_key,label,payload)
+                    VALUES (%s,%s,'transaction','MGR-EDIT-DOWNSTREAM-1','Manager downstream sale',
+                            '{"operation":"Sales Invoice","reference":"MGR-EDIT-DOWNSTREAM"}'::jsonb)
+                    RETURNING id
+                """,(company_a,manager_edit_job_id)).fetchone()[0]
+                manager_edit_line_id=conn.execute(
+                    "SELECT id FROM public.invoice_lines WHERE invoice_id=%s",
+                    (manager_edit_invoice_id,),
+                ).fetchone()[0]
+                conn.execute("""
+                    UPDATE public.items SET track_inventory=TRUE
+                    WHERE id=%s AND company_id=%s
+                """,(imported_item_id,company_a))
+                conn.execute("""
+                    UPDATE public.invoice_lines
+                    SET variant_id=NULL,warehouse_id=%s,account_id=%s,
+                        cost_amount=20,cost_purchased=20,quantity_purchased=2
+                    WHERE id=%s AND invoice_id=%s
+                """,(import_wh,sales_account_id,manager_edit_line_id,manager_edit_invoice_id))
+                conn.execute("""
+                    UPDATE public.invoices
+                    SET notes='مستورد من Manager.io',subtotal=100,discount_total=0,
+                        tax_total=0,total=95,amount_paid=0,status='issued'
+                    WHERE id=%s AND company_id=%s
+                """,(manager_edit_invoice_id,company_a))
+                conn.execute("""
+                    UPDATE public.journal_lines SET debit=95
+                    WHERE entry_id=%s AND account_id=%s AND debit=100
+                """,(manager_edit_original_journal_id,ar_account_id))
+                conn.execute("""
+                    INSERT INTO public.journal_lines
+                      (entry_id,account_id,contact_id,description,debit,credit,company_id)
+                    VALUES (%s,%s,NULL,'خصم مبيعات تاريخي غير ظاهر في الفاتورة',5,0,%s)
+                """,(manager_edit_original_journal_id,discount_account_id,company_a))
+                conn.execute("""
+                    UPDATE public.journal_entries
+                    SET source_type='manager_import',source_id=%s
+                    WHERE id=%s AND company_id=%s
+                """,(invoice_staging_id,manager_edit_original_journal_id,company_a))
+                conn.execute("""
+                    INSERT INTO public.journal_lines
+                      (entry_id,account_id,contact_id,description,debit,credit,company_id)
+                    VALUES
+                      (%s,%s,NULL,'تكلفة بضاعة اختبارية',20,0,%s),
+                      (%s,%s,NULL,'تخفيض مخزون اختباري',0,20,%s)
+                """,(manager_edit_original_journal_id,cogs_account_id,company_a,
+                     manager_edit_original_journal_id,inventory_account_id,company_a))
+                receipt_movement_id=conn.execute("""
+                    INSERT INTO public.stock_movements
+                      (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                       source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                       created_by_id,created_at,company_id)
+                    VALUES (%s,'manager_import',%s,NULL,%s,2,10,20,
+                            'manager_import',%s,'MGR-EDIT-RECEIPT','',NULL,NULL,%s,now(),%s)
+                    RETURNING id
+                """,(date.today(),imported_item_id,import_wh,receipt_staging_id,profile_a,company_a)).fetchone()[0]
+                receipt2_movement_id=conn.execute("""
+                    INSERT INTO public.stock_movements
+                      (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                       source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                       created_by_id,created_at,company_id)
+                    VALUES (%s,'manager_import',%s,NULL,%s,8,20,160,
+                            'manager_import',%s,'MGR-EDIT-RECEIPT-2','',NULL,NULL,%s,now(),%s)
+                    RETURNING id
+                """,(date.today(),imported_item_id,import_wh,receipt2_staging_id,profile_a,company_a)).fetchone()[0]
+                sale_movement_id=conn.execute("""
+                    INSERT INTO public.stock_movements
+                      (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                       source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                       created_by_id,created_at,company_id)
+                    VALUES (%s,'manager_import',%s,NULL,%s,-2,10,20,
+                            'manager_import',%s,'MGR-EDIT-TEST','',NULL,NULL,%s,now(),%s)
+                    RETURNING id
+                """,(date.today(),imported_item_id,import_wh,invoice_staging_id,profile_a,company_a)).fetchone()[0]
+                downstream_movement_id=conn.execute("""
+                    INSERT INTO public.stock_movements
+                      (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                       source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                       created_by_id,created_at,company_id)
+                    VALUES (%s,'manager_import',%s,NULL,%s,-1,20,20,
+                            'manager_import',%s,'MGR-EDIT-DOWNSTREAM','',NULL,NULL,%s,now(),%s)
+                    RETURNING id
+                """,(date.today(),imported_item_id,import_wh,downstream_staging_id,profile_a,company_a)).fetchone()[0]
+                initial_layer_id=conn.execute("""
+                    INSERT INTO public.stock_layers
+                      (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+                       warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+                    VALUES (%s,NULL,%s,2,0,10,%s,%s,'manager_import',%s,now(),%s)
+                    RETURNING id
+                """,(imported_item_id,date.today(),import_wh,receipt_movement_id,receipt_staging_id,company_a)).fetchone()[0]
+                initial_layer2_id=conn.execute("""
+                    INSERT INTO public.stock_layers
+                      (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+                       warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+                    VALUES (%s,NULL,%s,8,7,20,%s,%s,'manager_import',%s,now(),%s)
+                    RETURNING id
+                """,(imported_item_id,date.today(),import_wh,receipt2_movement_id,receipt2_staging_id,company_a)).fetchone()[0]
+                conn.execute("""
+                    INSERT INTO public.manager_import_postings
+                      (company_id,job_id,staging_id,source_line_no,record_type,record_id)
+                    VALUES
+                      (%s,%s,%s,0,'invoice',%s),
+                      (%s,%s,%s,0,'journal',%s),
+                      (%s,%s,%s,2,'stock_movement',%s),
+                      (%s,%s,%s,1,'stock_movement',%s),
+                      (%s,%s,%s,1,'stock_movement',%s),
+                      (%s,%s,%s,1,'stock_movement',%s),
+                      (%s,%s,%s,1,'stock_layer',%s),
+                      (%s,%s,%s,1,'stock_layer',%s)
+                """,(
+                    company_a,manager_edit_job_id,invoice_staging_id,manager_edit_invoice_id,
+                    company_a,manager_edit_job_id,invoice_staging_id,manager_edit_original_journal_id,
+                    company_a,manager_edit_job_id,invoice_staging_id,sale_movement_id,
+                    company_a,manager_edit_job_id,receipt_staging_id,receipt_movement_id,
+                    company_a,manager_edit_job_id,receipt2_staging_id,receipt2_movement_id,
+                    company_a,manager_edit_job_id,downstream_staging_id,downstream_movement_id,
+                    company_a,manager_edit_job_id,receipt_staging_id,initial_layer_id,
+                    company_a,manager_edit_job_id,receipt2_staging_id,initial_layer2_id,
+                ))
+
+                payment_journal_id=conn.execute("""
+                    INSERT INTO public.journal_entries
+                      (entry_date,reference,memo,source_type,source_id,period_id,created_by_id,
+                       reverses_entry_id,company_id,created_at)
+                    VALUES (%s,'MGR-EDIT-TEST-PAY','Manager invoice edit test payment',
+                            'payment',NULL,NULL,%s,NULL,%s,now())
+                    RETURNING id
+                """,(date.today(),profile_a,company_a)).fetchone()[0]
+                manager_edit_payment_id=conn.execute("""
+                    INSERT INTO public.payments
+                      (kind,number,contact_id,date,amount,bank_account_id,reference,journal_entry_id,
+                       created_by_id,company_id,created_at,updated_at)
+                    VALUES ('receive','MGR-EDIT-TEST-PAY',%s,%s,20,%s,'MGR-EDIT-TEST-PAY',
+                            %s,%s,%s,now(),now())
+                    RETURNING id
+                """,(contact_id,date.today(),cash_account,payment_journal_id,profile_a,company_a)).fetchone()[0]
+                conn.execute(
+                    "UPDATE public.journal_entries SET source_id=%s WHERE id=%s",
+                    (manager_edit_payment_id,payment_journal_id),
+                )
+                conn.execute("""
+                    INSERT INTO public.journal_lines
+                      (entry_id,account_id,contact_id,description,debit,credit,company_id)
+                    VALUES
+                      (%s,%s,%s,'نقدية سند اختبار',20,0,%s),
+                      (%s,%s,%s,'تسوية حساب العميل',0,20,%s)
+                """,(payment_journal_id,cash_account,contact_id,company_a,
+                     payment_journal_id,ar_account_id,contact_id,company_a))
+                conn.execute("""
+                    INSERT INTO public.payment_allocations(payment_id,invoice_id,amount,company_id)
+                    VALUES (%s,%s,20,%s)
+                """,(manager_edit_payment_id,manager_edit_invoice_id,company_a))
+                conn.execute("""
+                    UPDATE public.invoices
+                    SET amount_paid=20,status='partially_paid'
+                    WHERE id=%s AND company_id=%s
+                """,(manager_edit_invoice_id,company_a))
+
+            manager_edit_line_id=conn.execute(
+                "SELECT id FROM public.invoice_lines WHERE invoice_id=%s",
+                (manager_edit_invoice_id,),
+            ).fetchone()[0]
+            assert conn.execute(
+                "SELECT item_id FROM public.invoice_lines WHERE id=%s",
+                (manager_edit_line_id,),
+            ).fetchone()[0] == imported_item_id, "The issued test invoice must retain its original imported stock item"
+            manager_edit_payload={
+                "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),"discount_total":0,
+                "notes":"مستورد من Manager.io — تعديل اختبار",
+                "idempotency_key":"manager-invoice-edit-apply-0001",
+                "lines":[{
+                    "source_line_id":manager_edit_line_id,"description":"Imported invoice edit test",
+                    "quantity":3,"unit_price":60,"discount_rate":0,"tax_rate":0,
+                    "item_id":imported_item_id,"variant_id":None,"warehouse_id":import_wh
+                }]
+            }
+            old_tracked_ids=conn.execute("""
+                SELECT COALESCE(array_agg(DISTINCT il.item_id ORDER BY il.item_id),'{}'::integer[])
+                FROM public.invoice_lines il JOIN public.items it
+                  ON it.id=il.item_id AND it.company_id=il.company_id
+                WHERE il.invoice_id=%s AND il.company_id=%s AND it.track_inventory
+            """,(manager_edit_invoice_id,company_a)).fetchone()[0]
+            new_tracked_ids=conn.execute("""
+                SELECT COALESCE(array_agg(DISTINCT x.item_id ORDER BY x.item_id),'{}'::integer[])
+                FROM jsonb_to_recordset(%s::jsonb) AS x(item_id integer)
+                JOIN public.items it ON it.id=x.item_id AND it.company_id=%s
+                WHERE it.track_inventory
+            """,(json.dumps(manager_edit_payload["lines"]),company_a)).fetchone()[0]
+            assert old_tracked_ids==new_tracked_ids,(old_tracked_ids,new_tracked_ids)
+            manager_edit_eligibility=conn.execute("""
+                SELECT
+                  (SELECT kind FROM public.invoices WHERE id=%s AND company_id=%s),
+                  (SELECT COALESCE(source,'') FROM public.import_jobs WHERE id=%s AND company_id=%s),
+                  (SELECT COALESCE(status,'') FROM public.import_jobs WHERE id=%s AND company_id=%s),
+                  (SELECT COALESCE(source_type,'') FROM public.journal_entries WHERE id=%s AND company_id=%s),
+                  (SELECT count(*) FROM public.manager_import_postings
+                   WHERE company_id=%s AND job_id=%s AND staging_id=%s
+                     AND record_type='invoice' AND record_id=%s),
+                  (SELECT count(*) FROM public.manager_import_postings p
+                   JOIN public.journal_entries je ON je.id=p.record_id AND je.company_id=p.company_id
+                   WHERE p.company_id=%s AND p.job_id=%s AND p.staging_id=%s
+                     AND p.record_type='journal' AND je.source_type='manager_import'),
+                  private.is_manager_imported_record(%s,'invoice',%s)
+            """,(
+                manager_edit_invoice_id,company_a,manager_edit_job_id,company_a,
+                manager_edit_job_id,company_a,manager_edit_original_journal_id,company_a,
+                company_a,manager_edit_job_id,invoice_staging_id,manager_edit_invoice_id,
+                company_a,manager_edit_job_id,invoice_staging_id,
+                company_a,manager_edit_invoice_id,
+            )).fetchone()
+            assert manager_edit_eligibility==("sales","manager_local_file","completed","manager_import",1,1,True), manager_edit_eligibility
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                manager_edit_result=unpack_json(conn.execute(
+                    "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                    (company_a,manager_edit_invoice_id,json.dumps(manager_edit_payload)),
+                ).fetchone()[0])
+                manager_edit_replay=unpack_json(conn.execute(
+                    "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                    (company_a,manager_edit_invoice_id,json.dumps(manager_edit_payload)),
+                ).fetchone()[0])
+            conn.execute("RESET ROLE")
+            assert manager_edit_result["updated"] is True
+            assert float(manager_edit_result["total"])==171
+            assert manager_edit_result["journal_entry_id"]==manager_edit_replay["journal_entry_id"]
+            manager_edit_new_journal_id=manager_edit_result["journal_entry_id"]
+            manager_edit_reversal_id=manager_edit_result["reversal_journal_id"]
+            assert manager_edit_reversal_id is not None
+            edited_invoice_state=conn.execute("""
+                SELECT total,amount_paid,status,journal_entry_id
+                FROM public.invoices WHERE id=%s
+            """,(manager_edit_invoice_id,)).fetchone()
+            assert float(edited_invoice_state[0])==171
+            edited_discount=conn.execute(
+                "SELECT discount_total FROM public.invoices WHERE id=%s",
+                (manager_edit_invoice_id,),
+            ).fetchone()[0]
+            assert float(edited_discount)==9
+            assert float(conn.execute(
+                "SELECT discount_rate FROM public.invoice_lines WHERE invoice_id=%s",
+                (manager_edit_invoice_id,),
+            ).fetchone()[0])==0
+            assert float(edited_invoice_state[1])==20 and edited_invoice_state[2]=="partially_paid"
+            assert edited_invoice_state[3]==manager_edit_new_journal_id
+            assert conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (manager_edit_original_journal_id,),
+            ).fetchone()[0]==manager_edit_reversal_id
+            new_journal_balance=conn.execute(
+                "SELECT sum(debit),sum(credit) FROM public.journal_lines WHERE entry_id=%s",
+                (manager_edit_new_journal_id,),
+            ).fetchone()
+            assert float(new_journal_balance[0])==220 and float(new_journal_balance[1])==220
+            customer_balance_delta=conn.execute("""
+                SELECT COALESCE(sum(jl.debit-jl.credit),0)
+                FROM public.journal_lines jl
+                WHERE jl.account_id=%s AND jl.contact_id=%s
+                  AND jl.entry_id=ANY(%s)
+            """,(ar_account_id,contact_id,[manager_edit_new_journal_id,payment_journal_id])).fetchone()[0]
+            assert float(customer_balance_delta)==151
+            edited_movement=conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
+                (sale_movement_id,),
+            ).fetchone()
+            assert float(edited_movement[0])==-3 and float(edited_movement[1])==40
+            rebuilt_layer=conn.execute("""
+                SELECT sum(sl.quantity_remaining),sum(sl.quantity_remaining*sl.unit_cost)
+                FROM public.manager_import_postings p
+                JOIN public.stock_layers sl ON sl.id=p.record_id AND sl.company_id=p.company_id
+                WHERE p.job_id=%s AND p.record_type='stock_layer'
+            """,(manager_edit_job_id,)).fetchone()
+            assert float(rebuilt_layer[0])==6 and float(rebuilt_layer[1])==120
+            assert conn.execute(
+                "SELECT sum(amount) FROM public.payment_allocations WHERE invoice_id=%s AND reversed_at IS NULL",
+                (manager_edit_invoice_id,),
+            ).fetchone()[0]==20
+            assert float(conn.execute(
+                "SELECT (report->'financial_import'->'stock_valuation'->>'remaining_stock_value')::numeric FROM public.import_jobs WHERE id=%s",
+                (manager_edit_job_id,),
+            ).fetchone()[0])==120
+            edited_line_cost=conn.execute(
+                "SELECT cost_amount FROM public.invoice_lines WHERE invoice_id=%s",
+                (manager_edit_invoice_id,),
+            ).fetchone()[0]
+            assert float(edited_line_cost)==40, f"Expected invoice line cost 40 after FIFO revaluation, got {edited_line_cost}"
+            assert conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
+                (downstream_movement_id,),
+            ).fetchone()==(-1,20)
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE action='invoice.manager_import.edit' AND entity_id=%s",
+                (manager_edit_invoice_id,),
+            ).fetchone()[0]==1
+
+            # Editing only the memo must not reverse/repost the journal or change
+            # quantities and stock costs a second time.
+            manager_edit_line_id=conn.execute(
+                "SELECT id FROM public.invoice_lines WHERE invoice_id=%s",
+                (manager_edit_invoice_id,),
+            ).fetchone()[0]
+            note_only_payload=dict(manager_edit_payload)
+            note_only_payload["idempotency_key"]="manager-invoice-edit-note-0001"
+            note_only_payload["discount_total"]=9
+            note_only_payload["notes"]="مستورد من Manager.io — تعديل ملاحظة فقط"
+            note_only_payload["lines"]=[dict(manager_edit_payload["lines"][0],source_line_id=manager_edit_line_id,discount_rate=5)]
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                note_only_result=unpack_json(conn.execute(
+                    "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                    (company_a,manager_edit_invoice_id,json.dumps(note_only_payload)),
+                ).fetchone()[0])
+            conn.execute("RESET ROLE")
+            assert note_only_result["journal_entry_id"]==manager_edit_new_journal_id
+            assert note_only_result["reversal_journal_id"] is None
+
+            # A new total below the already allocated receipt must fail atomically.
+            manager_edit_line_id=conn.execute(
+                "SELECT id FROM public.invoice_lines WHERE invoice_id=%s",
+                (manager_edit_invoice_id,),
+            ).fetchone()[0]
+            below_paid_payload=dict(manager_edit_payload)
+            below_paid_payload["idempotency_key"]="manager-invoice-edit-below-paid-0001"
+            below_paid_payload["lines"]=[dict(manager_edit_payload["lines"][0],
+                                              source_line_id=manager_edit_line_id,
+                                              quantity=1,unit_price=10)]
+            try:
+                with conn.transaction():
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                            (company_a,manager_edit_invoice_id,json.dumps(below_paid_payload)),
+                        )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="23514", (exc.sqlstate,exc.diag.message_primary)
+                assert "below the amount already collected" in (exc.diag.message_primary or "")
+            else:
+                raise AssertionError("Imported invoice total below allocated receipts was accepted")
+            conn.execute("RESET ROLE")
+            assert conn.execute(
+                "SELECT total,journal_entry_id FROM public.invoices WHERE id=%s",
+                (manager_edit_invoice_id,),
+            ).fetchone()==(171,manager_edit_new_journal_id)
+            assert conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
+                (sale_movement_id,),
+            ).fetchone()==(-3,40)
+
+            # A quantity edit that would shift a later sale onto a cheaper FIFO
+            # layer must be rejected before any invoice, journal, or stock change.
+            manager_edit_line_id=conn.execute(
+                "SELECT id FROM public.invoice_lines WHERE invoice_id=%s",
+                (manager_edit_invoice_id,),
+            ).fetchone()[0]
+            fifo_block_payload=dict(manager_edit_payload)
+            fifo_block_payload["idempotency_key"]="manager-invoice-edit-fifo-block-0001"
+            fifo_block_payload["discount_total"]=9
+            fifo_block_payload["lines"]=[dict(manager_edit_payload["lines"][0],
+                                              source_line_id=manager_edit_line_id,
+                                              quantity=1,unit_price=60,discount_rate=15)]
+            try:
+                with conn.transaction():
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                            (company_a,manager_edit_invoice_id,json.dumps(fifo_block_payload)),
+                        )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="55000", (exc.sqlstate,exc.diag.message_primary)
+                assert "FIFO cost of a later imported sale" in (exc.diag.message_primary or "")
+            else:
+                raise AssertionError("Edit that changes downstream FIFO cost was accepted")
+            conn.execute("RESET ROLE")
+            assert conn.execute(
+                "SELECT total,journal_entry_id FROM public.invoices WHERE id=%s",
+                (manager_edit_invoice_id,),
+            ).fetchone()==(171,manager_edit_new_journal_id)
+            assert conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
+                (sale_movement_id,),
+            ).fetchone()==(-3,40)
+            assert conn.execute(
+                "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
+                (downstream_movement_id,),
+            ).fetchone()==(-1,20)
+
+            # Clean up only the isolated regression fixture.
+            with conn.transaction():
+                conn.execute("RESET ROLE")
+                conn.execute("DELETE FROM public.audit_logs WHERE entity_type='invoice' AND entity_id=%s",
+                             (manager_edit_invoice_id,))
+                conn.execute("DELETE FROM public.payment_allocations WHERE payment_id=%s OR invoice_id=%s",
+                             (manager_edit_payment_id,manager_edit_invoice_id))
+                conn.execute("DELETE FROM public.payments WHERE id=%s",(manager_edit_payment_id,))
+                conn.execute("DELETE FROM public.invoice_lines WHERE invoice_id=%s",(manager_edit_invoice_id,))
+                conn.execute("DELETE FROM public.invoices WHERE id=%s",(manager_edit_invoice_id,))
+                conn.execute("UPDATE public.journal_entries SET reversed_by_entry_id=NULL WHERE id=%s",
+                             (manager_edit_original_journal_id,))
+                conn.execute("DELETE FROM public.journal_lines WHERE entry_id=ANY(%s)",
+                             ([manager_edit_original_journal_id,manager_edit_reversal_id,
+                               manager_edit_new_journal_id,payment_journal_id],))
+                conn.execute("DELETE FROM public.journal_entries WHERE id=ANY(%s)",
+                             ([manager_edit_reversal_id,manager_edit_new_journal_id,payment_journal_id],))
+                conn.execute("DELETE FROM public.journal_entries WHERE id=%s",
+                             (manager_edit_original_journal_id,))
+                conn.execute("DELETE FROM public.stock_layers WHERE warehouse_id=%s",(import_wh,))
+                conn.execute("DELETE FROM public.stock_movements WHERE warehouse_id=%s",(import_wh,))
+                conn.execute("DELETE FROM public.manager_import_postings WHERE job_id=%s",(manager_edit_job_id,))
+                conn.execute("DELETE FROM public.manager_import_staging WHERE job_id=%s",(manager_edit_job_id,))
+                conn.execute("DELETE FROM public.import_jobs WHERE id=%s",(manager_edit_job_id,))
+                conn.execute("DELETE FROM public.idempotency_keys WHERE company_id=%s AND (key LIKE 'manager-invoice-edit-%%' OR key LIKE 'mgr-inv-%%')",
+                             (company_a,))
+                conn.execute("DELETE FROM public.items WHERE id=%s",(imported_item_id,))
+                conn.execute("DELETE FROM public.warehouses WHERE id=%s",(import_wh,))
+                if not discount_account_existing:
+                    conn.execute("DELETE FROM public.accounts WHERE id=%s",(discount_account_id,))
+
         # Manager.io zero-value invoices and vouchers are valid historical
         # source records. Keep their zero journal lines, but do not create
         # zero-total operational invoices/payments or abort the whole import.

@@ -73,7 +73,7 @@ test("Manager import completion keeps unresolved stock valuation visible", () =>
   assert.match(source, /مطابقة المخزون بحاجة إلى مراجعة/);
 });
 
-test("Imported Manager invoices, vouchers, journals, movements and work orders are read-only in the legacy UI", () => {
+test("Imported Manager records retain source-protection metadata in the legacy UI", () => {
   assert.match(readBridge, /manager_read_only: inv\.source_type === 'manager_import'/);
   assert.match(readBridge, /manager_read_only: String\(p\.batch_key \|\| ''\)\.startsWith\('manager-import:'\)/);
   assert.match(readBridge, /manager_read_only: entry\.source_type === 'manager_import'/);
@@ -106,15 +106,43 @@ test("Manager account mappings are read through an owner/admin-guarded RPC", () 
   assert.match(accountMapsDirectSelect, /GRANT SELECT ON public\.manager_import_account_maps TO service_role/);
 });
 
-test("Imported Manager invoices and returns are blocked before opening the editor", () => {
+test("Imported Manager sales invoices use the controlled edit path while other imported documents remain protected", async () => {
+  assert.match(readBridge, /manager_editable:.*inv\.kind === 'sales'/s);
+  assert.match(readBridge, /warehouseId: l\.warehouse_id \?\? inv\.warehouse_id \?\? 0/);
+  assert.match(readBridge, /Math\.max\(0, num\(inv\.discount_total\) - importedLineDiscount\)/);
   const editStart = legacyApp.indexOf("function editDoc(");
   const editEnd = legacyApp.indexOf("function docForm(", editStart);
   assert.ok(editStart >= 0 && editEnd > editStart, "Invoice editor handler is missing");
   const editHandler = legacyApp.slice(editStart, editEnd);
-  const provenanceGuard = editHandler.indexOf("if(d.manager_read_only)");
-  const editorOpen = editHandler.indexOf("docForm(");
-  assert.ok(provenanceGuard >= 0 && editorOpen > provenanceGuard, "Imported documents must be blocked before docForm");
-  assert.match(editHandler.slice(provenanceGuard, editorOpen), /فواتير Manager\.io محفوظة كسجل تاريخي ولا يمكن تعديلها مباشرة/);
-  assert.match(editHandler.slice(provenanceGuard, editorOpen), /مرتجعات Manager تُصحح بمستند عكسي مستقل/);
-  assert.match(editHandler.slice(provenanceGuard, editorOpen), /return;/);
+  assert.match(editHandler, /if\(d\.manager_read_only&&!d\.manager_editable\)/);
+  assert.match(editHandler, /managerImportedEdit:!!d\.manager_editable/);
+  assert.match(editHandler, /lockContact:!!d\.manager_editable&&Number\(d\.paid\|\|0\)>0/);
+  assert.match(editHandler, /مرتجعات Manager تُصحح بمستند عكسي مستقل/);
+  const docFormStart = legacyApp.indexOf("function docForm(");
+  const docFormEnd = legacyApp.indexOf("function ", docFormStart + 20);
+  const docForm = legacyApp.slice(docFormStart, docFormEnd > docFormStart ? docFormEnd : undefined);
+  assert.match(docForm, /D\.managerImportedEdit\?"disabled":""/);
+  assert.match(docForm, /D\.lockContact\?"disabled":""/);
+  assert.ok(docForm.includes('<select id="ct" ${D.managerImportedEdit?"disabled":""}>'));
+  assert.match(docForm, /فاتورة مستوردة: يمكن تعديل الكميات والأسعار والخصومات/);
+
+  const writeBridge = await readFile(new URL("../legacy/js/write-bridge.js", import.meta.url), "utf8");
+  assert.match(writeBridge, /manager-invoice-edit:/);
+  assert.match(writeBridge, /discount_total: Number\(doc\.disc\) \|\| 0/);
+  assert.match(writeBridge, /previousDoc\?\.manager_editable === true/);
+
+  const editMigration = await readFile(new URL("../supabase/migrations/20261201110000_edit_manager_imported_sales_invoices.sql", import.meta.url), "utf8");
+  const protectionMigration = await readFile(new URL("../supabase/migrations/20261130180000_protect_manager_imported_documents.sql", import.meta.url), "utf8");
+  assert.match(editMigration, /private\.update_manager_import_sales_invoice_internal/);
+  assert.match(editMigration, /private\.rebuild_manager_import_stock_layers/);
+  assert.match(editMigration, /p_edited_staging_id bigint/);
+  assert.match(editMigration, /FIFO cost of a later imported sale/);
+  assert.match(editMigration, /private\.post_journal_entry_core/);
+  assert.match(editMigration, /payment_allocations/);
+  assert.match(editMigration, /stock_consumptions/);
+  assert.match(editMigration, /v_paid>v_total/);
+  assert.match(editMigration, /invoice\.manager_import\.update/);
+  assert.match(editMigration, /Manager.io-imported invoices are protected from editing unless/);
+  assert.match(protectionMigration, /Manager.io-imported invoices are protected from deletion/);
+  assert.match(protectionMigration, /Manager.io-imported invoices are protected from voiding/);
 });
