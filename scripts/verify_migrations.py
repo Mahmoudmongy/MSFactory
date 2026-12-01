@@ -41,6 +41,10 @@ EXPECTED = {
     ("public", "link_manager_import_source_objects_to_masters"): "integer,integer",
     ("public", "get_manager_import_source_objects"): "integer,integer,text,text,integer,integer",
     ("public", "get_manager_import_source_object_types"): "integer,integer",
+    ("public", "upsert_manager_import_source_image"): "integer,integer,bigint,uuid,text,bigint,text,text,text",
+    ("public", "get_manager_import_source_images"): "integer,integer,integer,integer",
+    ("public", "get_manager_import_source_image"): "integer,integer,uuid",
+    ("public", "update_manager_import_source_image"): "integer,integer,uuid,integer,text,text,text",
 }
 
 SQL = """
