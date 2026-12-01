@@ -111,7 +111,16 @@ select
   has_function_privilege('anon','public.get_manager_import_source_objects(integer,integer,text,text,integer,integer)','EXECUTE') as anon_source_list,
   has_function_privilege('authenticated','public.get_manager_import_source_objects(integer,integer,text,text,integer,integer)','EXECUTE') as authenticated_source_list,
   has_function_privilege('anon','public.get_manager_import_source_object_types(integer,integer)','EXECUTE') as anon_source_types,
-  has_function_privilege('authenticated','public.get_manager_import_source_object_types(integer,integer)','EXECUTE') as authenticated_source_types;
+  has_function_privilege('authenticated','public.get_manager_import_source_object_types(integer,integer)','EXECUTE') as authenticated_source_types,
+  has_function_privilege('anon','public.upsert_manager_import_source_image(integer,integer,bigint,uuid,text,bigint,text,text,text)','EXECUTE') as anon_source_image_upsert,
+  has_function_privilege('authenticated','public.upsert_manager_import_source_image(integer,integer,bigint,uuid,text,bigint,text,text,text)','EXECUTE') as authenticated_source_image_upsert,
+  has_function_privilege('service_role','public.upsert_manager_import_source_image(integer,integer,bigint,uuid,text,bigint,text,text,text)','EXECUTE') as service_source_image_upsert,
+  has_function_privilege('anon','public.get_manager_import_source_images(integer,integer,integer,integer)','EXECUTE') as anon_source_image_list,
+  has_function_privilege('authenticated','public.get_manager_import_source_images(integer,integer,integer,integer)','EXECUTE') as authenticated_source_image_list,
+  has_function_privilege('anon','public.get_manager_import_source_image(integer,integer,uuid)','EXECUTE') as anon_source_image_read,
+  has_function_privilege('authenticated','public.get_manager_import_source_image(integer,integer,uuid)','EXECUTE') as authenticated_source_image_read,
+  has_function_privilege('anon','public.update_manager_import_source_image(integer,integer,uuid,integer,text,text,text)','EXECUTE') as anon_source_image_update,
+  has_function_privilege('authenticated','public.update_manager_import_source_image(integer,integer,uuid,integer,text,text,text)','EXECUTE') as authenticated_source_image_update;
 """
 
 POLICIES_SQL = """
