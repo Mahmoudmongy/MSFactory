@@ -204,9 +204,9 @@ def test_startup_does_not_read_legacy_local_factory_workspace():
     auth = (LEGACY / "js" / "auth.js").read_text(encoding="utf-8")
     assert "factory-branding" not in auth
     assert 'key === "mgr6pref"' in storage
-    assert 'const cleanupFlag = "msfactory-legacy-workspace-cleaned-v1"' in storage
+    assert 'const cleanupFlag = "msfactory-legacy-workspace-cleaned-v2"' in storage
     assert "nativeRemove.call(storage, key)" in storage
-    for stale_key in ("mgr6-sync-pending", "mgr6-cloud-", "mgr6-backup-", "mgr6-legacy-owner", "mgr6-legacy-unassigned"):
+    for stale_key in ("factory-branding", "mgr6-sync-pending", "mgr6-cloud-", "mgr6-backup-", "mgr6-legacy-owner", "mgr6-legacy-unassigned"):
         assert stale_key in storage
     assert "mgr6pref" in storage
     assert "String(profile.id).trim()" in storage
