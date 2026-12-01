@@ -195,3 +195,21 @@ def test_manager_source_archive_rechecks_image_count_and_hashes_before_skipping_
     assert "images_complete" in source
     assert "source_file_sha256" in source
     assert "images_total" in IMPORTER
+
+
+def test_decoder_exports_manager_images_with_exact_bytes_and_hash():
+    assert '"images.jsonl"' in DECODER
+    assert "DecodeImageRow(ApplicationData.Image row)" in DECODER
+    assert '"content_base64"' in DECODER
+    assert '"content_sha256"' in DECODER
+    assert "images_bytes_total" in DECODER
+    assert "ApplicationData.Image" in DECODER
+
+
+def test_importer_stores_and_reconciles_manager_images_in_postgres():
+    assert "manager_import_source_images" in IMPORTER
+    assert "upsert_manager_import_source_image" in IMPORTER
+    assert 'metadata.get("images_total")' in IMPORTER
+    assert "Image archive hash mismatch" in IMPORTER
+    assert '"images_storage": "postgres_bytea"' in IMPORTER
+    assert '"/rest/v1/manager_import_source_images?' in IMPORTER
