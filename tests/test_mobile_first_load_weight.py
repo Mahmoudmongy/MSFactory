@@ -200,6 +200,9 @@ def test_startup_does_not_read_legacy_local_factory_workspace():
     index = (LEGACY / "index.html").read_text(encoding="utf-8")
     storage = (LEGACY / "js" / "account-storage.js").read_text(encoding="utf-8")
     assert "localStorage.getItem('mgr6')" not in index
+    assert "factory-branding" not in index
+    auth = (LEGACY / "js" / "auth.js").read_text(encoding="utf-8")
+    assert "factory-branding" not in auth
     assert 'key === "mgr6pref"' in storage
     assert 'const cleanupFlag = "msfactory-legacy-workspace-cleaned-v1"' in storage
     assert "nativeRemove.call(storage, key)" in storage
