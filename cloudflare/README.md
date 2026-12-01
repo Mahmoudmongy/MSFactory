@@ -13,7 +13,7 @@ These are the only two active deployment Workers. The obsolete `msfactory-pr16-p
 - Verified Cloudflare account: `b104119c82a95a362525a2c1467cf7e0`
 - Connected deployment account: `mahmoud.mongi86@outlook.com`
 
-## Environment separation
+## Worker deployment targets and shared database
 
 | Environment | Supabase Project Ref | Wrangler config | Worker |
 |---|---|---|---|
