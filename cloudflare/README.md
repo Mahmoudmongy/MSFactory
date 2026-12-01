@@ -9,27 +9,27 @@ MSFactory is deployed as **Cloudflare Workers Static Assets**. The application s
 - Preview Worker: `msfactory-static-preview`
 - Preview URL: https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/
 
-These are the only two active deployment Workers. The obsolete `msfactory-pr16-preview` Worker has been retired.
+These are the only two active deployment Workers. The obsolete `msfactory-pr16-preview` Worker is not part of the deployment architecture.
 - Verified Cloudflare account: `b104119c82a95a362525a2c1467cf7e0`
 - Connected deployment account: `mahmoud.mongi86@outlook.com`
 
-## Environment separation
+## Worker deployment targets and shared database
 
 | Environment | Supabase Project Ref | Wrangler config | Worker |
 |---|---|---|---|
-| Preview / Testing | `lwdoxnetioqtgmkloygp` | `wrangler.jsonc` | `msfactory-static-preview` |
+| Preview | `wgdldjvmjrvpzqivauii` | `wrangler.jsonc` | `msfactory-static-preview` |
 | Production | `wgdldjvmjrvpzqivauii` | `wrangler.production.jsonc` | `msfactory` |
 
-The build chooses the correct Supabase configuration through `MSFACTORY_ENV`. Never publish Preview configuration to Production.
+The build chooses the correct Supabase configuration through `MSFACTORY_ENV`; both browser configurations point to the same Production Supabase project and publishable key. Preview and Production remain separate Workers, not separate data environments. Preview can create, update, and delete Production records according to the authenticated user's RLS policies. Never put a service-role or secret key in either browser bundle.
 
 ## The only two deployment paths
 
 | Path | Git ref / trigger | Workflow | Target |
 |---|---|---|---|
-| Preview | Push to `preview` only | `.github/workflows/deploy-preview.yml` | `msfactory-static-preview` + Testing Supabase |
+| Preview | Push to `preview` only | `.github/workflows/deploy-preview.yml` | `msfactory-static-preview` + Production Supabase |
 | Production | Successful CI workflow run caused by a push to `main` only | `.github/workflows/deploy-production.yml` | `msfactory` + Production Supabase |
 
-There is no manual production deployment. Promote a tested Preview change by merging it to `main`; successful Main CI then triggers Production. Feature branches and pull requests do not deploy directly. The Preview workflow rejects a branch that does not contain current Main and verifies the Testing project before deployment.
+There is no manual production deployment. Promote a tested Preview change by merging it to `main`; successful Main CI then triggers Production. Feature branches and pull requests do not deploy directly. The Preview workflow rejects a branch that does not contain current Main and verifies the Production project URL and publishable key before deployment.
 
 ## Verified Production deployment
 
@@ -54,7 +54,7 @@ From the repository root:
 4. Merge tested changes into the dedicated `preview` branch to deploy Preview.
 5. Merge the verified change into `main`; successful Main CI automatically deploys Production.
 
-Both deployments must use the configured Cloudflare account and their matching Supabase project. Do not bypass workflow checks or manually upload assets. Do not create additional Workers for feature branches or PR previews.
+Both deployments must use the configured Cloudflare account and the same verified Production Supabase project. Do not bypass workflow checks or manually upload assets. Do not create additional Workers for feature branches or PR previews.
 
 ## Retired runtime
 

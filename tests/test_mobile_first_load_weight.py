@@ -185,15 +185,15 @@ def test_employee_document_urls_are_signed_in_one_deduplicated_storage_request()
     assert "async function attachEmployeeDocumentUrls(storageClient, employees)" in source
     assert ".createSignedUrls(paths, 3600)" in source
     assert "new Set((employees || [])" in source
-    assert "attachEmployeeDocumentUrls(productionReadOnlyClient.storage, team)" in source
+    assert "attachEmployeeDocumentUrls(supabase.storage, team)" in source
     assert "attachEmployeeDocumentUrls(supabase.storage, joined)" in source
-    assert "attachEmployeeDocumentUrls(productionReadOnlyClient.storage, payload.data)" in source
+    assert "productionReadOnlyClient" not in source
 
 
 def test_employee_document_signing_has_no_per_record_requests_left():
     source = (LEGACY / "js" / "supabase.js").read_text(encoding="utf-8")
     assert ".createSignedUrl(" not in source
-    assert source.count("attachEmployeeDocumentUrls(") == 5
+    assert source.count("attachEmployeeDocumentUrls(") == 3
 
 
 def test_startup_does_not_read_legacy_local_factory_workspace():
