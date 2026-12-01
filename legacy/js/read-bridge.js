@@ -218,6 +218,7 @@ function mapInvoices(rows, items, codes, defaultCurrency = 'EGP') {
       note: inv.notes || '',
       st: inv.status,
       manager_read_only: inv.source_type === 'manager_import' || String(inv.notes || '').startsWith('مستورد من Manager.io'),
+      manager_editable: (inv.source_type === 'manager_import' || String(inv.notes || '').startsWith('مستورد من Manager.io')) && inv.kind === 'sales' && ['issued','partially_paid','paid'].includes(inv.status),
       originalId: inv.return_of_id ?? 0,
       lines: (inv.lines || []).map((l) => {
         const item = l.item_id ? itemById.get(String(l.item_id)) : null;
