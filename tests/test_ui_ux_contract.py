@@ -798,7 +798,9 @@ def test_preview_deploy_rejects_refs_that_do_not_contain_main():
 def test_production_deploy_requires_current_main_and_live_supabase_target():
     source = (WORKFLOWS / "deploy-production.yml").read_text(encoding="utf-8")
 
-    assert "confirm_production_deploy == 'YES'" in source
+    assert "workflow_dispatch" not in source
+    assert "github.event.workflow_run.event == 'push'" in source
+    assert "github.event.workflow_run.head_branch == 'main'" in source
     assert "git merge-base --is-ancestor origin/main HEAD" in source
     assert "lwdoxnetioqtgmkloygp.supabase.co" in source
     assert "wgdldjvmjrvpzqivauii.supabase.co" in source
