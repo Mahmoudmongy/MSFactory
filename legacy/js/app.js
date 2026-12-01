@@ -1281,6 +1281,7 @@ function localAssistantAnswer(question){const q=normalizeAssistantText(question)
 const factoryAssistantAnswerBeforeOrderCost=localAssistantAnswer;
 localAssistantAnswer=function(question){const q=normalizeAssistantText(question);if(/تكلف/.test(q)&&/(انتاج|امر)/.test(q)){const order=(S.po||[]).find(o=>[o.no,pnm(o),o.iname].filter(Boolean).some(value=>{const normalized=normalizeAssistantText(value);return normalized&&q.includes(normalized);}));if(!order)return "اكتب رقم أمر الإنتاج أو اسم الصنف المرتبط به لأحسب التكلفة بدقة.";const quantity=Number(order.st)===2?(order.rec||[]).reduce((n,row)=>n+(Number(row.qty)||0),0):poQty(order),total=poCost(order),unit=quantity>0?total/quantity:0;return "تكلفة أمر الإنتاج "+order.no+" — "+pnm(order)+": إجمالي التكلفة "+f(total)+" ج.م، والكمية "+qf(quantity)+"، ومتوسط تكلفة القطعة "+f(unit)+" ج.م. تشمل التكلفة المسجلة مواد الأمر والتكاليف الإضافية والفواتير المرتبطة.";}return factoryAssistantAnswerBeforeOrderCost(question);}
 
+function assistantQuickProductionCost(){const field=$("#assistant-production-order"),order=(S.po||[]).find(o=>String(o.id)===String(field?.value||""));if(!order){toast("اختر أمر إنتاج أولاً");return}askPreset("تكلفة أمر إنتاج "+order.no+" "+pnm(order));}
 function ask(){const q=$("#aq").value.trim(),out=$("#aa");if(!q)return;out.textContent="جارٍ تحليل بيانات الشركة...";try{out.textContent=localAssistantAnswer(q)}catch(e){out.textContent="تعذر تحليل السؤال: "+(arError(e, ""))}}
 
 /* ===== reports ===== */
