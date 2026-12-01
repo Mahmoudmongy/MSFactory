@@ -58,6 +58,8 @@
 
 PR #38 وPR #39 وPR #42 مدمجة في Main. يحفظ الأرشيف المنظم داخل PostgreSQL في:
 Migration إصلاح RPC رقم `20261201050000` مطبقة ومسجلة على Production. اختبارها تحت دور `authenticated` أعاد 50 كائناً في الصفحة الأولى و1,315 كائناً عبر تجميع الأنواع؛ صلاحية التنفيذ متاحة لـ`authenticated` ومرفوضة لـ`anon`.
+- تم اختبار مسار تعديل الأرشيف نفسه تحت `authenticated` داخل معاملة `BEGIN/ROLLBACK`: ارتفع إصدار عينة تجريبية من 1 إلى 2، وسجلت دالة الإصدارات نسختين داخل المعاملة، ثم أُلغي الاختبار. تحققنا بعد الإلغاء أن قاعدة Production بقيت كما هي: 1,315 كائناً، 0 كائن معدل، 0 كائن مطبق، و1,315 إصداراً أولياً فقط.
+
 - manager_import_source_objects
 - manager_import_source_changes
 - manager_import_source_object_versions
