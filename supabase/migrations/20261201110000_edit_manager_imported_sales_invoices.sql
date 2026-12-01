@@ -445,12 +445,15 @@ BEGIN
   END IF;
   IF v_current_journal.source_type='manager_import' THEN
     IF v_current_journal.id<>v_source_journal_id
+       OR v_current_journal.source_id IS DISTINCT FROM v_staging_id::integer
        OR v_source_journal_reversed_by IS NOT NULL THEN
       RAISE EXCEPTION 'Manager.io source journal linkage is inconsistent'
         USING ERRCODE='55000';
     END IF;
   ELSIF v_current_journal.source_type='invoice' THEN
-    IF v_source_journal_reversed_by IS NULL OR v_current_journal.reversed_by_entry_id IS NOT NULL
+    IF v_current_journal.source_id IS DISTINCT FROM p_invoice_id
+       OR v_current_journal.reverses_entry_id IS NOT NULL
+       OR v_source_journal_reversed_by IS NULL OR v_current_journal.reversed_by_entry_id IS NOT NULL
        OR NOT EXISTS (
          SELECT 1 FROM public.journal_entries reversal
          WHERE reversal.id=v_source_journal_reversed_by
