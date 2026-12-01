@@ -295,8 +295,15 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
 
         final_objects = get_all(client, object_path)
         final_changes = get_all(client, change_path)
+        final_image_path = (
+            "/rest/v1/manager_import_source_images?select=source_image_key,source_hash,source_file_sha256"
+            f"&company_id=eq.{company_id}&job_id=eq.{job_id}&order=id.asc"
+        )
+        final_images = get_all(client, final_image_path)
         final_object_keys = {row["source_object_key"] for row in final_objects}
         final_change_keys = {row["source_change_key"] for row in final_changes}
+        final_image_hashes = {row["source_image_key"]: str(row["source_hash"]).strip() for row in final_images}
+        expected_image_hashes = {row["source_image_key"]: row["content_sha256"] for row in image_rows}
         expected_object_keys = {row["source_object_key"] for row in object_rows}
         expected_change_keys = {row["source_change_key"] for row in change_rows}
         if final_object_keys != expected_object_keys:
@@ -306,6 +313,10 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
         if final_change_keys != expected_change_keys:
             raise RuntimeError(
                 f"Change history key mismatch: expected {len(expected_change_keys)}, got {len(final_change_keys)}."
+            )
+        if final_image_hashes != expected_image_hashes:
+            raise RuntimeError(
+                f"Image archive hash mismatch: expected {len(expected_image_hashes)}, got {len(final_image_hashes)}."
             )
 
         _, _, link_content = client.request(
@@ -323,6 +334,10 @@ def upload_archive(client: Supabase, company_id: int, job_id: int, decoder_dll: 
             "manager_server_source_commit": manifest.get("manager_server_source_commit"),
             "decoded_objects": len(object_rows),
             "decoded_changes": len(change_rows),
+            "images_total": len(image_rows),
+            "images_imported": len(final_images),
+            "images_bytes_total": int(manifest.get("images_bytes_total") or 0),
+            "images_storage": "postgres_bytea",
             "linked_master_records": master_links,
             "object_type_counts": manifest.get("object_type_counts", {}),
             "decode_errors": {
