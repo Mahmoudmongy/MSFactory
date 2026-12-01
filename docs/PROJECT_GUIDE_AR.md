@@ -18,19 +18,21 @@
 
 | البيئة | Supabase Project Ref | إعداد البناء | Worker |
 |---|---|---|---|
-| Preview / Testing | lwdoxnetioqtgmkloygp | legacy/api-config.js وMSFACTORY_ENV=preview | msfactory-static-preview |
+| Preview | wgdldjvmjrvpzqivauii | legacy/api-config.js وMSFACTORY_ENV=preview | msfactory-static-preview |
 | Production | wgdldjvmjrvpzqivauii | legacy/api-config.production.js وMSFACTORY_ENV=production | msfactory |
 
 **هذان هما مسارا النشر الوحيدان:**
 1. Preview: أي تحديث يصل إلى فرع `preview` ينشر إلى Worker المعاينة وقاعدة Testing فقط.
 2. Production: لا ينشر إلا بعد نجاح CI الناتج عن Push إلى `main`، ويتحقق Workflow من SHA الحالي وإعداد Supabase وحساب Cloudflare قبل النشر.
 
+**المعاينة والإنتاج واجهتان منفصلتان لكنهما تتصلان بقاعدة Production نفسها وبنفس Auth.** أي كتابة أو حذف ناجح من المعاينة يؤثر فوراً على البيانات الحية ويخضع لصلاحيات المستخدم وRLS وقيود PostgreSQL. لا توجد قاعدة Testing مستقلة لمسار المعاينة حالياً.
+
 لا يوجد نشر يدوي إلى Production ولا نشر من فروع الميزات/PRs مباشرة. ترقية النسخة المختبرة تتم بدمجها إلى `main`. لا تنشئ Workers مؤقتة أو بيئات نشر إضافية.
 
 ## 3. مسار البناء والتشغيل
 
 1. npm run build ينشئ dist ويضع واجهة PWA في dist/app.
-2. سكربت البناء يختار api-config.js أو api-config.production.js حسب MSFACTORY_ENV.
+2. سكربت البناء يختار api-config.js أو api-config.production.js حسب MSFACTORY_ENV؛ كلا الملفين يشيران إلى مشروع Supabase Production نفسه ومفتاح Publishable العام نفسه.
 3. ملفات HTML داخل dist/app تشير إلى إعداد الاتصال الموجود في جذر dist.
 4. Cloudflare Wrangler ينشر dist كـ Static Assets باستخدام cloudflare/wrangler.production.jsonc للإنتاج.
 5. نقطة دخول التطبيق بعد المصادقة هي legacy/index.html.
