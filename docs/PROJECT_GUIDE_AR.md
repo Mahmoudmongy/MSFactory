@@ -51,7 +51,8 @@
 - supabase/functions/: وظائف Supabase Edge.
 - cloudflare/: إعدادات Workers Static Assets.
 - scripts/ وtests/: البناء والتحقق والاختبارات.
-- app/ وalembic/ وDockerfile: مكونات FastAPI القديمة؛ ليست مسار النشر الحالي، لكنها ما زالت ضمن اختبارات Python ومراجع الترحيل، ولذلك لا تُحذف قبل فك اعتمادياتها واختبارها.
+- app/ وalembic/: مصدر FastAPI القديم ما زال مستخدماً في اختبارات Python ومراجع الترحيل، لكنه ليس مسار نشر Workers الحالي.
+- أزيلت آثار التشغيل بالحاويات غير المستخدمة (Dockerfile و.dockerignore وrender.yaml وscripts/start.sh وscripts/seed_demo.py وapp/seed.py وcloudflare/worker.js) بعد تحديث اختبارات الحراسة والتوثيق.
 
 ## 5. استيراد Manager.io
 
@@ -65,7 +66,7 @@ PR #38 مدمج في Main. يحفظ الأرشيف المنظم داخل Postgre
 ملف المصدر الموثق: 9,760,768 بايت، SHA-256:
 8fdf074ce35bc29de91810f54479b98f01f89367d068afb2413295d16a4230cb
 
-جرد SQLite: 1,315 Objects، و3,147 Changes، و24 Images. لا تعتبر الأرشفة مكتملة حتى يؤكد Workflow الاستيراد أن عدد الكائنات والتغييرات المحفوظة يطابق Manifest المصدر. الصور تظل داخل الملف الأصلي الخاص في Storage.
+جرد SQLite: 1,315 Objects، و3,147 Changes، و24 Images. تحقق Supabase Production من وجود 1,315 كائناً و3,147 تغييراً و1,315 إصداراً، وجميع الكائنات والتغييرات بحالة decoded. جميع الكائنات حالياً mapping_status=unreviewed حتى تتم مراجعتها وربط ما يطابق السجلات الرئيسية. بقي تحديث أعلام semantic_decode في metadata بعد إصلاح Workflow خطوة تشغيلية تالية. الصور تظل داخل الملف الأصلي الخاص في Storage.
 
 ## 6. الأداء واستهلاك الإنترنت
 
@@ -82,7 +83,7 @@ PR #38 مدمج في Main. يحفظ الأرشيف المنظم داخل Postgre
 ## 7. الملفات القديمة وسياسة التنظيف
 
 - README وأدلة النشر القديمة التي تصف FastAPI Containers تم استبدالها بإحالات إلى هذا الدليل.
-- ملفات Docker/FastAPI لا تدخل في حزمة Workers Static Assets، لكنها ما زالت تُستخدم في اختبارات Python أو مراجع ترحيل؛ لا تحذفها جماعياً.
+- app/ وalembic/ ما زالا مستخدمين في اختبارات Python ومراجع الترحيل. آثار Docker/Container entrypoint القديمة أزيلت بعد استبدال اختبارها بحارس يثبت غيابها.
 - ملفات migrations وmigration-recovery وmigration-legacy أدلة تاريخية للترحيل ومطابقة قواعد البيانات؛ لا تحذفها لمجرد أنها لا تُنفذ عند بناء الواجهة.
 - لا توجد في Main عند SHA أعلاه ملفات preview-ui أو preview.html أو ملفات مؤقتة/نسخ احتياطية واضحة من أنماط .bak/.old/.tmp/.pyc.
 - جرد Main عند SHA أعلاه: 540 ملفاً متتبعاً، منها 64 ملفاً تحت legacy/. لم ينتج الفحص الآلي وحده قائمة ملفات آمنة للحذف؛ لذلك لم تُحذف ملفات دون إثبات عدم وجود مراجع أو استخدام في الاختبارات.
