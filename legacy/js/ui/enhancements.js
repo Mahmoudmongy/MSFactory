@@ -26,7 +26,9 @@ function factoryEnhanceCombos(root){
 
   const parent=select.parentNode;
   parent.insertBefore(wrap,select);
-  wrap.append(input,list,select);
+  wrap.append(input,select);
+  list.dataset.factoryDropdownPortal='1';
+  document.body.appendChild(list);
   select.classList.add("fc-native");
 
   let open=false,active=-1,picked=false;
@@ -36,6 +38,21 @@ function factoryEnhanceCombos(root){
   const syncInput=()=>{input.value=label()};
 
   const options=()=>[...select.options];
+  const positionList=()=>{
+   if(!open||list.hidden||!input.isConnected)return;
+   const rect=input.getBoundingClientRect(),vw=window.innerWidth,vh=window.innerHeight;
+   const width=Math.min(rect.width,Math.max(160,vw-16));
+   const left=Math.max(8,Math.min(rect.left,vw-width-8));
+   const below=Math.max(0,vh-rect.bottom-8),above=Math.max(0,rect.top-8);
+   const estimated=Math.min(list.scrollHeight||280,280);
+   const useAbove=below<Math.min(estimated,160)&&above>below;
+   const available=Math.max(72,useAbove?above:below);
+   const height=Math.min(280,available);
+   list.style.position='fixed';list.style.zIndex='100150';
+   list.style.left=left+'px';list.style.right='auto';
+   list.style.width=width+'px';list.style.maxHeight=height+'px';
+   list.style.top=(useAbove?Math.max(8,rect.top-height-4):Math.min(vh-height-8,rect.bottom+4))+'px';
+  };
   const matches=query=>{
    const q=factorySearchNormalize(query.trim());
    return options().map((opt,index)=>({opt,index,text:(opt.textContent||"").trim()}))
@@ -106,6 +123,16 @@ function factoryEnhanceCombos(root){
   new MutationObserver(()=>{if(!open)syncInput();else render(input.value)})
    .observe(select,{childList:true,subtree:true});
   select.addEventListener("change",()=>{if(!open)syncInput()});
+  document.addEventListener('scroll',positionList,true);
+  window.addEventListener('resize',positionList);
+  const detachedObserver=new MutationObserver(()=>{
+   if(input.isConnected)return;
+   list.remove();
+   document.removeEventListener('scroll',positionList,true);
+   window.removeEventListener('resize',positionList);
+   detachedObserver.disconnect();
+  });
+  detachedObserver.observe(document.body,{childList:true,subtree:true});
 
   syncInput();
  });
