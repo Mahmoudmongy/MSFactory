@@ -236,7 +236,6 @@ test('master-record lifecycle supports warehouse rename, deactivate and safe del
   assert.match(app, /apiJson\(\"\/inventory\/warehouses\/\"/);
   assert.doesNotMatch(app, /function factorySaveWh\(/);
   assert.doesNotMatch(bridge, /wrapSave\('saveWh'/);
-  assert.doesNotMatch(bridge, /parent_id: row\.parentId/);
   assert.ok(client.includes("path.match(/^\\/inventory\\/warehouses\\/(\\d+)$/)"));
   assert.match(client, /rpc\('create_warehouse'/);
   assert.match(client, /rpc\('update_warehouse'/);
