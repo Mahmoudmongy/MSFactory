@@ -571,14 +571,17 @@ def test_filter_controls_share_available_horizontal_space_before_wrapping() -> N
     assert ".filter-card>.filter-controls>.filter-actions" in LEGACY_CSS
     assert "@media(max-width:420px)" in LEGACY_CSS
 
-def test_old_local_branding_cache_and_demo_reset_are_removed() -> None:
-    app = LEGACY_JS
-    sidebar = (LEGACY / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
-    assert "cachePublicFactoryBranding" not in app
-    assert "cachePublicFactoryBranding" not in sidebar
-    assert "factory-branding" not in app
-    assert "resetAsk" not in app and "resetAll" not in app
-    assert "S.__hydrated" not in app
+def test_boot_branding_cache_waits_for_database_hydration() -> None:
+    """A cached DB-confirmed logo survives the empty startup shell."""
+    start = LEGACY_JS.index("function cachePublicFactoryBranding()")
+    block = LEGACY_JS[start : LEGACY_JS.index("function nav()", start)]
+    assert "!S?.__hydrated" in block
+    assert "previous.logo" in block
+    replace = LEGACY_JS[LEGACY_JS.index("window.__factoryReplaceArrays=") : LEGACY_JS.index("const sv=")]
+    assert "S.__hydrated=true" in replace
+    assert "cachePublicFactoryBranding()" in replace
+    assert "resetAsk" not in LEGACY_JS and "resetAll" not in LEGACY_JS
+    assert "mgr6-cloud-effect-tombstones" not in LEGACY_JS
 
 
 def test_new_document_and_production_forms_do_not_preselect_choices() -> None:
