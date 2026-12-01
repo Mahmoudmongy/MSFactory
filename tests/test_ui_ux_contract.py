@@ -1017,7 +1017,7 @@ def test_account_tree_cards_follow_visible_rows_and_expansion_state():
     assert "factory-coa-section" in screen
     assert "toggleAccountTree" in screen
     assert "localStorage" in screen
-    assert ".factory-coa-section{height:auto!important;min-height:0!important;align-self:start}" in css
+    assert ".factory-coa-section{height:auto!important;min-height:0!important;align-self:start}" in css\n    assert ".factory-coa-section .account-tree-toggle[aria-expanded=\\"true\\"]" in css
     assert ".factory-coa-section>.factory-table-scroll{height:auto!important;max-height:none!important" in css
 
 
