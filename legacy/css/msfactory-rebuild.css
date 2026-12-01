@@ -2069,6 +2069,5 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 }
 .factory-coa-section{height:auto!important;min-height:0!important;align-self:start}
 .factory-coa-section>.factory-table-scroll{height:auto!important;max-height:none!important;min-height:0!important;overflow-y:visible}
-.factory-coa-section .factory-coa-toggle{transition:transform .18s ease,background .18s ease}
-.factory-coa-section .factory-coa-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
-.factory-coa-section .factory-coa-toggle svg{transition:transform .18s ease}
+.factory-coa-section .account-tree-toggle{display:inline-grid;place-items:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border-radius:8px;color:var(--brand-ink);background:var(--brand-soft);font-size:18px;line-height:1}
+.factory-coa-section .account-tree-toggle[aria-expanded="true"]{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-bd)}
