@@ -46,7 +46,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Journal entry not found' USING ERRCODE='P0002';
   END IF;
-  IF v_entry.source_type<>'manual'
+  IF v_entry.source_type IS DISTINCT FROM 'manual'
      OR v_entry.source_id IS NOT NULL
      OR v_entry.reverses_entry_id IS NOT NULL
      OR v_entry.reversed_by_entry_id IS NOT NULL THEN
