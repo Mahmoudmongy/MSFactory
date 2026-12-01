@@ -436,8 +436,16 @@ BEGIN
         USING ERRCODE='55000';
     END IF;
   ELSIF v_current_journal.source_type='invoice' THEN
-    IF v_source_journal_reversed_by IS NULL THEN
-      RAISE EXCEPTION 'The original Manager.io journal has no linked reversal'
+    IF v_source_journal_reversed_by IS NULL OR v_current_journal.reversed_by_entry_id IS NOT NULL
+       OR NOT EXISTS (
+         SELECT 1 FROM public.journal_entries reversal
+         WHERE reversal.id=v_source_journal_reversed_by
+           AND reversal.company_id=p_company_id
+           AND reversal.source_type='invoice_reversal'
+           AND reversal.source_id=p_invoice_id
+           AND reversal.reverses_entry_id=v_source_journal_id
+       ) THEN
+      RAISE EXCEPTION 'The original Manager.io journal has no valid linked reversal, or the current journal was already reversed'
         USING ERRCODE='55000';
     END IF;
   ELSE
