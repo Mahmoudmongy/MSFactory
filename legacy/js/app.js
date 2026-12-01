@@ -3166,7 +3166,7 @@ document.addEventListener("keyup",factoryHandleGlobalSearchEvent,true);
 document.addEventListener("compositionend",factoryHandleGlobalSearchEvent,true);
 document.addEventListener("focusout",factoryHandleGlobalSearchEvent,true);
 
-fbar=factoryFbar;
+var fbar=factoryFbar;
 
 /**
  * Turn a native select into a type-to-filter combobox.
