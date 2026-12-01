@@ -2473,6 +2473,37 @@ def main() -> None:
                 "SELECT public.issue_invoice(%s,%s)",
                 (company_a,purchase_draft["id"])
             ).fetchone()[0])
+            purchase_first_journal_id=purchase_issued["journal_entry_id"]
+            purchase_edit_payload={
+                "kind":"purchase","contact_id":supplier_id,"issue_date":purchase_date.isoformat(),
+                "notes":"فاتورة شراء بعد التعديل","discount_total":0,
+                "idempotency_key":"purchase-edit-test-0001",
+                "lines":[{
+                    "description":"شراء مخزون بعد التعديل","quantity":2,"unit_price":13,
+                    "discount_rate":0,"tax_rate":0,"item_id":purchase_item_id,
+                    "variant_id":purchase_variant_id,"warehouse_id":raw_wh
+                }]
+            }
+            purchase_edited=unpack_json(conn.execute(
+                "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                (company_a,purchase_draft["id"],json.dumps(purchase_edit_payload))
+            ).fetchone()[0])
+            assert purchase_edited["updated"] is True and purchase_edited["status"]=="issued"
+            assert float(purchase_edited["total"])==26
+            assert purchase_edited["journal_entry_id"]!=purchase_first_journal_id
+            assert conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (purchase_first_journal_id,)
+            ).fetchone()[0] is not None
+            assert conn.execute(
+                "SELECT description,unit_price FROM public.invoice_lines WHERE invoice_id=%s",
+                (purchase_draft["id"],)
+            ).fetchone()==("شراء مخزون بعد التعديل",13)
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='invoice' AND entity_id=%s AND action='invoice.edit.reversal'",
+                (company_a,purchase_draft["id"])
+            ).fetchone()[0]==1
+            purchase_issued=purchase_edited
 
             # Move the full receipt away from its source warehouse while
             # keeping the company-wide quantity unchanged. A void must reject
@@ -2485,9 +2516,9 @@ def main() -> None:
                    source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
                    created_by_id,created_at,company_id)
                 VALUES
-                  (CURRENT_DATE,'transfer_out',%s,%s,%s,-2,12,-24,'transfer',NULL,'PUR-VOID-OUT','',
+                  (CURRENT_DATE,'transfer_out',%s,%s,%s,-2,13,-26,'transfer',NULL,'PUR-VOID-OUT','',
                    NULL,NULL,%s,now(),%s),
-                  (CURRENT_DATE,'transfer_in',%s,%s,%s,2,12,24,'transfer',NULL,'PUR-VOID-IN','',
+                  (CURRENT_DATE,'transfer_in',%s,%s,%s,2,13,26,'transfer',NULL,'PUR-VOID-IN','',
                    NULL,NULL,%s,now(),%s)
             """,(purchase_item_id,purchase_variant_id,raw_wh,profile_a,company_a,
                   purchase_item_id,purchase_variant_id,fg_wh,profile_a,company_a))
@@ -2519,9 +2550,9 @@ def main() -> None:
                    source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
                    created_by_id,created_at,company_id)
                 VALUES
-                  (CURRENT_DATE,'transfer_out',%s,%s,%s,-2,12,-24,'transfer',NULL,'PUR-VOID-RETURN-OUT','',
+                  (CURRENT_DATE,'transfer_out',%s,%s,%s,-2,13,-26,'transfer',NULL,'PUR-VOID-RETURN-OUT','',
                    NULL,NULL,%s,now(),%s),
-                  (CURRENT_DATE,'transfer_in',%s,%s,%s,2,12,24,'transfer',NULL,'PUR-VOID-RETURN-IN','',
+                  (CURRENT_DATE,'transfer_in',%s,%s,%s,2,13,26,'transfer',NULL,'PUR-VOID-RETURN-IN','',
                    NULL,NULL,%s,now(),%s)
             """,(purchase_item_id,purchase_variant_id,fg_wh,profile_a,company_a,
                   purchase_item_id,purchase_variant_id,raw_wh,profile_a,company_a))
@@ -2536,7 +2567,7 @@ def main() -> None:
                 "WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s",
                 (company_a,purchase_draft["id"])
             ).fetchone()
-            assert float(purchase_void_stock[0])==-2 and float(purchase_void_stock[1])==24
+            assert float(purchase_void_stock[0])==-2 and float(purchase_void_stock[1])==26
             assert str(purchase_void_stock[2])==purchase_date.isoformat()
             purchase_original_journal = conn.execute(
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
