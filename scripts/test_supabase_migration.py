@@ -3172,6 +3172,19 @@ def main() -> None:
             "SELECT item_id FROM public.invoice_lines WHERE id=%s",
             (manager_edit_line_id,),
         ).fetchone()[0] == imported_item_id, "The issued test invoice must retain its original imported stock item"
+        old_tracked_ids=conn.execute("""
+            SELECT COALESCE(array_agg(DISTINCT il.item_id ORDER BY il.item_id),'{}'::integer[])
+            FROM public.invoice_lines il JOIN public.items it
+              ON it.id=il.item_id AND it.company_id=il.company_id
+            WHERE il.invoice_id=%s AND il.company_id=%s AND it.track_inventory
+        """,(manager_edit_invoice_id,company_a)).fetchone()[0]
+        new_tracked_ids=conn.execute("""
+            SELECT COALESCE(array_agg(DISTINCT x.item_id ORDER BY x.item_id),'{}'::integer[])
+            FROM jsonb_to_recordset(%s::jsonb) AS x(item_id integer)
+            JOIN public.items it ON it.id=x.item_id AND it.company_id=%s
+            WHERE it.track_inventory
+        """,(json.dumps(manager_edit_payload["lines"]),company_a)).fetchone()[0]
+        assert old_tracked_ids==new_tracked_ids,(old_tracked_ids,new_tracked_ids)
         manager_edit_payload={
             "kind":"sales","contact_id":contact_id,"issue_date":date.today().isoformat(),"discount_total":0,
             "notes":"مستورد من Manager.io — تعديل اختبار",
