@@ -264,6 +264,38 @@ def main() -> None:
                 raise RuntimeError(
                     f"Optimized screen-access helper has unexpected security/execute grants: {screen_access_privileges}"
                 )
+        if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
+            path.name == "20261201040000_fix_manager_source_account_link_normalization.sql" for path in MIGRATIONS
+        ):
+            source_link_definition = conn.execute(
+                "SELECT pg_get_functiondef('public.link_manager_import_source_objects_to_masters(integer,integer)'::regprocedure)"
+            ).fetchone()[0]
+            for required_fragment in (
+                "SECURITY DEFINER",
+                "auth.role()",
+                "SELECT lower(btrim(a.source_name)) AS source_key",
+                "GROUP BY lower(btrim(a.source_name))",
+                "count(DISTINCT lower(btrim(a2.source_name)))",
+            ):
+                if required_fragment not in source_link_definition:
+                    raise RuntimeError(
+                        f"Manager source linker is missing normalized account matching: {required_fragment}"
+                    )
+            if "SELECT lower(a.source_name) AS source_key" in source_link_definition:
+                raise RuntimeError("Manager source linker still selects a non-grouped account-name expression")
+            source_link_grants = conn.execute(
+                """SELECT p.prosecdef,
+                          has_function_privilege('service_role',p.oid,'EXECUTE'),
+                          has_function_privilege('authenticated',p.oid,'EXECUTE'),
+                          has_function_privilege('anon',p.oid,'EXECUTE')
+                   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   WHERE n.nspname='public' AND p.proname='link_manager_import_source_objects_to_masters'
+                     AND pg_get_function_identity_arguments(p.oid)='p_company_id integer, p_job_id integer'"""
+            ).fetchone()
+            if source_link_grants != (True, True, False, False):
+                raise RuntimeError(
+                    f"Manager source linker has unexpected security/execute grants: {source_link_grants}"
+                )
         stock_reconcile_definition = conn.execute(
             "SELECT pg_get_functiondef('public.reconcile_manager_import_stock(integer)'::regprocedure)"
         ).fetchone()[0]
