@@ -472,6 +472,13 @@ export async function apiJson(path, options = {}) {
       if(error) throw error;
       return result(data);
     }
+    if ((match = path.match(/^\\/production\\/work-orders\\/(\\d+)$/)) && method === 'PATCH') {
+      const {data,error}=await supabase.rpc('update_work_order',{
+        p_company_id:companyId,p_work_order_id:Number(match[1]),p_payload:body,
+      });
+      if(error) throw error;
+      return result(data);
+    }
     if ((match = path.match(/^\/production\/work-orders\/(\d+)\/costs$/)) && method === 'POST') {
       const {data,error}=await supabase.rpc('add_work_order_cost',{
         p_company_id:companyId,p_work_order_id:Number(match[1]),p_payload:body,
