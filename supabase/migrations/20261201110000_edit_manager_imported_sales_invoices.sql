@@ -4,7 +4,8 @@
 
 CREATE OR REPLACE FUNCTION private.rebuild_manager_import_stock_layers(
   p_company_id integer,
-  p_job_id integer
+  p_job_id integer,
+  p_edited_staging_id bigint
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -21,6 +22,8 @@ DECLARE
   v_consumed numeric := 0;
   v_cover numeric := 0;
   v_remaining numeric := 0;
+  v_move_cost numeric := 0;
+  v_is_downstream boolean := false;
   v_layer_id integer;
   v_layers integer := 0;
   v_value numeric := 0;
@@ -148,9 +151,10 @@ BEGIN
       ORDER BY sm.movement_date,sm.id
     LOOP
       IF v_move.quantity<0 THEN
+        v_move_cost:=0;
         v_to_consume:=abs(v_move.quantity);
         FOR v_layer IN
-          SELECT sl.id,sl.quantity_remaining
+          SELECT sl.id,sl.quantity_remaining,sl.unit_cost
           FROM public.stock_layers sl
           JOIN public.stock_movements source_move ON source_move.id=sl.movement_id
           WHERE sl.company_id=p_company_id
@@ -169,12 +173,56 @@ BEGIN
         LOOP
           EXIT WHEN v_to_consume<=0;
           v_consumed:=LEAST(v_to_consume,v_layer.quantity_remaining);
+          v_move_cost:=v_move_cost+(v_consumed*v_layer.unit_cost);
           UPDATE public.stock_layers
           SET quantity_remaining=quantity_remaining-v_consumed
           WHERE id=v_layer.id AND company_id=p_company_id;
           v_to_consume:=v_to_consume-v_consumed;
         END LOOP;
-        v_deficit:=v_deficit+v_to_consume;
+        IF v_to_consume>0 THEN
+          IF COALESCE(v_move.unit_cost,0)<=0
+             AND COALESCE(v_move.total_cost,0)<=0 THEN
+            RAISE EXCEPTION 'An imported sale has uncovered stock with no usable source cost'
+              USING ERRCODE='55000';
+          END IF;
+          v_move_cost:=v_move_cost+(v_to_consume*
+            COALESCE(NULLIF(v_move.total_cost,0)/NULLIF(abs(v_move.quantity),0),v_move.unit_cost,0));
+          v_deficit:=v_deficit+v_to_consume;
+        END IF;
+        v_move_cost:=round(v_move_cost,2);
+
+        IF v_move.staging_id=p_edited_staging_id THEN
+          UPDATE public.stock_movements
+          SET total_cost=v_move_cost,
+              unit_cost=CASE WHEN abs(v_move.quantity)>0
+                THEN round(v_move_cost/abs(v_move.quantity),4) ELSE 0 END
+          WHERE id=v_move.id AND company_id=p_company_id;
+        ELSE
+          SELECT EXISTS (
+            SELECT 1
+            FROM (
+              SELECT em.movement_date,em.id
+              FROM public.manager_import_postings ep
+              JOIN public.stock_movements em
+                ON em.id=ep.record_id AND em.company_id=ep.company_id
+              WHERE ep.job_id=p_job_id AND ep.company_id=p_company_id
+                AND ep.staging_id=p_edited_staging_id
+                AND ep.record_type='stock_movement'
+                AND em.item_id=v_move.item_id
+                AND em.variant_id IS NOT DISTINCT FROM v_move.variant_id
+                AND em.warehouse_id=v_move.warehouse_id
+                AND em.quantity<0
+              ORDER BY em.movement_date DESC,em.id DESC
+              LIMIT 1
+            ) last_edit
+            WHERE (v_move.movement_date,v_move.id)>(last_edit.movement_date,last_edit.id)
+          ) INTO v_is_downstream;
+          IF v_is_downstream
+             AND abs(round(COALESCE(v_move.total_cost,0),2)-v_move_cost)>0.01 THEN
+            RAISE EXCEPTION 'Editing this invoice would change the FIFO cost of a later imported sale; reconcile downstream sales first'
+              USING ERRCODE='55000';
+          END IF;
+        END IF;
       ELSIF v_move.quantity>0 THEN
         v_cover:=LEAST(v_deficit,v_move.quantity);
         v_deficit:=v_deficit-v_cover;
@@ -941,7 +989,13 @@ BEGIN
       WHERE p.job_id=v_job_id AND p.company_id=p_company_id
         AND p.staging_id=v_staging_id AND p.record_type='stock_movement';
 
-      PERFORM private.rebuild_manager_import_stock_layers(p_company_id,v_job_id);
+      PERFORM private.rebuild_manager_import_stock_layers(p_company_id,v_job_id,v_staging_id);
+    SELECT COALESCE(sum(sm.total_cost),0)
+    INTO v_cost_total
+    FROM public.manager_import_postings p
+    JOIN public.stock_movements sm ON sm.id=p.record_id AND sm.company_id=p.company_id
+    WHERE p.job_id=v_job_id AND p.company_id=p_company_id
+      AND p.staging_id=v_staging_id AND p.record_type='stock_movement';
     ELSE
       SELECT round(COALESCE(sum(sm.total_cost),0),2)
       INTO v_cost_total
