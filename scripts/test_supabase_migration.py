@@ -3399,7 +3399,7 @@ def main() -> None:
             conn.execute("DELETE FROM public.manager_import_postings WHERE job_id=%s",(manager_edit_job_id,))
             conn.execute("DELETE FROM public.manager_import_staging WHERE job_id=%s",(manager_edit_job_id,))
             conn.execute("DELETE FROM public.import_jobs WHERE id=%s",(manager_edit_job_id,))
-            conn.execute("DELETE FROM public.idempotency_keys WHERE company_id=%s AND (key LIKE 'manager-invoice-edit-%' OR key LIKE 'mgr-inv-%')",
+            conn.execute("DELETE FROM public.idempotency_keys WHERE company_id=%s AND (key LIKE 'manager-invoice-edit-%%' OR key LIKE 'mgr-inv-%%')",
                          (company_a,))
             conn.execute("DELETE FROM public.items WHERE id=%s",(imported_item_id,))
             conn.execute("DELETE FROM public.warehouses WHERE id=%s",(import_wh,))
