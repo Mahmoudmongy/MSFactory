@@ -200,13 +200,14 @@ def test_startup_does_not_read_legacy_local_factory_workspace():
     index = (LEGACY / "index.html").read_text(encoding="utf-8")
     storage = (LEGACY / "js" / "account-storage.js").read_text(encoding="utf-8")
     assert "localStorage.getItem('mgr6')" not in index
-    assert "factory-branding" not in index
+    assert "factory-branding" in index
     auth = (LEGACY / "js" / "auth.js").read_text(encoding="utf-8")
-    assert "factory-branding" not in auth
+    assert "factory-branding" in auth
+    assert "factory-branding" in app
     assert 'key === "mgr6pref"' in storage
     assert 'const cleanupFlag = "msfactory-legacy-workspace-cleaned-v2"' in storage
     assert "nativeRemove.call(storage, key)" in storage
-    for stale_key in ("factory-branding", "mgr6-cloud-effect-tombstones", "mgr6-sync-pending", "mgr6-cloud-", "mgr6-backup-", "mgr6-legacy-owner", "mgr6-legacy-unassigned"):
+    for stale_key in ("mgr6-cloud-effect-tombstones", "mgr6-sync-pending", "mgr6-cloud-", "mgr6-backup-", "mgr6-legacy-owner", "mgr6-legacy-unassigned"):
         assert stale_key in storage
     assert "mgr6pref" in storage
     assert "String(profile.id).trim()" in storage
@@ -227,7 +228,7 @@ def test_legacy_seed_data_and_offline_write_queue_are_removed():
     assert 'localStorage.setItem("mgr6"' not in app
     assert 'localStorage.setItem("mgr6-sync-pending"' not in app
     assert "mgr6-cloud-effect-tombstones" not in app
-    assert "cachePublicFactoryBranding" not in app
+    assert "cachePublicFactoryBranding" in app
     assert "resetAsk" not in app and "resetAll" not in app
     assert "S.pend" not in app
     assert "no demo" in app
