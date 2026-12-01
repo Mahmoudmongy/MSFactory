@@ -827,6 +827,30 @@ def main() -> None:
                 "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)", journal_args
             ).fetchone()[0])
             assert first_entry["id"] == repeated_entry["id"], "Idempotency key created a duplicate journal entry"
+            journal_edit_payload = {
+                "entry_date":date.today().isoformat(),"memo":"قيد اختبار بعد التعديل",
+                "reference":first_entry.get("reference") or "",
+                "idempotency_key":"journal-edit-test-0001",
+                "lines":[
+                    {"account_id":cash_account,"debit":150,"credit":0,"description":"مدين بعد التعديل"},
+                    {"account_id":capital_account,"debit":0,"credit":150,"description":"دائن بعد التعديل"}
+                ]
+            }
+            edited_entry = unpack_json(conn.execute(
+                "SELECT public.update_journal_entry(%s,%s,%s::jsonb)",
+                (company_a,first_entry["id"],json.dumps(journal_edit_payload))
+            ).fetchone()[0])
+            assert edited_entry["updated"] is True and float(edited_entry["debit"])==150
+            assert conn.execute(
+                "SELECT memo FROM public.journal_entries WHERE id=%s",(first_entry["id"],)
+            ).fetchone()[0]=="قيد اختبار بعد التعديل"
+            assert conn.execute(
+                "SELECT sum(debit) FROM public.journal_lines WHERE entry_id=%s",(first_entry["id"],)
+            ).fetchone()[0]==150
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='journal_entry' AND entity_id=%s AND action='journal_entry.update'",
+                (company_a,first_entry["id"])
+            ).fetchone()[0]==1
             assert conn.execute(
                 "SELECT count(*) FROM public.journal_entries WHERE company_id=%s", (company_a,)
             ).fetchone()[0] == 1
