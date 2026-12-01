@@ -210,7 +210,7 @@ def test_startup_does_not_read_legacy_local_factory_workspace():
         assert stale_key in storage
     assert "mgr6pref" in storage
     assert "String(profile.id).trim()" in storage
-    assert "legacy workspace" in storage
+    assert "Operational factory data is loaded from Supabase" in storage
 
 
 def test_service_worker_cache_version_is_bumped_for_this_release():
