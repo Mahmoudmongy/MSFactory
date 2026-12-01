@@ -927,3 +927,13 @@ def test_nested_modal_back_and_outside_dismissal_preserve_parent_context():
     assert "if(CUR!==t)return false" in LEGACY_DIALOGS_JS
     assert "closeTab(target)" in LEGACY_DIALOGS_JS
     assert "t.restoreScroll=rememberScroll()" in LEGACY_DIALOGS_JS
+
+
+def test_sidebar_drawer_breakpoint_matches_javascript_and_releases_layout_width():
+    assert "window.innerWidth <= 860" in LEGACY_JS
+    assert "@media(max-width:860px)" in LEGACY_CSS
+    drawer = LEGACY_CSS[LEGACY_CSS.rfind("@media(max-width:860px)"):]
+    assert "#app{display:block}" in drawer
+    assert "position:fixed" in drawer and "flex:none" in drawer
+    assert "#sb.open{transform:translateX(0)}" in drawer
+    assert "#cn{width:100%;min-width:0" in drawer
