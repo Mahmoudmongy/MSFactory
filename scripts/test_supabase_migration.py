@@ -234,6 +234,33 @@ def main() -> None:
             raise RuntimeError(
                 f"Canonical RPC definition hashes differ from the verified replay: {actual_rpc_hashes}"
             )
+        optimized_screen_access = conn.execute(
+            "SELECT pg_get_functiondef('private.has_any_screen_access(integer,text[],text)'::regprocedure)"
+        ).fetchone()[0]
+        for required_fragment in (
+            "WHEN m.role IN ('owner','admin') THEN TRUE",
+            "FROM public.memberships AS m",
+            "LEFT JOIN public.employee_profiles AS ep",
+            "WHERE private.has_screen_access(p_company_id,s.screen,p_mode)",
+        ):
+            if required_fragment not in optimized_screen_access:
+                raise RuntimeError(
+                    f"Optimized screen-access helper is missing required behavior: {required_fragment}"
+                )
+        if "bool_or(private.has_screen_access" in optimized_screen_access:
+            raise RuntimeError("Screen-access helper still performs one nested permission lookup per screen")
+        screen_access_privileges = conn.execute(
+            """SELECT p.prosecdef,
+                      has_function_privilege('authenticated',p.oid,'EXECUTE'),
+                      has_function_privilege('anon',p.oid,'EXECUTE')
+               FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+               WHERE n.nspname='private' AND p.proname='has_any_screen_access'
+                 AND pg_get_function_identity_arguments(p.oid)='p_company_id integer, p_screens text[], p_mode text'"""
+        ).fetchone()
+        if screen_access_privileges != (True, True, False):
+            raise RuntimeError(
+                f"Optimized screen-access helper has unexpected security/execute grants: {screen_access_privileges}"
+            )
         stock_reconcile_definition = conn.execute(
             "SELECT pg_get_functiondef('public.reconcile_manager_import_stock(integer)'::regprocedure)"
         ).fetchone()[0]
