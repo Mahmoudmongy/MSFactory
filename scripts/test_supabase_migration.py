@@ -2555,6 +2555,42 @@ def main() -> None:
                 "SELECT id FROM public.accounts WHERE company_id=%s AND code='5100'",
                 (company_a,)
             ).fetchone()[0]
+            work_order_edit_payload = {
+                "item_id":item_id,"warehouse_id":fg_wh,
+                "start_date":date.today().isoformat(),"due_date":date.today().isoformat(),
+                "notes":"أمر إنتاج بعد التعديل",
+                "outputs":[
+                    {"variant_id":variant_id,"quantity":3},
+                    {"variant_id":alt_variant_id,"quantity":1}
+                ],
+                "materials":[{
+                    "item_id":item_id,"variant_id":variant_id,
+                    "warehouse_id":fg_wh,"quantity":1,"notes":"خامة بعد التعديل"
+                }],
+                "costs":[{"account_id":expense_account,"amount":7,"notes":"تطريز قبل بدء التشغيل"}]
+            }
+            work_order_updated = unpack_json(conn.execute(
+                "SELECT public.update_work_order(%s,%s,%s::jsonb)",
+                (company_a,production_order["id"],json.dumps(work_order_edit_payload))
+            ).fetchone()[0])
+            assert work_order_updated["updated"] is True
+            assert work_order_updated["status"] == "draft" and work_order_updated["quantity"] == 4
+            assert conn.execute(
+                "SELECT count(*) FROM public.work_order_outputs WHERE company_id=%s AND work_order_id=%s",
+                (company_a,production_order["id"])
+            ).fetchone()[0] == 2
+            assert conn.execute(
+                "SELECT quantity FROM public.work_order_materials WHERE company_id=%s AND work_order_id=%s",
+                (company_a,production_order["id"])
+            ).fetchone()[0] == 1
+            assert conn.execute(
+                "SELECT sum(amount) FROM public.work_order_costs WHERE company_id=%s AND work_order_id=%s",
+                (company_a,production_order["id"])
+            ).fetchone()[0] == 7
+            assert conn.execute(
+                "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND entity_type='work_order' AND entity_id=%s AND action='work_order.update'",
+                (company_a,production_order["id"])
+            ).fetchone()[0] == 1
             extra_cost_payload = {
                 "account_id":expense_account,"amount":5,"notes":"تطريز",
                 "idempotency_key":"production-cost-test-0001"
@@ -2576,7 +2612,19 @@ def main() -> None:
                 "SELECT public.start_work_order(%s,%s)",
                 (company_a,production_order["id"])
             ).fetchone()[0])
-            assert started["status"]=="in_progress" and started["material_cost"]==10 and started["extra_cost"]==5
+            assert started["status"]=="in_progress" and started["material_cost"]==10 and started["extra_cost"]==12
+            conn.execute("SAVEPOINT reject_started_work_order_edit")
+            rejected_started_edit=False
+            try:
+                conn.execute(
+                    "SELECT public.update_work_order(%s,%s,%s::jsonb)",
+                    (company_a,production_order["id"],json.dumps(work_order_edit_payload))
+                )
+            except Exception:
+                rejected_started_edit=True
+            conn.execute("ROLLBACK TO SAVEPOINT reject_started_work_order_edit")
+            conn.execute("RELEASE SAVEPOINT reject_started_work_order_edit")
+            assert rejected_started_edit, "started work orders must not be edited in place"
             assert started_replay["already_started"] is True
             work_material = conn.execute(
                 "SELECT cost_amount,variant_id,warehouse_id FROM public.work_order_materials WHERE work_order_id=%s",
