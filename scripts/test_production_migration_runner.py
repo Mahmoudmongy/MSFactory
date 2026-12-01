@@ -31,7 +31,7 @@ EXPECTED_FUNCTIONS = {
     ("private", "update_payment_batch_screen_internal"),
     ("private", "is_manager_imported_record"),
     ("private", "rebuild_manager_import_stock_layers"),
-    ("private", "update_manager_import_sales_invoice_internal"),
+    ("private", "update_manager_import_sales_invoice_internal"),\n    ("private", "void_invoice_screen_internal"),
     ("public", "update_invoice_draft"),
     ("public", "delete_invoice_draft"),
     ("public", "issue_invoice"),
