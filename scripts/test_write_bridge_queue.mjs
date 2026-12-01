@@ -108,6 +108,8 @@ test('production work orders persist their multi-variant outputs and lifecycle t
   assert.match(client, /rpc\('add_work_order_cost'/);
   const bootstrapMigration = await readFile(new URL('../supabase/migrations/20261125002004_factory_load_bootstrap.sql', import.meta.url), 'utf8');
   assert.match(bootstrapMigration, /'costs', COALESCE\([\s\S]*?FROM public\.work_order_costs AS wc/);
+  const invoiceJournalLinkMigration = await readFile(new URL('../supabase/migrations/20261201220000_bootstrap_invoice_journal_links.sql', import.meta.url), 'utf8');
+  assert.match(invoiceJournalLinkMigration, /'journal_entry_id',i\.journal_entry_id/);
   assert.match(bootstrapMigration, /'outputs', COALESCE\([\s\S]*?FROM public\.work_order_outputs AS oo/);
   assert.match(reader, /subs: \(o\.outputs \|\| \[\]\)/);
   assert.match(reader, /x: \(o\.costs \|\| \[\]\)/);
