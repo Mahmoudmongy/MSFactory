@@ -50,7 +50,7 @@
 - JS: index.html يحمل كل وحدات الشاشات كـ defer مع app.js؛ هذا يزيد حجم التنزيل والتحليل الأولي. تقسيم app.js أو تحميل الشاشات عند الطلب يحتاج تغييراً معمارياً واختباراً تفاعلياً لكل شاشة، لذلك لم يتم نقل وحدات الشاشات عشوائياً.
 - 540 ملفاً متتبعاً في Main عند SHA 51fcec8e4131614400c6e197db9d5f0008463d88.
 - 64 ملفاً تحت legacy/.
-- قياس أحجام ملفات المصدر من Git tree عند HEAD الحالي: 942,662 بايت JavaScript و290,741 بايت CSS عبر 48 ملفاً. أكبر ملف JavaScript هو `legacy/js/app.js` بحجم 462,145 بايت (نحو 49% من مجموع JavaScript)، يليه `dashboard.js` بحجم 89,930 بايت. هذه أحجام المصدر قبل gzip/Brotli وليست أحجام النقل الفعلية.
+- قياس أحجام ملفات المصدر من Git tree عند HEAD الحالي: 942,460 بايت JavaScript و290,741 بايت CSS عبر 48 ملفاً. أكبر ملف JavaScript هو `legacy/js/app.js` بحجم 460,943 بايت (نحو 49% من مجموع JavaScript)، يليه `dashboard.js` بحجم 89,930 بايت. هذه أحجام المصدر قبل gzip/Brotli وليست أحجام النقل الفعلية.
 - `legacy/index.html` يحمّل 32 نقطة script في الصفحة الرئيسية، منها وحدات شاشات وسجل Manager والتدقيق. هذا يفسر جزءاً من تكلفة التحليل الأولي على الهاتف؛ لم يتم تحويلها إلى تحميل كسول في هذه الدفعة لأن ترتيب تسجيل الشاشات واعتمادها على globals يحتاج اختبار تشغيل مرئي لكل شاشة قبل التقسيم.
 - Service Worker يخزن الملفات الثابتة بعد تحميلها، لكنه لا يقلل حجم أول تنزيل؛ كما أن تحميل كل script من HTML يعني أن المستخدم يحتاج تنزيلها في أول فتح/تحديث حتى لو لم يفتح الشاشة المرتبطة بها.
 - لم تظهر ملفات preview-ui أو preview.html أو مخلفات مؤقتة/نسخ احتياطية بالأنماط الشائعة.
@@ -127,7 +127,9 @@
 - القياسات المؤكدة ما زالت قياسات PostgreSQL ووزن الأصول المذكورة أعلاه. لم يتم إجراء CPU profile أو Network waterfall أو LCP/INP على هاتف وكمبيوتر فعليين من هذه الجلسة؛ لا ندعي أن قياس الجهاز قد اكتمل.
 
 
-## آخر تحقق بعد دمج PR #45 — 1 ديسمبر 2026
+## لقطة تحقق سابقة بعد PR #45 — 1 ديسمبر 2026، 09:25 UTC (تاريخية)
+
+
 
 - Main SHA: 5d57810dbfb32984f19943806269db0004cd670f.
 - CI run 46615437843: success؛ 788 اختبار Python، coverage 88.39%، replay للمigrations النشطة والتاريخ المستعاد، وBuild ناجح.
@@ -136,3 +138,13 @@
 - Supabase advisors: لا تحذيرات Performance أو Health عند آخر فحص. لا توجد findings حرجة. تبقى تحذيرات أمنية غير حرجة: Leaked Password Protection معطل، و59 دالة SECURITY DEFINER متاحة للمستخدم المصادق؛ جميع 61 دالة في public لها search_path فارغ وanon لا يملك EXECUTE عليها.
 - سجل runtime_errors: صفر أخطاء، وصفر غير محلول.
 - لا توجد عينات Cloudflare Workers Observability في نافذة 24 ساعة، لذلك لا يمكن استنتاج حجم نقل الزوار أو TTFB منها. كما لم يتوفر trace CPU/Network/LCP/INP على أجهزة فعلية.
+
+
+## تحقق آخر إصدار للكود قبل PR #48 — 1 ديسمبر 2026، 09:36 UTC
+
+- Main SHA: `c3d9226910287d6fcdd795c4e52e5bf7d9e2492d`.
+- CI run [46617244431](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46617244431): success؛ 788 اختبار Python، coverage 88.39%، وفحوص migration/RLS وBuild ناجحة.
+- Production deployment run [46618068762](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46618068762): success؛ Worker `msfactory` Version 22، 100% traffic. Deployment ID `6dc21f85-12bd-4c9b-a2d9-7be9566567f0`.
+- Manager archive workflow [46618156282](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46618156282): success على أحدث Main؛ تخطى فك الملف وإعادة الإدراج لأن الأرشيف مكتمل بالفعل. لم تُكرر البيانات.
+- Supabase Production: 1,315 كائناً decoded، 3,147 تغييراً decoded، 1,315 إصداراً أولياً؛ 118 ربط master (67 صنفاً و35 جهة اتصال و16 حساباً)، و0 تعديلات محفوظة و0 تطبيق على سجلات التشغيل.
+- ما زال قياس الأجهزة الفعلية غير متاح: لا CPU profile أو Network waterfall أو LCP/INP من هاتف وكمبيوتر. لا تُفسر أرقام EXPLAIN وpayload على أنها قياس لتجربة المستخدم النهائية.
