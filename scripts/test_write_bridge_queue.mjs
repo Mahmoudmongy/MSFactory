@@ -117,6 +117,33 @@ test('production work orders persist their multi-variant outputs and lifecycle t
 });
 
 
+test('manual journal entries support complete audited edits while imported journals stay protected', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261201200000_update_manual_journal_entries.sql', import.meta.url), 'utf8');
+  assert.match(bridge, /wrapSave\('saveJ'/);
+  assert.match(bridge, /json\('\/journal\/' \+ serverRef\(row\), 'PATCH', payload\)/);
+  assert.match(client, /rpc\('update_journal_entry'/);
+  assert.match(migration, /v_entry\.source_type<>'manual'/);
+  assert.match(migration, /reversed_by_entry_id IS NOT NULL/);
+  assert.match(migration, /journal_entry\.update/);
+  assert.match(migration, /before.*after/);
+});
+
+test('issued purchase invoice edits reverse and repost stock and journals atomically', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../supabase/migrations/20261201210000_edit_issued_purchase_invoices.sql', import.meta.url), 'utf8');
+  assert.match(bridge, /invoice-edit:/);
+  assert.match(migration, /v_old_kind='purchase' AND v_new_kind='purchase' AND v_old_status='issued'/);
+  assert.match(migration, /private\.void_invoice_screen_internal/);
+  assert.match(migration, /private\.update_invoice_draft_screen_internal/);
+  assert.match(migration, /private\.issue_invoice_screen_internal/);
+  assert.match(migration, /quantity_remaining<v_line\.quantity/);
+  assert.match(migration, /invoice\.edit\.reversal/);
+});
+
 test('damaged-stock bridge maps the selected colour/size variant and calls the atomic RPC', async () => {
   const { readFile } = await import('node:fs/promises');
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
