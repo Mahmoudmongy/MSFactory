@@ -15,7 +15,7 @@
  * translated through `serverRef()` first, so a document can reference a partner
  * created a moment ago.
  */
-import { apiJson } from './supabase.js?v=24';
+import { apiJson } from './supabase.js?v=25';
 import { hydrateLegacyState } from './read-bridge.js?v=10';
 import { createWriteQueue } from './write-bridge-queue.mjs';
 
