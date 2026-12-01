@@ -3220,6 +3220,13 @@ def main() -> None:
             (manager_edit_new_journal_id,),
         ).fetchone()
         assert float(new_journal_balance[0])==220 and float(new_journal_balance[1])==220
+        customer_balance_delta=conn.execute("""
+            SELECT COALESCE(sum(jl.debit-jl.credit),0)
+            FROM public.journal_lines jl
+            WHERE jl.account_id=%s AND jl.contact_id=%s
+              AND jl.entry_id=ANY(%s)
+        """,(ar_account_id,contact_id,[manager_edit_new_journal_id,payment_journal_id])).fetchone()[0]
+        assert float(customer_balance_delta)==151
         edited_movement=conn.execute(
             "SELECT quantity,total_cost FROM public.stock_movements WHERE id=%s",
             (sale_movement_id,),
