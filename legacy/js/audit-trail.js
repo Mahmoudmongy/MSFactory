@@ -105,14 +105,34 @@ function ensureUi() {
         '<small id="factory-audit-subtitle"></small></div>' +
         '<button type="button" class="rd" id="factory-audit-close">إغلاق ✕</button>' +
       '</div>' +
-      '<div class="card"><input id="factory-audit-search" type="search" placeholder="بحث بالمرجع أو نوع السجل أو العملية" style="max-width:460px;width:100%">' +
-      '<span id="factory-audit-status" style="margin-inline-start:10px"></span></div>' +
+      '<div class="card factory-audit-filters">' +
+        '<input id="factory-audit-search" type="search" placeholder="بحث بالمرجع أو البيان أو العملية">' +
+        '<select id="factory-audit-entity"><option value="">كل الأقسام</option><option value="invoice">الفواتير</option><option value="journal_entry">القيود اليومية</option><option value="payment">السندات</option><option value="stock_movement">حركات المخزون</option><option value="production_order">أوامر الإنتاج</option><option value="work_order">الهالك</option><option value="contact">العملاء والموردون</option><option value="item">الأصناف</option></select>' +
+        '<select id="factory-audit-action"><option value="">كل الإجراءات</option><option value="create">إضافة</option><option value="update">تعديل</option><option value="issue">ترحيل</option><option value="reverse">عكس / تراجع</option><option value="delete">حذف</option></select>' +
+        '<input id="factory-audit-user" type="search" placeholder="معرّف المستخدم">' +
+        '<label>من <input id="factory-audit-from" type="date"></label><label>إلى <input id="factory-audit-to" type="date"></label>' +
+        '<button type="button" class="g" id="factory-audit-clear">مسح الفلاتر</button>' +
+        '<span id="factory-audit-status"></span></div>' +
       '<div id="factory-audit-content"></div>' +
     '</div>';
   document.body.appendChild(panel);
   panel.querySelector('#factory-audit-close').addEventListener('click', closePanel);
   panel.addEventListener('click', event => { if (event.target === panel) closePanel(); });
-  panel.querySelector('#factory-audit-search').addEventListener('input', renderRows);
+  ['factory-audit-search','factory-audit-entity','factory-audit-action','factory-audit-user','factory-audit-from','factory-audit-to']
+    .forEach(id => panel.querySelector('#'+id).addEventListener('input',renderRows));
+  panel.querySelector('#factory-audit-clear').addEventListener('click',()=>{
+    ['search','entity','action','user','from','to'].forEach(key=>{const field=panel.querySelector('#factory-audit-'+key);if(field)field.value='';});
+    renderRows();
+  });
+  panel.querySelector('#factory-audit-content').addEventListener('click',event=>{
+    const button=event.target.closest('[data-audit-action]');if(!button)return;
+    const source=button.dataset.source,id=button.dataset.recordId,action=button.dataset.auditAction;
+    if(action==='view'&&typeof window.openRef==='function')window.openRef(source,Number(id));
+    else if(action==='reverse'&&typeof window.delRef==='function')window.delRef(source,Number(id));
+    else if(action==='delete-draft'&&typeof window.delGo==='function'){
+      if(confirm(text('حذف مسودة الفاتورة نهائيًا؟ لن يؤثر ذلك على فاتورة مرحّلة.','Permanently delete this invoice draft? Issued invoices are not affected.')))window.delGo('doc',Number(id));
+    }
+  });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && panel.style.display !== 'none') closePanel();
   });
@@ -136,10 +156,84 @@ async function verifyAdmin() {
   }
 }
 
-function payloadText(payload) {
-  if (payload === null || payload === undefined || payload === '') return '—';
-  try { return JSON.stringify(typeof payload === 'string' ? JSON.parse(payload) : payload, null, 2); }
-  catch { return String(payload); }
+const payloadLabels = {
+  request:'البيانات المطلوبة',result:'نتيجة العملية',id:'المعرّف',invoice_id:'رقم الفاتورة',
+  journal_entry_id:'رقم القيد',payment_id:'رقم السند',item_id:'رقم الصنف',variant_id:'المتغير',
+  warehouse_id:'المخزن',source_warehouse_id:'المخزن المصدر',damaged_warehouse_id:'مخزن الهالك',
+  contact_id:'العميل / المورد',quantity:'الكمية',unit_cost:'تكلفة الوحدة',cost:'التكلفة',
+  total:'الإجمالي',amount:'المبلغ',number:'رقم المستند',kind:'النوع',status:'الحالة',
+  reason:'السبب',notes:'ملاحظات',description:'البيان',date:'التاريخ',entry_date:'تاريخ القيد',
+  lines:'البنود',outputs:'الإنتاج',materials:'الخامات',allocations:'التخصيصات',
+  before:'قبل التعديل',after:'بعد التعديل',old_contact_id:'الطرف السابق',new_contact_id:'الطرف الجديد'
+};
+function payloadLabel(key) {
+  if (payloadLabels[key]) return text(payloadLabels[key], key.replace(/_/g,' '));
+  return String(key || '').replace(/_/g,' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+function payloadValue(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? text('نعم','Yes') : text('لا','No');
+  if (typeof value === 'number') return Number.isFinite(value) ? value.toLocaleString('en-US',{maximumFractionDigits:4}) : '—';
+  if (typeof value === 'string') {
+    const trimmed=value.trim();
+    if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+      try { return renderPayload(JSON.parse(trimmed),1); } catch (_) {}
+    }
+    return esc(value.length>2000 ? value.slice(0,2000)+'…' : value);
+  }
+  if (Array.isArray(value)) return renderPayload(value,1);
+  if (typeof value === 'object') return renderPayload(value,1);
+  return esc(String(value));
+}
+function renderPayload(payload, depth=0) {
+  if (payload === null || payload === undefined || payload === '') return '<span class="mu">—</span>';
+  if (depth > 4) return '<span class="mu">…</span>';
+  if (Array.isArray(payload)) {
+    if (!payload.length) return '<span class="mu">لا توجد تفاصيل</span>';
+    return '<div class="factory-audit-payload-list">'+payload.slice(0,40).map((item,index)=>
+      '<section class="factory-audit-payload-item"><b>'+text('بند ','Item ')+(index+1)+'</b>'+renderPayload(item,depth+1)+'</section>'
+    ).join('')+(payload.length>40?'<span class="mu">…</span>':'')+'</div>';
+  }
+  if (typeof payload !== 'object') return '<span>'+payloadValue(payload)+'</span>';
+  const entries=Object.entries(payload);
+  if (!entries.length) return '<span class="mu">لا توجد تفاصيل إضافية</span>';
+  return '<dl class="factory-audit-payload">'+entries.slice(0,80).map(([key,value])=>
+    '<div class="factory-audit-payload-row"><dt>'+esc(payloadLabel(key))+'</dt><dd>'+payloadValue(value)+'</dd></div>'
+  ).join('')+'</dl>';
+}
+const auditSources = {
+  invoice:{source:'doc',collection:'docs'},journal_entry:{source:'je',collection:'je'},
+  payment:{source:'vch',collection:'vch'},production_order:{source:'po',collection:'po'},
+  work_order:{source:'po',collection:'po'},stock_damage:{source:'wo',collection:'wo'}
+};
+function auditRecordFor(row) {
+  const mapping=auditSources[row.entity_type];
+  if(!mapping)return null;
+  const state=window.__factoryGetState?.()||{};
+  const list=state[mapping.collection]||[];
+  const record=list.find(item=>String(item.cloudId||item.id)===String(row.entity_id))||
+    list.find(item=>String(item.id)===String(row.entity_id));
+  return record?{...mapping,record}:null;
+}
+function auditActions(row) {
+  const match=auditRecordFor(row);
+  if(!match)return '<span class="mu">—</span>';
+  const {source,record}=match, id=esc(record.id);
+  const posted=source==='doc'
+    ? !['draft',''].includes(String(record.st||record.status||'').toLowerCase())
+    : source==='po' ? Number(record.st)>0
+    : source==='je' ? (window.__factoryGetState?.().L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='je')
+    : source==='wo' ? (window.__factoryGetState?.().L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='wo')
+    : true;
+  const reversed=(window.__factoryGetState?.().L||[]).some(line=>line.src==='undo'&&line.undoOf&&line.undoOf.src===source&&String(line.undoOf.id)===String(record.id));
+  let html='<span class="factory-row-actions">';
+  html+='<button type="button" class="g factory-icon-action" data-audit-action="view" data-source="'+source+'" data-record-id="'+id+'" title="'+text('عرض الحركة','View movement')+'">'+text('عرض','View')+'</button>';
+  if(posted&&!record.manager_read_only&&!reversed&&['doc','vch','po','je','wo'].includes(source))
+    html+='<button type="button" class="g factory-icon-action" data-audit-action="reverse" data-source="'+source+'" data-record-id="'+id+'" title="'+text('تراجع آمن','Safe reversal')+'">'+text('تراجع','Reverse')+'</button>';
+  if(source==='doc'&&String(record.st||record.status||'').toLowerCase()==='draft'&&!record.manager_read_only)
+    html+='<button type="button" class="d factory-icon-action" data-audit-action="delete-draft" data-source="doc" data-record-id="'+id+'" title="'+text('حذف المسودة','Delete draft')+'">'+text('حذف','Delete')+'</button>';
+  html+='</span>';
+  return html;
 }
 
 async function loadRows() {
@@ -161,9 +255,18 @@ function renderRows() {
   const root = panel?.querySelector('#factory-audit-content');
   if (!root) return;
   const query = (panel.querySelector('#factory-audit-search')?.value || '').trim().toLocaleLowerCase();
-  const visible = rows.filter(row => !query || [
-    row.action, row.entity_type, row.entity_id, row.summary, actionLabel(row.action), entityLabel(row.entity_type)
-  ].join(' ').toLocaleLowerCase().includes(query));
+  const entity=panel.querySelector('#factory-audit-entity')?.value||'';
+  const action=panel.querySelector('#factory-audit-action')?.value||'';
+  const user=(panel.querySelector('#factory-audit-user')?.value||'').trim().toLocaleLowerCase();
+  const from=panel.querySelector('#factory-audit-from')?.value||'',to=panel.querySelector('#factory-audit-to')?.value||'';
+  const visible = rows.filter(row => {
+    const day=String(row.created_at||'').slice(0,10),actionName=String(row.action||'').toLowerCase();
+    return (!query || [row.action,row.entity_type,row.entity_id,row.summary,actionLabel(row.action),entityLabel(row.entity_type)].join(' ').toLocaleLowerCase().includes(query)) &&
+      (!entity || row.entity_type===entity) &&
+      (!action || actionName.includes(action)) &&
+      (!user || String(row.user_id||'').toLocaleLowerCase().includes(user)) &&
+      (!from || day>=from) && (!to || day<=to);
+  });
 
   if (!visible.length) {
     root.innerHTML = '<div class="card">' + text('لا توجد حركات مطابقة.','No matching records.') + '</div>';
@@ -179,10 +282,9 @@ function renderRows() {
 
   const tableRows = visible.map(row => {
     const date = row.created_at ? new Date(row.created_at).toLocaleString(english() ? 'en-GB' : 'ar-EG') : '—';
-    const details = payloadText(row.payload);
-    const reversal = ['invoice','journal_entry','payment','stock_movement','stock_damage','production_order','work_order'].includes(row.entity_type)
-      ? text('العكس من شاشة الحركة','Reverse from movement screen')
-      : text('لا توجد آلية تراجع عامة آمنة','No safe generic undo is available');
+    let payload=row.payload;
+    if(typeof payload==='string'){try{payload=JSON.parse(payload)}catch(_){}}
+    const details=renderPayload(payload);
     return '<tr>' +
       '<td>' + esc(date) + '</td>' +
       '<td>' + esc(actionLabel(row.action)) + '</td>' +
@@ -190,9 +292,8 @@ function renderRows() {
       '<td>' + esc(row.entity_id ?? '—') + '</td>' +
       '<td>' + esc(row.user_id ?? '—') + '</td>' +
       '<td>' + esc(row.summary || '—') + '</td>' +
-      '<td><details class="factory-audit-human-details"><summary>' + text('عرض التفاصيل','View details') + '</summary>' +
-        '<pre style="white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left">' + esc(details) + '</pre></details></td>' +
-      '<td><span class="mu">' + esc(reversal) + '</span></td>' +
+      '<td><details class="factory-audit-human-details"><summary>' + text('عرض التفاصيل','View details') + '</summary>' + details + '</details></td>' +
+      '<td>' + auditActions(row) + '</td>' +
     '</tr>';
   }).join('');
 
@@ -201,7 +302,7 @@ function renderRows() {
       '<thead><tr><th>' + text('التاريخ','Date') + '</th><th>' + text('العملية','Action') + '</th>' +
       '<th>' + text('القسم','Section') + '</th><th>' + text('رقم السجل','Record ID') + '</th>' +
       '<th>' + text('المستخدم','User') + '</th><th>' + text('البيان','Summary') + '</th>' +
-      '<th>' + text('التفاصيل','Details') + '</th><th>' + text('التراجع','Reversal') + '</th></tr></thead>' +
+      '<th>' + text('التفاصيل','Details') + '</th><th>' + text('الإجراءات','Actions') + '</th></tr></thead>' +
       '<tbody>' + tableRows + '</tbody></table></div>';
 }
 
@@ -245,7 +346,7 @@ function applyLanguage() {
   const close = panel.querySelector('#factory-audit-close');
   if (close) close.textContent = text('إغلاق ✕','Close ✕');
   const search = panel.querySelector('#factory-audit-search');
-  if (search) search.placeholder = text('بحث بالمرجع أو نوع السجل أو العملية','Search by reference, record type or operation');
+  if (search) search.placeholder = text('بحث بالمرجع أو البيان أو العملية','Search by reference, description or operation');
   renderRows();
 }
 
