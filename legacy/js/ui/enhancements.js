@@ -84,6 +84,9 @@ function factoryEnhanceCombos(root){
     list.appendChild(li);
    });
    highlight(rows.findIndex(row=>row.index===select.selectedIndex));
+   // The list is portalled to body so modal overflow cannot clip it. Reposition
+   // after the options have been laid out, including when the search changes.
+   if(open)requestAnimationFrame(positionList);
   };
   const choose=index=>{
    if(picked)return;
