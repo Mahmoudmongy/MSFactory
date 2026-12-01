@@ -2828,7 +2828,7 @@ function openSB(){ try{ const sb=$g('#sb'); sb.classList.add('open');sb.inert=fa
 })();;
 
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&isMobile()&&$g("#sb")?.classList.contains("open"))closeSB();});
-window.addEventListener("resize",function(){const sb=$g("#sb");if(!sb)return;if(!isMobile()){sb.inert=false;sb.setAttribute("aria-hidden","false");}else if(!sb.classList.contains("open")){sb.inert=true;sb.setAttribute("aria-hidden","true");}});
+window.addEventListener("resize",function(){const sb=$g("#sb");if(!sb)return;if(!isMobile()){sb.inert=false;sb.setAttribute("aria-hidden","false");}else if(!sb.classList.contains("open")){sb.inert=true;sb.setAttribute("aria-hidden","true");}applySidebarVisibility();});
 document.addEventListener('DOMContentLoaded', function(){
   // Keep the closed mobile drawer out of the keyboard and screen-reader order.
   const initialSidebar=$g('#sb');
@@ -2859,6 +2859,7 @@ document.addEventListener('DOMContentLoaded', function(){
        collapses it to icons only, which is what the toggle is for. */
     bgBtn.onclick = function (e) {
       e.stopPropagation();
+      if(!isMobile()){toggleSidebarVisibility();return;}
       const sb = $g('#sb');
       if (!sb) return;
       if (!sb.classList.contains('open')) { openSB(); return; }
@@ -2893,11 +2894,27 @@ document.addEventListener('DOMContentLoaded', function(){
 });
 
 const renderNavBase=nav;
-nav=function(){renderNavBase();const sb=$g("#sb");if(sb&&!sb.querySelector(".sb-controls"))sb.insertAdjacentHTML("afterbegin",'<div class="sb-controls"><button type="button" class="sb-mode" onclick="toggleSidebarMode()" aria-label="تبديل عرض القائمة" title="تبديل عرض القائمة" aria-hidden="true"></button></div>');applySidebarMode();};
+nav=function(){renderNavBase();const sb=$g("#sb");if(sb&&!sb.querySelector(".sb-controls"))sb.insertAdjacentHTML("afterbegin",'<div class="sb-controls"><button type="button" class="sb-mode" onclick="toggleSidebarMode()" aria-label="تبديل عرض القائمة" title="تبديل عرض القائمة" aria-hidden="true"></button></div>');applySidebarMode();applySidebarVisibility();};
 /* The stored mode is honoured on phones too: the menu button's second press
    collapses the drawer to icons, and forcing "list" here silently undid it. */
 function applySidebarMode(){const stored=localStorage.getItem("factory-sidebar-mode")||"list";const mode=stored==="icons"?"icons":"list";const sb=$g("#sb");if(sb)sb.classList.toggle("icons-only",mode==="icons");const b=sb?.querySelector(".sb-mode");if(b){b.title=LANGEN?"Toggle sidebar display":"تبديل عرض القائمة";b.setAttribute("aria-label",b.title);b.setAttribute("aria-expanded",String(mode==="list"));}sb?.querySelectorAll(".sb-nav-scroll a").forEach(a=>{const label=a.textContent.trim();a.title=label;a.setAttribute("aria-label",label);});const sideLogout=sb?.querySelector(".sb-logout");if(sideLogout){sideLogout.title=LANGEN?"Sign out":"خروج";sideLogout.setAttribute("aria-label",sideLogout.title);const label=sideLogout.querySelector("span");if(label)label.textContent=LANGEN?"Sign out":"خروج";}const logout=$g("#logout-btn");if(logout){logout.title=LANGEN?"Exit":"خروج";logout.setAttribute("aria-label",logout.title);}}
 function toggleSidebarMode(){const next=(localStorage.getItem("factory-sidebar-mode")||"list")==="list"?"icons":"list";localStorage.setItem("factory-sidebar-mode",next);applySidebarMode();}
+function applySidebarVisibility(){
+ const hidden=!isMobile()&&localStorage.getItem("factory-sidebar-hidden")==="1";
+ $g("#app")?.classList.toggle("sidebar-hidden",hidden);
+ const button=$g("#bg");
+ if(button){
+  const label=isMobile()?(($g("#sb")?.classList.contains("open"))?"إغلاق القائمة":"فتح القائمة"):(hidden?"إظهار القائمة":"إخفاء القائمة");
+  button.title=label;button.setAttribute("aria-label",label);
+  button.setAttribute("aria-expanded",String(!hidden));
+ }
+}
+function toggleSidebarVisibility(){
+ const app=$g("#app"),hidden=app?.classList.contains("sidebar-hidden");
+ try{localStorage.setItem("factory-sidebar-hidden",hidden?"0":"1")}catch(_){}
+ applySidebarVisibility();
+}
+window.toggleSidebarVisibility=toggleSidebarVisibility;
 
 function factoryConfirmSignOut(){
  return new Promise(resolve=>{
