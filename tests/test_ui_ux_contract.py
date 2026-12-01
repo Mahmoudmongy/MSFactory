@@ -32,7 +32,7 @@ LEGACY_SETTINGS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js")
 LEGACY_STATEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js").read_text(encoding="utf-8")
 LEGACY_REPORTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js").read_text(encoding="utf-8")
 LEGACY_SCREEN_MANAGEMENT_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "screen-management.js").read_text(encoding="utf-8")
-LEGACY_ENHANCEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
+LEGACY_ENHANCEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")\nLEGACY_DIALOGS_JS = (ROOT / "legacy" / "js" / "ui" / "dialogs.js").read_text(encoding="utf-8")\nLEGACY_DIALOGS_CSS = (ROOT / "legacy" / "css" / "dialogs.css").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
@@ -906,3 +906,24 @@ def test_document_review_helpers_have_one_owner_before_app_runtime() -> None:
         assert f"const {name}=" not in LEGACY_JS
     index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     assert _pos(index, "./js/ui/screens/documents.js") < _pos(index, "./js/app.js")
+
+
+def test_searchable_dropdowns_are_portalled_and_positioned_outside_modal_clipping():
+    start = LEGACY_ENHANCEMENTS_JS.index("const render=query=>")
+    end = LEGACY_ENHANCEMENTS_JS.index("const choose=index=>", start)
+    assert "list.dataset.factoryDropdownPortal='1'" in LEGACY_ENHANCEMENTS_JS
+    assert "requestAnimationFrame(positionList)" in LEGACY_ENHANCEMENTS_JS[start:end]
+    assert "list.style.position='fixed'" in LEGACY_ENHANCEMENTS_JS
+    assert 'event.target?.closest?.("[data-factory-dropdown-portal]")' in LEGACY_DIALOGS_JS
+
+
+def test_invoice_editor_uses_a_compact_responsive_dialog():
+    assert "factory-modal-invoice" in LEGACY_DIALOGS_JS
+    assert ".factory-modal-panel.factory-modal-invoice" in LEGACY_DIALOGS_CSS
+    assert "width:min(880px,calc(100vw - 28px))" in LEGACY_DIALOGS_CSS
+
+
+def test_nested_modal_back_and_outside_dismissal_preserve_parent_context():
+    assert "if(CUR!==t)return false" in LEGACY_DIALOGS_JS
+    assert "closeTab(target)" in LEGACY_DIALOGS_JS
+    assert "t.restoreScroll=rememberScroll()" in LEGACY_DIALOGS_JS
