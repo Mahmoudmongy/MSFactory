@@ -128,7 +128,7 @@ test('manual journal entries support complete audited edits while imported journ
   assert.match(migration, /v_entry\.source_type<>'manual'/);
   assert.match(migration, /reversed_by_entry_id IS NOT NULL/);
   assert.match(migration, /journal_entry\.update/);
-  assert.match(migration, /before.*after/);
+  assert.match(migration, /jsonb_build_object\([\s\S]*'before'[\s\S]*'after'/);
 });
 
 test('issued purchase invoice edits reverse and repost stock and journals atomically', async () => {
@@ -140,7 +140,7 @@ test('issued purchase invoice edits reverse and repost stock and journals atomic
   assert.match(migration, /private\.void_invoice_screen_internal/);
   assert.match(migration, /private\.update_invoice_draft_screen_internal/);
   assert.match(migration, /private\.issue_invoice_screen_internal/);
-  assert.match(migration, /quantity_remaining<v_line\.quantity/);
+  assert.match(migration, /v_total_qty<v_line\.quantity/);
   assert.match(migration, /invoice\.edit\.reversal/);
 });
 
