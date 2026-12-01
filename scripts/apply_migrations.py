@@ -32,6 +32,7 @@ MIGRATIONS = [
     "supabase/migrations/20261201190000_update_draft_work_orders.sql",
     "supabase/migrations/20261201200000_update_manual_journal_entries.sql",
     "supabase/migrations/20261201210000_edit_issued_purchase_invoices.sql",
+    "supabase/migrations/20261201220000_bootstrap_invoice_journal_links.sql",
 ]
 
 
