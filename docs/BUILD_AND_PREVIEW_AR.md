@@ -28,6 +28,8 @@ https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/
 
 يتم النشر فقط عند Push إلى الفرع `preview` عبر GitHub Actions في `.github/workflows/deploy-preview.yml`. لا تنشر فروع الميزات أو PRs إلى Workers منفصلة. المعاينة تقرأ وتكتب مباشرة على Production؛ أي تعديل أو حذف منها يؤثر على البيانات الحية.
 
+فرع `preview` هو فرع التكامل الوحيد للمعاينة: تُدمج إليه التغييرات المراد اختبارها، ويجب أن يحتوي أحدث `main` قبل النشر. بعد اكتمال الاختبار، تُرقّى النسخة المختبرة إلى `main` عبر Pull Request. لا تنشر فروع الميزات أو Pull Requests مباشرةً إلى Workers.
+
 ## الإنتاج
 
 رابط الإنتاج:
