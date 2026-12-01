@@ -2911,6 +2911,10 @@ def main() -> None:
             "SELECT id FROM public.accounts WHERE company_id=%s AND code='1200'",
             (company_a,),
         ).fetchone()[0]
+        discount_account_existing=conn.execute(
+            "SELECT EXISTS(SELECT 1 FROM public.accounts WHERE company_id=%s AND code='MGR5-E96D642908')",
+            (company_a,),
+        ).fetchone()[0]
         with conn.transaction():
             conn.execute("RESET ROLE")
             conn.execute("""
@@ -3274,6 +3278,8 @@ def main() -> None:
                          (company_a,))
             conn.execute("DELETE FROM public.items WHERE id=%s",(imported_item_id,))
             conn.execute("DELETE FROM public.warehouses WHERE id=%s",(import_wh,))
+            if not discount_account_existing:
+                conn.execute("DELETE FROM public.accounts WHERE id=%s",(discount_account_id,))
 
         # Manager.io zero-value invoices and vouchers are valid historical
         # source records. Keep their zero journal lines, but do not create
