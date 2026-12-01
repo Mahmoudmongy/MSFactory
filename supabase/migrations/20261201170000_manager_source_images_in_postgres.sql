@@ -1,3 +1,6 @@
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
 -- Store Manager.io image blobs inside Postgres alongside decoded objects and history.
 -- The immutable source file remains in private Storage as a recovery copy.
 CREATE TABLE IF NOT EXISTS public.manager_import_source_images (
