@@ -728,6 +728,42 @@ BEGIN
     END IF;
 
     IF EXISTS (
+      SELECT sm.item_id
+      FROM public.manager_import_postings p
+      JOIN public.stock_movements sm ON sm.id=p.record_id AND sm.company_id=p.company_id
+      WHERE p.job_id=v_job_id AND p.company_id=p_company_id
+        AND p.staging_id=v_staging_id AND p.record_type='stock_movement'
+      GROUP BY sm.item_id
+      HAVING count(DISTINCT COALESCE(sm.variant_id,-1))>1
+    ) OR EXISTS (
+      SELECT il.item_id
+      FROM public.invoice_lines il
+      JOIN public.items it ON it.id=il.item_id AND it.company_id=il.company_id
+      WHERE il.invoice_id=p_invoice_id AND il.company_id=p_company_id
+        AND it.track_inventory
+      GROUP BY il.item_id
+      HAVING count(DISTINCT COALESCE(il.variant_id,-1))>1
+    ) OR EXISTS (
+      SELECT 1
+      FROM public.invoice_lines il
+      JOIN public.items it ON it.id=il.item_id AND it.company_id=il.company_id
+      WHERE il.invoice_id=p_invoice_id AND il.company_id=p_company_id
+        AND it.track_inventory
+        AND il.variant_id IS DISTINCT FROM (
+          SELECT sm.variant_id
+          FROM public.manager_import_postings p
+          JOIN public.stock_movements sm ON sm.id=p.record_id AND sm.company_id=p.company_id
+          WHERE p.job_id=v_job_id AND p.company_id=p_company_id
+            AND p.staging_id=v_staging_id AND p.record_type='stock_movement'
+            AND sm.item_id=il.item_id
+          ORDER BY sm.id LIMIT 1
+        )
+    ) THEN
+      RAISE EXCEPTION 'Imported invoice variants do not match their stock movements; reconcile the variant mapping before editing'
+        USING ERRCODE='55000';
+    END IF;
+
+    IF EXISTS (
       SELECT old_line.item_id
       FROM public.invoice_lines old_line
       JOIN public.items it ON it.id=old_line.item_id AND it.company_id=old_line.company_id
