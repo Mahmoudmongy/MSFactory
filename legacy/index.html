@@ -70,24 +70,7 @@
 </head>
 <script type="module" src="./js/auth-bootstrap.js?v=1"></script>
 <body>
-<div id="factory-boot-screen" role="status" aria-live="polite"><div class="factory-boot-card"><img id="factory-boot-logo" src="./assets/icon.svg" alt="شعار الشركة"><div class="factory-boot-copy"><strong>MS Factory</strong><small id="factory-boot-phase">جاري التحميل</small></div><span class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div><script>
-(function(){
- function applyCachedFactoryBrand(){
-  try{
-   const saved=JSON.parse(localStorage.getItem('factory-branding')||'{}')||{};
-   const nameValue=saved.name;
-   const logoValue=saved.logo;
-   const card=document.querySelector('.factory-boot-card');if(!card)return;
-   const name=card.querySelector('.factory-boot-copy strong'),logo=card.querySelector('img'),phase=document.getElementById('factory-boot-phase');
-   if(name&&nameValue)name.textContent=String(nameValue).slice(0,120);
-   if(logo&&typeof logoValue==='string'&&/^data:image\//i.test(logoValue))logo.src=logoValue;
-   if(phase)phase.textContent='جاري التحميل';
-  }catch(_){}
- }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyCachedFactoryBrand,{once:true});else applyCachedFactoryBrand();
- window.addEventListener('factory-database-ready',applyCachedFactoryBrand);
-})();
-</script>
+<div id="factory-boot-screen" role="status" aria-live="polite"><div class="factory-boot-card"><img id="factory-boot-logo" src="./assets/icon.svg" alt="شعار الشركة"><div class="factory-boot-copy"><strong>MS Factory</strong><small id="factory-boot-phase">جاري التحميل</small></div><span class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
 
 <div id="app">
   <div id="sb-overlay" onclick="closeSB()"></div>
