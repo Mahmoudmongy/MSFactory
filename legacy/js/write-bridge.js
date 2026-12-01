@@ -588,6 +588,7 @@ export function installWriteBridge() {
       const warehouses = state.wh || [];
       const items = state.items || [];
       const codes = state.codes || [];
+      const accounts = state.accts || [];
       const variantFor = (item, label) => {
         const wanted = String(label || '-');
         const variant = (item.variants || []).find((row) => String(row.v || '-') === wanted);
@@ -691,8 +692,19 @@ export function installWriteBridge() {
             notes: order.desc || '',
             outputs: outputRows,
             materials: materialRows,
+            costs: (order.x || []).map((cost) => {
+              const account = accounts.find((candidate) => String(candidate.id) === String(cost.a));
+              return account ? {
+                account_id: serverRef(account),
+                amount: Number(cost.amt) || 0,
+                notes: cost.note || '',
+              } : null;
+            }),
             idempotency_key: (isUpdate ? 'work-order-edit:' : 'work-order:') + String(order.id) + ':' + Date.now().toString(36),
           };
+          if ((order.x || []).length && payload.costs.some((cost) => !cost || !(cost.amount > 0))) {
+            return { data: null, error: new Error('راجع حسابات ومبالغ التكاليف الإضافية قبل حفظ أمر الإنتاج') };
+          }
           return isUpdate
             ? json('/production/work-orders/' + serverRef(order), 'PATCH', payload)
             : json('/production/work-orders', 'POST', payload);
