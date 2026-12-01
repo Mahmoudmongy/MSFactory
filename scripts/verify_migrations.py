@@ -146,7 +146,7 @@ order by tablename;
 MIGRATION_VERSIONS = (
     "20261129220000", "20261129230000", "20261130180000",
     "20261130190000", "20261130200000", "20261130210000",
-    "20261130220000", "20261201020000", "20261201030000", "20261201040000", "20261201050000", "20261201091254", "20261201110000",
+    "20261130220000", "20261201020000", "20261201030000", "20261201040000", "20261201050000", "20261201091254", "20261201110000", "20261201170000",
 )
 HISTORY_SQL = (
     "select version from supabase_migrations.schema_migrations "
@@ -196,10 +196,10 @@ else:
                 "authenticated_private_provenance", "authenticated_private_stock_rebuild", "authenticated_private_invoice_edit", "authenticated_private_work_order_guard",
                 "authenticated_private_start_internal", "authenticated_private_complete_internal",
                 "authenticated_private_cost_internal", "authenticated_private_cancel_internal",
-                "anon_screen_access", "anon_source_link", "authenticated_source_link", "anon_source_list", "anon_source_types"):
+                "anon_screen_access", "anon_source_link", "authenticated_source_link", "anon_source_list", "anon_source_types", "anon_source_image_upsert", "authenticated_source_image_upsert", "anon_source_image_list", "anon_source_image_read", "anon_source_image_update"):
         if grants.get(key) is not False:
             problems.append(f"least-privilege grant check failed: {key}={grants.get(key)}")
-    for key in ("authenticated_update_payment", "authenticated_update_invoice", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types"):
+    for key in ("authenticated_update_payment", "authenticated_update_invoice", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types", "authenticated_source_image_list", "authenticated_source_image_read", "authenticated_source_image_update", "service_source_image_upsert"):
         if grants.get(key) is not True:
             problems.append(f"authenticated RPC grant missing: {key}={grants.get(key)}")
 
