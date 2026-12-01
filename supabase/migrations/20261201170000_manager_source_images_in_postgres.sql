@@ -98,7 +98,7 @@ DECLARE
   v_existing_hash text;
   v_existing_file_hash text;
 BEGIN
-  IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'service_role' THEN
+  IF coalesce(current_setting('request.jwt.claim.role',true),(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'role'),'') <> 'service_role' THEN
     RAISE EXCEPTION 'Service role required for Manager source image import' USING ERRCODE='42501';
   END IF;
   IF NOT EXISTS (
