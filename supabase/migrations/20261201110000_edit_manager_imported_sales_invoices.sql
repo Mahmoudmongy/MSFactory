@@ -1093,6 +1093,51 @@ BEGIN
         NULL
       );
     END LOOP;
+
+    -- Reconcile line-level costs to the exact source movement cost. Allocate
+    -- rounded proportional costs to all but the final line for each item;
+    -- the final line absorbs the rounding remainder so invoice-line COGS
+    -- equals the inventory journal and imported stock movement total exactly.
+    WITH item_costs AS (
+      SELECT sm.item_id,
+             round(COALESCE(sum(sm.total_cost),0),4) AS total_cost,
+             COALESCE(sum(abs(sm.quantity)),0) AS total_quantity
+      FROM public.manager_import_postings p
+      JOIN public.stock_movements sm
+        ON sm.id=p.record_id AND sm.company_id=p.company_id
+      WHERE p.job_id=v_job_id AND p.company_id=p_company_id
+        AND p.staging_id=v_staging_id AND p.record_type='stock_movement'
+        AND sm.quantity<0
+      GROUP BY sm.item_id
+    ),
+    line_costs AS (
+      SELECT il.id,il.item_id,it.item_type,il.quantity,
+             costs.total_cost,costs.total_quantity,
+             row_number() OVER (PARTITION BY il.item_id ORDER BY il.id) AS line_no,
+             count(*) OVER (PARTITION BY il.item_id) AS line_count,
+             COALESCE(sum(round(il.quantity*costs.total_cost/NULLIF(costs.total_quantity,0),4))
+               OVER (PARTITION BY il.item_id ORDER BY il.id
+                 ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) AS prior_allocated
+      FROM public.invoice_lines il
+      JOIN public.items it ON it.id=il.item_id AND it.company_id=il.company_id
+      JOIN item_costs costs ON costs.item_id=il.item_id
+      WHERE il.invoice_id=p_invoice_id AND il.company_id=p_company_id
+        AND it.track_inventory
+    ),
+    allocated AS (
+      SELECT id,item_type,
+             CASE WHEN line_no=line_count
+               THEN round(total_cost-prior_allocated,4)
+               ELSE round(quantity*total_cost/NULLIF(total_quantity,0),4)
+             END AS line_cost
+      FROM line_costs
+    )
+    UPDATE public.invoice_lines il
+    SET cost_amount=allocated.line_cost,
+        cost_manufactured=CASE WHEN allocated.item_type='manufactured' THEN allocated.line_cost ELSE 0 END,
+        cost_purchased=CASE WHEN allocated.item_type='manufactured' THEN 0 ELSE allocated.line_cost END
+    FROM allocated
+    WHERE il.id=allocated.id AND il.company_id=p_company_id;
   END IF;
 
   IF v_financial_changed OR v_contact_changed THEN
