@@ -67,6 +67,22 @@
   });
 })();
 </script>
+<script>
+(function(){
+ function applyCachedFactoryBrand(){
+  try{
+   const saved=JSON.parse(localStorage.getItem('factory-branding')||'{}')||{};
+   const card=document.querySelector('.factory-boot-card');if(!card)return;
+   const name=card.querySelector('.factory-boot-copy strong'),logo=card.querySelector('img'),phase=document.getElementById('factory-boot-phase');
+   if(name&&saved.name)name.textContent=String(saved.name).slice(0,120);
+   if(logo&&typeof saved.logo==='string'&&/^data:image\//i.test(saved.logo))logo.src=saved.logo;
+   if(phase)phase.textContent='جاري التحميل';
+  }catch(_){}
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyCachedFactoryBrand,{once:true});else applyCachedFactoryBrand();
+ window.addEventListener('factory-database-ready',applyCachedFactoryBrand);
+})();
+</script>
 </head>
 <script type="module" src="./js/auth-bootstrap.js?v=1"></script>
 <body>
