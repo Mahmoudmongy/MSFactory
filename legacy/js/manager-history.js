@@ -189,7 +189,7 @@ function renderRows(){
  $("#manager-source-archive-toggle")?.addEventListener("click",async()=>{
   sourceArchiveVisible=!sourceArchiveVisible;
   if(sourceArchiveVisible){
-   try{await loadSourceTypes();await loadSourceObjects();}
+   try{await loadSourceTypes();await loadSourceObjects();await loadSourceImages();}
    catch(error){sourceArchiveVisible=false;const root=$("#manager-history-content");if(root)root.insertAdjacentHTML("beforeend",'<div class="card">'+esc(window.arError(error,"تعذر تحميل بيانات قاعدة Manager"))+'</div>');return;}
   }
   renderRows();
@@ -368,6 +368,23 @@ function renderSourceArchive(){
  const root=$("#manager-source-archive");if(!root||!sourceArchiveVisible)return;
  const types='<option value="">كل الأنواع</option>'+sourceTypes.map(type=>'<option value="'+esc(type.source_type)+'" '+(sourceTypeFilter===type.source_type?'selected':'')+'>'+esc(type.source_type)+' ('+Number(type.records||0).toLocaleString("en-US")+') — مرتبط '+Number(type.linked||0).toLocaleString("en-US")+' — غير مطبق '+Number(type.pending_apply||0).toLocaleString("en-US")+'</option>').join("");
  root.innerHTML='<section class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">الكائنات المستخرجة من قاعدة Manager</h3><button type="button" class="g" id="manager-source-archive-close">إخفاء</button></div><p class="mu">البيانات محفوظة كنسخة عمل داخل Postgres مع سجل لكل تعديل. يمكنك تطبيق تعديلات الأصناف وجهات الاتصال والحسابات المرتبطة على سجلات MSFactory بعد مراجعتها؛ المستندات المالية والقيود لا تتغير من هنا.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><select id="manager-source-type" class="g" style="min-width:210px">'+types+'</select><input id="manager-source-search" type="search" class="g" style="min-width:220px;flex:1" placeholder="بحث بالاسم أو الكود أو البيانات..." value="'+esc(sourceSearch)+'"><button type="button" class="b" id="manager-source-search-run">بحث</button></div><div style="overflow:auto"><table class="l"><thead><tr><th>نوع البيانات</th><th>الاسم / المرجع</th><th>الكود</th><th>الربط بالنظام</th><th>الإصدار</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+(sourceObjects.length?sourceObjects.map(row=>{const linked=row.mapped_entity==="items"?"صنف #"+row.mapped_local_id:row.mapped_entity==="contacts"?"جهة اتصال #"+row.mapped_local_id:row.mapped_entity==="accounts"?"حساب #"+row.mapped_local_id:"غير مرتبط";const pending=row.mapped_entity&&row.decode_status==="decoded"&&Number(row.version)>Number(row.applied_version||0);const applyAction=pending?'<button type="button" class="b" data-source-apply="'+esc(row.source_object_key)+'">تطبيق على النظام</button>':(row.mapped_entity?'تم التطبيق':'—');return '<tr><td>'+esc(row.source_type)+'</td><td>'+esc(row.source_label||"—")+'</td><td dir="ltr">'+esc(row.source_code||"—")+'</td><td>'+esc(linked)+'</td><td>'+esc(row.version)+(row.is_modified?' <span class="tag">معدل</span>':'')+'</td><td>'+esc(row.decode_status)+'</td><td style="white-space:nowrap"><button type="button" class="g" data-source-edit="'+esc(row.source_object_key)+'">تعديل</button> <button type="button" class="g" data-source-history="'+esc(row.source_object_key)+'">السجل</button> '+applyAction+'</td></tr>';}).join(""):'<tr><td colspan="7" class="mu" style="text-align:center;padding:18px">لا توجد سجلات مطابقة للبحث الحالي.</td></tr>')+'</tbody></table></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><button type="button" class="g" id="manager-source-prev" '+(sourceOffset<=0?'disabled':'')+'>السابق</button><span class="mu">عرض '+(sourceObjects.length?sourceOffset+1:0)+' إلى '+(sourceOffset+sourceObjects.length)+'</span><button type="button" class="g" id="manager-source-next" '+(sourceObjects.length<50?'disabled':'')+'>التالي</button></div></section>';
+ const imagesPanel=document.createElement("section");
+ imagesPanel.className="card";
+ imagesPanel.innerHTML='<h3>الصور الأصلية المحفوظة داخل PostgreSQL ('+sourceImages.length+')</h3><p class="mu">تُحمّل بيانات الصورة عند طلب عرضها فقط لتقليل استهلاك الإنترنت.</p>';
+ const imagesList=document.createElement("div");
+ imagesList.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+ for(const image of sourceImages){
+  const item=document.createElement("div");
+  item.className="tag";
+  const label=document.createElement("span");
+  label.textContent=(image.content_type||"image")+" — "+money(Number(image.byte_size||0)/1024)+" KB — v"+image.version;
+  const button=document.createElement("button");
+  button.type="button";button.className="g";button.textContent="عرض الصورة";
+  button.addEventListener("click",()=>viewSourceImage(image.source_image_key).catch(error=>alert(window.arError(error,"تعذر عرض صورة Manager"))));
+  item.append(label,button);imagesList.appendChild(item);
+ }
+ imagesPanel.appendChild(imagesList);
+ root.prepend(imagesPanel);
  $("#manager-source-archive-close")?.addEventListener("click",()=>{sourceArchiveVisible=false;renderRows();});
  $("#manager-source-type")?.addEventListener("change",async event=>{sourceTypeFilter=event.target.value;sourceOffset=0;await loadSourceObjects();renderSourceArchive();});
  $("#manager-source-search-run")?.addEventListener("click",async()=>{sourceSearch=$("#manager-source-search")?.value||"";sourceOffset=0;await loadSourceObjects();renderSourceArchive();});
@@ -380,7 +397,7 @@ function renderSourceArchive(){
 }
 
 async function selectJob(id){
- activeJob=jobs.find(job=>Number(job.id)===id)||null;searchText="";sourceTypes=[];sourceObjects=[];sourceTypeFilter="";sourceSearch="";sourceOffset=0;sourceArchiveVisible=false;closeSourceEditor();
+ activeJob=jobs.find(job=>Number(job.id)===id)||null;searchText="";sourceTypes=[];sourceObjects=[];sourceImages=[];sourceTypeFilter="";sourceSearch="";sourceOffset=0;sourceArchiveVisible=false;closeSourceEditor();
  const root=$("#manager-history-content");
  
  if(root)root.innerHTML='<div class="card mu">جارٍ تحميل السجلات...</div>';
