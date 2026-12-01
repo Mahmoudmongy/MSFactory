@@ -1290,7 +1290,7 @@ try{PRF=Object.assign(PRF,JSON.parse(localStorage.getItem("mgr6pref")||"{}"));if
 // Period panels open only when the user asks. The old saved-state restore is
 // gone on purpose: it reopened panels that the user had not opened this session.
 function persistFilterDateUi(){/* deliberately not persisted; see above */}
-const guard=()=>{if(window.MSFACTORY_PRODUCTION_READ_ONLY===true){toast("المعاينة متصلة ببيانات Production للقراءة فقط؛ لا يمكن الحفظ أو التعديل");return false}if(SAVING)return false;SAVING=1;setTimeout(()=>SAVING=0,700);return true};
+const guard=()=>{if(SAVING)return false;SAVING=1;setTimeout(()=>SAVING=0,700);return true};
 const toast=m=>{const e=$g("#toast");e.textContent=m;e.style.display="block";if(LANGEN)e.textContent=trs(m);clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2800)};
 const bk=`<button type="button" class="g doc-back factory-modal-back" onclick="tryClose()">${ico("back")}<span>رجوع</span></button>`;
 const SCR={home:()=>vHome(),bank:()=>vBank(),rc:()=>vVch("in"),py:()=>vVch("out"),cust:()=>vParty(1),supp:()=>vParty(0),sale:()=>vDocs("sale"),sret:()=>vDocs("sret"),pur:()=>vDocs("pur"),pret:()=>vDocs("pret"),stock:()=>vStock(),prod:()=>vProd(),coa:()=>vCoa(),je:()=>vJe(),tl:()=>vTl(),emp:()=>vEmp(),rep:()=>vRep(),statements:()=>vStatements(),ai:()=>vAi(),set:()=>vSet(),screens:()=>vScreens()};
