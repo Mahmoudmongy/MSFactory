@@ -1,9 +1,4 @@
-"""First run must be possible from the browser alone.
-
-A fresh deployment has no users. A login-only screen is then a locked door:
-the credentials in the README belong to demo data that the container never
-seeds. These tests pin the way out.
-"""
+"""Legacy API registration contracts plus guards against retired demo seeding."""
 from pathlib import Path
 
 from tests.test_reports import auth
@@ -49,10 +44,18 @@ def test_a_new_company_can_work_at_once(client):
     assert any(a["code"] == "1010" for a in accounts)
 
 
-def test_the_container_seeds_demo_data_only_when_asked():
-    """Seeding by default would put a published password on every deployment."""
-    script = (ROOT / "scripts" / "start.sh").read_text(encoding="utf-8")
-    assert "MSFACTORY_SEED_DEMO" in script
-    assert 'if [ "${MSFACTORY_SEED_DEMO}" = "true" ]; then' in script
-    # The seed must never be unconditional.
-    assert "\npython -m app.seed\n" not in script
+def test_retired_container_and_demo_seed_entrypoints_are_absent():
+    """The current product is the Supabase-backed Workers PWA, not the old container."""
+    retired_paths = (
+        ROOT / "Dockerfile",
+        ROOT / ".dockerignore",
+        ROOT / "render.yaml",
+        ROOT / "scripts" / "start.sh",
+        ROOT / "scripts" / "seed_demo.py",
+        ROOT / "app" / "seed.py",
+        ROOT / "cloudflare" / "worker.js",
+    )
+    assert all(not path.exists() for path in retired_paths)
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "admin@msfactory.eg" not in readme
+    assert "Admin123!@#" not in readme
