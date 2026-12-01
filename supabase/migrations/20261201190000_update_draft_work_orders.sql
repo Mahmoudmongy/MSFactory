@@ -17,6 +17,9 @@ DECLARE
   v_item public.items%ROWTYPE;
   v_material jsonb;
   v_output jsonb;
+  v_cost jsonb;
+  v_account public.accounts%ROWTYPE;
+  v_amount numeric(18,4);
   v_item_id integer;
   v_wh integer;
   v_variant integer;
@@ -55,9 +58,6 @@ BEGIN
     SELECT 1 FROM public.journal_entries
     WHERE company_id=p_company_id AND source_id=p_work_order_id
       AND source_type IN ('work_order','work_order_cost')
-  ) OR EXISTS(
-    SELECT 1 FROM public.work_order_costs
-    WHERE company_id=p_company_id AND work_order_id=p_work_order_id
   ) THEN
     RAISE EXCEPTION 'The order has posted stock, journal or cost effects and cannot be edited as a draft'
       USING ERRCODE='55000';
@@ -84,6 +84,9 @@ BEGIN
   END IF;
   IF p_payload ? 'materials' AND jsonb_typeof(p_payload->'materials') IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'Production materials must be an array' USING ERRCODE='22023';
+  END IF;
+  IF p_payload ? 'costs' AND jsonb_typeof(p_payload->'costs') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Production costs must be an array' USING ERRCODE='22023';
   END IF;
 
   FOR v_output IN SELECT value FROM jsonb_array_elements(p_payload->'outputs') LOOP
@@ -139,7 +142,10 @@ BEGIN
       WHERE m.company_id=p_company_id AND m.work_order_id=wo.id),'[]'::jsonb),
     'outputs',COALESCE((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.id)
       FROM public.work_order_outputs o
-      WHERE o.company_id=p_company_id AND o.work_order_id=wo.id),'[]'::jsonb)
+      WHERE o.company_id=p_company_id AND o.work_order_id=wo.id),'[]'::jsonb),
+    'costs',COALESCE((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id)
+      FROM public.work_order_costs c
+      WHERE c.company_id=p_company_id AND c.work_order_id=wo.id),'[]'::jsonb)
   ) INTO v_before
   FROM public.work_orders wo
   WHERE wo.id=p_work_order_id AND wo.company_id=p_company_id;
@@ -162,6 +168,8 @@ BEGIN
   DELETE FROM public.work_order_materials
   WHERE work_order_id=p_work_order_id AND company_id=p_company_id;
   DELETE FROM public.work_order_outputs
+  WHERE work_order_id=p_work_order_id AND company_id=p_company_id;
+  DELETE FROM public.work_order_costs
   WHERE work_order_id=p_work_order_id AND company_id=p_company_id;
 
   FOR v_output IN SELECT value FROM jsonb_array_elements(p_payload->'outputs') LOOP
@@ -193,13 +201,32 @@ BEGIN
     );
   END LOOP;
 
+  FOR v_cost IN SELECT value FROM jsonb_array_elements(COALESCE(p_payload->'costs','[]'::jsonb)) LOOP
+    SELECT * INTO v_account
+    FROM public.accounts
+    WHERE id=NULLIF(v_cost->>'account_id','')::integer
+      AND company_id=p_company_id AND is_active AND NOT is_group AND type='expense';
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Extra production cost must use an active expense account in this company' USING ERRCODE='23503';
+    END IF;
+    v_amount:=COALESCE(NULLIF(v_cost->>'amount','')::numeric,0);
+    IF v_amount<=0 THEN
+      RAISE EXCEPTION 'Extra production cost amount must be positive' USING ERRCODE='22023';
+    END IF;
+    INSERT INTO public.work_order_costs(work_order_id,account_id,amount,notes,company_id,created_by_id)
+    VALUES(p_work_order_id,v_account.id,v_amount,COALESCE(v_cost->>'notes',''),p_company_id,v_profile);
+  END LOOP;
+
   SELECT to_jsonb(wo)||jsonb_build_object(
     'materials',COALESCE((SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id)
       FROM public.work_order_materials m
       WHERE m.company_id=p_company_id AND m.work_order_id=wo.id),'[]'::jsonb),
     'outputs',COALESCE((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.id)
       FROM public.work_order_outputs o
-      WHERE o.company_id=p_company_id AND o.work_order_id=wo.id),'[]'::jsonb)
+      WHERE o.company_id=p_company_id AND o.work_order_id=wo.id),'[]'::jsonb),
+    'costs',COALESCE((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id)
+      FROM public.work_order_costs c
+      WHERE c.company_id=p_company_id AND c.work_order_id=wo.id),'[]'::jsonb)
   ) INTO v_after
   FROM public.work_orders wo
   WHERE wo.id=p_work_order_id AND wo.company_id=p_company_id;
@@ -218,3 +245,55 @@ $$;
 
 REVOKE ALL ON FUNCTION public.update_work_order(integer,integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.update_work_order(integer,integer,jsonb) TO authenticated;
+
+
+-- Keep the established create RPC contract while persisting draft extra costs
+-- in the same transaction as the new order.
+DO $migration$
+BEGIN
+  IF to_regprocedure('private.create_work_order_without_costs(integer,jsonb)') IS NULL THEN
+    IF to_regprocedure('public.create_work_order(integer,jsonb)') IS NULL THEN
+      RAISE EXCEPTION 'Original create_work_order RPC is unavailable';
+    END IF;
+    ALTER FUNCTION public.create_work_order(integer,jsonb) SET SCHEMA private;
+    ALTER FUNCTION private.create_work_order(integer,jsonb)
+      RENAME TO create_work_order_without_costs;
+  END IF;
+END
+$migration$;
+
+REVOKE ALL ON FUNCTION private.create_work_order_without_costs(integer,jsonb)
+  FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION public.create_work_order(p_company_id integer,p_payload jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_response jsonb;
+  v_cost jsonb;
+  v_index integer:=0;
+  v_order_id integer;
+BEGIN
+  IF p_payload ? 'costs' AND jsonb_typeof(p_payload->'costs') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Production costs must be an array' USING ERRCODE='22023';
+  END IF;
+  v_response:=private.create_work_order_without_costs(p_company_id,COALESCE(p_payload,'{}'::jsonb)-'costs');
+  v_order_id:=(v_response->>'id')::integer;
+  FOR v_cost IN SELECT value FROM jsonb_array_elements(COALESCE(p_payload->'costs','[]'::jsonb)) LOOP
+    v_index:=v_index+1;
+    PERFORM public.add_work_order_cost(
+      p_company_id,v_order_id,
+      v_cost||jsonb_build_object(
+        'idempotency_key','production-create-cost:'||v_order_id::text||':'||v_index::text
+      )
+    );
+  END LOOP;
+  RETURN v_response;
+END
+$$;
+
+REVOKE ALL ON FUNCTION public.create_work_order(integer,jsonb) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.create_work_order(integer,jsonb) TO authenticated;
