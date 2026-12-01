@@ -204,6 +204,7 @@ function mapInvoices(rows, items, codes, defaultCurrency = 'EGP') {
     const importedLineDiscount = (inv.lines || []).reduce((sum, line) => sum + (num(line.quantity) * num(line.unit_price) * num(line.discount_rate) / 100), 0);
     return {
       id: inv.id,
+      jeId: inv.journal_entry_id ?? null,
       no: inv.number,
       t: legacyType,
       cur: inv.currency || defaultCurrency,
@@ -307,7 +308,7 @@ function mapJournal(rows) {
     // The legacy editor identifies user-entered journal lines as "je".
     // Preserve the original DB source separately so source-generated journals
     // remain protected and reversal state can be detected after hydration.
-    const legacySource = ['manual','reversal'].includes(entry.source_type) ? 'je' : (entry.source_type || 'je');
+    const legacySource = ['manual','reversal','manager_import'].includes(entry.source_type) ? 'je' : (entry.source_type || 'je');
     je.push({
       id: entry.id,
       cloudId: String(entry.id),
