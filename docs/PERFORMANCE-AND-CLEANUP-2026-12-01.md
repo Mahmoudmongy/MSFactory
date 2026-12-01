@@ -19,6 +19,16 @@
 11. **حجم الأصول:** تقرير 26 نوفمبر وثق نحو 1.16 MB JavaScript source غير مضغوط و284 KB CSS source في لقطة سابقة. هذه ليست قياسات نقل gzip/Brotli ولا قياسات جديدة بعد تحديثات Main. توجد اختبارات حدود source size ونسخ cache.
 12. **تنفيذ الواجهة:** app.js لا يزال ملف runtime كبيراً، وتُحمّل وحدات متعددة ضمن مسار بدء التشغيل. تقليل الحجم يحتاج نقل تحميل الشاشات غير المطلوبة إلى dynamic imports مع الحفاظ على ترتيب التسجيل والوظائف. لم يتم ذلك في هذا التغيير لأن أثره على التهيئة واسع ويحتاج اختبارات تشغيلية لكل شاشة.
 
+## فشل تحميل Production المرصود مباشرة — 1 ديسمبر 2026
+
+سجلات Supabase Production في 07:37 UTC من المتصفح Chrome على Worker الإنتاج أثبتت:
+- استعلامات `profiles` و`memberships` و`membership_permissions` و`employee_profiles` رجعت HTTP 200؛ التحقق من الجلسة والعضوية نجح.
+- استدعاء `POST /rpc/factory_load_bootstrap` انتهى HTTP 500 بعد نحو 8.0 ثوانٍ.
+- Postgres سجل SQLSTATE `57014`: `canceling statement due to statement timeout`.
+- سجل Edge أكد أن الطلب صادر من Worker الإنتاج وبـJWT للمستخدم المصادق عليه، وليس من جلسة Preview.
+
+إذن سبب فشل فتح Main في هذه المحاولة هو انتهاء مهلة تحميل بيانات الشركة، وليس رفض بيانات الدخول أو غياب العضوية. رسالة Auth العامة التي ظهرت في الصفحة لا تحدد الطبقة الفاشلة بدقة؛ يجب أن تبقى رسالة الخطأ النهائية مميزة بين فشل Auth وفشل bootstrap. Migration ضغط bootstrap وتحسين RLS في هذا الفرع يستهدفان سبب البطء المثبت، ويجب تطبيقهما على Production بعد نجاح CI والدمج ثم إعادة قياس الاستدعاء الحي.
+
 ## فحص Supabase Advisors
 
 - قبل التغيير، رصد Advisor تحذيرين من نوع auth_rls_initplan في سياسات profiles_update_self وmanager_import_account_maps_select_owner_admin. أضيفت إعادة كتابة مكافئة تستخدم (SELECT auth.uid()) مرة واحدة لكل statement.
