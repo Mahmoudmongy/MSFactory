@@ -48,6 +48,30 @@ BEGIN
 
   IF EXISTS (
     SELECT 1
+    FROM public.stock_layers sl
+    JOIN public.stock_movements source_move
+      ON source_move.id=sl.movement_id AND source_move.company_id=sl.company_id
+    WHERE sl.company_id=p_company_id
+      AND source_move.warehouse_id IN (
+        SELECT DISTINCT source_move2.warehouse_id
+        FROM public.manager_import_postings p2
+        JOIN public.stock_movements source_move2
+          ON source_move2.id=p2.record_id AND source_move2.company_id=p2.company_id
+        WHERE p2.job_id=p_job_id AND p2.company_id=p_company_id
+          AND p2.record_type='stock_movement'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM public.manager_import_postings layer_map
+        WHERE layer_map.job_id=p_job_id AND layer_map.company_id=p_company_id
+          AND layer_map.record_type='stock_layer' AND layer_map.record_id=sl.id
+      )
+  ) THEN
+    RAISE EXCEPTION 'The Manager import warehouse contains untracked stock layers; stock rebuild is blocked'
+      USING ERRCODE='55000';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
     FROM public.stock_movements sm
     WHERE sm.company_id=p_company_id
       AND sm.warehouse_id IN (
@@ -243,6 +267,10 @@ DECLARE
   v_tax numeric(18,4);
   v_total numeric(18,4);
   v_cost_total numeric(18,4) := 0;
+  v_old_debit numeric(18,4) := 0;
+  v_old_credit numeric(18,4) := 0;
+  v_old_cogs numeric(18,4) := 0;
+  v_old_movement_cost numeric(18,4) := 0;
   v_new_status text;
   v_old_item_ids integer[];
   v_new_item_ids integer[];
@@ -387,6 +415,25 @@ BEGIN
       USING ERRCODE='55000';
   END IF;
 
+  SELECT COALESCE(sum(jl.debit),0),COALESCE(sum(jl.credit),0)
+  INTO v_old_debit,v_old_credit
+  FROM public.journal_lines jl
+  WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id;
+  IF round(v_old_debit,2)<>round(v_old_credit,2) THEN
+    RAISE EXCEPTION 'The current invoice journal is not balanced; reconcile it before editing'
+      USING ERRCODE='55000';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM public.journal_lines jl
+    JOIN public.accounts a ON a.id=jl.account_id AND a.company_id=jl.company_id
+    WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id
+      AND a.code NOT IN ('1100','4100','5100','1200','MGR5-E96D642908','2200')
+  ) THEN
+    RAISE EXCEPTION 'The source invoice journal contains unsupported accounts; reconcile it before editing'
+      USING ERRCODE='55000';
+  END IF;
+
   IF EXISTS (
     SELECT 1 FROM public.invoices child
     WHERE child.company_id=p_company_id
@@ -463,8 +510,8 @@ BEGIN
       WHERE old_line.id IS NULL
          OR round(old_line.quantity,4) IS DISTINCT FROM round(x.quantity,4)
          OR round(old_line.unit_price,4) IS DISTINCT FROM round(x.unit_price,4)
-         OR COALESCE(old_line.discount_rate,0) IS DISTINCT FROM COALESCE(x.discount_rate,0)
-         OR COALESCE(old_line.tax_rate,0) IS DISTINCT FROM COALESCE(x.tax_rate,0)
+         OR COALESCE(round(old_line.discount_rate,4),0) IS DISTINCT FROM COALESCE(round(x.discount_rate,4),0)
+         OR COALESCE(round(old_line.tax_rate,4),0) IS DISTINCT FROM COALESCE(round(x.tax_rate,4),0)
          OR old_line.item_id IS DISTINCT FROM x.item_id
     ) OR EXISTS (
       SELECT 1 FROM public.invoice_lines old_line
@@ -550,6 +597,26 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'The source stock movement is not a valid Manager.io sales movement'
       USING ERRCODE='55000';
+  END IF;
+
+  IF v_stock_movement_count>0 THEN
+    SELECT COALESCE(sum(jl.debit),0)
+    INTO v_old_cogs
+    FROM public.journal_lines jl
+    JOIN public.accounts a ON a.id=jl.account_id AND a.company_id=jl.company_id
+    WHERE jl.company_id=p_company_id AND jl.entry_id=v_current_journal.id
+      AND a.code='5100';
+    SELECT COALESCE(sum(sm.total_cost),0)
+    INTO v_old_movement_cost
+    FROM public.manager_import_postings p
+    JOIN public.stock_movements sm
+      ON sm.id=p.record_id AND sm.company_id=p.company_id
+    WHERE p.job_id=v_job_id AND p.company_id=p_company_id
+      AND p.staging_id=v_staging_id AND p.record_type='stock_movement';
+    IF abs(round(v_old_cogs,2)-round(v_old_movement_cost,2))>0.01 THEN
+      RAISE EXCEPTION 'The imported invoice cost does not match its stock movements; reconcile before editing'
+        USING ERRCODE='55000';
+    END IF;
   END IF;
 
   IF v_stock_movement_count>0 AND (
