@@ -493,8 +493,9 @@ def test_preview_deploy_rejects_refs_that_do_not_contain_main():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
 
-    assert "git fetch origin main --no-tags" in source
-    assert "git merge-base --is-ancestor origin/main HEAD" in source
+    assert "git fetch origin main preview --no-tags" in source
+    assert "git merge-base --is-ancestor origin/main \"$TESTED_SHA\"" in source
+    assert "current_preview=\"$(git rev-parse origin/preview)\"" in source
     assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
     assert 'grep -Fq "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt' in source
     assert "Set the repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
@@ -598,12 +599,21 @@ def test_preview_deploy_fails_when_cloudflare_token_is_missing():
     assert "exit 1" in token_check
 
 
-def test_preview_deploy_only_triggers_on_the_dedicated_preview_branch():
+def test_preview_deploy_only_triggers_after_green_ci_on_the_dedicated_preview_branch():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
+    ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
-    assert "workflow_dispatch" not in source
-    assert "branches:\n      - preview" in source
+    assert "workflow_run:" in source
+    assert 'workflows: ["CI"]' in source
+    assert "branches: [preview]" in source
+    assert "github.event.workflow_run.conclusion == 'success'" in source
+    assert "github.event.workflow_run.event == 'push'" in source
+    assert "github.event.workflow_run.head_branch == 'preview'" in source
+    assert "ref: ${{ github.event.workflow_run.head_sha }}" in source
+    assert 'if [ "$current_preview" != "$TESTED_SHA" ]' in source
+    assert "'preview'," in ci
+    assert "on:\\n  push:" not in source
     assert "preview/msfactory-mainline-2026-11-23" not in source
     assert "feature/msfactory-ui-rebuild-20261126" not in source
     assert "MSFACTORY_ENV: preview" in source
