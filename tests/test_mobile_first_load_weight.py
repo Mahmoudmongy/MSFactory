@@ -245,8 +245,8 @@ def test_overlay_styles_are_lazy_loaded_but_available_offline():
     html = INDEX.read_text(encoding="utf-8")
     service_worker = SW.read_text(encoding="utf-8")
     audit = (ROOT / "legacy" / "js" / "audit-trail.js").read_text(encoding="utf-8")
-    ensure = audit.split("function ensureUi()", 1)[1].split("\\n}", 1)[0]
-    opener = audit.split("function openPanel()", 1)[1].split("\\n}", 1)[0]
+    ensure = audit.split("function ensureUi()", 1)[1].split("\n}", 1)[0]
+    opener = audit.split("function openPanel()", 1)[1].split("\n}", 1)[0]
     assert "overlays.css" not in html
     assert "factoryEnsureOverlayStyles" not in ensure
     assert "factoryEnsureOverlayStyles" in opener
