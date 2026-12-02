@@ -831,7 +831,10 @@ export function installWriteBridge() {
         if ((item.variants || []).length === 1) return Number(item.variants[0].id) || null;
         return null;
       };
-      return created.filter((row) => row.key === 'po').map(({ row: order }) => ({
+      return created.filter((row) => row.key === 'po').map(({ row: order }) => {
+        const idempotencyKey = (oldIds.has(String(order.id)) ? 'work-order-edit:' : 'work-order:') +
+          String(order.id) + ':' + Date.now().toString(36);
+        return {
         entity: order,
         request: async () => {
           const previousOrder = (before.po || []).find((row) => String(row.id) === String(order.id));
@@ -933,7 +936,7 @@ export function installWriteBridge() {
                 notes: cost.note || '',
               } : null;
             }),
-            idempotency_key: (isUpdate ? 'work-order-edit:' : 'work-order:') + String(order.id) + ':' + Date.now().toString(36),
+            idempotency_key: idempotencyKey,
           };
           if ((order.x || []).length && payload.costs.some((cost) => !cost || !(cost.amount > 0))) {
             return { data: null, error: new Error('راجع حسابات ومبالغ التكاليف الإضافية قبل حفظ أمر الإنتاج') };
@@ -942,7 +945,8 @@ export function installWriteBridge() {
             ? json('/production/work-orders/' + serverRef(order), 'PATCH', payload)
             : json('/production/work-orders', 'POST', payload);
         },
-      }));
+      };
+      });
     },
   });
 
