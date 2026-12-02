@@ -287,3 +287,11 @@ def test_reversed_vouchers_are_not_offered_for_editing_from_audit_log():
     assert "if(!reversed)" in branch
     assert "A reversed voucher cannot be edited" in branch
     assert "disabled title=" in branch
+
+
+def test_audit_actions_are_localized_and_journal_reversals_match_reverse_filter():
+    assert "'invoice.manager_import.edit':['تعديل فاتورة مبيعات مستوردة'" in AUDIT
+    assert "'work_order.update':['تعديل أمر إنتاج'" in AUDIT
+    assert "'payment.reverse':['عكس سند'" in AUDIT
+    assert "action==='reverse'" in AUDIT
+    assert "/عكس|reversal/i.test(String(row.summary||''))" in AUDIT
