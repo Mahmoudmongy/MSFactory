@@ -493,7 +493,7 @@ def test_preview_deploy_rejects_refs_that_do_not_contain_main():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
 
-    assert "git fetch origin main preview --no-tags" in source
+    assert "git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main +refs/heads/preview:refs/remotes/origin/preview" in source
     assert "git merge-base --is-ancestor origin/main \"$TESTED_SHA\"" in source
     assert "current_preview=\"$(git rev-parse origin/preview)\"" in source
     assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
