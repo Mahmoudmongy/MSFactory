@@ -107,7 +107,7 @@ test("Manager account mappings are read through an owner/admin-guarded RPC", () 
 });
 
 test("Imported Manager sales invoices use the controlled edit path while other imported documents remain protected", async () => {
-  assert.match(readBridge, /manager_editable: \(inv\.source_type === 'manager_import' \|\| String\(inv\.notes \|\| ''\)\.startsWith\('مستورد من Manager\.io'\)\) && inv\.kind === 'sales'/);
+  assert.match(readBridge, /manager_read_only: inv\.source_type === 'manager_import' \|\| String\(inv\.notes \|\| ''\)\.startsWith\('مستورد من Manager\.io'\)/);\n  assert.match(readBridge, /manager_editable: inv\.manager_editable === true/);
   assert.match(readBridge, /warehouseId: l\.warehouse_id \?\? inv\.warehouse_id \?\? 0/);
   assert.match(readBridge, /Math\.max\(0, num\(inv\.discount_total\) - importedLineDiscount\)/);
   const editStart = legacyApp.indexOf("function editDoc(");
@@ -134,6 +134,7 @@ test("Imported Manager sales invoices use the controlled edit path while other i
 
   const editMigration = await readFile(new URL("../supabase/migrations/20261201110000_edit_manager_imported_sales_invoices.sql", import.meta.url), "utf8");
   const protectionMigration = await readFile(new URL("../supabase/migrations/20261130180000_protect_manager_imported_documents.sql", import.meta.url), "utf8");
+  const bootstrapMigration = await readFile(new URL("../supabase/migrations/20261203000000_bootstrap_manager_sales_editability.sql", import.meta.url), "utf8");
   assert.match(editMigration, /private\.update_manager_import_sales_invoice_internal/);
   assert.match(editMigration, /private\.rebuild_manager_import_stock_layers/);
   assert.match(editMigration, /p_edited_staging_id bigint/);
@@ -144,6 +145,7 @@ test("Imported Manager sales invoices use the controlled edit path while other i
   assert.match(editMigration, /v_paid>v_total/);
   assert.match(editMigration, /invoice\.manager_import\.update/);
   assert.match(editMigration, /Manager.io-imported invoices are protected from editing unless/);
+  assert.match(bootstrapMigration, /CREATE OR REPLACE FUNCTION private\.manager_import_sales_invoice_editable/);\n  assert.match(bootstrapMigration, /i\.kind='sales'/);\n  assert.match(bootstrapMigration, /manager_editable',private\.manager_import_sales_invoice_editable\(p_company_id,i\.id\)/);
   assert.match(protectionMigration, /Manager.io-imported invoices are protected from deletion/);
   assert.match(protectionMigration, /Manager.io-imported invoices are protected from voiding/);
 });
