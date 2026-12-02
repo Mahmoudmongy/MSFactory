@@ -1127,3 +1127,13 @@ def test_searchable_dropdowns_portal_above_modal_overflow_and_follow_mobile_view
     assert "z-index:100200" in rebuild_css
     assert "z-index:100300!important" in rebuild_css
     assert '[dir="ltr"] .factory-search-options button{text-align:left}' in rebuild_css
+
+
+def test_permission_context_follows_nested_modal_pages_and_returns_to_parent():
+    app = read("legacy/js/app.js")
+    assert "const can=(p,screenOverride)=>" in app
+    assert "screenOverride||window.__factoryPermissionScreenOverride||tab" in app
+    assert "permissionScreen:window.__factoryPermissionScreenOverride||null" in app
+    assert "window.__factoryPermissionScreenOverride=t.permissionScreen||null" in app
+    assert "function editRef(src,id,screenOverride)" in app
+    assert "function delRef(src,id,screenOverride)" in app
