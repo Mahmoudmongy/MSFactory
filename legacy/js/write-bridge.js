@@ -429,8 +429,10 @@ function wrapDocumentDelete() {
       } else {
         notify('تم تنفيذ العملية في قاعدة البيانات، لكن تعذر تحديث الشاشة. أعد تحميل البيانات قبل متابعة العمل.');
       }
-    } catch (error) {
-      notify(error?.message || 'تعذر تنفيذ العملية في قاعدة البيانات؛ لم يتم تغيير السجل محليًا.');
+    } catch (_) {
+      // The write queue reports the server error and reconciles the local state.
+      // Never show a success message or mutate the screen after a failed write.
+      return;
     }
   };
   wrapped.__factoryWrapped = true;
