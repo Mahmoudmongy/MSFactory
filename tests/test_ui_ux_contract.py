@@ -1149,3 +1149,12 @@ def test_permission_context_follows_nested_modal_pages_and_returns_to_parent():
     assert "window.factoryPermissionScreenForSource=factoryPermissionScreenForSource" in app
     assert "function delRef(src,id,screenOverride)" in app
     assert 'window.__factoryPermissionScreenOverride=null;render()' in app
+
+
+def test_assistant_requires_partner_choice_and_includes_completed_production_orders():
+    assistant = read("legacy/js/ui/screens/assistant.js")
+    app = read("legacy/js/app.js")
+    assert '<option value="">— اختر عميلًا —</option>' in assistant
+    assert 'const orders=(S.po||[]).slice().sort(' in assistant
+    assert 'filter(o=>Number(o.st)<2)' not in assistant
+    assert 'kind==="supplier"?"— اختر موردًا —":"— اختر عميلًا —"' in app
