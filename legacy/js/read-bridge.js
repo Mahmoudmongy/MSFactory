@@ -356,23 +356,32 @@ function mapDamageEvents(rows) {
 }
 
 function mapMovements(rows) {
-  return rows.map((m) => ({
-    id: m.id,
-    cloudId: String(m.id),
-    sourceType: m.source_type || '',
-    sourceId: m.source_id ?? null,
-    d: day(m.movement_date),
-    ts: m.movement_date ? new Date(m.movement_date).getTime() : Date.now(),
-    iid: m.item_id,
-    wh: m.warehouse_id,
-    v: '-',
-    q: num(m.quantity),
-    val: num(m.total_cost),
-    ref: m.reference || '',
-    pid: 0,
-    kind: m.kind,
-    manager_read_only: m.source_type === 'manager_import',
-  }));
+  return rows.map((m) => {
+    const variant = m.variant && typeof m.variant === 'object' ? m.variant : {};
+    const variantLabel = [variant.colour, variant.size].filter(Boolean).join(' / ') || '-';
+    return {
+      id: m.id,
+      cloudId: String(m.id),
+      sourceType: m.source_type || '',
+      sourceId: m.source_id ?? null,
+      d: day(m.movement_date),
+      ts: m.movement_date ? new Date(m.movement_date).getTime() : Date.now(),
+      iid: m.item_id,
+      wh: m.warehouse_id,
+      v: variantLabel,
+      variantId: m.variant_id ?? null,
+      q: num(m.quantity),
+      val: num(m.total_cost),
+      unitCost: num(m.unit_cost),
+      ref: m.reference || '',
+      notes: m.notes || '',
+      reversesMovementId: m.reverses_movement_id ?? null,
+      reversedByMovementId: m.reversed_by_movement_id ?? null,
+      pid: 0,
+      kind: m.kind,
+      manager_read_only: m.source_type === 'manager_import',
+    };
+  });
 }
 
 /** Build ``S.po`` from ``/production/work-orders``. */
