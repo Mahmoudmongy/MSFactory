@@ -61,7 +61,10 @@ versions = [pathlib.Path(path).name.split("_")[0] for path in MIGRATIONS]
 if len(set(versions)) != len(versions):
     raise SystemExit("Duplicate migration version in MIGRATIONS")
 
-version_list = ",".join(f"'{version}'" for version in versions)
+history_versions = list(dict.fromkeys(
+    versions + [alias for aliases in VERSION_ALIASES.values() for alias in aliases]
+))
+version_list = ",".join(f"'{version}'" for version in history_versions)
 status, already_body = run(
     "select version from supabase_migrations.schema_migrations "
     f"where version in ({version_list});"
