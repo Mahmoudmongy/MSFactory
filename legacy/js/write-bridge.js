@@ -991,7 +991,9 @@ export function installWriteBridge() {
         try {
           result = await invokeWithUiContext(context, () => original.apply(this, args));
           const order = (state.po || []).find((row) => String(row.id) === String(args[0]));
-          const work = order ? makeRequest(order, state) : null;
+          const previousOrder = (snapshot.rows.po || [])
+            .find((entry) => String(entry.row.id) === String(args[0]))?.snapshot || null;
+          const work = order ? makeRequest(order, state, previousOrder) : null;
           if (work) {
             queueStarted = true;
             await writeQueue.enqueue(name, [{
@@ -1075,16 +1077,16 @@ export function installWriteBridge() {
 
   wrapProductionCost();
 
-  // The UI state map is draft=0, in_progress=1, completed=2.
-  // Starting is valid only for drafts; receiving/completing is valid only
-  // after the order has moved to in_progress.
-  wrapProductionAction('adv', (order) =>
-    Number(order.st) === 0
+  // The legacy handlers optimistically change order.st before this bridge
+  // builds the request. Validate the persisted pre-action state from snapshot.
+  // Database mapping: draft=0, in_progress=1, completed=2.
+  wrapProductionAction('adv', (order, state, previousOrder) =>
+    Number(previousOrder?.st) === 0
       ? (id) => json(`/production/work-orders/${id}/start`, 'POST', {})
       : null
   );
-  wrapProductionAction('confRcv', (order, state) => {
-    if (Number(order.st) !== 1) return null;
+  wrapProductionAction('confRcv', (order, state, previousOrder) => {
+    if (Number(previousOrder?.st) !== 1) return null;
     const item = (state.items || []).find((candidate) => String(candidate.id) === String(order.iid) || candidate.name === order.iname);
     const codes = state.codes || [];
     const variantId = (label) => {
