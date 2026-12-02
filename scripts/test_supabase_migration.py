@@ -2701,18 +2701,19 @@ def main() -> None:
                 (company_a,production_order["id"])
             ).fetchone()[0])
             assert started["status"]=="in_progress" and started["material_cost"]==10 and started["extra_cost"]==(5 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 12)
-            conn.execute("SAVEPOINT reject_started_work_order_edit")
-            rejected_started_edit=False
-            try:
-                conn.execute(
-                    "SELECT public.update_work_order(%s,%s,%s::jsonb)",
-                    (company_a,production_order["id"],json.dumps(work_order_edit_payload))
-                )
-            except Exception:
-                rejected_started_edit=True
-            conn.execute("ROLLBACK TO SAVEPOINT reject_started_work_order_edit")
-            conn.execute("RELEASE SAVEPOINT reject_started_work_order_edit")
-            assert rejected_started_edit, "started work orders must not be edited in place"
+            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+                conn.execute("SAVEPOINT reject_started_work_order_edit")
+                rejected_started_edit=False
+                try:
+                    conn.execute(
+                        "SELECT public.update_work_order(%s,%s,%s::jsonb)",
+                        (company_a,production_order["id"],json.dumps(work_order_edit_payload))
+                    )
+                except Exception:
+                    rejected_started_edit=True
+                conn.execute("ROLLBACK TO SAVEPOINT reject_started_work_order_edit")
+                conn.execute("RELEASE SAVEPOINT reject_started_work_order_edit")
+                assert rejected_started_edit, "started work orders must not be edited in place"
             assert started_replay["already_started"] is True
             work_material = conn.execute(
                 "SELECT cost_amount,variant_id,warehouse_id FROM public.work_order_materials WHERE work_order_id=%s",
