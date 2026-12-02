@@ -565,6 +565,7 @@ function factoryPermissionScreenForSource(src,id){
  if(src==="manager_import")return "je";
  return tab;
 }
+window.factoryPermissionScreenForSource=factoryPermissionScreenForSource;
 function editRef(src,id,screenOverride){
  const targetScreen=screenOverride||factoryPermissionScreenForSource(src,id);
  if(!can("edit",targetScreen))return;
