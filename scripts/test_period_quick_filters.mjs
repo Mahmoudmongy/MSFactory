@@ -57,7 +57,8 @@ test("day preset cycles to previous calendar days",()=>{
   assert.deepEqual(range("d",0,now),["2026-11-29","2026-11-29"]);
   assert.deepEqual(range("d",1,now),["2026-11-28","2026-11-28"]);
 });
-\ntest("year preset selects current year to date then previous complete calendar years",()=>{
+
+test("year preset selects current year to date then previous complete calendar years",()=>{
   const now=new Date(2026,10,29,12);
   assert.deepEqual(range("y",0,now),["2026-01-01","2026-11-29"]);
   assert.deepEqual(range("y",1,now),["2025-01-01","2025-12-31"]);
