@@ -569,7 +569,7 @@ function viewStockMovement(id){
  const variant=movement.v&&movement.v!=="-"?movement.v:"—";
  const date=movement.ts?fts(movement.ts):dfm(movement.d);
  const status=movement.reversedByMovementId?"تم عكس الحركة":movement.reversesMovementId?"حركة عكسية":"—";
- sh('<div class="ph"><h3>تفاصيل حركة المخزون</h3><div class="row">'+bk+'</div></div><div class="card"><dl class="factory-audit-payload">'+
+ sh('<div class="ph"><h3>تفاصيل حركة المخزون</h3><div class="row">'+bk+'</div></div><div class="card"><dl class="factory-stock-movement-detail">'+
   field("التاريخ",date)+field("الصنف",item?.name||"—")+field("اللون / المقاس",variant)+
   field("المخزن",movement.wh?whn(movement.wh):"—")+field("نوع الحركة",kindLabels[movement.kind]||movement.kind||"—")+
   field("الكمية",qf(movement.q))+field("تكلفة الوحدة",f(movement.unitCost))+field("إجمالي القيمة",f(movement.val))+
