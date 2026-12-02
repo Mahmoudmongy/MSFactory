@@ -245,7 +245,7 @@ function wrapStatementsPeriod() {
         window.factoryResetAllPeriodOverrides();
       }
       if (typeof window.render === 'function') window.render();
-      notify('تعذر حفظ فترة القوائم المالية؛ أُعيدت الفترة السابقة. ' + String(error?.message || ''));
+      // writeQueue already reports the failed request; avoid a duplicate toast.
       return null;
     });
   };
