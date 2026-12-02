@@ -209,3 +209,13 @@ def test_database_first_mode_blocks_local_only_stock_recalculation_and_excel_imp
     full_import = APP[APP.index("function importFullConfirm(){"):APP.index("function impCheck(", APP.index("function importFullConfirm(){"))]
     assert full_import.index('if(window.__factoryDatabaseFirstReady)') < full_import.index('for(const [k,v]')
     assert "'saveSidebarAndScreens'" in BRIDGE
+
+
+def test_print_templates_persist_as_local_preferences_without_false_cloud_success():
+    save = APP[APP.index("function tplSave(){"):APP.index("function tplReset(){", APP.index("function tplSave(){"))]
+    reset = APP[APP.index("function tplReset(){"):APP.index("/* ---- print preview pages", APP.index("function tplReset(){"))]
+    assert 'localStorage.setItem("factory-print-templates"' in save
+    assert 'localStorage.setItem("factory-print-templates"' in reset
+    assert "sv()" not in save and "sv()" not in reset
+    assert "على هذا الجهاز" in save and "على هذا الجهاز" in reset
+    assert 'localStorage.getItem("factory-print-templates")' in APP
