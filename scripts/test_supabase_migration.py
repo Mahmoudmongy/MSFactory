@@ -1131,7 +1131,7 @@ def main() -> None:
                   (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
                    discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
                    issued_at,company_id,created_at,updated_at)
-                VALUES ('sales','PAYMENT-BATCH-ON-ACCOUNT',%s,CURRENT_DATE-1,'issued','',
+                VALUES ('sales','PAYMENT-BATCH-ON-ACCOUNT',%s,CURRENT_DATE+2,'issued','',
                         'EGP',20,0,0,20,0,NULL,%s,now(),%s,now(),now())
                 RETURNING id
             """, (contact_id, profile_a, company_a)).fetchone()[0]
