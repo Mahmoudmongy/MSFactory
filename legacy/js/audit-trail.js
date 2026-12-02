@@ -234,7 +234,7 @@ function auditActions(row) {
   const draft=statusValue==='draft'||statusValue==='0';
   const posted=source==='doc'?!draft
     :source==='po'?Number(record.st)>0
-    :source==='je'?(record.source_type==='manual'&&(state.L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='je'))
+    :source==='je'?(['manual','cash_transfer'].includes(String(record.source_type||''))&&(state.L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='je'))
     :source==='wo'?(state.L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='wo')
     :true;
   const reversed=['void','reversed','cancelled'].includes(statusValue)||
