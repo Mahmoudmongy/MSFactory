@@ -1792,7 +1792,7 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-table-scroll table.l td.factory-action-column,.factory-table-scroll table.l th.factory-action-column,.factory-universal-table-scroll table.l td.factory-action-column,.factory-universal-table-scroll table.l th.factory-action-column{width:1%;min-width:max-content;white-space:nowrap;vertical-align:middle;text-align:center}
 .factory-table-scroll table.l td.factory-action-column>.factory-row-actions,.factory-universal-table-scroll table.l td.factory-action-column>.factory-row-actions{display:inline-flex!important;flex-flow:row nowrap;align-items:center;justify-content:center;gap:4px;min-width:max-content;white-space:nowrap;vertical-align:middle}
 .factory-table-scroll table.l td.factory-action-column button.factory-icon-action,.factory-universal-table-scroll table.l td.factory-action-column button.factory-icon-action{display:inline-flex!important;flex:0 0 30px;align-items:center;justify-content:center;width:30px;min-width:30px;max-width:30px;height:30px;min-height:30px;margin:0;padding:0;line-height:1;white-space:nowrap}
-.factory-stock-table td.factory-action-column{min-width:112px}.factory-production-table td.factory-action-column{min-width:190px}
+.factory-stock-table td.factory-action-column{min-width:136px}.factory-production-table td.factory-action-column{min-width:232px}
 .factory-stock-table td.factory-action-column .factory-row-actions,.factory-production-table td.factory-action-column .factory-row-actions{gap:5px}
 
 /* Aligned date, input and select controls in document forms.
