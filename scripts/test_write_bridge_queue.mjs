@@ -529,3 +529,17 @@ test('item edits route to the tenant-checked RPC and preserve model and image fi
   assert.match(reader, /img:\s*txt\(row\.image_url\)/);
   assert.match(reader, /model:\s*txt\(row\.description\)/);
 });
+
+
+test('damage linked to a work order is rejected rather than silently misposted', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const start = bridge.indexOf("wrapSave('saveWo'");
+  const end = bridge.indexOf("wrapSave('saveV'", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const adapter = bridge.slice(start, end);
+  assert.match(adapter, /if \(Number\(row\?\.po\) > 0\)/);
+  assert.match(adapter, /لم يتم حفظ الحركة/);
+  assert.match(adapter, /data: null, error: new Error\(message\)/);
+});
