@@ -37,8 +37,8 @@ jobs:
           git fetch origin main preview --no-tags
           current_preview="$(git rev-parse origin/preview)"
           if [ "$current_preview" != "$TESTED_SHA" ]; then
-            echo "::notice::Preview advanced after CI validated $TESTED_SHA; skipping this stale deployment."
-            exit 0
+            echo "::error::Preview advanced after CI validated $TESTED_SHA. This stale deployment is blocked; the latest Preview CI run will deploy the current head."
+            exit 1
           fi
           if ! git merge-base --is-ancestor origin/main "$TESTED_SHA"; then
             echo "::error::This preview ref is behind or diverged from Main. Update it from the latest Main, then rerun CI."
