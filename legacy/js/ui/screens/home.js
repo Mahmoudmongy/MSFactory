@@ -38,7 +38,7 @@ function factoryRecentActivityTable(rows,emptyText,labels){
 window.factoryRecentActivityTable=factoryRecentActivityTable;
 
 function factoryRenderHomeScreen(){
- const p=HOME_PERIOD_OVERRIDE||S.per||{},from=p.from||"",to=p.to||td(),open=!!HOME_PERIOD_OPEN;
+ const p=HOME_PERIOD_OVERRIDE||factoryReportingPeriod(),from=p.from||"",to=p.to||td(),open=!!HOME_PERIOD_OPEN;
  const sumType=(type)=> (S.accts||[]).filter(a=>a.t===type).reduce((n,a)=>n+bal(a.id,from,to),0);
  const sales=(S.accts||[]).filter(a=>a.k==="sales").reduce((n,a)=>n+bal(a.id,from,to),0);
  const income=sumType("I"),expenses=sumType("X"),profit=income-expenses;
