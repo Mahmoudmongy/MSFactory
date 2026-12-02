@@ -2347,6 +2347,7 @@ def main() -> None:
             allocation_payment_payload = {
                 "kind":"receive","contact_id":contact_id,
                 "date":date.today().isoformat(),"amount":20,
+                "preferred_invoice_id":issue_draft["id"],
                 "bank_account_id":cash_account,"reference":"PAY-ALLOC-REV",
                 "idempotency_key":"payment-allocation-reversal-0001"
             }
