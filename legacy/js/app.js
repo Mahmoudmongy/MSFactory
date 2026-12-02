@@ -584,13 +584,15 @@ function factoryPermissionScreenForSource(src,id){
  if(src==="doc")return row?.t||"sale";
  if(src==="vch")return row?.dir==="in"?"rc":"py";
  if(src==="po")return "prod";
- if(src==="je")return row?.source_type==="cash_transfer"?"bank":"je";
+ if(src==="je")return row?.is_cash_only===true||row?.source_type==="cash_transfer"?"bank":"je";
  if(src==="wo"||src==="mv")return "stock";
  if(src==="manager_import")return "je";
  return tab;
 }
 window.factoryPermissionScreenForSource=factoryPermissionScreenForSource;
 function editRef(src,id,screenOverride){
+ const record=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>String(x.id)===String(id));
+ if(src==="je"&&record?.is_cash_only){toast("التحويل البنكي لا يُعدّل كقيد يدوي؛ استخدم التراجع ثم سجّل التحويل الصحيح.");return;}
  const targetScreen=screenOverride||factoryPermissionScreenForSource(src,id);
  if(!can("edit",targetScreen))return;
  window.__factoryPermissionScreenOverride=targetScreen;
@@ -617,9 +619,10 @@ function refView(id,src){
  }
  const detail=rows.length?lgTbl(srt(rows),1):'<div class="card mu">لا توجد سطور دفتر أستاذ مرتبطة بهذه الحركة. قد تكون الحركة تاريخية أو غير مرحّلة إلى دفتر الأستاذ.</div>';
  const record=(src==="vch"?(S.vch||[]):(src==="je"||src==="manager_import"?(S.je||[]):[])).find(item=>String(item.id)===key);
- const editableRecord=record&&!record.manager_read_only&&((src==="vch")||(src==="je"&&record.source_type==="manual"&&!record.reversed_by_entry_id));
- const showEdit=record&&can("edit")&&(src==="vch"||src==="je");
- const editReason=record?.manager_read_only?"الحركة مستوردة ومحفوظة":record?.source_type==="reversal"?"القيد العكسي غير قابل للتعديل":record?.reversed_by_entry_id?"تم عكس القيد ولا يمكن تعديله":"هذا النوع من القيود لا يعدل مباشرة";
+ const recordScreen=src==="je"&&record?.is_cash_only?"bank":src==="je"?"je":src==="vch"?(record?.dir==="in"?"rc":"py"):null;
+ const editableRecord=record&&!record.manager_read_only&&((src==="vch")||(src==="je"&&record.source_type==="manual"&&!record.is_cash_only&&!record.reversed_by_entry_id));
+ const showEdit=record&&can("edit",recordScreen)&&(src==="vch"||src==="je");
+ const editReason=record?.is_cash_only?"التحويل البنكي يُصحّح بالتراجع وتسجيل تحويل بديل":record?.manager_read_only?"الحركة مستوردة ومحفوظة":record?.source_type==="reversal"?"القيد العكسي غير قابل للتعديل":record?.reversed_by_entry_id?"تم عكس القيد ولا يمكن تعديله":"هذا النوع من القيود لا يعدل مباشرة";
  const editButton=showEdit?(editableRecord?`<button type="button" class="g factory-icon-action" onclick="editRef('${src}',${JSON.stringify(key)})" title="تعديل الحركة">${ico("edit")}<span>تعديل</span></button>`:`<button type="button" class="g factory-icon-action" disabled title="${esc(editReason)}" aria-label="التعديل غير متاح">${ico("edit")}<span>غير متاح</span></button>`):"";
  sh(`<div class="ph"><h3>تفاصيل الحركة</h3><div class="row">${editButton}${bk}</div></div>${detail}`);
 }
