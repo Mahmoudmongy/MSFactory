@@ -374,3 +374,11 @@
 - راجعت سجل Migrations في Production: لم تُطبق Migration الجديدة ولا Migrations PR #57 بعد. لم يحدث أي تعديل على بيانات Production.
 - رأس PR بعد هذه الإضافات: `522c8a2581223ebe2393e1b363740c8559ff559f`، 74 ملفاً و763 commit، OPEN / Ready for review، والدمج ممكن بحسب لقطة GitHub الحالية.
 - ما زالت لا توجد Workflow Runs أو Status Checks على رأس PR الحالي؛ الاختبار المباشر على MSFactory-Testing لا يعوض CI الكامل.
+
+
+### مراجعة إضافية لصلاحيات Manager Import — 2 ديسمبر 2026
+- فحص Supabase Security Advisor في `MSFactory-Testing` كشف دالتين SECURITY DEFINER في مخطط `public` يمكن لـ`anon` استدعاؤهما: `get_manager_import_source_object_types` و`get_manager_import_source_objects`. تعريفاهما يفرضان `auth.uid()` و`settings:manage` داخلياً، لكن منح EXECUTE لـanon غير لازم.
+- أضيفت Migrationان متتاليتان قابلتان لإعادة التنفيذ بأرقام Supabase الفعلية `20261202172047` و`20261202172058` لإزالة EXECUTE من `PUBLIC/anon` ومنحه إلى `authenticated` فقط. التكرار idempotent؛ كلا الإصدارين موجودان في سجل اختبار Supabase، ولذلك أُدرجا كلاهما في ملفات المستودع والـrunner ونسخة التحقق.
+- تحقق SQL بعد التطبيق: `anon` لا يستطيع تنفيذ الدالتين، و`authenticated` يستطيع؛ كما اختفت تحذيرات anon SECURITY DEFINER من فحص Security Advisor في بيئة الاختبار. بقيت تحذيرات عامة لدوال RPC المتاحة للمستخدمين المسجلين، إضافة إلى إعداد Leaked Password Protection المعطل؛ لم تُغيّر إعدادات Auth.
+- كل تغييرات Supabase في هذه الجولة طُبقت على `MSFactory-Testing` فقط. لم تُطبق أي Migration أو تعديل صلاحيات على Production.
+- رأس PR عند هذه الجولة: `c5627276adb8f607a64e2d9c0d0b8dc87c52006a`، 76 ملفاً متغيراً و774 commit، OPEN / Ready for review. لم تظهر Workflow Runs أو Status Checks على هذا الرأس.
