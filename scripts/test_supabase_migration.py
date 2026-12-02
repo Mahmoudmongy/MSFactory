@@ -4886,6 +4886,67 @@ def main() -> None:
                     "SELECT count(*) FROM public.contacts WHERE company_id=%s AND kind='supplier'",(company_a,)
                 ).fetchone()[0] == 0, "Customer-only reader saw supplier contacts"
 
+            # A user with production write access but without the separate
+            # delete permission must not cancel a started work order by calling
+            # the RPC directly.
+            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+                cancel_permission_payload = dict(cancel_payload)
+                cancel_permission_payload["idempotency_key"] = "work-order-cancel-delete-permission-0001"
+                production_write_without_delete = {
+                    **read_only_permissions,
+                    "production": True,
+                    "selected": ["prod"],
+                    "screen_access": {"prod": "write"},
+                    "edit": False,
+                    "delete": False,
+                }
+                with conn.transaction():
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                    cancel_permission_order = unpack_json(conn.execute(
+                        "SELECT public.create_work_order(%s,%s::jsonb)",
+                        (company_a,json.dumps(cancel_permission_payload)),
+                    ).fetchone()[0])
+                    conn.execute(
+                        "SELECT public.start_work_order(%s,%s)",
+                        (company_a,cancel_permission_order["id"]),
+                    )
+                    conn.execute(
+                        "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                        (company_a,user_c,json.dumps(production_write_without_delete)),
+                    )
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+                    assert conn.execute(
+                        "SELECT private.has_permission(%s,'production:manage')", (company_a,)
+                    ).fetchone()[0]
+                    assert conn.execute(
+                        "SELECT private.has_screen_access(%s,'prod','write')", (company_a,)
+                    ).fetchone()[0]
+                    assert not conn.execute(
+                        "SELECT private.has_permission(%s,'document:delete')", (company_a,)
+                    ).fetchone()[0]
+                    try:
+                        with conn.transaction():
+                            conn.execute(
+                                "SELECT public.cancel_work_order(%s,%s,'رفض بسبب غياب صلاحية الحذف')",
+                                (company_a,cancel_permission_order["id"]),
+                            )
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate == "42501"
+                    else:
+                        raise AssertionError(
+                            "Production writer without document:delete cancelled a work order"
+                        )
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                    conn.execute(
+                        "SELECT public.cancel_work_order(%s,%s,'تنظيف اختبار الصلاحيات')",
+                        (company_a,cancel_permission_order["id"]),
+                    )
+                    conn.execute(
+                        "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                        (company_a,user_c,json.dumps(read_only_permissions)),
+                    )
+
             # A report reader must never receive audit-log access. The audit
             # table is restricted to owner/admin even if a legacy permission row
             # explicitly contains audit:view.
