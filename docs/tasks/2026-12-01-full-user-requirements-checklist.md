@@ -113,3 +113,9 @@
 - فصل `overlays.css` إلى أصول OPTIONAL في Service Worker دون تحميله في HTML الأولي؛ إصدار الكاش `factory-v459`.
 - نجاح CI وManager source decoder على SHA `fb693ffb0076e0d0958dc31aec6bc5b1fe9f7542`.
 - يظل H3/H4/H5/H6/H7 مفتوحاً؛ لم يدمج PR ولم يُنشر أي Worker، ولم تُطبق migrations على Production.
+
+
+### تحديث الفترة المفتوحة — 2 ديسمبر 2026
+- تم الحفاظ على تاريخ بداية فارغ في `S.rep` عبر الحفظ في إعدادات الشركة والقراءة بعد إعادة التحميل، دون استبداله بتاريخ افتراضي.
+- أضيف اختبارا regression، ونجح CI وManager source decoder على SHA `fb50f7b10e219b1e041df0061efd983f4f9ddda1`.
+- لا يوجد نشر أو تعديل على قاعدة Production.
