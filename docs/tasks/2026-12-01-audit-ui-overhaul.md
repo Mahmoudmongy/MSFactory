@@ -447,3 +447,13 @@ Verification snapshot before this log update: PR #57 was open and ready for revi
 - تم تعديل legacy/js/audit-trail.js للتحقق من الصلاحية المحسوبة بدلاً من تثبيت الدور، وتحديث tests/test_audit_trail_company_scope.py لتغطية هذا العقد.
 - Commits الإصلاح: 848a6650, 8f79d736, 29d987e9.
 - هذا إصلاح واجهة وصلاحيات قراءة فقط؛ لم يتغير RLS أو أي بيانات. لم يتم تشغيل CI على SHA الناتج حتى الآن، لذلك يظل الإصلاح IMPLEMENTED / UNVERIFIED إلى أن ينجح CI.
+
+
+## معالجة إخفاق CI — 2 ديسمبر 2026
+- فشل CI على commit 533bf6ca في اختبار disposable PostgreSQL عند assertion: started work orders must not be edited in place. السبب: update_work_order كان يعيد نتيجة idempotency المخزنة قبل فحص حالة أمر الإنتاج الحالية.
+- تم تعديل Migration 20261201190000_update_draft_work_orders.sql لتقديم فحص lifecycle والآثار المخزنية/المحاسبية على replay للنتيجة المخزنة؛ لذلك لا يعود الطلب بنجاح قديم بعد بدء أمر الإنتاج.
+- مراجعة مماثلة كشفت أن update_journal_entry كان يعيد نتيجة idempotency قبل فحص الفترة المحاسبية. تم نقل replay بعد التحقق من أن الفترة الأصلية وفترة الوجهة مفتوحتان، مع إضافة فحص الفترة الأصلية قبل replay.
+- أضيف اختبار تكاملي إلى scripts/test_supabase_migration.py ينجح فيه تعديل القيد قبل إغلاق الفترة ثم يتأكد أن إعادة الطلب بنفس idempotency key تُرفض بعد إغلاقها.
+- Commit الإصلاحات: 2bebe26c (أمر الإنتاج)، 24ed7c4e (قيد اليومية)، b82b01a8 (اختبار regression).
+- CI لم يُعد تشغيله بعد هذه الإصلاحات؛ الحالة UNVERIFIED حتى تشغيل test على الرأس الجديد.
+- Agent delivery gate فشل لأن PR body يفتقد أقسام التسليم الإلزامية ومعايير AC وقائمة التسليم الكاملة. سيُعاد بناء الوصف بدليل حقيقي، ولن تُعلّم البنود غير المثبتة كمكتملة.
