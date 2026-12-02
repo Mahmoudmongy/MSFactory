@@ -32,7 +32,9 @@ LEGACY_SETTINGS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js")
 LEGACY_STATEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js").read_text(encoding="utf-8")
 LEGACY_REPORTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js").read_text(encoding="utf-8")
 LEGACY_SCREEN_MANAGEMENT_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "screen-management.js").read_text(encoding="utf-8")
-LEGACY_ENHANCEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")\nLEGACY_DIALOGS_JS = (ROOT / "legacy" / "js" / "ui" / "dialogs.js").read_text(encoding="utf-8")\nLEGACY_DIALOGS_CSS = (ROOT / "legacy" / "css" / "dialogs.css").read_text(encoding="utf-8")
+LEGACY_ENHANCEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "enhancements.js").read_text(encoding="utf-8")
+LEGACY_DIALOGS_JS = (ROOT / "legacy" / "js" / "ui" / "dialogs.js").read_text(encoding="utf-8")
+LEGACY_DIALOGS_CSS = (ROOT / "legacy" / "css" / "dialogs.css").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
 LEGACY_TABLES_CSS = (ROOT / "legacy" / "css" / "tables.css").read_text(encoding="utf-8")
 LEGACY_DASHBOARD_CSS = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
@@ -353,7 +355,8 @@ def test_date_boxes_show_one_day_first_date_and_no_duplicate_text() -> None:
     layer = LEGACY_CSS.split(".factory-date-display{")[1].split("}")[0]
     assert "pointer-events:none" in layer
     # And it must be inserted around the input, never around the whole label.
-    sync = LEGACY_ENHANCEMENTS_JS.split("function factorySyncDateBoxes(")[1].split("\n}")[0]
+    sync = LEGACY_ENHANCEMENTS_JS.split("function factorySyncDateBoxes(")[1].split("
+}")[0]
     assert 'document.createElement("span")' in sync
     assert "box.appendChild(el)" in sync
 
@@ -427,7 +430,8 @@ def test_login_screen_has_compact_remember_and_password_recovery_actions() -> No
     assert "أدخل البريد الإلكتروني المسجل بالحساب عند طلب الاستعادة" not in LEGACY_AUTH_HTML
     assert "width: min(100%, 390px)" in LEGACY_AUTH_HTML
     assert "min-height: 46px" in LEGACY_AUTH_HTML
-    assert "width: 100%;\n    min-height: 44px;" not in LEGACY_AUTH_HTML
+    assert "width: 100%;
+    min-height: 44px;" not in LEGACY_AUTH_HTML
     assert "auth-options" in LEGACY_AUTH_HTML
 
 
@@ -888,7 +892,8 @@ def test_business_mutations_stay_out_of_ui_enhancements() -> None:
         assert f"function {name}(" not in LEGACY_ENHANCEMENTS_JS
     assert "saveAcc=factorySaveAcc;" in LEGACY_JS
     assert "saveAccName=factorySaveAccName;" in LEGACY_JS
-    assert "saveWh=factorySaveWh;" not in LEGACY_JS\n    assert "function factorySaveWh(" not in LEGACY_JS
+    assert "saveWh=factorySaveWh;" not in LEGACY_JS
+    assert "function factorySaveWh(" not in LEGACY_JS
     assert "addWh=factoryAddWh;" in LEGACY_JS
     assert "function factoryDelRef(" in LEGACY_ENHANCEMENTS_JS
     assert "function factoryDelRef(" not in LEGACY_JS
@@ -913,7 +918,8 @@ def test_searchable_dropdowns_are_portalled_and_positioned_outside_modal_clippin
     end = LEGACY_ENHANCEMENTS_JS.index("const choose=index=>", start)
     assert "list.dataset.factoryDropdownPortal='1'" in LEGACY_ENHANCEMENTS_JS
     assert "requestAnimationFrame(positionList)" in LEGACY_ENHANCEMENTS_JS[start:end]
-    assert "list.appendChild(empty);active=-1;\n    if(open)requestAnimationFrame(positionList);" in LEGACY_ENHANCEMENTS_JS
+    assert "list.appendChild(empty);active=-1;
+    if(open)requestAnimationFrame(positionList);" in LEGACY_ENHANCEMENTS_JS
     assert "list.style.position='fixed'" in LEGACY_ENHANCEMENTS_JS
     assert 'event.target?.closest?.("[data-factory-dropdown-portal]")' in LEGACY_DIALOGS_JS
 
@@ -1008,7 +1014,8 @@ def test_manager_import_party_statements_resolve_source_documents_by_journal_id(
     assert "['manual','reversal'].includes(entry.source_type)" in read_bridge
     assert 'sourceType==="manager_import"' in app
     assert 'String(x.jeId)===String(journal?.id||"")' in app
-    assert "actionSrc=doc?\"doc\":voucher?\"vch\":journal?(sourceType===\"manager_import\"?\"manager_import\":\"je\"):row.src" in app\n    assert "partnerStatementActions(row)" in app
+    assert "actionSrc=doc?\"doc\":voucher?\"vch\":journal?(sourceType===\"manager_import\"?\"manager_import\":\"je\"):row.src" in app
+    assert "partnerStatementActions(row)" in app
 
 
 def test_account_tree_cards_follow_visible_rows_and_expansion_state():
