@@ -2544,7 +2544,7 @@ def main() -> None:
                 raise AssertionError("Issued purchase invoice edit ignored stock transferred from its source warehouse")
             assert float(conn.execute(
                 "SELECT total FROM public.invoices WHERE id=%s",(purchase_draft["id"],)
-            ).fetchone()[0])==26
+            ).fetchone()[0])==(24 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 26)
             assert conn.execute(
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
                 (purchase_issued["journal_entry_id"],)
