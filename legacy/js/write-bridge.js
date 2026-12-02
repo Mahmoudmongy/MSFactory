@@ -531,8 +531,9 @@ function wrapDocumentDelete() {
       return;
     }
     const cp = window.__factoryAuthProfile || null;
+    const isBankTransfer = source === 'je' && permissionScreen === 'bank';
     const effectPermission = source === 'je'
-      ? (permissionScreen === 'bank' ? 'bank' : 'journal:manage')
+      ? (isBankTransfer ? 'bank' : 'journal:manage')
       : ({ doc: 'invoices', po: 'production', vch: 'invoices', wo: 'inventory' })[source];
     if (cp && !cp.is_admin && cp.permissions?.[effectPermission] !== true) {
       notify('تنفيذ التراجع أو الحذف يتطلب صلاحية القسم المرتبط بالحركة.');
