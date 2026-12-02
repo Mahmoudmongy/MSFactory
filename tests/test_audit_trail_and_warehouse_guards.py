@@ -295,3 +295,13 @@ def test_audit_actions_are_localized_and_journal_reversals_match_reverse_filter(
     assert "'payment.reverse':['عكس سند'" in AUDIT
     assert "action==='reverse'" in AUDIT
     assert "/عكس|reversal/i.test(String(row.summary||''))" in AUDIT
+
+
+def test_stock_movement_audit_rows_open_a_read_only_movement_detail():
+    read = read_text("legacy/js/read-bridge.js")
+    audit = AUDIT
+    assert "sourceType: m.source_type || ''" in read
+    assert "sourceId: m.source_id ?? null" in read
+    assert "stock_movement:{source:'mv',collection:'mv'}" in audit
+    assert "function viewStockMovement(id)" in audit
+    assert "source==='mv'?viewStockMovement(Number(id))" in audit
