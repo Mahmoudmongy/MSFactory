@@ -1085,3 +1085,14 @@ def test_shared_filter_renderer_has_no_legacy_duplicate():
     app = read("legacy/js/app.js")
     assert "function fbar(k,cfg)" not in app
     assert "var fbar=factoryFbar;" in app
+
+
+def test_date_and_searchable_select_wrappers_do_not_stretch_form_rows_on_desktop() -> None:
+    css = read("legacy/css/msfactory-rebuild.css")
+    for root in ("#cn main", "#m"):
+        assert f"{root} .fpage .factory-date-box" in css
+        assert f"{root} .fpage .factory-date-box>input" in css
+        assert f"{root} .fpage .row>div>.factory-search-select" in css
+        assert f"{root} .fpage .field-pair>.factory-search-select" in css
+    assert "flex:0 0 auto!important" in css
+    assert "margin-block:0" in css
