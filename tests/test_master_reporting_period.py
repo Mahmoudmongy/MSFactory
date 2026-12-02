@@ -1,13 +1,8 @@
-"""The financial statements own the master reporting date.
+"""Only the financial statements share a master reporting period.
 
-The statements screen is the app's single source of truth for the reporting
-period. Every other screen only borrows it: picking "this month" on the
-summary, or clearing filters on the dashboard, moves the working window
-(``S.per``) and must leave the statements' date untouched. Only the statements
-screen itself may move it.
-
-These tests pin that split, because it is invisible in the UI until someone
-notices the statements date drifting on its own.
+The summary, dashboard, reports, and operational screens keep independent
+period selections. The statements screen alone owns S.rep, which is shared by
+the financial statements and must not be moved by any other screen.
 """
 
 from pathlib import Path
@@ -25,7 +20,7 @@ def _read(path: Path) -> str:
 
 
 def test_the_statements_screen_reads_the_master_period():
-    """Reading S.per here is what let other screens drag the date around."""
+    """The statement renderer must read its own master period, S.rep."""
     source = _read(STATEMENTS)
     assert "factoryReportingPeriod()" in source
     assert "S.per?.from" not in source
