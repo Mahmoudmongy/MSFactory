@@ -100,7 +100,7 @@ button.dash-kpi:hover{border-color:var(--pr)}
 .dash-donut-legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;min-width:0}
 .dash-donut-legend li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:start;gap:7px;font-size:13px;min-width:0}
 .dash-donut-legend i{width:10px;height:10px;border-radius:3px;margin-top:4px}
-.dash-donut-name{min-width:0;white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.35;color:var(--mu)}
+.dash-donut-name{min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.35;color:var(--mu)}
 .dash-donut-legend b{min-width:max-content;text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
 .dash-donut-legend b small{color:var(--mu);font-weight:400;font-size:12px}
 @media(max-width:420px){
