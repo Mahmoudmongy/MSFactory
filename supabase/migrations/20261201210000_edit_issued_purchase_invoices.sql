@@ -78,7 +78,14 @@ BEGIN
   IF v_invoice.status<>'issued' OR v_invoice.kind NOT IN ('sales','purchase') THEN
     RAISE EXCEPTION 'Only issued sales or purchase invoices can be voided; issued returns require a correcting return' USING ERRCODE='55000';
   END IF;
-  IF COALESCE(v_invoice.amount_paid,0)>0 THEN
+  IF COALESCE(v_invoice.amount_paid,0)>0 OR EXISTS(
+    SELECT 1
+    FROM public.payment_allocations pa
+    JOIN public.payments payment
+      ON payment.id=pa.payment_id AND payment.company_id=pa.company_id
+    WHERE pa.company_id=p_company_id AND pa.invoice_id=p_invoice_id
+      AND pa.reversed_at IS NULL AND payment.reversed_at IS NULL
+  ) THEN
     RAISE EXCEPTION 'Reverse allocated receipts/payments before voiding this invoice' USING ERRCODE='55000';
   END IF;
   IF EXISTS(
