@@ -34,3 +34,14 @@ def test_dashboard_does_not_label_proxy_values_as_financial_totals():
     assert "حركات المخزون" in source
     assert "إيصالات الإنتاج" in source
     assert "عدد الحركات في الفترة المحددة" in source
+
+
+def test_summary_document_metrics_ignore_unposted_invoices_and_respect_both_date_bounds():
+    source = (Path(__file__).resolve().parents[1] / "legacy/js/ui/screens/home.js").read_text(encoding="utf-8")
+
+    assert 'const isPostedInvoice=d=>["issued","partially_paid","paid"]' in source
+    assert 'const docsInRange=(S.docs||[]).filter(d=>isPostedInvoice(d)&&inRange(d.date||d.d))' in source
+    assert 'const docsCount=docsInRange.length' in source
+    assert 'const purchases=docsInRange.filter(d=>d.t==="pur")' in source
+    assert 'const sumDocs=type=>docsInRange.filter(d=>d.t===type)' in source
+    assert 'const saleDocs=docsInRange.filter(d=>d.t==="sale")' in source
