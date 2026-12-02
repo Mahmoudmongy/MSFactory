@@ -1137,5 +1137,6 @@ def test_permission_context_follows_nested_modal_pages_and_returns_to_parent():
     assert "permissionScreen:window.__factoryPermissionScreenOverride||null" in app
     assert "window.__factoryPermissionScreenOverride=t.permissionScreen||null" in app
     assert "function editRef(src,id,screenOverride)" in app
+    assert "window.factoryPermissionScreenForSource=factoryPermissionScreenForSource" in app
     assert "function delRef(src,id,screenOverride)" in app
     assert 'window.__factoryPermissionScreenOverride=null;render()' in app
