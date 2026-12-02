@@ -241,3 +241,6 @@
 ### الخطوة التالية
 
 الحصول على CI ناجح مرتبط برأس الفرع الحالي، ثم استكمال مراجعة الملفات المتبقية ومعالجة أي عيوب جديدة قبل إكمال مصفوفة القبول.
+
+## CI validation ref
+This documentation-only commit is used to trigger the repository CI push workflow against the same application and migration tree as PR #57. It is not a deployment branch and no Preview or Production workflow targets it.
