@@ -139,7 +139,11 @@ assert "git rev-parse origin/preview" in preview_workflow_source
 assert "git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main +refs/heads/preview:refs/remotes/origin/preview" in preview_workflow_source
 assert "git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main" in production_workflow_source
 assert "Reconfirm Preview head immediately before applying Production migrations" in preview_workflow_source
+assert "Reconfirm Preview head immediately before Worker deployment" in preview_workflow_source
 assert "Reconfirm Main head immediately before applying Production migrations" in production_workflow_source
+assert "Reconfirm Main head immediately before Worker deployment" in production_workflow_source
+assert preview_workflow_source.index("python3 scripts/verify_migrations.py") < preview_workflow_source.index("Reconfirm Preview head immediately before Worker deployment") < preview_workflow_source.index("wrangler deploy")
+assert production_workflow_source.index("python3 scripts/verify_migrations.py") < production_workflow_source.index("Reconfirm Main head immediately before Worker deployment") < production_workflow_source.index("wrangler deploy")
 for deployment in (preview_workflow_source, production_workflow_source):
     assert deployment.index("npm run build") < deployment.index("python3 scripts/apply_migrations.py")
     assert deployment.index("python3 scripts/apply_migrations.py") < deployment.index("wrangler deploy")
