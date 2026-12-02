@@ -161,7 +161,7 @@ function ensureUi() {
   panel.querySelector('#factory-audit-content').addEventListener('click',event=>{
     const button=event.target.closest('[data-audit-action]');if(!button)return;
     const source=button.dataset.source,id=button.dataset.recordId,action=button.dataset.auditAction;
-    if(action==='view'&&typeof window.openRef==='function')window.openRef(source,Number(id));
+    if(action==='view'){if(source==='mv')viewStockMovement(Number(id));else if(typeof window.openRef==='function')window.openRef(source,Number(id));}
     else if(action==='edit'&&typeof window.editRef==='function')window.editRef(source,Number(id),button.dataset.screen);
     else if(action==='reverse'&&typeof window.delRef==='function')window.delRef(source,Number(id),button.dataset.screen);
     else if(action==='delete-draft'&&typeof window.delRef==='function')window.delRef(source,Number(id));
@@ -236,7 +236,7 @@ function renderPayload(payload, depth=0) {
 }
 const auditSources = {
   invoice:{source:'doc',collection:'docs'},journal_entry:{source:'je',collection:'je'},
-  payment:{source:'vch',collection:'vch'},production_order:{source:'po',collection:'po'},
+  payment:{source:'vch',collection:'vch'},stock_movement:{source:'mv',collection:'mv'},production_order:{source:'po',collection:'po'},
   work_order:{source:'po',collection:'po'},stock_damage:{source:'wo',collection:'wo'}
 };
 function auditRecordFor(row) {
@@ -248,6 +248,34 @@ function auditRecordFor(row) {
     list.find(item=>String(item.id)===String(row.entity_id));
   return record?{...mapping,record}:null;
 }
+function viewStockMovement(id) {
+  const state=window.__factoryGetState?.()||{};
+  const movement=(state.mv||[]).find(item=>String(item.cloudId||item.id)===String(id));
+  if(!movement)return window.toast?.(text('حركة المخزون غير موجودة في البيانات المحملة.','Stock movement is not loaded.'));
+  const item=(state.items||[]).find(value=>String(value.id)===String(movement.iid));
+  const warehouse=(state.wh||[]).find(value=>String(value.id)===String(movement.wh));
+  const number=value=>Number(value||0).toLocaleString('en-US',{maximumFractionDigits:4});
+  const kind=String(movement.kind||'');
+  const kindLabels={
+    purchase:text('شراء','Purchase'),sale:text('بيع','Sale'),
+    production_in:text('إنتاج وارد','Production receipt'),production_out:text('صرف إنتاج','Production issue'),
+    manual_in:text('إضافة يدوية','Manual receipt'),manual_out:text('صرف يدوي','Manual issue'),
+    damage:text('هالك','Damage'),transfer:text('تحويل مخزني','Warehouse transfer')
+  };
+  const html='<h3>'+text('تفاصيل حركة المخزون','Inventory movement details')+'</h3>'+
+    '<div class="card"><div class="row sp"><b>'+text('الصنف','Item')+'</b><span>'+esc(item?.name||movement.iid||'—')+'</span></div>'+
+    '<div class="row sp"><b>'+text('التاريخ','Date')+'</b><span>'+esc(movement.d||'—')+'</span></div>'+
+    '<div class="row sp"><b>'+text('المخزن','Warehouse')+'</b><span>'+esc(warehouse?.name||movement.wh||'—')+'</span></div>'+
+    '<div class="row sp"><b>'+text('نوع الحركة','Movement type')+'</b><span>'+esc(kindLabels[kind]||kind||'—')+'</span></div>'+
+    '<div class="row sp"><b>'+text('الكمية','Quantity')+'</b><b>'+number(movement.q)+'</b></div>'+
+    '<div class="row sp"><b>'+text('القيمة','Value')+'</b><b>'+number(movement.val)+' '+text('ج.م','EGP')+'</b></div>'+
+    '<div class="row sp"><b>'+text('المرجع','Reference')+'</b><span>'+esc(movement.ref||'—')+'</span></div>'+
+    (movement.sourceType?'<div class="row sp"><b>'+text('المصدر','Source')+'</b><span>'+esc(movement.sourceType)+' #'+esc(movement.sourceId??'—')+'</span></div>':'')+
+    '<p class="mu">'+text('الحركة مرتبطة بمصدرها الأصلي؛ استخدم إجراء العكس في المستند المصدر عند الحاجة.','This movement is linked to its source document; reverse it from that source when needed.')+'</p></div>';
+  if(typeof window.sh==='function')window.sh(html);
+}
+window.factoryViewStockMovement=viewStockMovement;
+
 function auditActions(row) {
   const match=auditRecordFor(row);
   if(!match)return '<span class="mu">—</span>';
