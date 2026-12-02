@@ -8,6 +8,7 @@ BRIDGE = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
 SUPABASE = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")
 READ_BRIDGE = (ROOT / "legacy/js/read-bridge.js").read_text(encoding="utf-8")
 ENHANCEMENTS = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
+OVERLAYS = (ROOT / "legacy/css/overlays.css").read_text(encoding="utf-8")
 ENHANCEMENTS = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
 
 
@@ -387,3 +388,9 @@ def test_cash_transfer_post_and_reverse_helpers_accept_bank_screen_write():
     assert "private.has_screen_access(p_company_id,'bank','write')" in reverse
     assert "REVOKE ALL ON FUNCTION private.post_journal_entry_screen_internal" in sql
     assert "REVOKE ALL ON FUNCTION private.reverse_journal_entry_screen_internal" in sql
+
+
+def test_stock_movement_detail_modal_uses_global_responsive_styles():
+    assert ".factory-stock-movement-detail{" in OVERLAYS
+    assert ".factory-stock-movement-detail-row{" in OVERLAYS
+    assert "factory-stock-movement-detail" in APP
