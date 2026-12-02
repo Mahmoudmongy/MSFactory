@@ -512,6 +512,7 @@ function factoryResetAllPeriodOverrides(){
  factoryResetPeriodCycle("timeline");factoryResetPeriodCycle("reports");
  HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;factoryResetPeriodCycle("home");
  if(typeof window.factoryResetDashboardPeriod==="function")window.factoryResetDashboardPeriod();
+ if(typeof window.factoryResetAuditPeriod==="function")window.factoryResetAuditPeriod();
 }
 function clearHomeFilters(){
  factoryResetPeriodCycle("home");HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=false;
