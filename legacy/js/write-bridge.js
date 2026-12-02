@@ -318,7 +318,9 @@ function wrapDocumentDelete() {
       return;
     }
     const cp = window.__factoryAuthProfile || null;
-    const effectPermission = ({ doc: 'invoices', po: 'production', vch: 'invoices', je: 'settings', wo: 'inventory' })[source];
+    const effectPermission = source === 'je' && permissionScreen === 'bank'
+      ? 'bank'
+      : ({ doc: 'invoices', po: 'production', vch: 'invoices', je: 'settings', wo: 'inventory' })[source];
     if (cp && !cp.is_admin && cp.permissions?.[effectPermission] !== true) {
       notify('تنفيذ التراجع أو الحذف يتطلب صلاحية القسم المرتبط بالحركة.');
       return;
