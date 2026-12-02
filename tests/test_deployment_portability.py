@@ -613,6 +613,8 @@ def test_preview_deploy_only_triggers_after_green_ci_on_the_dedicated_preview_br
     assert "ref: ${{ github.event.workflow_run.head_sha }}" in source
     assert 'if [ "$current_preview" != "$TESTED_SHA" ]' in source
     assert "This stale deployment is blocked" in source
+    assert "Reconfirm Preview head immediately before applying Production migrations" in source
+    assert "Preview changed during the build" in source
     assert "'preview'," in ci
     assert "on:\n  push:" not in source
     assert "preview/msfactory-mainline-2026-11-23" not in source
