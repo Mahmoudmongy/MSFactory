@@ -555,6 +555,25 @@ const srtAsc=a=>[...a].sort((x,y)=>{const p=srtDate(x),q=srtDate(y);return p<q?-
 const srt=a=>srtAsc(a).reverse();
 /* ===== view / edit / delete of any record ===== */
 function openRef(src,id){if(src=="doc")inv(id);else if(src=="po")poView(id);else refView(id,src)}
+function viewStockMovement(id){
+ const movement=(S.mv||[]).find(row=>String(row.id)===String(id)||String(row.cloudId)===String(id));
+ if(!movement){toast("حركة المخزون غير موجودة أو لم تعد محملة");return}
+ const item=it_(movement.iid),escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ const field=(label,value)=>'<div class="factory-audit-payload-row"><dt>'+escapeHtml(label)+'</dt><dd>'+escapeHtml(value==null||value===""?"—":value)+'</dd></div>';
+ const kindLabels={receipt:"وارد",issue:"صرف",transfer_out:"تحويل صادر",transfer_in:"تحويل وارد",adjustment_in:"تسوية زيادة",adjustment_out:"تسوية نقص"};
+ const sourceLabels={invoice:"فاتورة",work_order:"أمر إنتاج",production_receipt:"استلام إنتاج",damage:"هالك مخزون",manual:"حركة يدوية",manager_import:"استيراد Manager.io"};
+ const variant=movement.v&&movement.v!=="-"?movement.v:"—";
+ const date=movement.ts?fts(movement.ts):dfm(movement.d);
+ const status=movement.reversedByMovementId?"تم عكس الحركة":movement.reversesMovementId?"حركة عكسية":"—";
+ sh('<div class="ph"><h3>تفاصيل حركة المخزون</h3><div class="row">'+bk+'</div></div><div class="card"><dl class="factory-audit-payload">'+
+  field("التاريخ",date)+field("الصنف",item?.name||"—")+field("اللون / المقاس",variant)+
+  field("المخزن",movement.wh?whn(movement.wh):"—")+field("نوع الحركة",kindLabels[movement.kind]||movement.kind||"—")+
+  field("الكمية",qf(movement.q))+field("تكلفة الوحدة",f(movement.unitCost))+field("إجمالي القيمة",f(movement.val))+
+  field("المرجع",movement.ref)+field("المصدر",sourceLabels[movement.sourceType]||movement.sourceType)+
+  field("رقم المصدر",movement.sourceId)+field("ملاحظات",movement.notes)+field("حالة العكس",status)+
+  '</dl><p class="mu">الحركة محفوظة كسجل مخزون غير قابل للحذف المباشر. عند الحاجة إلى تصحيحها، أنشئ حركة تصحيحية مستقلة من شاشة المخزون.</p></div>');
+}
+window.viewStockMovement=viewStockMovement;
 function factoryPermissionScreenForSource(src,id){
  const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>String(x.id)===String(id));
  if(src==="doc")return row?.t||"sale";
