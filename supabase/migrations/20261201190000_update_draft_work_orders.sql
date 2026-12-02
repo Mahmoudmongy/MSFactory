@@ -22,6 +22,7 @@ DECLARE
   v_amount numeric(18,4);
   v_item_id integer;
   v_wh integer;
+  v_finished_wh integer;
   v_variant integer;
   v_qty numeric(18,4);
   v_total numeric(18,4):=0;
@@ -78,6 +79,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'A valid finished-goods warehouse is required' USING ERRCODE='22023';
   END IF;
+  v_finished_wh:=v_wh;
   IF jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array'
      OR jsonb_array_length(p_payload->'outputs')=0 THEN
     RAISE EXCEPTION 'Production order requires at least one output variant' USING ERRCODE='22023';
@@ -153,7 +155,7 @@ BEGIN
   UPDATE public.work_orders
   SET item_id=NULLIF(p_payload->>'item_id','')::integer,
       variant_id=NULL,
-      warehouse_id=v_wh,
+      warehouse_id=v_finished_wh,
       quantity=v_total,
       produced_quantity=0,
       start_date=COALESCE(NULLIF(p_payload->>'start_date','')::date,start_date),
@@ -179,7 +181,7 @@ BEGIN
       p_work_order_id,
       NULLIF(p_payload->>'item_id','')::integer,
       NULLIF(v_output->>'variant_id','')::integer,
-      v_wh,
+      v_finished_wh,
       NULLIF(v_output->>'quantity','')::numeric,
       0,
       p_company_id
