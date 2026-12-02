@@ -238,7 +238,7 @@ function auditActions(row) {
     :source==='wo'?(state.L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='wo')
     :true;
   const reversed=['void','reversed','cancelled'].includes(statusValue)||
-    !!(record.reversed_by_entry_id||record.reversedByEntryId||record.reversed_by_payment_id||record.reversedByPaymentId)||
+    !!(record.reversed_at||record.reversedAt||record.reversed_by_entry_id||record.reversedByEntryId||record.reversed_by_payment_id||record.reversedByPaymentId)||
     (state.je||[]).some(entry=>String(entry.reverses_entry_id||entry.reversesEntryId||'')===String(record.cloudId||record.id))||
     (state.L||[]).some(line=>line.src==='undo'&&line.undoOf&&line.undoOf.src===source&&String(line.undoOf.id)===String(record.id));
   const canEdit=typeof window.factoryCan==='function'&&window.factoryCan('edit');
