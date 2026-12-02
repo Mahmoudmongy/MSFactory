@@ -331,7 +331,7 @@ function wrapDocumentDelete() {
     if (source === 'je') {
       const entry = (state.je || []).find(row => String(row.id) === String(id));
       if (!entry) return notify('قيد اليومية غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
-      if (entry.manager_read_only || entry.source_type !== 'manual' || entry.reversed_by_entry_id) {
+      if (entry.manager_read_only || !['manual', 'cash_transfer'].includes(String(entry.source_type || 'manual')) || entry.reversed_by_entry_id) {
         return notify('هذا القيد تاريخي أو مرتبط بمصدر آخر أو سبق عكسه؛ لا يمكن عكسه من هذا المسار.');
       }
       if (!entry.cloudId) return notify('لا يمكن عكس قيد غير مرتبط بقاعدة البيانات؛ حدّث البيانات أولًا.');
