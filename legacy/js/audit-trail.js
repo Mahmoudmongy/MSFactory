@@ -117,7 +117,7 @@ function ensureUi() {
       '</div>' +
       '<div class="card factory-audit-filters">' +
         '<input id="factory-audit-search" type="search" placeholder="بحث بالمرجع أو البيان أو العملية">' +
-        '<select id="factory-audit-entity"><option value="">كل الأقسام</option><option value="invoice">الفواتير</option><option value="journal_entry">القيود اليومية</option><option value="payment">السندات</option><option value="stock_movement">حركات المخزون</option><option value="production_order">أوامر الإنتاج</option><option value="work_order">الهالك</option><option value="contact">العملاء والموردون</option><option value="item">الأصناف</option></select>' +
+        '<select id="factory-audit-entity"><option value="">كل الأقسام</option><option value="invoice">الفواتير</option><option value="journal_entry">القيود اليومية</option><option value="payment">السندات</option><option value="stock_movement">حركات المخزون</option><option value="production_order">أوامر الإنتاج</option><option value="stock_damage">الهالك</option><option value="contact">العملاء والموردون</option><option value="item">الأصناف</option></select>' +
         '<select id="factory-audit-action"><option value="">كل الإجراءات</option><option value="create">إضافة</option><option value="update">تعديل</option><option value="issue">ترحيل</option><option value="reverse">عكس / تراجع</option><option value="delete">حذف</option></select>' +
         '<input id="factory-audit-user" type="search" placeholder="اسم المستخدم أو معرّفه">' +
         '<label>من <input id="factory-audit-from" type="date"></label><label>إلى <input id="factory-audit-to" type="date"></label>' +
@@ -309,7 +309,7 @@ function renderRows() {
   const visible = rows.filter(row => {
     const day=String(row.created_at||'').slice(0,10),actionName=String(row.action||'').toLowerCase();
     return (!query || [row.action,row.entity_type,row.entity_id,row.summary,actionLabel(row.action),entityLabel(row.entity_type)].join(' ').toLocaleLowerCase().includes(query)) &&
-      (!entity || row.entity_type===entity) &&
+      (!entity || (entity==='production_order'?['production_order','work_order'].includes(row.entity_type):row.entity_type===entity)) &&
       (!action || actionName.includes(action)) &&
       (!user || [String(row.user_id||''),auditUserLabel(row.user_id)].join(' ').toLocaleLowerCase().includes(user)) &&
       (!from || day>=from) && (!to || day<=to);
