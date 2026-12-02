@@ -833,7 +833,7 @@ export function installWriteBridge() {
       };
       return created.filter((row) => row.key === 'po').map(({ row: order }) => {
         const idempotencyKey = (oldIds.has(String(order.id)) ? 'work-order-edit:' : 'work-order:') +
-          String(order.id) + ':' + Date.now().toString(36);
+          String(order.id) + ':' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
         return {
         entity: order,
         request: async () => {
