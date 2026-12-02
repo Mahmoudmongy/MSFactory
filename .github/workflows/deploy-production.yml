@@ -132,6 +132,16 @@ jobs:
             exit 1
           fi
 
+      - name: Reconfirm Main head immediately before applying Production migrations
+        env:
+          TESTED_SHA: ${{ needs.preflight.outputs.sha }}
+        run: |
+          git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main
+          if [ "$(git rev-parse origin/main)" != "$TESTED_SHA" ]; then
+            echo "::error::Main advanced during the build; refusing Production schema changes for a stale commit."
+            exit 1
+          fi
+
       - name: Apply and verify pending Production database migrations
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
