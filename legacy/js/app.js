@@ -116,8 +116,14 @@ function ledgerByAccount(){
  return idx;
 }
 const bal=(id,fr,to)=>(ledgerByAccount().get(String(id))||[]).filter(l=>(!fr||l.d>=fr)&&(!to||l.d<=to)).reduce((s,l)=>s+l.dr-l.cr,0)*nat(ac_(id));
-function factoryStatementAccountVisible(account,balance){
- return factoryShowZeroAccounts()||Math.abs(Number(balance)||0)>1e-9;
+function factoryHasAccountMovement(id,from,to){
+ return (ledgerByAccount().get(String(id))||[]).some(l=>
+  (!from||l.d>=from)&&(!to||l.d<=to)&&
+  (Math.abs(Number(l.dr)||0)>1e-9||Math.abs(Number(l.cr)||0)>1e-9)
+ );
+}
+function factoryStatementAccountVisible(account,balance,from,to){
+ return factoryShowZeroAccounts()||Math.abs(Number(balance)||0)>1e-9||factoryHasAccountMovement(account.id,from,to);
 }
 const it_=id=>S.items.find(i=>i.id==id);
 let stockMoveSrc=null,stockMoveLen=-1,stockMoveGen=-1,stockMoveIdx=new Map();
