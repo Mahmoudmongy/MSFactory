@@ -495,3 +495,16 @@ test('failed optimistic accounting and production writes snapshot the ledger bef
   assert.match(source, /captureMutationSnapshot\(state,\s*\['po',\s*'items',\s*'mv',\s*'accts',\s*'wo',\s*'je',\s*'L'\],\s*\['po',\s*'items',\s*'accts',\s*'L'\]\)/);
   assert.match(source, /captureMutationSnapshot\(state,\s*\['po',\s*'L'\],\s*\['po',\s*'L'\]\)/);
 });
+
+
+test('item edits route to the tenant-checked RPC and preserve model and image fields', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
+  assert.match(client, /path\.match\(\/\^\\\/inventory\\\/items\\\/(\\d+)\$\/\)\) && method === 'PATCH'[\s\S]*?rpc\('update_item'/);
+  assert.match(bridge, /description:\s*row\.model\s*\|\|\s*''/);
+  assert.match(bridge, /image_url:\s*row\.img\s*\|\|\s*''/);
+  assert.match(reader, /img:\s*txt\(row\.image_url\)/);
+  assert.match(reader, /model:\s*txt\(row\.description\)/);
+});
