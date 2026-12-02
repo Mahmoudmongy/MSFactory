@@ -3424,6 +3424,18 @@ def main() -> None:
             with conn.transaction():
                 conn.execute("SET LOCAL ROLE authenticated")
                 conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                manager_bootstrap=unpack_json(conn.execute(
+                    "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                ).fetchone()[0])
+                manager_bootstrap_invoice=next(
+                    invoice for invoice in manager_bootstrap["invoices"]
+                    if int(invoice["id"])==int(manager_edit_invoice_id)
+                )
+                assert manager_bootstrap_invoice["manager_editable"] is True
+            conn.execute("RESET ROLE")
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
                 manager_edit_result=unpack_json(conn.execute(
                     "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
                     (company_a,manager_edit_invoice_id,json.dumps(manager_edit_payload)),
