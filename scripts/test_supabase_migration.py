@@ -2740,10 +2740,11 @@ def main() -> None:
             if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
                 conn.execute("SAVEPOINT reject_started_work_order_edit")
                 rejected_started_edit=False
+                started_edit_payload={**work_order_edit_payload,"idempotency_key":"work-order-edit-started-reject-0001"}
                 try:
                     conn.execute(
                         "SELECT public.update_work_order(%s,%s,%s::jsonb)",
-                        (company_a,production_order["id"],json.dumps(work_order_edit_payload))
+                        (company_a,production_order["id"],json.dumps(started_edit_payload))
                     )
                 except Exception:
                     rejected_started_edit=True
