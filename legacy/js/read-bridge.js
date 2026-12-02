@@ -357,6 +357,10 @@ function mapDamageEvents(rows) {
 
 function mapMovements(rows) {
   return rows.map((m) => ({
+    id: m.id,
+    cloudId: String(m.id),
+    sourceType: m.source_type || '',
+    sourceId: m.source_id ?? null,
     d: day(m.movement_date),
     ts: m.movement_date ? new Date(m.movement_date).getTime() : Date.now(),
     iid: m.item_id,
