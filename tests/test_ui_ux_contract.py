@@ -68,7 +68,8 @@ def test_legacy_workspace_tabs_are_keyboard_operable() -> None:
 def test_legacy_sidebar_links_are_real_keyboard_links() -> None:
     # Link markup belongs to the extracted sidebar component; keyboard event
     # handling and the mobile inert-state contract remain in the app shell.
-    assert 'href="#" class="${t[0]==cs?"on":""}' in LEGACY_SIDEBAR_JS
+    assert 'data-nav-id="${t[0]}"' in LEGACY_SIDEBAR_JS
+    assert "handleNavClick(event, '${t[0]}')" in LEGACY_SIDEBAR_JS
     assert 'aria-current="page"' in LEGACY_SIDEBAR_JS
     assert 'if(e)e.preventDefault();go(sid);' in LEGACY_JS
     assert "sb.inert=true" in LEGACY_JS
@@ -295,7 +296,9 @@ def test_date_inputs_do_not_use_blue_focus_glow_and_home_period_requires_apply()
 
 
 def test_legacy_date_filters_allow_native_keyboard_entry_and_explicit_apply() -> None:
-    assert 'inputMode=ty==="text"?' in LEGACY_JS
+    assert 'data-filter-date-field="1" type="date"' in LEGACY_JS
+    assert 'type="number" inputmode="decimal"' in LEGACY_JS
+    assert 'type="search" inputmode="search"' in LEGACY_JS
     assert 'inputmode="none"' not in LEGACY_JS
     assert 'filter-date-apply' in LEGACY_JS
     focusout_start = LEGACY_JS.index('document.addEventListener("focusout",event=>')
@@ -836,8 +839,10 @@ def test_screen_modules_keep_business_mutations_in_the_application_layer() -> No
         "const factoryAssistantAnswerBeforeOrderCost=localAssistantAnswer;"
     )
     assert "function employeeView(" in LEGACY_EMPLOYEES_JS
-    assert "function assistantQuickPartnerBalance(" in LEGACY_ASSISTANT_JS
-    assert "function assistantQuickProductionCost(" in LEGACY_ASSISTANT_JS
+    assert "function openAssistantPartnerStatement(" in LEGACY_JS
+    assert "function assistantQuickProductionCost(" in LEGACY_JS
+    assert "function openAssistantPartnerStatement(" not in LEGACY_ASSISTANT_JS
+    assert "function assistantQuickProductionCost(" not in LEGACY_ASSISTANT_JS
 
 
 def test_retired_preview_shell_is_removed_and_main_screen_modules_are_direct() -> None:
@@ -940,10 +945,11 @@ def test_nested_modal_back_and_outside_dismissal_preserve_parent_context():
 def test_sidebar_drawer_breakpoint_matches_javascript_and_releases_layout_width():
     assert "window.innerWidth <= 860" in LEGACY_JS
     assert "@media(max-width:860px)" in LEGACY_CSS
-    drawer = LEGACY_CSS[LEGACY_CSS.rfind("@media(max-width:860px)"):]
-    assert "#app{display:block}" in drawer
-    assert "position:fixed" in drawer and "flex:none" in drawer
-    assert "#sb.open{transform:translateX(0)}" in drawer
+    drawer_start = LEGACY_CSS.index("@media(max-width:860px)")
+    drawer = LEGACY_CSS[drawer_start:]
+    assert "#app{display:flex" in LEGACY_CSS
+    assert "#sb{position:fixed" in drawer
+    assert "#sb.open{transform:none}" in drawer
     assert "#cn{width:100%;min-width:0" in drawer
 
 
@@ -1052,13 +1058,14 @@ def test_report_search_shows_an_empty_state_when_no_results_match():
     assert 'empty.hidden=count>0' in reports
 
 
-def test_filter_row_order_actions_and_persisted_period_visibility():
+def test_filter_row_order_actions_and_session_period_visibility():
     app = read("legacy/js/app.js")
     css = read("legacy/css/msfactory-rebuild.css")
     start = app.index("function factoryFbar(k,cfg)")
     end = app.index("function filterAdvancedToggle", start)
     fbar = app[start:end]
-    assert "restoreFilterDateUi(k)" in fbar
+    assert 'if(typeof FL[k]._dateOpen!=="boolean")FL[k]._dateOpen=false;' in fbar
+    assert "dateOpen=!!FL[k]._dateOpen" in fbar
     assert 'mainCfg.filter(c=>c[1]!=="date"' in fbar
     assert "search+fields+clearButton" in fbar
     assert "filter-actions" in fbar and "periods+dateToggle" in fbar
@@ -1066,11 +1073,10 @@ def test_filter_row_order_actions_and_persisted_period_visibility():
     assert "clearFactoryFilters" in fbar
     assert "commitFilterDateGroup" in fbar
     assert "function persistFilterDateUi(key,open)" in app
-    assert "localStorage.setItem(FILTER_DATE_UI_KEY" in app
-    assert "function restoreFilterDateUi(key)" in app
+    assert "persistFilterDateUi(key,open);" in app
+    assert "FILTER_DATE_UI_KEY" not in app
     assert "#cn main .filter-card>.filter-actions" in css
     assert "filter-date-toggle{margin-inline-start:auto" in css
-
 
 def test_shared_filter_renderer_has_no_legacy_duplicate():
     app = read("legacy/js/app.js")
