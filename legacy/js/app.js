@@ -2182,7 +2182,8 @@ function invoiceEditAction(d,screenOverride){
  const screen=screenOverride||factoryPermissionScreenForSource("doc",d?.id);
  if(!d||!can("edit",screen)||!["sale","pur"].includes(d.t))return"";
  const status=String(d.status??d.st??"").toLowerCase();
- const eligible=status==="draft"||status==="0"||!!d.manager_editable||
+ const eligible=status==="draft"||status==="0"||
+  (status==="issued"&&!!d.manager_editable&&!d.manager_read_only)||
   (d.t==="pur"&&status==="issued"&&!d.manager_read_only&&Number(d.paid||0)===0);
  const arg=JSON.stringify(String(d.id));
  if(!eligible){
