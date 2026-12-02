@@ -1145,6 +1145,8 @@ export function installWriteBridge() {
             name_ar: row.name,
             purchase_price: Number(row.buy) || 0,
             sale_price: Number(row.retail) || 0,
+            description: row.model || '',
+            image_url: row.img || '',
             default_warehouse_id: serverIdOf(wh, row.wh) || null,
             base_unit_id: await unitIdFor(row.unit),
             item_group_id: Number(row.groupId) || null,
