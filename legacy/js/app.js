@@ -563,7 +563,7 @@ function viewStockMovement(id){
  const movement=(S.mv||[]).find(row=>String(row.id)===String(id)||String(row.cloudId)===String(id));
  if(!movement){toast("حركة المخزون غير موجودة أو لم تعد محملة");return}
  const item=it_(movement.iid),escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
- const field=(label,value)=>'<div class="factory-audit-payload-row"><dt>'+escapeHtml(label)+'</dt><dd>'+escapeHtml(value==null||value===""?"—":value)+'</dd></div>';
+ const field=(label,value)=>'<div class="factory-stock-movement-detail-row"><dt>'+escapeHtml(label)+'</dt><dd>'+escapeHtml(value==null||value===""?"—":value)+'</dd></div>';
  const kindLabels={receipt:"وارد",issue:"صرف",transfer_out:"تحويل صادر",transfer_in:"تحويل وارد",adjustment_in:"تسوية زيادة",adjustment_out:"تسوية نقص"};
  const sourceLabels={invoice:"فاتورة",work_order:"أمر إنتاج",production_receipt:"استلام إنتاج",damage:"هالك مخزون",manual:"حركة يدوية",manager_import:"استيراد Manager.io"};
  const variant=movement.v&&movement.v!=="-"?movement.v:"—";
