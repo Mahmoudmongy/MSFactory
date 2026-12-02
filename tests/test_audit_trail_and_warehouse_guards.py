@@ -178,7 +178,7 @@ def test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close
     wrapper = source[start:end]
     assert "const wrapped = function" in wrapper
     assert "return serializeUiMutation(async () => {" in wrapper
-    assert "await original.apply(this, args)" in wrapper
+    assert "await invokeWithUiContext(context, () => original.apply(this, args))" in wrapper
     assert "await writeQueue.enqueue(name, work, runWork)" in wrapper
     assert wrapper.index("await writeQueue.enqueue(name, work, runWork)") < wrapper.index("ui.commit()")
     assert "void writeQueue.enqueue" not in wrapper
@@ -189,14 +189,14 @@ def test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close
         if end < 0:
             end = len(source)
         body = source[start:end]
-        assert "beginWriteUiDeferral()" in body, name
+        assert "beginWriteUiDeferral(context)" in body, name
         assert "serializeUiMutation(async () => {" in body, name
         assert "await writeQueue.enqueue" in body, name
         assert "ui.commit()" in body, name
 
     assert "if(Array.isArray(deferred))" in app
     assert "if(Array.isArray(deferred))" in app[app.index("const closePageNow="):]
-    assert "const target=CUR,close=()=>closePageNow(target)" in app
+    assert "const target=window.__factoryActiveWriteUi?.tab||CUR,close=()=>closePageNow(target)" in app
     assert "await writeQueue.enqueue(operation, work, runWork)" in source
     assert "captureMutationSnapshot" in source
     assert "mutationSnapshotChanged" in source
