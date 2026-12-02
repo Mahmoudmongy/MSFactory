@@ -1452,11 +1452,16 @@ body.msfactory-production-readonly #cn::before{
    measured 180px tall and stretched its row to 205px while the two pickers
    beside it stayed at 63px. In a column the picker must not grow on the main
    axis at all. */
+#cn main .fpage .row>div>.factory-search-select,
+#cn main .fpage .field-pair>.factory-search-select,
+#cn main .fpage .fc>.factory-search-select,
 #m .fpage .row>div>.factory-search-select,
 #m .fpage .field-pair>.factory-search-select,
 #m .fpage .fc>.factory-search-select{
-  flex:0 0 auto;
+  flex:0 0 auto!important;
   align-self:stretch;
+  min-width:0;
+  min-height:0;
 }
 #cn main .fpage .fc>.fc-input,
 #cn main .fpage .factory-search-select>input,
@@ -1855,7 +1860,9 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
    `margin:3px 0 8px` to every field. Inside a date box that margin is added to
    the box's own height, so the wrapper measured 49px for a 38px input and the
    whole date line sat 5.5px below the field beside it. */
+#cn main .fpage .factory-date-box,
 #m .fpage .factory-date-box{margin-block:0}
+#cn main .fpage .factory-date-box>input,
 #m .fpage .factory-date-box>input{margin:0}
 
 /* A button that shares a row with fields is a peer of those fields: it takes
