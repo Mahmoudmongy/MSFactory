@@ -105,6 +105,9 @@ BEGIN
     FROM public.invoices
     WHERE id=p_invoice_id AND company_id=p_company_id
     FOR UPDATE;
+    IF p_payload ? 'reference' THEN
+      v_reference:=left(COALESCE(p_payload->>'reference',''),60);
+    END IF;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Invoice not found in this company' USING ERRCODE='P0002';
     END IF;
