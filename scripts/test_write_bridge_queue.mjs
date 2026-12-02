@@ -471,7 +471,7 @@ test('posted split receipt/payment edits replace journals and allocations atomic
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../supabase/migrations/20261129230000_atomic_payment_batch_edit.sql', import.meta.url), 'utf8');
-  const createMigration = await readFile(new URL('../supabase/migrations/20261202250000_support_explicit_payment_batch_allocations.sql', import.meta.url), 'utf8');
+  const createMigration = await readFile(new URL('../supabase/migrations/20261203010000_support_explicit_payment_batch_allocations.sql', import.meta.url), 'utf8');
   assert.match(bridge, /detectUpdates:\s*true/);
   assert.match(bridge, /updated\.filter\(\(c\) => c\.key === 'vch'\)/);
   assert.match(bridge, /json\('\/payments\/batch\/' \+ paymentId, 'PATCH', payload\)/);
