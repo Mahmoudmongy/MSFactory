@@ -246,3 +246,13 @@ def test_audit_overlay_styles_have_one_authoritative_stylesheet():
     assert "#factory-audit-panel .factory-audit-filters" not in dialogs
     assert "#factory-audit-panel .factory-audit-filters" in overlays
     assert "window.factoryEnsureOverlayStyles?.();" in AUDIT
+
+
+def test_eligible_manager_sales_invoices_are_editable_but_still_server_guarded():
+    start = APP.index("function invoiceEditAction(")
+    end = APP.index("function inv(id)", start)
+    helper = APP[start:end]
+    assert 'd.manager_read_only===true&&d.manager_editable===true' in helper
+    assert '["issued","partially_paid","paid"].includes(status)' in helper
+    assert 'd.t==="pur"&&status==="issued"&&!d.manager_read_only' in helper
+    assert "previousDoc?.manager_read_only === true && previousDoc?.manager_editable === true" in BRIDGE
