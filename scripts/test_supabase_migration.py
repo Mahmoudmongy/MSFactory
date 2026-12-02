@@ -1347,6 +1347,9 @@ def main() -> None:
                 (batch_payload["idempotency_key"],company_a,batch_ids),
             )
             conn.execute("SET LOCAL ROLE authenticated")
+            payments_before_batch_reversal = conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
+            ).fetchone()[0]
 
             batch_reversed = unpack_json(conn.execute(
                 "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
@@ -1372,7 +1375,7 @@ def main() -> None:
             ).fetchone()[0] == 2, "Original split-voucher journals were not linked to their reversals"
             assert conn.execute(
                 "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
-            ).fetchone()[0] == 3, "Split voucher idempotency created duplicate payment rows"
+            ).fetchone()[0] == payments_before_batch_reversal, "Split voucher reversal replay created duplicate payment rows"
 
             # Editing a posted split voucher replaces all legs and their own
             # journal/allocation effects atomically, then replays by the same key.
