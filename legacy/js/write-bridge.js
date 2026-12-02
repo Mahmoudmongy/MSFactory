@@ -401,7 +401,7 @@ function wrapDocumentDelete() {
         }];
         successMessage = 'تم حذف مسودة الفاتورة من قاعدة البيانات.';
       } else {
-        if (['sales_return', 'purchase_return'].includes(String(invoice.kind || ''))) {
+        if (['sales_return', 'purchase_return', 'sret', 'pret'].includes(String(invoice.kind || invoice.t || ''))) {
           return notify('لا يمكن إلغاء مرتجع مُصدَر؛ يجب إنشاء مستند تصحيح عكسي.');
         }
         if (Number(invoice.amount_paid || invoice.paid_amount || invoice.paid || 0) > 0) {
