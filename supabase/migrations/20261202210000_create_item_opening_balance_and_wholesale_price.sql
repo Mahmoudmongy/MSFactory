@@ -221,7 +221,7 @@ BEGIN
   END IF;
   RETURN v_response;
 END
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.create_item_with_variants(integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_item_with_variants(integer,jsonb) TO authenticated;
