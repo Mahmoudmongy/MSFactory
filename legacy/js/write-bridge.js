@@ -933,8 +933,12 @@ export function installWriteBridge() {
             if (!materialItem) return { data: null, error: new Error('إحدى الخامات غير موجودة') };
             const stockLabel = Object.entries(materialItem.st || {})
               .sort((a, b) => Number(b[1]) - Number(a[1]))[0]?.[0] || '-';
-            const variantId = Number(material.variantId) || variantFor(materialItem, stockLabel);
-            if (!variantId) return { data: null, error: new Error('تعذر تحديد لون/مقاس الخامة؛ حدّث بيانات الصنف قبل بدء الإنتاج') };
+            const materialVariants = materialItem.variants || [];
+            const variantId = Number(material.variantId) ||
+              (materialVariants.length ? variantFor(materialItem, stockLabel) : null);
+            if (materialVariants.length && !variantId) {
+              return { data: null, error: new Error('تعذر تحديد لون/مقاس الخامة؛ حدّث بيانات الصنف قبل بدء الإنتاج') };
+            }
             materialRows.push({
               item_id: serverRef(materialItem),
               variant_id: variantId,
@@ -1071,13 +1075,16 @@ export function installWriteBridge() {
 
   wrapProductionCost();
 
+  // The UI state map is draft=0, in_progress=1, completed=2.
+  // Starting is valid only for drafts; receiving/completing is valid only
+  // after the order has moved to in_progress.
   wrapProductionAction('adv', (order) =>
-    Number(order.st) === 1
+    Number(order.st) === 0
       ? (id) => json(`/production/work-orders/${id}/start`, 'POST', {})
       : null
   );
   wrapProductionAction('confRcv', (order, state) => {
-    if (Number(order.st) !== 2) return null;
+    if (Number(order.st) !== 1) return null;
     const item = (state.items || []).find((candidate) => String(candidate.id) === String(order.iid) || candidate.name === order.iname);
     const codes = state.codes || [];
     const variantId = (label) => {
@@ -1301,8 +1308,8 @@ export function installWriteBridge() {
           const variantId = Number(matchedVariant?.id) ||
             (variants.length === 1 ? Number(variants[0].id) : null);
 
-          if (!itemId || !warehouseId || quantity <= 0 || !variantId) {
-            const message = !variantId
+          if (!itemId || !warehouseId || quantity <= 0 || (variants.length > 0 && !variantId)) {
+            const message = variants.length > 0 && !variantId
               ? 'تعذر مطابقة اللون/المقاس المحدد مع متغير محفوظ للصنف؛ حدّث بيانات المتغيرات أولًا.'
               : 'الهالك يحتاج صنفًا ومخزنًا وكمية محفوظين في قاعدة البيانات';
             notify(message);
