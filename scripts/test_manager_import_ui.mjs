@@ -146,7 +146,9 @@ test("Imported Manager sales invoices use the controlled edit path while other i
   assert.match(editMigration, /v_paid>v_total/);
   assert.match(editMigration, /invoice\.manager_import\.update/);
   assert.match(editMigration, /Manager.io-imported invoices are protected from editing unless/);
-  assert.match(bootstrapMigration, /CREATE OR REPLACE FUNCTION private\.manager_import_sales_invoice_editable/);\n  assert.match(bootstrapMigration, /i\.kind='sales'/);\n  assert.match(bootstrapMigration, /manager_editable',private\.manager_import_sales_invoice_editable\(p_company_id,i\.id\)/);
+  assert.match(bootstrapMigration, /CREATE OR REPLACE FUNCTION private\.manager_import_sales_invoice_editable/);
+  assert.match(bootstrapMigration, /i\.kind='sales'/);
+  assert.match(bootstrapMigration, /manager_editable',private\.manager_import_sales_invoice_editable\(p_company_id,i\.id\)/);
   assert.match(protectionMigration, /Manager.io-imported invoices are protected from deletion/);
   assert.match(protectionMigration, /Manager.io-imported invoices are protected from voiding/);
 });
