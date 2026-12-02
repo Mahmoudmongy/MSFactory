@@ -312,8 +312,9 @@ function wrapDocumentDelete() {
 
   const wrapped = async function (source, id) {
     const state = window.__factoryGetState?.() || {};
-    if (typeof window.factoryCan === 'function' && !window.factoryCan('del')) {
-      notify('لا تملك صلاحية تنفيذ التراجع أو الحذف.');
+    const permissionScreen = window.factoryPermissionScreenForSource?.(source, id) || null;
+    if (typeof window.factoryCan === 'function' && !window.factoryCan('del', permissionScreen)) {
+      notify('لا تملك صلاحية تنفيذ التراجع أو الحذف في القسم المرتبط بالحركة.');
       return;
     }
     const cp = window.__factoryAuthProfile || null;
