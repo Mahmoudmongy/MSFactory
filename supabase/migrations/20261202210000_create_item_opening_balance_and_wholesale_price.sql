@@ -327,7 +327,7 @@ BEGIN
     jsonb_build_object('changed_fields',p_payload)::text,v_profile_id,p_company_id,now());
   RETURN to_jsonb(v_item);
 END
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION public.update_item(integer,integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.update_item(integer,integer,jsonb) TO authenticated;
