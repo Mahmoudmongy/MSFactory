@@ -471,10 +471,13 @@ test('posted split receipt/payment edits replace journals and allocations atomic
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../supabase/migrations/20261129230000_atomic_payment_batch_edit.sql', import.meta.url), 'utf8');
+  const createMigration = await readFile(new URL('../supabase/migrations/20261202250000_support_explicit_payment_batch_allocations.sql', import.meta.url), 'utf8');
   assert.match(bridge, /detectUpdates:\s*true/);
   assert.match(bridge, /updated\.filter\(\(c\) => c\.key === 'vch'\)/);
   assert.match(bridge, /json\('\/payments\/batch\/' \+ paymentId, 'PATCH', payload\)/);
-  assert.match(bridge, /allocations = rawAllocations\.map/);
+  assert.match(bridge, /allocations: Object\.entries\(row\.alloc \|\| \{\}\)/);
+  assert.match(bridge, /reference: row\.desc \|\| row\.title \|\| ''/);
+  assert.match(bridge, /ربط السند بأمر إنتاج غير مدعوم/);
   assert.match(client, /rpc\('update_payment_batch'/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION private\.update_payment_batch_screen_internal/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_payment_batch/);
@@ -488,6 +491,10 @@ test('posted split receipt/payment edits replace journals and allocations atomic
   assert.match(migration, /Manager\.io-imported payments are protected from editing/);
   assert.match(migration, /closed accounting period cannot be edited/);
   assert.match(migration, /payment\.update/);
+  assert.match(createMigration, /CREATE OR REPLACE FUNCTION private\.create_payment_batch_screen_internal/);
+  assert.match(createMigration, /IF p_payload \? 'allocations' THEN/);
+  assert.match(createMigration, /Selected invoice allocations exceed the voucher total/);
+  assert.match(createMigration, /'batch_key',v_key/);
   assert.match(app, /cloudId:old\?\.cloudId/);
 });
 
