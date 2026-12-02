@@ -57,10 +57,12 @@ function wrapSave(name, { watch, plan, detectUpdates = false }) {
   const wrapped = async function (...args) {
     const state = window.__factoryGetState?.() || {};
     const before = Object.fromEntries(watch.map((key) => [key, [...(state[key] || [])]]));
-    const beforeValues = Object.fromEntries(watch.map((key) => [
-      key,
-      new Map((state[key] || []).map((row) => [String(row.id), JSON.stringify(row)])),
-    ]));
+    const beforeValues = detectUpdates
+      ? Object.fromEntries(watch.map((key) => [
+          key,
+          new Map((state[key] || []).map((row) => [String(row.id), JSON.stringify(row)])),
+        ]))
+      : null;
     const ui = beginWriteUiDeferral();
     let result;
     let queueStarted = false;
@@ -79,9 +81,9 @@ function wrapSave(name, { watch, plan, detectUpdates = false }) {
           if (!seen.has(row)) {
             created.push({ key, row });
             changed = true;
-          } else if (previousValues.get(id) !== JSON.stringify(row)) {
+          } else if (detectUpdates && previousValues.get(id) !== JSON.stringify(row)) {
+            updated.push({ key, row });
             changed = true;
-            if (detectUpdates) updated.push({ key, row });
           }
         }
         if ((before[key] || []).some((row) => !(state[key] || []).includes(row))) changed = true;
@@ -344,9 +346,8 @@ function wrapBizSave() {
 }
 
 /**
- * Route invoice deletion through the database. Drafts may be deleted; issued
- * invoices are accounting facts and must be voided through a dedicated
- * reversal RPC (not yet wired), so this wrapper refuses to erase them locally.
+ * Save company profile and logo settings only after the database confirms the
+ * update; optimistic UI feedback is held until the write queue completes.
  */
 function wrapProfitMarginSave() {
   const original = window.savePct;
@@ -1169,26 +1170,6 @@ export function installWriteBridge() {
  * screen ids through the existing company_settings API so they survive reloads
  * and are consistent between Main and Preview.
  */
-let screenVisibilitySaveTimer = null;
-function scheduleScreenVisibilitySave() {
-  if (screenVisibilitySaveTimer) clearTimeout(screenVisibilitySaveTimer);
-  screenVisibilitySaveTimer = setTimeout(() => {
-    screenVisibilitySaveTimer = null;
-    const state = window.__factoryGetState?.() || {};
-    const hidden = [...new Set((Array.isArray(state.hide) ? state.hide : [])
-      .filter((id) => typeof id === 'string' && id.length <= 32))];
-    const work = [{
-      entity: null,
-      request: () => json('/settings', 'PATCH', {
-        settings: { sidebar_hidden_screens: JSON.stringify(hidden) },
-      }),
-    }];
-    void writeQueue.enqueue('saveScreenVisibility', work, runWork).catch((error) => {
-      notify('تعذر حفظ الشاشات الظاهرة: ' + (error?.message || 'تحقق من الاتصال والصلاحيات.'));
-    });
-  }, 180);
-}
-
 function wrapScreenVisibilitySave() {
   for (const name of ['screensApply', 'screensShowAll', 'saveCust']) {
     const original = window[name];
