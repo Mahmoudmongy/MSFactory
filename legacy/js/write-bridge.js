@@ -310,144 +310,128 @@ function wrapDocumentDelete() {
   const original = window.delGo;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (source, id, ...args) {
+  const wrapped = async function (source, id) {
     const state = window.__factoryGetState?.() || {};
+    if (typeof can === 'function' && !can('del')) {
+      notify('لا تملك صلاحية تنفيذ التراجع أو الحذف.');
+      return;
+    }
+    const cp = window.__factoryAuthProfile || null;
+    const effectPermission = ({ doc: 'invoices', po: 'production', vch: 'invoices', je: 'settings', wo: 'inventory' })[source];
+    if (cp && !cp.is_admin && ((source !== 'vch' && cp.permissions?.inventory !== true) ||
+        cp.permissions?.[effectPermission] !== true)) {
+      notify('حذف الحركة يتطلب صلاحية القسم المرتبط بها' + (source === 'vch' ? '' : ' وصلاحية المخزون'));
+      return;
+    }
+
+    let operation = '';
+    let work = null;
+    let successMessage = '';
+
     if (source === 'je') {
-      const entry = (state.je || []).find((row) => String(row.id) === String(id));
-      if (!entry) {
-        notify('قيد اليومية غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
-        return;
+      const entry = (state.je || []).find(row => String(row.id) === String(id));
+      if (!entry) return notify('قيد اليومية غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+      if (entry.manager_read_only || entry.source_type !== 'manual' || entry.reversed_by_entry_id) {
+        return notify('هذا القيد تاريخي أو مرتبط بمصدر آخر أو سبق عكسه؛ لا يمكن عكسه من هذا المسار.');
       }
-      if (entry.manager_read_only) {
-        notify('القيد المستورد محفوظ تاريخيًا؛ لا يمكن عكسه من هذا المسار.');
-        return;
-      }
-      if (!entry.cloudId) {
-        notify('لا يمكن عكس قيد غير مرتبط بقاعدة البيانات؛ حدّث البيانات أولًا.');
-        return;
-      }
+      if (!entry.cloudId) return notify('لا يمكن عكس قيد غير مرتبط بقاعدة البيانات؛ حدّث البيانات أولًا.');
       const now = new Date();
-      const entryDate = [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
-      const work = [{
+      const entryDate = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+      operation = 'reverseJournalEntry';
+      work = [{
         entity: null,
         request: () => json(`/journal/${serverRef(entry)}/reverse`, 'POST', {
           entry_date: entryDate,
           idempotency_key: 'journal-reverse:' + String(serverRef(entry)),
         }),
       }];
-      void writeQueue.enqueue('reverseJournalEntry', work, runWork).then(async () => {
-        const refreshed = await refreshFromServer();
-        if (refreshed) {
-          if (typeof cl === 'function') cl();
-          if (typeof render === 'function') render();
-          notify('تم عكس قيد اليومية مع الاحتفاظ بالقيد الأصلي وسجل التدقيق.');
-        } else {
-          notify('تم عكس القيد في قاعدة البيانات، لكن تعذر تحديث الشاشة. أعد تحميل البيانات.');
-        }
-      }).catch((error) => notify(error?.message || 'تعذر عكس قيد اليومية.'));
-      return;
-    }
-    if (source === 'wo') {
-      const damage = (state.wo || []).find((row) => String(row.id) === String(id));
-      if (!damage) {
-        notify('حركة الهالك غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
-        return;
-      }
-      const result = original.call(this, source, id, ...args);
-      if (damage.cloudId) {
-        const work = [{
-          entity: null,
-          request: () => json(`/inventory/damage-events/${serverRef(damage)}/reverse`, 'POST', {}),
-        }];
-        void writeQueue.enqueue('reverseInventoryDamage', work, runWork).catch(() => {});
-      }
-      return result;
-    }
-    if (source === 'po') {
-      const order = (state.po || []).find((row) => String(row.id) === String(id));
-      if (!order) {
-        notify('أمر الإنتاج غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
-        return;
-      }
-      if (Number(order.st) >= 2) {
-        notify('لا يمكن إلغاء أمر إنتاج مكتمل؛ يلزم مستند عكسي مستقل.');
-        return;
-      }
-      const result = original.call(this, source, id, ...args);
-      if (order.cloudId) {
-        const work = [{
-          entity: null,
-          request: () => json(`/production/work-orders/${serverRef(order)}/cancel`, 'POST', { reason: 'إلغاء من شاشة أوامر الإنتاج' }),
-        }];
-        void writeQueue.enqueue('cancelWorkOrder', work, runWork).catch(() => {});
-      }
-      return result;
-    }
-    if (source === 'vch') {
-      const voucher = (state.vch || []).find((row) => String(row.id) === String(id));
-      if (!voucher) {
-        notify('السند غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
-        return;
-      }
-      if (voucher.manager_read_only) {
-        notify('السجلات المستوردة من Manager.io محفوظة ولا يمكن عكسها من البرنامج.');
-        return;
-      }
-      if (!voucher.cloudId) return original.call(this, source, id, ...args);
-      const work = [{
+      successMessage = 'تم عكس قيد اليومية مع الاحتفاظ بالقيد الأصلي وسجل التدقيق.';
+    } else if (source === 'wo') {
+      const damage = (state.wo || []).find(row => String(row.id) === String(id));
+      if (!damage) return notify('حركة الهالك غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+      if (damage.manager_read_only) return notify('حركة الهالك المستوردة محفوظة ولا يمكن عكسها من البرنامج.');
+      if (damage.reversed_at || damage.reversedAt) return notify('تم عكس حركة الهالك بالفعل.');
+      if (!damage.cloudId) return notify('لا يمكن عكس حركة هالك محلية غير مرتبطة بقاعدة البيانات.');
+      operation = 'reverseInventoryDamage';
+      work = [{
+        entity: null,
+        request: () => json(`/inventory/damage-events/${serverRef(damage)}/reverse`, 'POST', {}),
+      }];
+      successMessage = 'تم عكس حركة الهالك وتحديث المخزون وسجل التدقيق.';
+    } else if (source === 'po') {
+      const order = (state.po || []).find(row => String(row.id) === String(id));
+      if (!order) return notify('أمر الإنتاج غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+      if (order.manager_read_only) return notify('أمر الإنتاج المستورد محفوظ ولا يمكن إلغاؤه من البرنامج.');
+      if (Number(order.st) >= 2) return notify('لا يمكن إلغاء أمر إنتاج مكتمل؛ يلزم مستند عكسي مستقل.');
+      if (!order.cloudId) return notify('لا يمكن إلغاء أمر إنتاج غير مرتبط بقاعدة البيانات.');
+      operation = 'cancelWorkOrder';
+      work = [{
+        entity: null,
+        request: () => json(`/production/work-orders/${serverRef(order)}/cancel`, 'POST', { reason: 'إلغاء من شاشة أوامر الإنتاج' }),
+      }];
+      successMessage = 'تم إلغاء أمر الإنتاج وتحديث المخزون وسجل التدقيق.';
+    } else if (source === 'vch') {
+      const voucher = (state.vch || []).find(row => String(row.id) === String(id));
+      if (!voucher) return notify('السند غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+      if (voucher.manager_read_only) return notify('السجلات المستوردة من Manager.io محفوظة ولا يمكن عكسها من البرنامج.');
+      if (voucher.reversed_at || voucher.reversedAt) return notify('تم عكس السند بالفعل.');
+      if (!voucher.cloudId) return notify('لا يمكن عكس سند محلي غير مرتبط بقاعدة البيانات.');
+      operation = 'reversePayment';
+      work = [{
         entity: null,
         request: () => json(`/payments/${serverRef(voucher)}/reverse`, 'POST', {
           reason: 'عكس السند من شاشة السجل الزمني',
         }),
       }];
-      void writeQueue.enqueue('reversePayment', work, runWork).catch(() => {});
-      return;
+      successMessage = 'تم عكس السند وتحديث الأرصدة وسجل التدقيق.';
+    } else if (source === 'doc') {
+      const invoice = (state.docs || []).find(row => String(row.id) === String(id));
+      if (!invoice) return notify('الفاتورة غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
+      if (invoice.manager_read_only) return notify('الفاتورة المستوردة من Manager.io محفوظة ولا يمكن حذفها أو عكسها هنا.');
+      const status = String(invoice.status ?? invoice.st ?? '').toLowerCase();
+      if (status === 'void') return notify('الفاتورة ملغاة بالفعل.');
+      if (status === 'draft' || status === '0') {
+        if (!invoice.cloudId) return notify('لا يمكن حذف مسودة محلية غير مرتبطة بقاعدة البيانات.');
+        operation = 'deleteInvoiceDraft';
+        work = [{
+          entity: null,
+          request: () => apiJson(`/invoices/${serverRef(invoice)}`, { method: 'DELETE' }),
+        }];
+        successMessage = 'تم حذف مسودة الفاتورة من قاعدة البيانات.';
+      } else {
+        if (['sales_return', 'purchase_return'].includes(String(invoice.kind || ''))) {
+          return notify('لا يمكن إلغاء مرتجع مُصدَر؛ يجب إنشاء مستند تصحيح عكسي.');
+        }
+        if (Number(invoice.amount_paid || invoice.paid_amount || invoice.paid || 0) > 0) {
+          return notify('اعكس سندات القبض أو الدفع المخصصة لهذه الفاتورة أولاً، ثم أعد الإلغاء.');
+        }
+        if (!invoice.cloudId) return notify('لا يمكن إلغاء فاتورة محلية غير مرتبطة بقاعدة البيانات؛ حدّث البيانات أولًا.');
+        operation = 'voidInvoice';
+        work = [{
+          entity: null,
+          request: () => apiJson(`/invoices/${serverRef(invoice)}/void`, {
+            method: 'POST', body: { reason: 'إلغاء من شاشة الفواتير' },
+          }),
+        }];
+        successMessage = 'تم إلغاء الفاتورة وعكس أثرها المحاسبي والمخزني.';
+      }
+    } else {
+      return notify('نوع الحركة لا يدعم التراجع من هذا المسار.');
     }
-    if (source !== 'doc') return original.call(this, source, id, ...args);
 
-
-    const invoice = (state.docs || []).find((row) => String(row.id) === String(id));
-    if (!invoice) {
-      notify('الفاتورة غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
-      return;
+    try {
+      await writeQueue.enqueue(operation, work, runWork);
+      const refreshed = await refreshFromServer();
+      if (refreshed) {
+        if (typeof cl === 'function') cl();
+        if (typeof render === 'function') render();
+        notify(successMessage);
+      } else {
+        notify('تم تنفيذ العملية في قاعدة البيانات، لكن تعذر تحديث الشاشة. أعد تحميل البيانات قبل متابعة العمل.');
+      }
+    } catch (error) {
+      notify(error?.message || 'تعذر تنفيذ العملية في قاعدة البيانات؛ لم يتم تغيير السجل محليًا.');
     }
-    if (invoice.manager_read_only) {
-      notify('الفاتورة المستوردة من Manager.io للعرض فقط ولا يمكن تعديلها أو إلغاؤها هنا.');
-      return;
-    }
-    const status = String(invoice.st || invoice.status || '').toLowerCase();
-    if (status === 'void') {
-      notify('الفاتورة ملغاة بالفعل.');
-      return;
-    }
-    if (status === 'draft') {
-      if (!invoice.cloudId) return original.call(this, source, id, ...args);
-      const work = [{
-        entity: null,
-        request: () => apiJson(`/invoices/${serverRef(invoice)}`, { method: 'DELETE' }),
-      }];
-      void writeQueue.enqueue('deleteInvoiceDraft', work, runWork).catch(() => {});
-      return;
-    }
-    if (['sales_return', 'purchase_return'].includes(String(invoice.kind || ''))) {
-      notify('لا يمكن إلغاء مرتجع مُصدَر؛ يجب إنشاء مستند تصحيح عكسي.');
-      return;
-    }
-    if (Number(invoice.amount_paid || invoice.paid_amount || 0) > 0) {
-      notify('اعكس سندات القبض أو الدفع المخصصة لهذه الفاتورة أولاً، ثم أعد الإلغاء.');
-      return;
-    }
-    if (!invoice.cloudId) {
-      notify('لا يمكن إلغاء فاتورة محلية غير متزامنة؛ زامن البيانات أولاً.');
-      return;
-    }
-    const work = [{
-      entity: null,
-      request: () => apiJson(`/invoices/${serverRef(invoice)}/void`, {
-        method: 'POST', body: { reason: 'إلغاء من شاشة الفواتير' },
-      }),
-    }];
-    void writeQueue.enqueue('voidInvoice', work, runWork).catch(() => {});
   };
   wrapped.__factoryWrapped = true;
   window.delGo = wrapped;
