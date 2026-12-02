@@ -494,3 +494,20 @@ Verification snapshot before this log update: PR #57 was open and ready for revi
 - لا توجد Workflow Runs أو Commit Status على رأس الفرع الحالي؛ التعديلات التي أُنشئت عبر GitHub API لم تنتج CI قابلاً للتحقق. اختبارات الملفات الجديدة لم تُشغّل بعد، فلا تُعد مكتملة.
 - ما زال فحص المتصفح الفعلي والطباعة والأداء غير متاح بسبب صلاحيات Host في امتداد المتصفح وعدم اتصال جهاز Desktop Commander.
 - PR ما زال موجهاً إلى `main` وفق قاعدة المشروع. لم يُدمج ولم يُنشر. لا Migration أو كتابة بيانات على Production.
+
+
+## متابعة مراجعة الأصناف وبوابة Preview فقط — 2 ديسمبر 2026، 21:40 القاهرة
+
+- رأس PR قبل هذا التحديث: `96f1bdee3ee0aa85fd977d469f9a2e3a95cc8111`؛ الحالة OPEN / Ready for review / mergeable، Base `main` عند `bc5251840586414af4abd85d6bec6051fd7ada61`، 78 ملفاً و6,868 إضافة و1,007 حذف.
+- تم استكمال إصلاح الصنف: Migration `20261202210000_create_item_opening_balance_and_wholesale_price.sql` تضيف `wholesale_price` وتعدل `create_item_with_variants` و`update_item`. إنشاء الصنف مع رصيد افتتاحي ينفذ حركة الاستلام وطبقة المخزون وقيد اليومية داخل نفس المعاملة؛ مفتاح idempotency الخارجي يحمي إنشاء الصنف والداخلي يحمي حركة الاستلام. لا يُسمح برصيد افتتاحي دون `stock:manage`.
+- تم تحديث `legacy/js/write-bridge.js` لحساب كمية الرصيد الافتتاحي من حركة `stk()` المحلية وإرسالها إلى RPC، وربط حركة المخزون بمعرفها السحابي بعد نجاح RPC. تم تحديث `legacy/js/read-bridge.js` لقراءة سعر الجملة والموديل والصورة.
+- تم تحديث `scripts/apply_migrations.py` و`scripts/verify_migrations.py` و`scripts/test_production_migration_runner.py`. اكتُشف وأُصلح أيضاً غياب Migration `20261202180000` من قوائم التحقق المتوقعة.
+- أضيف اختبار PostgreSQL تكاملي لإنشاء الصنف والرصيد الافتتاحي، وإعادة الطلب بنفس idempotency key، وتحقق stock_on_hand والـjournal، ثم تعديل wholesale/model/image. كما أضيفت اختبارات عقد JS للمسار.
+- Migration طُبقت على `MSFactory-Testing` فقط. اختبار SQL حي داخل كتلة ذات rollback تحقق من: item واحد، movement واحد، journal entry واحد، كمية 5 وقيمة 35، replay يعيد نفس IDs، تحديث metadata، ورفض wholesale السالب. كل كتابة الاختبار تراجعت؛ استعلام لاحق أكد عدم بقاء item/movement/idempotency rows.
+- Production `wgdldjvmjrvpzqivauii` تم فحصه قراءة فقط: `wholesale_price` غير موجود، Migration `20261202210000` غير مطبقة، وعدد الأصناف 71. لم تُجر أي كتابة أو Migration على Production.
+- أضيفت بوابة إصدار في `.github/workflows/deploy-production.yml`: عند وجود `[preview-only:PR-57]` في عنوان commit الدمج، يتخطى Production workflow كاملاً لهذا commit. يجب استخدام marker في Squash merge. أضيف Regression assertion في `scripts/test_production_migration_runner.py`.
+- مسار هالك المخزون المرتبط بأمر إنتاج لا يملك حالياً ربطاً ذرياً بين RPC وتكلفة الأمر. بدلاً من تركه يحفظ هالكاً دون تكلفة الأمر، يمنع Write Bridge هذا الاختيار برسالة واضحة ولا يرسل أي كتابة. هذه وظيفة متابعة؛ الهالك غير المرتبط بأمر إنتاج يبقى متاحاً.
+- لا توجد Workflow Runs أو Commit Status على الرأس الحالي `96f1bdee...`; الاختبارات الجديدة لم تُشغّل عبر CI. لا دمج أو نشر حتى الآن.
+- الفحص البصري الحقيقي، الطباعة A4 من المتصفح، وقياس الأداء ما زالت غير مكتملة. امتداد المتصفح لا يملك صلاحية host للمواقع المطلوبة، وDesktop Commander غير متصل.
+- تصحيح مسار التسليم: PR يبقى على `main` وفق AGENTS.md. بعد CI ومراجعة SQL، يتم Squash merge بعنوان يحتوي `[preview-only:PR-57]`، ثم Fast-forward لفرع `preview`. Preview workflow يطبق Migrations المراجعة على قاعدة Supabase Production المشتركة ثم ينشر Preview Worker؛ Production workflow يتخطى هذا الإصدار فلا ينشر Production Worker.
+- لم يحدث دمج أو نشر. لم تُطبق Migration على Production ولم تُكتب بيانات اختبارية عليها.
