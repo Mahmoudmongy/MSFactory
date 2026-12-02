@@ -423,3 +423,18 @@ Verification snapshot before this log update: PR #57 was open and ready for revi
 - Desktop/tablet/mobile visual verification in light and dark themes remains outstanding because the connected browser session could not access the preview host.
 - Actual print rendering and real-device performance measurements remain outstanding.
 - PR #57 has not been merged. No preview or Production deployment has been performed. The existing release policy requires the preview deployment path to follow `main`; merging to `main` also triggers the Production deployment workflow, and the preview workflow applies pending migrations to the Production database. This must be resolved explicitly before publishing a preview-only release.
+
+
+## استئناف المراجعة المستقلة — 2 ديسمبر 2026، 20:20 بتوقيت القاهرة
+
+- تم التحقق مباشرة من GitHub: PR #57 مفتوح وقابل للدمج، لكنه ليس Draft حالياً (Ready for review). رأس الفرع قبل هذا التحديث: `53931c5c7b4505ffd25e02142f14e758cf34fb9e`؛ قاعدة PR هي `main` عند `bc5251840586414af4abd85d6bec6051fd7ada61`.
+- يعرض GitHub حالياً 75 ملفاً متغيراً، و5,789 إضافة، و978 حذفاً. قائمة الملفات المسترجعة تشمل ملفات الواجهة والخادم و6 migrations وملفات الاختبار والتوثيق.
+- لا توجد Workflow Runs أو Status Checks مرتبطة برأس PR الحالي، سواء استعلام حدث pull_request أو push. لا يجوز الاستناد إلى نجاحات SHA أقدم.
+- لا توجد مراجعات أو Review Threads أو تعليقات على PR.
+- فرع `preview` الحالي عند `94d3fde9f46898dd41e540729021f5ec74f8f21b`، ونجح له نشر Preview سابق (run `46864043372`). رأس PR الحالي لاحق لهذا الفرع تاريخياً، لكن دليل المشروع يلزم أن تمر الترقية عبر Main ثم Fast-forward إلى Preview؛ لا يُحرّك Preview مباشرة من فرع ميزة.
+- مسار Preview في رأس PR يشغّل 20 Migration على Supabase Production قبل نشر Worker؛ لذلك لم يُشغّل Workflow النشر ولم تُطبق أي Migration أو كتابة على Production. تمت مراجعة أولية لسياسات بعض SQL، وما زالت المراجعة التفصيلية والتوافق مع سجل Migration الفعلي مطلوبين.
+- قائمة القبول الرسمية ما زالت تسجل التحقق البصري على Desktop/Tablet/Mobile وLight/Dark، الطباعة الفعلية، قياس الأداء، ومراجعة التغييرات كاملة كعناصر غير منجزة.
+- الخطوة التالية: تشغيل CI على رأس جديد بعد تحديث هذا السجل، ثم معالجة أي إخفاقات، ومواصلة مراجعة التغييرات والـSQL، ثم استكمال أدلة القبول. لا دمج أو نشر قبل إغلاق بوابات التحقق.
+- طلب المستخدم الحالي: بعد إكمال المهمة، نشر Preview فقط. يجب عدم إطلاق نشر Production عرضياً؛ مسار المشروع الموثق يربط دمج Main بنشر Production، ولذلك يجب حل هذا التعارض عبر مسار نشر معتمد لا يتجاوز قواعد المشروع ولا يغيّر Production دون قصد.
+
+الحالة بعد هذه المراجعة: IN_PROGRESS. لا دمج، لا نشر جديد، لا Migration على Production، ولا كتابة بيانات إنتاج.
