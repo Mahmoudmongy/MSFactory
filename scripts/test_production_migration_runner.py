@@ -136,6 +136,8 @@ assert "github.event.workflow_run.event == 'push'" in preview_workflow_source
 assert "github.event.workflow_run.head_branch == 'preview'" in preview_workflow_source
 assert "ref: ${{ github.event.workflow_run.head_sha }}" in preview_workflow_source
 assert "git rev-parse origin/preview" in preview_workflow_source
+assert "git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main +refs/heads/preview:refs/remotes/origin/preview" in preview_workflow_source
+assert "git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main" in production_workflow_source
 for deployment in (preview_workflow_source, production_workflow_source):
     assert deployment.index("npm run build") < deployment.index("python3 scripts/apply_migrations.py")
     assert deployment.index("python3 scripts/apply_migrations.py") < deployment.index("wrangler deploy")
