@@ -798,13 +798,31 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 def test_preview_deploy_rejects_refs_that_do_not_contain_main():
     source = (WORKFLOWS / "deploy-preview.yml").read_text(encoding="utf-8")
 
-    assert "git fetch origin main --no-tags" in source
-    assert "git merge-base --is-ancestor origin/main HEAD" in source
+    assert "git fetch origin main preview --no-tags" in source
+    assert "git merge-base --is-ancestor origin/main \"$TESTED_SHA\"" in source
+    assert "current_preview=\"$(git rev-parse origin/preview)\"" in source
     assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
     assert 'grep -Fq "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt' in source
     assert "Set the repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
     assert "d6d9e923e57e3b039156162fc231617e" not in source
     assert "b104119c82a95a362525a2c1467cf7e0" not in source
+
+
+
+def test_preview_deploy_runs_only_after_successful_ci_for_current_preview_head():
+    source = (WORKFLOWS / "deploy-preview.yml").read_text(encoding="utf-8")
+    ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+
+    assert "workflow_run:" in source
+    assert 'workflows: ["CI"]' in source
+    assert "branches: [preview]" in source
+    assert "github.event.workflow_run.conclusion == 'success'" in source
+    assert "github.event.workflow_run.event == 'push'" in source
+    assert "github.event.workflow_run.head_branch == 'preview'" in source
+    assert "ref: ${{ github.event.workflow_run.head_sha }}" in source
+    assert 'if [ "$current_preview" != "$TESTED_SHA" ]' in source
+    assert "'preview'," in ci
+    assert "on:\\n  push:" not in source
 
 
 def test_production_deploy_requires_current_main_and_live_supabase_target():
