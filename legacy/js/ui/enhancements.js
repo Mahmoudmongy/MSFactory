@@ -373,7 +373,8 @@ function factoryEnhanceNameSelects(root){
   };
   const openList=()=>{
    if(input.dataset.lastValue!==sel.value){input.value=selected();input.dataset.lastValue=sel.value;}
-   draw(input.value);list.hidden=false;input.setAttribute("aria-expanded","true");positionList();
+   // Opening the picker should expose the full choice set; typing then filters it.
+   draw("");list.hidden=false;input.setAttribute("aria-expanded","true");positionList();
   };
   input.value=selected();input.dataset.lastValue=sel.value;
   input.addEventListener("focus",openList);
