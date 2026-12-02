@@ -1133,6 +1133,7 @@ def test_permission_context_follows_nested_modal_pages_and_returns_to_parent():
     app = read("legacy/js/app.js")
     assert "const can=(p,screenOverride)=>" in app
     assert "screenOverride||window.__factoryPermissionScreenOverride||tab" in app
+    assert "if(cp?.is_admin)return true;" in app
     assert "permissionScreen:window.__factoryPermissionScreenOverride||null" in app
     assert "window.__factoryPermissionScreenOverride=t.permissionScreen||null" in app
     assert "function editRef(src,id,screenOverride)" in app
