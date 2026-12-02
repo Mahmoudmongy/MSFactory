@@ -1173,3 +1173,12 @@ def test_dark_mode_uses_contrast_safe_filter_and_action_colours():
     assert 'filter-quick-period.on{background:var(--pr-fill,var(--pr));color:var(--on-pr,#fff)' in css
     for action in ("view", "edit", "delete", "undo", "print", "start", "deliver", "cost", "restore", "open"):
         assert f':root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="{action}"]' in css
+
+def test_named_search_dropdown_shows_all_choices_when_opened():
+    start = LEGACY_ENHANCEMENTS_JS.index("function factoryEnhanceNameSelects(root)")
+    end = LEGACY_ENHANCEMENTS_JS.index("const DATE_BOX_DISPLAY", start)
+    body = LEGACY_ENHANCEMENTS_JS[start:end]
+    open_start = body.index("const openList=()=>")
+    open_end = body.index('input.addEventListener("focus",openList)', open_start)
+    assert 'draw("");' in body[open_start:open_end]
+    assert "draw(input.value)" not in body[open_start:open_end]
