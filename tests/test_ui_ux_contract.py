@@ -1068,7 +1068,8 @@ def test_filter_row_order_actions_and_session_period_visibility():
     assert 'if(typeof FL[k]._dateOpen!=="boolean")FL[k]._dateOpen=false;' in fbar
     assert "dateOpen=!!FL[k]._dateOpen" in fbar
     assert 'mainCfg.filter(c=>c[1]!=="date"' in fbar
-    assert "search+fields+clearButton" in fbar
+    assert 'search+fields+\'<div class="filter-actions">\'+actions+clearButton' in fbar
+    assert 'class="row filter-controls">' in fbar
     assert "filter-actions" in fbar and "periods+dateToggle" in fbar
     assert 'class="g filter-clear"' in fbar
     assert "clearFactoryFilters" in fbar
@@ -1076,8 +1077,9 @@ def test_filter_row_order_actions_and_session_period_visibility():
     assert "function persistFilterDateUi(key,open)" in app
     assert "persistFilterDateUi(key,open);" in app
     assert "FILTER_DATE_UI_KEY" not in app
-    assert "#cn main .filter-card>.filter-actions" in css
-    assert "filter-date-toggle{margin-inline-start:auto" in css
+    assert ".filter-card .filter-controls>.filter-actions" in css
+    assert ".filter-value-field.factory-global-search::before" in css
+    assert "height:38px!important" in css
 
 def test_shared_filter_renderer_has_no_legacy_duplicate():
     app = read("legacy/js/app.js")
