@@ -99,6 +99,10 @@ def test_audit_log_has_permission_aware_edit_actions_and_uses_the_master_period(
     assert "window.factoryReportingPeriod()" in AUDIT
     assert "window.factoryResetAuditPeriod=resetAuditPeriod" in AUDIT
     assert "resetAuditPeriod();" in AUDIT
+    assert "function auditUserLabel(userId)" in AUDIT
+    assert "auditUserLabel(row.user_id)" in AUDIT
+    assert "اسم المستخدم أو معرّفه" in AUDIT
+    assert "التراجع ليس عامًا" in AUDIT
     assert "window.factoryResetAuditPeriod()" in APP
     assert "window.factoryCan=can" in APP
 
