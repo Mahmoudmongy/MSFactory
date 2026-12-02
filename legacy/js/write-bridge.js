@@ -722,7 +722,7 @@ export function installWriteBridge() {
   // The form removes the edited row and pushes a new one with the same id, so
   // an id that exists in the before-snapshot means this is an update.
   wrapSave('saveDoc', {
-    watch: ['docs'],
+    watch: ['docs', 'items', 'mv', 'je', 'accts'],
     rollbackKeys: ['items', 'accts'],
     plan: ({ state, created, before }) => {
       const items = state.items || [];
@@ -1069,7 +1069,7 @@ export function installWriteBridge() {
 
   // --- manual journal entries ----------------------------------------------
   wrapSave('saveJ', {
-    watch: ['je'],
+    watch: ['je', 'accts'],
     rollbackKeys: ['accts'],
     plan: ({ state, created, before }) => {
       const previousEntries = new Map((before.je || []).map((entry) => [String(entry.id), entry]));
@@ -1104,7 +1104,7 @@ export function installWriteBridge() {
   // Persist them through the same atomic journal RPC; state-level sv() is not a
   // whole-state database write in this database-first application.
   wrapSave('saveCashTransfer', {
-    watch: ['je', 'L'],
+    watch: ['je', 'L', 'accts'],
     rollbackKeys: ['accts'],
     plan: ({ state, created }) => created
       .filter((row) => row.key === 'je')
@@ -1209,7 +1209,7 @@ export function installWriteBridge() {
   // The record the screen keeps has no item or quantity, so the wrapper reads
   // them from the still-open form.
   wrapSave('saveWo', {
-    watch: ['wo'],
+    watch: ['wo', 'items', 'mv'],
     rollbackKeys: ['items'],
     plan: ({ state, created }) => {
       const items = state.items || [];
@@ -1267,7 +1267,7 @@ export function installWriteBridge() {
   wrapSave('saveV', {
     watch: ['vch'],
     detectUpdates: true,
-    rollbackKeys: ['vch', 'accts'],
+    rollbackKeys: ['vch', 'accts', 'partners'],
     plan: ({ state, created, updated }) => {
       const accts = state.accts || [];
       const partners = state.partners || [];
