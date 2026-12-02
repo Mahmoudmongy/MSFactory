@@ -97,6 +97,8 @@ def test_audit_log_has_permission_aware_edit_actions_and_uses_the_master_period(
     assert "record.reversed_at||record.reversedAt" in AUDIT
     assert ":source==='po'?Number(record.st)===1" in AUDIT
     assert "function resetAuditPeriod()" in AUDIT
+    assert "z-index:99990" in AUDIT
+    assert "z-index:100510" not in AUDIT
     assert "window.factoryReportingPeriod()" in AUDIT
     assert "window.factoryResetAuditPeriod=resetAuditPeriod" in AUDIT
     assert "resetAuditPeriod();" in AUDIT
