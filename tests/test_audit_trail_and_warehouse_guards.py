@@ -73,6 +73,7 @@ def test_draft_work_order_keeps_finished_goods_warehouse_separate_from_material_
     assert "v_finished_wh:=v_wh" in sql
     assert "warehouse_id=v_finished_wh" in sql
     assert "      v_finished_wh," in sql
+    assert "SELECT i.default_warehouse_id FROM public.items i" in sql
     assert "warehouse_id=v_wh AND company_id=p_company_id" not in sql
 
 
