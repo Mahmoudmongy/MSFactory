@@ -337,8 +337,7 @@ function renderRows() {
       '<td>' + esc(row.entity_id ?? '—') + '</td>' +
       '<td>' + esc(auditUserLabel(row.user_id)) + '</td>' +
       '<td>' + esc(row.summary || '—') + '</td>' +
-      '<td><details class="factory-audit-human-details"><summary>' + text('عرض التفاصيل','View details') + '</summary>' + details + '</details></td>' +
-      '<td>' + auditActions(row) + '</td>' +
+      '<td><details class="factory-audit-human-details"><summary>' + text('عرض التفاصيل','View details') + '</summary>' + details + '<div class="factory-audit-detail-actions">' + auditActions(row) + '</div></details></td>' +
     '</tr>';
   }).join('');
 
@@ -347,7 +346,7 @@ function renderRows() {
       '<thead><tr><th>' + text('التاريخ','Date') + '</th><th>' + text('العملية','Action') + '</th>' +
       '<th>' + text('القسم','Section') + '</th><th>' + text('رقم السجل','Record ID') + '</th>' +
       '<th>' + text('المستخدم','User') + '</th><th>' + text('البيان','Summary') + '</th>' +
-      '<th>' + text('التفاصيل','Details') + '</th><th>' + text('الإجراءات','Actions') + '</th></tr></thead>' +
+      '<th>' + text('التفاصيل والإجراءات','Details & actions') + '</th></tr></thead>' +
       '<tbody>' + tableRows + '</tbody></table></div>';
 }
 
