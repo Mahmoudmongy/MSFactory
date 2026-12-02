@@ -798,7 +798,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 def test_preview_deploy_rejects_refs_that_do_not_contain_main():
     source = (WORKFLOWS / "deploy-preview.yml").read_text(encoding="utf-8")
 
-    assert "git fetch origin main preview --no-tags" in source
+    assert "git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main +refs/heads/preview:refs/remotes/origin/preview" in source
     assert "git merge-base --is-ancestor origin/main \"$TESTED_SHA\"" in source
     assert "current_preview=\"$(git rev-parse origin/preview)\"" in source
     assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
@@ -833,6 +833,7 @@ def test_production_deploy_requires_current_main_and_live_supabase_target():
     assert "github.event.workflow_run.event == 'push'" in source
     assert "github.event.workflow_run.head_branch == 'main'" in source
     assert "git merge-base --is-ancestor origin/main HEAD" in source
+    assert "git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main" in source
     assert "lwdoxnetioqtgmkloygp.supabase.co" in source
     assert "wgdldjvmjrvpzqivauii.supabase.co" in source
     assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
