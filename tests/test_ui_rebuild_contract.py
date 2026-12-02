@@ -281,7 +281,7 @@ def test_filter_clear_buttons_share_period_button_contract_and_all_screens_use_s
     assert "function clearFactoryFilters(k)" in app
     assert ".filter-card .filter-actions .filter-clear" in CSS
     assert ".home-period-card .home-period-actions .filter-clear" in CSS
-    assert "min-height:32px;height:32px" in CSS
+    assert "min-height:38px;height:38px" in CSS
 
 
 def test_brand_palette_choices_are_persisted_and_accessible_in_light_and_dark_modes():
