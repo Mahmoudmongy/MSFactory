@@ -1343,7 +1343,67 @@ function fillAssistantPartners(){const kind=$("#assistant-partner-kind")?.value|
 function openAssistantPartnerStatement(){const kind=$("#assistant-partner-kind")?.value||"customer",id=Number($("#assistant-partner-id")?.value);if(!id){toast("اختر اسم العميل أو المورد أولاً");return}drillPartner(id,kind)}
 function askPreset(q){const e=$("#aq");if(e)e.value=q;ask()}
 function normalizeAssistantText(v){return String(v||"").toLowerCase().replace(/[ً-ْـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").trim()}
-function localAssistantAnswer(question){const q=normalizeAssistantText(question),money=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ج.م";const period=factoryReportingPeriod(),inPeriod=d=>(!period.from||d.date>=period.from)&&(!period.to||d.date<=period.to);const partner=S.partners.find(p=>normalizeAssistantText(p.name)&&q.includes(normalizeAssistantText(p.name)));if(partner&&/(رصيد|حساب|مديون|مستحق)/.test(q)){const b=pbal(partner.id);return "كشف "+partner.name+": الرصيد "+money(Math.abs(b))+(b>0?" — مستحق للشركة":b<0?" — مستحق للطرف":" — الرصيد متزن")+". يعتمد ذلك على الحركات المسجلة حاليًا."}const item=S.items.find(x=>normalizeAssistantText(x.name)&&q.includes(normalizeAssistantText(x.name)));if(item){const qty=tq(item),cost=av(item);if(/بيع|مبيعات|اتباع/.test(q)){const sold=S.docs.filter(d=>d.t==="sale"&&inPeriod(d)).flatMap(d=>d.lines||[]).filter(l=>l.iid==item.id||normalizeAssistantText(l.name)===normalizeAssistantText(item.name)).reduce((n,l)=>n+(+l.qty||0),0);return "الصنف "+item.name+": الكمية المباعة المسجلة "+qf(sold)+"، والمتاح بالمخزون "+qf(qty)+" "+(item.unit||"وحدة")+". تقدر تطلب تقرير حركة الصنف لمراجعة التفاصيل."}return "بيانات الصنف "+item.name+": المتاح "+qf(qty)+" "+(item.unit||"وحدة")+", متوسط التكلفة "+money(cost)+", وقيمة المخزون التقديرية "+money(qty*cost)+"."}const sales=S.docs.filter(d=>d.t==="sale"&&inPeriod(d)).reduce((n,d)=>n+(+d.total||0),0),purchases=S.docs.filter(d=>d.t==="pur"&&inPeriod(d)).reduce((n,d)=>n+(+d.total||0),0),soldLines=S.docs.filter(d=>d.t==="sale"&&inPeriod(d)).flatMap(d=>d.lines||[]),best=Object.entries(soldLines.reduce((a,l)=>{const k=l.name||"غير محدد";a[k]=(a[k]||0)+(+l.qty||0);return a},{})).sort((a,b)=>b[1]-a[1])[0];if(/اجمالي|إجمالي|مجموع/.test(question)&&/مبيع|بيع|مبيعات/.test(q))return "إجمالي فواتير البيع المسجلة: "+money(sales)+". عدد فواتير البيع: "+S.docs.filter(d=>d.t==="sale"&&inPeriod(d)).length+".";if(/اجمالي|مجموع/.test(q)&&/شراء|مشتريات/.test(q))return "إجمالي فواتير الشراء المسجلة: "+money(purchases)+". عدد فواتير الشراء: "+S.docs.filter(d=>d.t==="pur"&&inPeriod(d)).length+".";if(/اكتر|اكثر|اعلى|افضل/.test(q)&&/صنف|منتج/.test(q))return best?"أكثر صنف مبيعًا حسب الكميات المسجلة: "+best[0]+" بعدد "+qf(best[1])+" قطعة.":"لا توجد فواتير بيع مسجلة لحساب أكثر الأصناف مبيعًا.";if(/عدد|كام/.test(q)&&/عميل/.test(q))return "عدد العملاء المسجلين: "+S.partners.filter(p=>p.c).length+".";if(/عدد|كام/.test(q)&&/مورد/.test(q))return "عدد الموردين المسجلين: "+S.partners.filter(p=>p.s).length+".";if(/عدد|كام/.test(q)&&/صنف|منتج/.test(q))return "عدد الأصناف المسجلة: "+S.items.length+".";if(/مخزون|مخازن|رصيد مخزون/.test(q))return "عدد الأصناف: "+S.items.length+". إجمالي قيمة المخزون التقديرية: "+money(S.items.reduce((n,i)=>n+(+i.val||tq(i)*av(i)),0))+".";if(/انتاج|إنتاج|امر|أمر/.test(q))return "أوامر الإنتاج المسجلة: "+S.po.length+". الأوامر الجاري تنفيذها: "+S.po.filter(o=>+o.st===1).length+". المكتملة: "+S.po.filter(o=>+o.st===2).length+".";return "أقدر أجاوب من بيانات الشركة عن أرصدة العملاء والموردين، حركة الأصناف، المبيعات والمشتريات، المخزون، وأوامر الإنتاج. اكتب اسم العميل أو الصنف أو اسأل عن إجمالي المبيعات أو عدد العملاء. إذا كانت القائمة فارغة فستظهر الإجابة صفرًا حتى تسجل بيانات فعلية."}
+function localAssistantAnswer(question){
+ const q=normalizeAssistantText(question);
+ const money=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ج.م";
+ const period=factoryReportingPeriod();
+ const inPeriod=d=>(!period.from||d.date>=period.from)&&(!period.to||d.date<=period.to);
+ const isPosted=d=>["issued","partially_paid","paid"].includes(String(d?.st||"").toLowerCase());
+ const periodDocs=(S.docs||[]).filter(d=>isPosted(d)&&inPeriod(d));
+ const salesDocs=periodDocs.filter(d=>d.t==="sale");
+ const salesReturnDocs=periodDocs.filter(d=>d.t==="sret");
+ const purchaseDocs=periodDocs.filter(d=>d.t==="pur");
+ const purchaseReturnDocs=periodDocs.filter(d=>d.t==="pret");
+ const totalOf=rows=>rows.reduce((n,d)=>n+(Number(d.total)||0),0);
+ const sales=totalOf(salesDocs)-totalOf(salesReturnDocs);
+ const purchases=totalOf(purchaseDocs)-totalOf(purchaseReturnDocs);
+ const partner=S.partners.find(p=>normalizeAssistantText(p.name)&&q.includes(normalizeAssistantText(p.name)));
+ if(partner&&/(رصيد|حساب|مديون|مستحق)/.test(q)){
+  const balance=pbal(partner.id);
+  return "كشف "+partner.name+": الرصيد "+money(Math.abs(balance))+(balance>0?" — مستحق للشركة":balance<0?" — مستحق للطرف":" — الرصيد متزن")+". يعتمد ذلك على الحركات المسجلة حاليًا.";
+ }
+ if(/رصيد.*عملاء|ارصده.*عملاء/.test(q)){
+  const total=S.partners.filter(p=>p.c).reduce((n,p)=>n+Math.max(0,Number(pbal(p.id))||0),0);
+  return "إجمالي أرصدة العملاء المستحقة للشركة: "+money(total)+".";
+ }
+ if(/رصيد.*مورد|ارصده.*مورد/.test(q)){
+  const total=S.partners.filter(p=>p.s).reduce((n,p)=>n+Math.max(0,-(Number(pbal(p.id))||0)),0);
+  return "إجمالي أرصدة الموردين المستحقة على الشركة: "+money(total)+".";
+ }
+ const item=S.items.find(x=>normalizeAssistantText(x.name)&&q.includes(normalizeAssistantText(x.name)));
+ if(item){
+  const quantity=tq(item),cost=av(item);
+  if(/بيع|مبيعات|اتباع/.test(q)){
+   const sold=periodDocs.filter(d=>d.t==="sale"||d.t==="sret")
+    .flatMap(d=>(d.lines||[]).map(line=>({...line,qty:(d.t==="sret"?-1:1)*(Number(line.qty)||0)})))
+    .filter(line=>line.iid==item.id||normalizeAssistantText(line.name)===normalizeAssistantText(item.name))
+    .reduce((n,line)=>n+(Number(line.qty)||0),0);
+   return "الصنف "+item.name+": صافي الكمية المباعة بعد المرتجعات "+qf(sold)+"، والمتاح بالمخزون "+qf(quantity)+" "+(item.unit||"وحدة")+". تقدر تطلب تقرير حركة الصنف لمراجعة التفاصيل.";
+  }
+  return "بيانات الصنف "+item.name+": المتاح "+qf(quantity)+" "+(item.unit||"وحدة")+", متوسط التكلفة "+money(cost)+", وقيمة المخزون التقديرية "+money(quantity*cost)+".";
+ }
+ const soldLines=periodDocs.filter(d=>d.t==="sale"||d.t==="sret")
+  .flatMap(d=>(d.lines||[]).map(line=>({name:line.name||"غير محدد",qty:(d.t==="sret"?-1:1)*(Number(line.qty)||0)})));
+ const best=Object.entries(soldLines.reduce((totals,line)=>{
+  totals[line.name]=(totals[line.name]||0)+line.qty;
+  return totals;
+ },{})).filter(([,quantity])=>quantity>0).sort((a,b)=>b[1]-a[1])[0];
+ if(/اجمالي|مجموع/.test(q)&&/مبيع|بيع|مبيعات/.test(q)){
+  return "صافي المبيعات بعد المرتجعات: "+money(sales)+". عدد فواتير البيع الصادرة: "+salesDocs.length+".";
+ }
+ if((/اجمالي|مجموع/.test(q)||/مشتريات.*الفتره|الشراء.*الفتره/.test(q))&&/شراء|مشتريات/.test(q)){
+  return "صافي المشتريات بعد المرتجعات: "+money(purchases)+". عدد فواتير الشراء الصادرة: "+purchaseDocs.length+".";
+ }
+ if(/اكتر|اكثر|اعلى|افضل/.test(q)&&/صنف|منتج/.test(q)){
+  return best?"أكثر صنف مبيعًا حسب صافي الكميات بعد المرتجعات: "+best[0]+" بعدد "+qf(best[1])+" قطعة.":"لا توجد فواتير بيع صادرة لحساب أكثر الأصناف مبيعًا.";
+ }
+ if(/عدد|كام/.test(q)&&/عميل/.test(q))return "عدد العملاء المسجلين: "+S.partners.filter(p=>p.c).length+".";
+ if(/عدد|كام/.test(q)&&/مورد/.test(q))return "عدد الموردين المسجلين: "+S.partners.filter(p=>p.s).length+".";
+ if(/عدد|كام/.test(q)&&/صنف|منتج/.test(q))return "عدد الأصناف المسجلة: "+S.items.length+".";
+ if(/مخزون|مخازن|رصيد مخزون/.test(q))return "عدد الأصناف: "+S.items.length+". إجمالي قيمة المخزون التقديرية: "+money(S.items.reduce((n,i)=>n+(Number(i.val)||tq(i)*av(i)),0))+".";
+ if(/انتاج|امر/.test(q))return "أوامر الإنتاج المسجلة: "+S.po.length+". الأوامر الجاري تنفيذها: "+S.po.filter(o=>Number(o.st)===1).length+". المكتملة: "+S.po.filter(o=>Number(o.st)===2).length+".";
+ return "أقدر أجاوب من بيانات الشركة عن أرصدة العملاء والموردين، حركة الأصناف، المبيعات والمشتريات، المخزون، وأوامر الإنتاج. اكتب اسم العميل أو الصنف أو اسأل عن إجمالي المبيعات أو عدد العملاء. إذا كانت القائمة فارغة فستظهر الإجابة صفرًا حتى تسجل بيانات فعلية.";
+}
 const factoryAssistantAnswerBeforeOrderCost=localAssistantAnswer;
 localAssistantAnswer=function(question){const q=normalizeAssistantText(question);if(/تكلف/.test(q)&&/(انتاج|امر)/.test(q)){const order=(S.po||[]).find(o=>[o.no,pnm(o),o.iname].filter(Boolean).some(value=>{const normalized=normalizeAssistantText(value);return normalized&&q.includes(normalized);}));if(!order)return "اكتب رقم أمر الإنتاج أو اسم الصنف المرتبط به لأحسب التكلفة بدقة.";const quantity=Number(order.st)===2?(order.rec||[]).reduce((n,row)=>n+(Number(row.qty)||0),0):poQty(order),total=poCost(order),unit=quantity>0?total/quantity:0;return "تكلفة أمر الإنتاج "+order.no+" — "+pnm(order)+": إجمالي التكلفة "+f(total)+" ج.م، والكمية "+qf(quantity)+"، ومتوسط تكلفة القطعة "+f(unit)+" ج.م. تشمل التكلفة المسجلة مواد الأمر والتكاليف الإضافية والفواتير المرتبطة.";}return factoryAssistantAnswerBeforeOrderCost(question);}
 
