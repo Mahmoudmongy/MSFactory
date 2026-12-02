@@ -18,7 +18,7 @@ def test_audit_details_are_structured_and_not_raw_json():
 
 def test_audit_rows_offer_safe_actions_and_only_delete_drafts():
     assert "data-audit-action=\"reverse\"" in AUDIT
-    assert "window.delRef(source,Number(id))" in AUDIT
+    assert "window.delRef(source,Number(id),button.dataset.screen)" in AUDIT
     assert "data-audit-action=\"delete-draft\"" in AUDIT
     assert "statusValue==='draft'||statusValue==='0'" in AUDIT
 
@@ -35,7 +35,7 @@ def test_warehouse_editor_is_null_safe_and_server_first():
 
 
 def test_movement_detail_pages_offer_contextual_edit_actions():
-    assert "function invoiceEditAction(d)" in APP
+    assert "function invoiceEditAction(d,screenOverride)" in APP
     assert "editRef('doc'," in APP
     assert "editRef('po'," in APP
     assert "editRef('${src}'," in APP
