@@ -475,7 +475,7 @@ function mapSettings(settings) {
         : '2025-01-01',
       to: Object.prototype.hasOwnProperty.call(settings, 'report_period_to')
         ? String(settings.report_period_to ?? '').slice(0, 10)
-        : (() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')).join('-'); })(),
+        : (() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); })(),
     },
     per: {
       from: Object.prototype.hasOwnProperty.call(settings, 'report_period_from')
@@ -483,7 +483,7 @@ function mapSettings(settings) {
         : '2025-01-01',
       to: Object.prototype.hasOwnProperty.call(settings, 'report_period_to')
         ? String(settings.report_period_to ?? '').slice(0, 10)
-        : (() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')).join('-'); })(),
+        : (() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); })(),
     },
   };
 }
