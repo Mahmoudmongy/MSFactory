@@ -11,6 +11,7 @@ APP = ROOT / "legacy" / "js" / "app.js"
 STATEMENTS = ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js"
 HOME = ROOT / "legacy" / "js" / "ui" / "screens" / "home.js"
 DASHBOARD = ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js"
+REPORTS = ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js"
 READ_BRIDGE = ROOT / "legacy" / "js" / "read-bridge.js"
 WRITE_BRIDGE = ROOT / "legacy" / "js" / "write-bridge.js"
 
@@ -117,3 +118,15 @@ def test_printing_the_statements_uses_the_master_date():
     printing = body(source, "printStatements")
     assert "factoryReportingPeriod()" in printing
     assert "S.per" not in printing
+
+
+def test_timeline_and_reports_default_and_reset_to_the_master_period():
+    app = read(APP)
+    reports = read(REPORTS)
+    reset = body(app, "factoryResetAllPeriodOverrides")
+    assert "TL={...TL,from:period.from,to:period.to}" in reset
+    assert "R={...R,from:period.from,to:period.to}" in reset
+    assert 'factoryResetPeriodCycle("timeline")' in reset
+    assert 'factoryResetPeriodCycle("reports")' in reset
+    assert "const masterPeriod=factoryReportingPeriod()" in reports
+    assert "FL.reports=FL.reports||{from:masterPeriod.from,to:masterPeriod.to" in reports
