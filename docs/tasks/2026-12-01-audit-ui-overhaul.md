@@ -350,3 +350,5 @@
 ## تثبيت هوية SHA التي يختبرها CI — 2 ديسمبر 2026
 - فحص `.github/workflows/ci.yml` كشف أن Checkout في PR يستخدم اسم الفرع (`github.head_ref`) بدلاً من SHA الحدث؛ إذا تحرك الفرع قبل بدء Job فقد يختبر CI كوداً مختلفاً عن SHA المرتبط بنتيجة GitHub.
 - سيُثبّت Checkout على `github.event.pull_request.head.sha` في أحداث PR، وعلى `github.sha` في أحداث push، لضمان أن SHA المختبَر هو نفسه الذي تستخدمه بوابات النشر. الملفات المحددة: `.github/workflows/ci.yml`, `tests/test_deployment_portability.py`.
+
+- مراجعة مظهر نافذة حركة المخزون أوضحت أن قواعد `factory-audit-payload` محصورة داخل `#factory-audit-panel` بينما التفاصيل تفتح في Modal مستقل؛ ستُضاف قواعد مستقلة للـModal حتى لا تظهر البيانات دون تنسيق. الملفات: `legacy/js/app.js`, `legacy/css/overlays.css`, `tests/test_audit_trail_and_warehouse_guards.py`.
