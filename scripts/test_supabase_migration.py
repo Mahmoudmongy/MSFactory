@@ -5185,6 +5185,23 @@ def main() -> None:
                 ).fetchall()
             ]
             assert len(cash_accounts) >= 2, "The test chart must contain two cash/bank accounts"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s,%s)",
+                        (
+                            company_a,date.today(),"محاولة تحويل بنكي إلى حساب غير نقدي",
+                            json.dumps([
+                                {"account_id":cash_accounts[0],"debit":25,"credit":0},
+                                {"account_id":capital_account,"debit":0,"credit":25},
+                            ]),
+                            "cash-transfer:reject-noncash-" + uuid.uuid4().hex,"BT-BANK-INVALID",
+                        ),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="42501"
+            else:
+                raise AssertionError("Bank-only cash transfer accepted a non-cash account")
             cash_transfer_key = "cash-transfer:bank-only-" + uuid.uuid4().hex
             cash_transfer = unpack_json(conn.execute(
                 "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s,%s)",
