@@ -8,6 +8,7 @@ BRIDGE = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
 SUPABASE = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")
 READ_BRIDGE = (ROOT / "legacy/js/read-bridge.js").read_text(encoding="utf-8")
 ENHANCEMENTS = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
+ENHANCEMENTS = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
 
 
 def test_audit_details_are_structured_and_not_raw_json():
@@ -351,3 +352,8 @@ def test_manual_journal_actions_require_the_same_permission_as_the_database():
 def test_stock_movement_audit_actions_remain_view_only():
     assert "['doc','vch','po','je','wo'].includes(source)" in AUDIT
     assert "الحركة محفوظة كسجل مخزون غير قابل للحذف المباشر" in APP
+
+
+def test_audit_panel_can_load_its_lazy_overlay_stylesheet():
+    assert "window.factoryEnsureOverlayStyles = factoryEnsureOverlayStyles;" in ENHANCEMENTS
+    assert "window.factoryEnsureOverlayStyles?.();" in AUDIT
