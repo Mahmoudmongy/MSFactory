@@ -232,7 +232,8 @@ function auditActions(row) {
   const state=window.__factoryGetState?.()||{};
   const statusValue=String(record.status??record.st??'').toLowerCase();
   const draft=statusValue==='draft'||statusValue==='0';
-  const posted=source==='doc'?!draft
+  const returnInvoice=source==='doc'&&['sales_return','purchase_return','sret','pret'].includes(String(record.kind||record.t||''));
+  const posted=source==='doc'?!draft&&!returnInvoice
     :source==='po'?Number(record.st)===1
     :source==='je'?(['manual','cash_transfer'].includes(String(record.source_type||''))&&(state.L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='je'))
     :source==='wo'?(state.L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='wo')
