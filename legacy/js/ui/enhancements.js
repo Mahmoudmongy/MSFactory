@@ -390,7 +390,7 @@ function factoryEnhanceNameSelects(root){
     window.removeEventListener("resize",onViewportChange);
     window.visualViewport?.removeEventListener("resize",onViewportChange);
     window.visualViewport?.removeEventListener("scroll",onViewportChange);
-   }else if(!list.hidden)positionList();
+   }
   });
   cleanupObserver.observe(document.body,{childList:true,subtree:true});
  });
