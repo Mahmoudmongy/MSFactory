@@ -468,3 +468,30 @@ test('posted split receipt/payment edits replace journals and allocations atomic
   assert.match(migration, /payment\.update/);
   assert.match(app, /cloudId:old\?\.cloudId/);
 });
+
+
+test('failed optimistic accounting and production writes snapshot the ledger before reconciliation', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const section = (start, end) => {
+    const from = source.indexOf(start);
+    assert.notEqual(from, -1, `missing write adapter: ${start}`);
+    const to = end ? source.indexOf(end, from + start.length) : source.length;
+    assert.notEqual(to, -1, `missing next adapter: ${end}`);
+    return source.slice(from, to);
+  };
+  for (const [start, end] of [
+    ["wrapSave('saveDoc'", "wrapSave('savePO'"],
+    ["wrapSave('saveJ'", "wrapSave('saveCashTransfer'"],
+    ["wrapSave('saveCashTransfer'", "wrapSave('saveItem'"],
+    ["wrapSave('saveItem'", "wrapSave('saveAcc'"],
+    ["wrapSave('saveWo'", "wrapSave('saveV'"],
+    ["wrapSave('saveV'", null],
+  ]) {
+    const adapter = section(start, end);
+    assert.match(adapter, /watch:\s*\[[^\]]*'L'/, `${start} must snapshot ledger membership`);
+    assert.match(adapter, /rollbackKeys:\s*\[[^\]]*'L'/, `${start} must restore ledger row values`);
+  }
+  assert.match(source, /captureMutationSnapshot\(state,\s*\['po',\s*'items',\s*'mv',\s*'accts',\s*'wo',\s*'je',\s*'L'\],\s*\['po',\s*'items',\s*'accts',\s*'L'\]\)/);
+  assert.match(source, /captureMutationSnapshot\(state,\s*\['po',\s*'L'\],\s*\['po',\s*'L'\]\)/);
+});
