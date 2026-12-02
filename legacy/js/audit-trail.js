@@ -271,7 +271,7 @@ function viewStockMovement(id) {
     '<div class="row sp"><b>'+text('القيمة','Value')+'</b><b>'+number(movement.val)+' '+text('ج.م','EGP')+'</b></div>'+
     '<div class="row sp"><b>'+text('المرجع','Reference')+'</b><span>'+esc(movement.ref||'—')+'</span></div>'+
     (movement.sourceType?'<div class="row sp"><b>'+text('المصدر','Source')+'</b><span>'+esc(movement.sourceType)+' #'+esc(movement.sourceId??'—')+'</span></div>':'')+
-    '<p class="mu">'+text('الحركة مرتبطة بمصدرها الأصلي؛ استخدم إجراء العكس في المستند المصدر عند الحاجة.','This movement is linked to its source document; reverse it from that source when needed.')+'</p></div>';
+    '<p class="mu">'+(movement.sourceId?text('الحركة مرتبطة بمصدرها الأصلي؛ استخدم إجراء العكس في المستند المصدر عند الحاجة.','This movement is linked to its source document; reverse it from that source when needed.'):text('لا يمكن عكس الحركة من سجل التدقيق؛ أنشئ حركة تصحيحية بمرجع واضح عند الحاجة.','This audit entry is read-only; create a correcting movement with a clear reference if needed.'))+'</p></div>';
   if(typeof window.sh==='function')window.sh(html);
 }
 window.factoryViewStockMovement=viewStockMovement;
