@@ -52,6 +52,17 @@ function serializeUiMutation(task) {
   return operation;
 }
 
+function captureUiContext() {
+  return window.__factoryCaptureUiContext?.() || null;
+}
+
+function invokeWithUiContext(context, callback) {
+  if (typeof window.__factoryRunWithUiContext === 'function') {
+    return window.__factoryRunWithUiContext(context, callback);
+  }
+  return callback();
+}
+
 /**
  * Wrap one legacy save function so its effect reaches the database.
  *
@@ -165,11 +176,16 @@ function notify(message) {
   console.warn(message);
 }
 
-function beginWriteUiDeferral() {
+function beginWriteUiDeferral(context = null) {
   const previousToasts = window.__factoryDeferredToasts;
   const previousCloses = window.__factoryDeferredCloses;
   const previousActive = window.__factoryActiveWriteUi;
-  const batch = { messages: [], closes: [], notified: false };
+  const batch = {
+    messages: [],
+    closes: [],
+    notified: false,
+    tab: context?.cur || window.__factoryGetCurrentTab?.() || null,
+  };
   window.__factoryDeferredToasts = batch.messages;
   window.__factoryDeferredCloses = batch.closes;
   window.__factoryActiveWriteUi = batch;
@@ -182,6 +198,7 @@ function beginWriteUiDeferral() {
   };
   return {
     get notified() { return batch.notified; },
+    get tab() { return batch.tab; },
     commit() {
       if (finished) return;
       restore();
