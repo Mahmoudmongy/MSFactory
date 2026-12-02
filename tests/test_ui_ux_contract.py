@@ -1158,3 +1158,11 @@ def test_assistant_requires_partner_choice_and_includes_completed_production_ord
     assert 'const orders=(S.po||[]).slice().sort(' in assistant
     assert 'filter(o=>Number(o.st)<2)' not in assistant
     assert 'kind==="supplier"?"— اختر موردًا —":"— اختر عميلًا —"' in app
+
+
+def test_rebuild_overlay_and_sidebar_styles_have_one_authoritative_owner():
+    style = read("legacy/css/style.css")
+    rebuild = read("legacy/css/msfactory-rebuild.css")
+    for selector in (".factory-zero-account-toggle{", ".fc-list[data-factory-dropdown-portal]{", "#app.sidebar-hidden #sb"):
+        assert selector not in style
+        assert selector in rebuild
