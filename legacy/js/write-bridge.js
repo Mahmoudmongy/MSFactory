@@ -881,9 +881,15 @@ export function installWriteBridge() {
               name_ar: item.name,
               item_type: 'manufactured',
               track_inventory: true,
+              purchase_price: Number(item.buy) || 0,
+              sale_price: Number(item.retail) || 0,
+              wholesale_price: Number(item.wholesale) || 0,
+              description: item.model || '',
+              image_url: item.img || '',
               base_unit_id: await unitIdFor(item.unit),
               default_warehouse_id: serverIdOf(warehouses, order.wh) || null,
               variants,
+              idempotency_key: 'work-order-output-item:' + String(order.id),
             });
             if (createdItem.error) return createdItem;
             item.cloudId = String(createdItem.data.id);
