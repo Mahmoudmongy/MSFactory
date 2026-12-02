@@ -144,6 +144,7 @@ def test_reversals_and_draft_deletes_wait_for_server_success_before_refresh_or_s
     end = source.index("/** Install the wrappers.", start)
     wrapper = source[start:end]
     assert "await writeQueue.enqueue(operation, work, runWork)" in wrapper
+    assert "window.factoryCan('del', permissionScreen)" in wrapper
     assert "cp.permissions?.[effectPermission] !== true" in wrapper
     assert "source !== 'vch' && cp.permissions?.inventory" not in wrapper
     assert "const refreshed = await refreshFromServer()" in wrapper
