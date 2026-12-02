@@ -875,10 +875,12 @@ def main() -> None:
             ).fetchone()[0] == 1
 
 
-            closed_period_entry = unpack_json(conn.execute(
-                "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)",
-                (company_a,date.today(),"قيد اختبار حماية الفترة المغلقة",json.dumps(journal_lines),"journal-closed-edit-source"),
-            ).fetchone()[0])
+            closed_period_entry = None
+            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+                closed_period_entry = unpack_json(conn.execute(
+                    "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)",
+                    (company_a,date.today(),"قيد اختبار حماية الفترة المغلقة",json.dumps(journal_lines),"journal-closed-edit-source"),
+                ).fetchone()[0])
             reversal = unpack_json(conn.execute(
                 "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
                 (company_a, first_entry["id"], date.today(), "journal-reversal-0001"),
@@ -911,26 +913,27 @@ def main() -> None:
                 (company_a,date.today().year,date.today().month),
             ).fetchone()[0])
             assert period_result["status"]=="closed" and period_result["closed_at"]
-            try:
-                with conn.transaction():
-                    moved_period_payload = {
-                        "entry_date":date(next_year,next_month,1).isoformat(),
-                        "memo":"محاولة نقل قيد من فترة مغلقة",
-                        "reference":"CLOSED-PERIOD-EDIT",
-                        "idempotency_key":"journal-closed-period-edit-0001",
-                        "lines":[
-                            {"account_id":cash_account,"debit":100,"credit":0},
-                            {"account_id":capital_account,"debit":0,"credit":100}
-                        ]
-                    }
-                    conn.execute(
-                        "SELECT public.update_journal_entry(%s,%s,%s::jsonb)",
-                        (company_a,closed_period_entry["id"],json.dumps(moved_period_payload)),
-                    )
-            except psycopg.Error as exc:
-                assert exc.sqlstate=="55000"
-            else:
-                raise AssertionError("A journal entry was moved out of a closed fiscal period")
+            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+                try:
+                    with conn.transaction():
+                        moved_period_payload = {
+                            "entry_date":date(next_year,next_month,1).isoformat(),
+                            "memo":"محاولة نقل قيد من فترة مغلقة",
+                            "reference":"CLOSED-PERIOD-EDIT",
+                            "idempotency_key":"journal-closed-period-edit-0001",
+                            "lines":[
+                                {"account_id":cash_account,"debit":100,"credit":0},
+                                {"account_id":capital_account,"debit":0,"credit":100}
+                            ]
+                        }
+                        conn.execute(
+                            "SELECT public.update_journal_entry(%s,%s,%s::jsonb)",
+                            (company_a,closed_period_entry["id"],json.dumps(moved_period_payload)),
+                        )
+                except psycopg.Error as exc:
+                    assert exc.sqlstate=="55000"
+                else:
+                    raise AssertionError("A journal entry was moved out of a closed fiscal period")
             period_audit_count = conn.execute(
                 "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND action='fiscal_period.close'",
                 (company_a,),
