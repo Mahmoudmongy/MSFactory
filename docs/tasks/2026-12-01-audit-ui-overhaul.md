@@ -472,3 +472,12 @@ Verification snapshot before this log update: PR #57 was open and ready for revi
 - الإجراء التالي: استكمال مراجعة الكود والاختبارات، ثم توجيه PR إلى `preview` بدلاً من `main` قبل الدمج؛ هذا يحافظ على طلب المستخدم بنشر Preview فقط ويمنع تشغيل Workflow الإنتاج المرتبط بـMain.
 
 الحالة: IN_PROGRESS. لا دمج، لا نشر، لا Migration على Production، ولا كتابة بيانات Production.
+
+
+## معالجة إخفاق CI في صلاحيات التحويل البنكي — 2 ديسمبر 2026
+- فشل تشغيل CI رقم 46933639876 على SHA 53931c5 في مرحلة Replay recovered production history plus forward deltas، عند اختبار bank-only cash transfer. السبب: public.post_journal_entry سمح بصلاحية شاشة البنك، ثم استدعى الدالة الداخلية التي اشترطت journal:manage مجدداً؛ كما كان مسار عكس التحويل يمر بالحارس الداخلي نفسه.
+- أضيفت Migration تصحيحية مستقلة في forward migrations برقم 20261202180000، وأضيف النظير إلى reconciliation-candidate برقم 20261130230000 حتى ينجح كل من اختبار سلسلة الاستعادة واختبار سلسلة migrations الحالية دون تعديل ملفات التاريخ المسترجع.
+- التعديل يجعل التحويل البنكي النقدي فقط يعتمد على bank:write مع التحقق من أن كل الحسابات نقدية، ويظل إنشاء القيد اليدوي العادي مشروطاً بـ journal:manage وje:write. عكس التحويل يشترط document:delete وصلاحية البنك، مع إبقاء صلاحيات القيد العامة للحركات الأخرى. كما قُيد تعريف cash-only على القيود اليدوية غير المرتبطة بمصدر.
+- أضيفت Migration الجديدة إلى scripts/apply_migrations.py، واختبار سلبي يرفض حساباً غير نقدي في مسار bank-only. اختبار السلسلة الحالي يتضمن بالفعل إنشاء التحويل وعكسه دون journal:manage.
+- Commits: 71eaa9a0، e2fa208f، 74a7d52e، bda36877، 207d8217، 01dd928b.
+- لم يُشغّل CI على الرأس الجديد بعد. لا تزال نتائج النجاح مطلوبة قبل الدمج أو النشر، ولم تُطبق أي Migration على Production.
