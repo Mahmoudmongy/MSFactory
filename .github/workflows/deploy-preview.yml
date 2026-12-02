@@ -34,7 +34,7 @@ jobs:
         env:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          git fetch origin main preview --no-tags
+          git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main +refs/heads/preview:refs/remotes/origin/preview
           current_preview="$(git rev-parse origin/preview)"
           if [ "$current_preview" != "$TESTED_SHA" ]; then
             echo "::error::Preview advanced after CI validated $TESTED_SHA. This stale deployment is blocked; the latest Preview CI run will deploy the current head."
