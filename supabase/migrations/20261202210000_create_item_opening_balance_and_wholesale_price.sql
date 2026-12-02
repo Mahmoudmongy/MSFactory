@@ -69,6 +69,9 @@ BEGIN
     COALESCE(NULLIF(p_payload->>'purchase_price','')::numeric,0)
   );
   v_wholesale := COALESCE(NULLIF(p_payload->>'wholesale_price','')::numeric,0);
+  IF v_opening_quantity>0 AND NOT private.has_permission(p_company_id,'stock:manage') THEN
+    RAISE EXCEPTION 'Stock management permission required for opening balance' USING ERRCODE='42501';
+  END IF;
 
   IF v_idempotency_key<>'' THEN
     IF length(v_idempotency_key)<8 OR length(v_idempotency_key)>80 THEN
