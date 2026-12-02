@@ -405,7 +405,7 @@ function wrapStatementsPeriod() {
           if (typeof window.render === 'function') window.render();
         }
         // A successful reconciliation already restored the authoritative server period.
-        // writeQueue reports the failed request; avoid a duplicate toast.
+        // writeQueue already reports the failed request; avoid a duplicate toast.
         return null;
       }
     });
