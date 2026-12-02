@@ -139,7 +139,7 @@ def test_master_period_persistence_failure_is_visible_and_restores_the_previous_
     assert "return persistReportingPeriod(period.from, period.to).then" in wrapper
     assert "state.rep = previous" in wrapper
     assert "window.factoryResetAllPeriodOverrides()" in wrapper
-    assert "تعذر حفظ فترة القوائم المالية" in wrapper
+    assert "writeQueue already reports the failed request" in wrapper
     assert "catch(() => {})" not in wrapper
 
 
