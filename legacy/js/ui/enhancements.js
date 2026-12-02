@@ -332,6 +332,7 @@ function factoryEnsureOverlayStyles(){
  const link=document.createElement("link");link.id="factory-overlays-css";link.rel="stylesheet";link.href="./css/overlays.css?v=1";
  document.head.appendChild(link);
 }
+window.factoryEnsureOverlayStyles = factoryEnsureOverlayStyles;
 function factoryEnhanceNameSelects(root){
  const ids=["pt","vp","wi","it","materialItem","materialWarehouse","a0","pwh","ty","ww","rw"];
  root.querySelectorAll("select").forEach(sel=>{
