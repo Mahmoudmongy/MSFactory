@@ -274,3 +274,9 @@
 ### تصحيح مسار ترقية المعاينة وفق دليل المشروع
 - المقارنة التقنية تثبت أن رأس PR يتضمن تاريخ فرع `preview`، لكن دليل المشروع `docs/PROJECT_GUIDE_AR.md` ينص صراحةً على تحديث `preview` إلى `main` بعملية Fast-forward **بعد دمج PR**، ويحظر نشر فروع الميزات مباشرة. لذلك لن أحرّك `preview` إلى رأس PR قبل الدمج؛ النص السابق عن إمكان Fast-forward المباشر يصف الإمكان التقني فقط ولا يمنح استثناءً من قاعدة النشر.
 - دمج PR إلى `main` يشغّل مسار CI على Main، ثم قد يطلق Workflow نشر Production تلقائياً عند نجاحه. هذا يتعارض مع طلب نشر Preview فقط في هذه المرحلة؛ لذا يظل الدمج والنشر متوقفين حتى تحديد مسار لا ينشر Production دون قصد، أو صدور توجيه صريح بشأن نشر Production.
+
+
+## عيب مكتشف قبل استكمال مراجعة سجل التدقيق — 2 ديسمبر 2026
+- فحص الربط بين `audit-trail.js` و`read-bridge.js` وMigration bootstrap كشف أن أحداث `stock_movement` تظهر في فلاتر سجل التدقيق، لكن لا يوجد لها ربط بسجلات `S.mv` ولا زر عرض فعّال. كما أن Bootstrap لا يعيد `stock_movements.id` أو `variant_id` أو بيانات المصدر والملاحظات، بينما `mapMovements` يحتاج المعرّف ويثبت اللون/المقاس على `-` لكل الحركات.
+- سيُعالج هذا النقص بعرض تفاصيل حركة المخزون للقراءة فقط، وإرجاع الحد الأدنى من حقول الحركة اللازمة، مع اختبار يمنع رجوع المشكلة. لا توجد آلية عامة آمنة لعكس حركة مخزون يدوية؛ لن يُضاف زر عكس أو حذف لها.
+- الملفات المحددة قبل التعديل: `supabase/migrations/20261201220000_bootstrap_invoice_journal_links.sql`, `legacy/js/read-bridge.js`, `legacy/js/app.js`, `legacy/js/audit-trail.js`, `tests/test_audit_trail_and_warehouse_guards.py`, `tests/test_supabase_migration.py`.
