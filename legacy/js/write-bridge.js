@@ -1263,6 +1263,14 @@ export function installWriteBridge() {
           const date = $('#wdt')?.value || day(new Date());
           const reason = $('#wd')?.value || '';
           const row = created.find((c) => c.key === 'wo')?.row;
+          if (Number(row?.po) > 0) {
+            const message = 'تحميل الهالك على أمر إنتاج غير مدعوم بعد في مسار قاعدة البيانات؛ لم يتم حفظ الحركة. سجّل الهالك دون ربطه بأمر إنتاج.';
+            notify(message);
+            return {
+              entity: row,
+              request: async () => ({ data: null, error: new Error(message) }),
+            };
+          }
           const variants = item?.variants || [];
           const selectedVariant = $('#wv')?.value || '';
           const matchedVariant = variants.find((variant) =>
