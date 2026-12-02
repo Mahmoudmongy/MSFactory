@@ -968,7 +968,7 @@ button.factory-icon-action{
 .filter-card .filter-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px;min-height:38px}
 .filter-card .filter-actions .g,.filter-card .filter-actions button{box-sizing:border-box;min-height:38px;height:38px;padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:600;line-height:1.4;white-space:nowrap;margin:0}
 .filter-card .filter-actions .filter-quick-period{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
-.filter-card .filter-actions .filter-quick-period[aria-pressed="true"],.filter-card .filter-actions .filter-quick-period.on{background:var(--info);color:var(--on-pr,#fff);border-color:var(--info)}
+.filter-card .filter-actions .filter-quick-period[aria-pressed="true"],.filter-card .filter-actions .filter-quick-period.on{background:var(--pr-fill,var(--pr));color:var(--on-pr,#fff);border-color:var(--pr-fill,var(--pr))}
 .filter-card .filter-actions .filter-clear,.home-period-card .home-period-actions .filter-clear{background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
 .filter-card .filter-actions .filter-date-toggle,.filter-card .filter-actions .filter-export{background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
 .filter-card .filter-date-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));align-items:end;gap:9px 10px;padding-top:10px;margin-top:10px;border-top:1px solid var(--bd)}
@@ -2089,3 +2089,16 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 #cn main .filter-card .filter-date-actions button,#m .filter-card .filter-date-actions button{min-height:36px;padding:7px 14px;border-radius:8px}
 @media(max-width:760px){#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important}#cn main .filter-card .filter-controls>.filter-actions,#m .filter-card .filter-controls>.filter-actions{grid-column:1/-1!important;min-height:38px;align-items:center!important}}
 @media(max-width:420px){#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{grid-template-columns:minmax(0,1fr)!important}}
+
+
+/* Keep semantic action glyphs legible when accent tokens become bright in dark mode. */
+:root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="view"]{color:#bfdbfe!important;background:rgba(59,130,246,.2)!important;border-color:rgba(147,197,253,.35)!important}
+:root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="edit"]{color:#99f6e4!important;background:rgba(20,184,166,.2)!important;border-color:rgba(94,234,212,.35)!important}
+:root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="delete"]{color:#fecaca!important;background:rgba(239,68,68,.2)!important;border-color:rgba(252,165,165,.35)!important}
+:root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="undo"]{color:#fed7aa!important;background:rgba(217,119,6,.2)!important;border-color:rgba(253,186,116,.35)!important}
+:root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="print"]{color:#ddd6fe!important;background:rgba(139,92,246,.2)!important;border-color:rgba(196,181,253,.35)!important}
+:root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="start"]{color:#bbf7d0!important;background:rgba(34,197,94,.2)!important;border-color:rgba(134,239,172,.35)!important}
+:root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="deliver"]{color:#a5f3fc!important;background:rgba(6,182,212,.2)!important;border-color:rgba(103,232,249,.35)!important}
+:root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="cost"]{color:#e9d5ff!important;background:rgba(168,85,247,.2)!important;border-color:rgba(216,180,254,.35)!important}
+:root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="restore"]{color:#99f6e4!important;background:rgba(20,184,166,.2)!important;border-color:rgba(94,234,212,.35)!important}
+:root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="open"]{color:#e2e8f0!important;background:rgba(148,163,184,.18)!important;border-color:rgba(203,213,225,.3)!important}
