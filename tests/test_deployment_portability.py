@@ -614,6 +614,8 @@ def test_preview_deploy_only_triggers_after_green_ci_on_the_dedicated_preview_br
     assert 'if [ "$current_preview" != "$TESTED_SHA" ]' in source
     assert "This stale deployment is blocked" in source
     assert "Reconfirm Preview head immediately before applying Production migrations" in source
+    assert "Reconfirm Preview head immediately before Worker deployment" in source
+    assert "Preview advanced while Production migrations were being applied" in source
     assert "Preview changed during the build" in source
     assert "'preview'," in ci
     assert "on:\n  push:" not in source
