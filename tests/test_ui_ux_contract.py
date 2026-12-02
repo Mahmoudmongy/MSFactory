@@ -924,14 +924,18 @@ def test_document_review_helpers_have_one_owner_before_app_runtime() -> None:
 
 
 def test_searchable_dropdowns_are_portalled_and_positioned_outside_modal_clipping():
-    start = LEGACY_ENHANCEMENTS_JS.index("const render=query=>")
-    end = LEGACY_ENHANCEMENTS_JS.index("const choose=index=>", start)
-    assert "list.dataset.factoryDropdownPortal='1'" in LEGACY_ENHANCEMENTS_JS
-    assert "requestAnimationFrame(positionList)" in LEGACY_ENHANCEMENTS_JS[start:end]
-    assert "list.appendChild(empty);active=-1;\n    if(open)requestAnimationFrame(positionList);" in LEGACY_ENHANCEMENTS_JS
-    assert "list.style.position='fixed'" in LEGACY_ENHANCEMENTS_JS
+    start = LEGACY_ENHANCEMENTS_JS.index("function factoryEnhanceNameSelects(root)")
+    end = LEGACY_ENHANCEMENTS_JS.index("const DATE_BOX_DISPLAY", start)
+    enhancer = LEGACY_ENHANCEMENTS_JS[start:end]
+    overlays = read("legacy/css/overlays.css")
+    assert 'list.dataset.factoryDropdownPortal="1"' in enhancer
+    assert 'list.style.position="fixed"' in enhancer
+    assert 'list.style.zIndex="100150"' in enhancer
+    assert 'list.style.top=showAbove?"auto"' in enhancer
+    assert 'window.visualViewport?.addEventListener("resize",onViewportChange)' in enhancer
+    assert "factoryEnsureOverlayStyles();" in enhancer
+    assert ".factory-search-options{" in overlays
     assert 'event.target?.closest?.("[data-factory-dropdown-portal]")' in LEGACY_DIALOGS_JS
-
 
 def test_invoice_editor_uses_a_compact_responsive_dialog():
     assert "factory-modal-invoice" in LEGACY_DIALOGS_JS
