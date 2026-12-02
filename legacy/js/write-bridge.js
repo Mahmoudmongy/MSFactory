@@ -75,7 +75,8 @@ function wrapSave(name, { watch, plan, detectUpdates = false }) {
   const original = window[name];
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (...args) {
+  const wrapped = function (
+    const context = captureUiContext();...args) {
     return serializeUiMutation(async () => {
     const state = window.__factoryGetState?.() || {};
     const before = Object.fromEntries(watch.map((key) => [key, [...(state[key] || [])]]));
@@ -85,12 +86,12 @@ function wrapSave(name, { watch, plan, detectUpdates = false }) {
           new Map((state[key] || []).map((row) => [String(row.id), JSON.stringify(row)])),
         ]))
       : null;
-    const ui = beginWriteUiDeferral();
+    const ui = beginWriteUiDeferral(context);
     let result;
     let queueStarted = false;
 
     try {
-      result = await original.apply(this, args);
+      result = await invokeWithUiContext(context, () => original.apply(this, args));
 
       const created = [];
       const updated = [];
@@ -325,10 +326,11 @@ function wrapStatementsPeriod() {
   const original = window.updateStatements;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
   const wrapped = function (...args) {
+    const context = captureUiContext();
     return serializeUiMutation(async () => {
       const state = window.__factoryGetState?.() || {};
       const previous = { ...(state.rep || {}) };
-      const result = await original.apply(this, args);
+      const result = await invokeWithUiContext(context, () => original.apply(this, args));
       const period = state.rep || {};
       if (!period.to || (String(period.from || '') === String(previous.from || '') && String(period.to) === String(previous.to || ''))) return result;
       try {
@@ -353,12 +355,13 @@ function wrapBizSave() {
   const original = window.saveBiz;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (...args) {
+  const wrapped = function (
+    const context = captureUiContext();...args) {
     return serializeUiMutation(async () => {
-    const ui = beginWriteUiDeferral();
+    const ui = beginWriteUiDeferral(context);
     let result, queueStarted = false;
     try {
-      result = await original.apply(this, args);
+      result = await invokeWithUiContext(context, () => original.apply(this, args));
       const state = window.__factoryGetState?.() || {};
       const biz = state.biz || {};
       const settings = {
@@ -394,12 +397,13 @@ function wrapProfitMarginSave() {
   const original = window.savePct;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (...args) {
+  const wrapped = function (
+    const context = captureUiContext();...args) {
     return serializeUiMutation(async () => {
-    const ui = beginWriteUiDeferral();
+    const ui = beginWriteUiDeferral(context);
     let result, queueStarted = false;
     try {
-      result = await original.apply(this, args);
+      result = await invokeWithUiContext(context, () => original.apply(this, args));
       const state = window.__factoryGetState?.() || {};
       const pct = state.pct || {};
       const settings = {
@@ -425,7 +429,8 @@ function wrapDocumentDelete() {
   const original = window.delGo;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (source, id) {
+  const wrapped = function (
+    const context = captureUiContext();source, id) {
     return serializeUiMutation(async () => {
     const state = window.__factoryGetState?.() || {};
     const permissionScreen = window.factoryPermissionScreenForSource?.(source, id) || null;
@@ -849,12 +854,13 @@ export function installWriteBridge() {
   function wrapProductionAction(name, makeRequest) {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) return;
-    const wrapped = function (...args) {
+    const wrapped = function (
+    const context = captureUiContext();...args) {
       return serializeUiMutation(async () => {
-      const ui = beginWriteUiDeferral();
+      const ui = beginWriteUiDeferral(context);
       let result, queueStarted = false;
       try {
-        result = await original.apply(this, args);
+        result = await invokeWithUiContext(context, () => original.apply(this, args));
         const state = window.__factoryGetState?.() || {};
         const order = (state.po || []).find((row) => String(row.id) === String(args[0]));
         const work = order ? makeRequest(order, state) : null;
@@ -881,15 +887,16 @@ export function installWriteBridge() {
   function wrapProductionCost() {
     const original = window.saveX;
     if (typeof original !== 'function' || original.__factoryWrapped) return;
-    const wrapped = function (id, ...args) {
+    const wrapped = function (
+    const context = captureUiContext();id, ...args) {
       return serializeUiMutation(async () => {
-      const ui = beginWriteUiDeferral();
+      const ui = beginWriteUiDeferral(context);
       const beforeState = window.__factoryGetState?.() || {};
       const beforeOrder = (beforeState.po || []).find((row) => String(row.id) === String(id));
       const beforeCount = beforeOrder?.x?.length || 0;
       let result, queueStarted = false;
       try {
-        result = await original.apply(this, [id, ...args]);
+        result = await invokeWithUiContext(context, () => original.apply(this, [id, ...args]));
         const state = window.__factoryGetState?.() || {};
         const order = (state.po || []).find((row) => String(row.id) === String(id));
         const extra = order?.x?.[beforeCount];
@@ -1223,14 +1230,15 @@ function wrapScreenVisibilitySave() {
   for (const name of ['screensApply', 'screensShowAll', 'saveCust', 'saveSidebarAndScreens']) {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) continue;
-    const wrapped = function (...args) {
+    const wrapped = function (
+    const context = captureUiContext();...args) {
       return serializeUiMutation(async () => {
-      const ui = beginWriteUiDeferral();
+      const ui = beginWriteUiDeferral(context);
       const beforeState = window.__factoryGetState?.() || {};
       const beforeHidden = Array.isArray(beforeState.hide) ? [...beforeState.hide] : [];
       let result, queueStarted = false;
       try {
-        result = await original.apply(this, args);
+        result = await invokeWithUiContext(context, () => original.apply(this, args));
         const afterState = window.__factoryGetState?.() || {};
         const afterHidden = JSON.stringify(Array.isArray(afterState.hide) ? afterState.hide : []);
         if (JSON.stringify(beforeHidden) !== afterHidden) {
