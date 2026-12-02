@@ -717,7 +717,7 @@ def main() -> None:
 
             draft_payload = {
                 "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
-                "notes": "اختبار فاتورة مسودة", "currency": "EGP", "idempotency_key": "invoice-draft-test-0001",
+                "notes": "اختبار فاتورة مسودة", "reference": "PO-REF-2026-001", "currency": "EGP", "idempotency_key": "invoice-draft-test-0001",
                 "lines": [{
                     "description": "بند اختبار", "quantity": 2, "unit_price": 10,
                     "discount_rate": 10, "tax_rate": 14
