@@ -221,7 +221,6 @@ function mapInvoices(rows, items, codes, defaultCurrency = 'EGP') {
       tax: num(inv.tax_total),
       paid: num(inv.amount_paid),
       note: inv.notes || '',
-      ref: inv.reference || '',
       st: inv.status,
       manager_read_only: inv.source_type === 'manager_import' || String(inv.notes || '').startsWith('مستورد من Manager.io'),
       manager_editable: inv.manager_editable === true,
