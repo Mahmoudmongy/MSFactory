@@ -42,24 +42,42 @@ def test_only_the_statements_screen_writes_the_master_period():
     assert writers == ["app.js"], f"unexpected writers of S.rep: {writers}"
 
 
-def test_applying_the_statements_period_moves_the_master_date():
+def test_applying_the_statements_period_updates_only_the_statements_period():
     source = _read(APP)
     body = source.split("function updateStatements()")[1].split("\n}")[0]
     assert "S.rep=" in body
+    assert "S.per=" not in body
 
 
-def test_clearing_filters_returns_to_the_master_date_not_a_blank_box():
-    """An empty "from" box is the bug the user reported; clearing must fill it."""
+def test_clearing_home_filters_does_not_change_the_statements_period():
     source = _read(APP)
     body = source.split("function clearHomeFilters()")[1].split("\n}")[0]
-    assert "factoryReportingPeriod()" in body
-    assert "S.per=" in body
+    assert 'factoryResetPeriodCycle("home")' in body
+    assert "HOME_PERIOD_OVERRIDE=null" in body
+    assert "factoryReportingPeriod()" not in body
+    assert "S.per=" not in body
 
 
-def test_the_dashboard_clear_button_also_returns_to_the_master_date():
+def test_the_dashboard_clear_button_resets_only_its_own_period():
     source = _read(DASHBOARD)
-    reset = source.split("[data-period-reset]")[1]
-    assert "factoryReportingPeriod()" in reset.split("return;")[0]
+    reset = source.split("[data-period-reset]")[1].split("return;")[0]
+    assert 'factoryResetPeriodCycle("dashboard")' in reset
+    assert "DASH_PERIOD_RANGE = null;" in reset
+    assert "factoryReportingPeriod()" not in reset
+    assert "S.per =" not in reset
+
+
+def test_home_and_dashboard_periods_are_independent():
+    app = _read(APP)
+    home = _read(ROOT / "legacy" / "js" / "ui" / "screens" / "home.js")
+    dashboard = _read(DASHBOARD)
+    assert 'factoryCyclePeriod("home",k)' in app
+    assert 'factoryPeriodOffset("home",k)' in home
+    assert 'HOME_PERIOD_OVERRIDE={from,to}' in app
+    assert 'factoryCyclePeriod("dashboard",key)' in dashboard
+    assert 'DASH_PERIOD_RANGE = { from, to };' in dashboard
+    assert '"shared"' not in home
+    assert '"shared"' not in dashboard
 
 
 def test_the_master_period_survives_a_reload():
