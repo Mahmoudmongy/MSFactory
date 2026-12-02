@@ -256,3 +256,9 @@ def test_eligible_manager_sales_invoices_are_editable_but_still_server_guarded()
     assert '["issued","partially_paid","paid"].includes(status)' in helper
     assert 'd.t==="pur"&&status==="issued"&&!d.manager_read_only' in helper
     assert "previousDoc?.manager_read_only === true && previousDoc?.manager_editable === true" in BRIDGE
+
+
+def test_audit_entity_filter_targets_stock_damage_and_keeps_legacy_work_orders():
+    assert '<option value="stock_damage">الهالك</option>' in AUDIT
+    assert "entity==='production_order'?['production_order','work_order'].includes(row.entity_type)" in AUDIT
+    assert '<option value="work_order">الهالك</option>' not in AUDIT
