@@ -48,7 +48,7 @@ jobs:
       - name: Require the candidate to contain current Main, else stand down
         id: freshness
         run: |
-          git fetch origin main --no-tags
+          git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main
           if ! git merge-base --is-ancestor origin/main HEAD; then
             echo "::error::Production candidate diverged from Main. Refusing to promote a tree that does not contain current Main."
             exit 1
