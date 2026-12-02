@@ -1,9 +1,10 @@
 name: Deploy MSFactory Preview
 
 on:
-  push:
-    branches:
-      - preview
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [preview]
 
 permissions:
   contents: read
@@ -16,18 +17,31 @@ concurrency:
 
 jobs:
   deploy-preview:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'preview'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout selected deployment ref with history
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
 
-      - name: Require the selected preview ref to contain current Main
+      - name: Require the CI-tested commit to remain the current Preview head
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          git fetch origin main --no-tags
-          if ! git merge-base --is-ancestor origin/main HEAD; then
-            echo "::error::This preview ref is behind or diverged from Main. Update it from the latest Main, then rerun the preview workflow."
+          git fetch origin main preview --no-tags
+          current_preview="$(git rev-parse origin/preview)"
+          if [ "$current_preview" != "$TESTED_SHA" ]; then
+            echo "::notice::Preview advanced after CI validated $TESTED_SHA; skipping this stale deployment."
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor origin/main "$TESTED_SHA"; then
+            echo "::error::This preview ref is behind or diverged from Main. Update it from the latest Main, then rerun CI."
             exit 1
           fi
 
@@ -45,18 +59,6 @@ jobs:
             echo "::error::A privileged Supabase key must never be shipped to the Preview browser."
             exit 1
           fi
-
-      - name: Apply and verify pending Production database migrations
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          REF: wgdldjvmjrvpzqivauii
-        run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
-            echo "::error::SUPABASE_ACCESS_TOKEN is not configured; Preview cannot use the required Production schema."
-            exit 1
-          fi
-          python3 scripts/apply_migrations.py
-          python3 scripts/verify_migrations.py
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -91,7 +93,7 @@ jobs:
             exit 1
           fi
 
-      - name: Deploy isolated Preview Worker
+      - name: Verify Cloudflare account before applying Production migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           MSFACTORY_CLOUDFLARE_ACCOUNT_ID: ${{ vars.MSFACTORY_CLOUDFLARE_ACCOUNT_ID }}
@@ -109,4 +111,20 @@ jobs:
             echo "::error::The GitHub Cloudflare token does not resolve to the configured MSFactory account. Preview deployment is blocked."
             exit 1
           fi
-          npx --prefix cloudflare wrangler deploy --config cloudflare/wrangler.jsonc
+
+      - name: Apply and verify pending Production database migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: wgdldjvmjrvpzqivauii
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN is not configured; Preview cannot use the required Production schema."
+            exit 1
+          fi
+          python3 scripts/apply_migrations.py
+          python3 scripts/verify_migrations.py
+
+      - name: Deploy isolated Preview Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --prefix cloudflare wrangler deploy --config cloudflare/wrangler.jsonc
