@@ -61,9 +61,15 @@
   // Always start collapsed; a saved "open" used to reopen the panel on load.
   let DASH_PERIOD_OPEN = false;
   let DASH_PERIOD_RANGE = null;
-  /* Dashboard period is independent from the summary and financial statements.
-     S.per is used only as the initial legacy default until this screen is changed. */
-  const activePeriod = () => DASH_PERIOD_RANGE || ((typeof S !== 'undefined' && S.per) || {});
+  /* The dashboard defaults to the financial statements' master accounting period.
+     Its local range is only a temporary override; clearing it restores that master. */
+  const activePeriod = () => DASH_PERIOD_RANGE || (typeof window.factoryReportingPeriod === 'function'
+    ? window.factoryReportingPeriod()
+    : ((typeof S !== 'undefined' && S && (S.rep || S.per)) || {}));
+  window.factoryResetDashboardPeriod = function () {
+    DASH_PERIOD_RANGE = null;
+    DASH_PERIOD_OPEN = false;
+  };
   const periodEnd = () => activePeriod().to || today();
   const periodStart = () => activePeriod().from || '';
 
@@ -916,7 +922,7 @@
           const range=window.factoryCyclePeriod("dashboard",key);
           setPeriod({from:range[0],to:range[1]});
         }else{
-          if(typeof window.factoryResetPeriodCycle==="function")window.factoryResetPeriodCycle("shared");
+          if(typeof window.factoryResetPeriodCycle==="function")window.factoryResetPeriodCycle("dashboard");
           setPeriod(presetRange(id));
         }
         return;
