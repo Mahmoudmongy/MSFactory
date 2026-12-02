@@ -42,6 +42,16 @@ const writeQueue = createWriteQueue({
   onError: (name, error) => console.error(`Write bridge (${name}):`, error),
 });
 
+// Serialize the complete optimistic mutation + server commit, not only the HTTP
+// request. This also keeps the temporary toast/close deferral context isolated
+// when users save from multiple workspace tabs at once.
+let uiMutationPending = Promise.resolve();
+function serializeUiMutation(task) {
+  const operation = uiMutationPending.then(task, task);
+  uiMutationPending = operation.catch(() => {});
+  return operation;
+}
+
 /**
  * Wrap one legacy save function so its effect reaches the database.
  *
@@ -54,7 +64,8 @@ function wrapSave(name, { watch, plan, detectUpdates = false }) {
   const original = window[name];
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = async function (...args) {
+  const wrapped = function (...args) {
+    return serializeUiMutation(async () => {
     const state = window.__factoryGetState?.() || {};
     const before = Object.fromEntries(watch.map((key) => [key, [...(state[key] || [])]]));
     const beforeValues = detectUpdates
@@ -115,6 +126,7 @@ function wrapSave(name, { watch, plan, detectUpdates = false }) {
       }
       return result;
     }
+    });
   };
   wrapped.__factoryWrapped = true;
   window[name] = wrapped;
