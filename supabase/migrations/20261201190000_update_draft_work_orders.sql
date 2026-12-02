@@ -80,8 +80,10 @@ BEGIN
     RAISE EXCEPTION 'A valid finished-goods warehouse is required' USING ERRCODE='22023';
   END IF;
   v_finished_wh:=v_wh;
-  IF jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array'
-     OR jsonb_array_length(p_payload->'outputs')=0 THEN
+  IF jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Production outputs must be an array' USING ERRCODE='22023';
+  END IF;
+  IF jsonb_array_length(p_payload->'outputs')=0 THEN
     RAISE EXCEPTION 'Production order requires at least one output variant' USING ERRCODE='22023';
   END IF;
   IF p_payload ? 'materials' AND jsonb_typeof(p_payload->'materials') IS DISTINCT FROM 'array' THEN
