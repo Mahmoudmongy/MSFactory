@@ -304,4 +304,4 @@ def test_stock_movement_audit_rows_open_a_read_only_movement_detail():
     assert "sourceId: m.source_id ?? null" in read
     assert "stock_movement:{source:'mv',collection:'mv'}" in audit
     assert "function viewStockMovement(id)" in audit
-    assert "source==='mv'?viewStockMovement(Number(id))" in audit
+    assert "if(source==='mv')viewStockMovement(Number(id))" in audit
