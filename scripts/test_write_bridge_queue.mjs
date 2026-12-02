@@ -562,6 +562,8 @@ test('invoice bridge preserves free-line accounts and blocks unsupported invoice
   assert.match(bridge, /توجيه فاتورة مشتريات مباشرة إلى أمر إنتاج غير مدعوم/);
   assert.match(bridge, /due_date: doc\.due \? day\(doc\.due\) : null/);
   assert.match(bridge, /reference: doc\.ref \|\| ''/);
+  assert.match(bridge, /'reference',i\.reference/);
+  assert.match(bridge, /ref: inv\.reference \|\| ''/);
   assert.match(bridge, /إرفاق صورة بالفاتورة غير مدعوم/);
   assert.match(bridge, /إرفاق صورة بالسند غير مدعوم/);
   assert.match(bridge, /work-order-output-item:/);
