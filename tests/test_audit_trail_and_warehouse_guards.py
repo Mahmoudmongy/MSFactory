@@ -269,3 +269,8 @@ def test_audit_action_filter_normalizes_edit_post_and_reversal_action_names():
     assert "issue:['issue','post']" in AUDIT
     assert "reverse:['reverse','reversal','void','cancel']" in AUDIT
     assert "actionMatch=!action||(actionTerms[action]||[action]).some(term=>actionName.includes(term))" in AUDIT
+
+
+def test_audit_reversal_actions_include_cash_transfer_journal_lines():
+    assert "['je','cash_transfer'].includes(line.src)" in AUDIT
+    assert "['manual','cash_transfer'].includes(String(record.source_type||''))" in AUDIT
