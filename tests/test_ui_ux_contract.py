@@ -822,7 +822,7 @@ def test_preview_deploy_runs_only_after_successful_ci_for_current_preview_head()
     assert "ref: ${{ github.event.workflow_run.head_sha }}" in source
     assert 'if [ "$current_preview" != "$TESTED_SHA" ]' in source
     assert "'preview'," in ci
-    assert "on:\\n  push:" not in source
+    assert "on:\n  push:" not in source
 
 
 def test_production_deploy_requires_current_main_and_live_supabase_target():
