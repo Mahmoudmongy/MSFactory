@@ -555,7 +555,7 @@ function factoryPermissionScreenForSource(src,id){
  if(src==="vch")return row?.dir==="in"?"rc":"py";
  if(src==="po")return "prod";
  if(src==="je")return row?.source_type==="cash_transfer"?"bank":"je";
- if(src==="wo")return "stock";
+ if(src==="wo"||src==="mv")return "stock";
  if(src==="manager_import")return "je";
  return tab;
 }
