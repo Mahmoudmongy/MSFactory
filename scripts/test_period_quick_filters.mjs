@@ -51,7 +51,13 @@ test("week preset walks backward in contiguous non-overlapping seven-day blocks"
   assert.deepEqual(range("w",2,now),["2026-11-09","2026-11-15"]);
 });
 
-test("year preset selects current year to date then previous complete calendar years",()=>{
+
+test("day preset cycles to previous calendar days",()=>{
+  const now=new Date(2026,10,29,12);
+  assert.deepEqual(range("d",0,now),["2026-11-29","2026-11-29"]);
+  assert.deepEqual(range("d",1,now),["2026-11-28","2026-11-28"]);
+});
+\ntest("year preset selects current year to date then previous complete calendar years",()=>{
   const now=new Date(2026,10,29,12);
   assert.deepEqual(range("y",0,now),["2026-01-01","2026-11-29"]);
   assert.deepEqual(range("y",1,now),["2025-01-01","2025-12-31"]);
@@ -74,4 +80,9 @@ test("cycle advances only when the same preset is pressed again",()=>{
   assert.deepEqual(helpers.factoryCyclePeriod("reports","y"),["2026-01-01","2026-11-29"]);
   assert.deepEqual(helpers.factoryCyclePeriod("reports","y"),["2025-01-01","2025-12-31"]);
   assert.equal(helpers.factoryPeriodOffset("reports","y"),1);
+  assert.deepEqual(helpers.factoryCyclePeriod("home","y"),["2026-01-01","2026-11-29"]);
+  assert.deepEqual(helpers.factoryCyclePeriod("home","y"),["2025-01-01","2025-12-31"]);
+  assert.equal(helpers.factoryPeriodOffset("home","y"),1);
+  assert.deepEqual(helpers.factoryCyclePeriod("dashboard","y"),["2026-01-01","2026-11-29"]);
+  assert.equal(helpers.factoryPeriodOffset("dashboard","y"),0);
 });
