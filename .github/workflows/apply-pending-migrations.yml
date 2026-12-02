@@ -1,7 +1,7 @@
 name: Apply pending migrations
 
-# Manual only. Applies the ordered Manager.io protection migrations that production is missing,
-# then verifies RPC signatures and least-privilege grants. Nothing runs on push.
+# Manual fallback for applying the ordered MSFactory production migrations,
+# then verifying RPC signatures and least-privilege grants. Nothing runs on push.
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +16,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: msfactory-production-schema-and-deploy
+  cancel-in-progress: false
 
 jobs:
   apply:
