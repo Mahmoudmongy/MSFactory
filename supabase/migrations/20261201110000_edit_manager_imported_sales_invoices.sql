@@ -1277,6 +1277,7 @@ BEGIN
 
   UPDATE public.invoices
   SET contact_id=v_contact_id,
+      reference=CASE WHEN p_payload ? 'reference' THEN left(COALESCE(p_payload->>'reference',''),60) ELSE reference END,
       notes=v_notes,
       subtotal=v_subtotal,
       discount_total=v_discount,
