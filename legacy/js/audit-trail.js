@@ -38,7 +38,30 @@ const actionLabels = {
   'contact.create':['إضافة عميل / مورد','Create contact'],
   'contact.update':['تعديل عميل / مورد','Update contact'],
   'item.create':['إضافة صنف','Create item'],
-  'item.update':['تعديل صنف','Update item']
+  'item.update':['تعديل صنف','Update item'],
+  'invoice.update':['تعديل فاتورة','Update invoice'],
+  'invoice.void':['إلغاء فاتورة','Void invoice'],
+  'invoice.edit.reversal':['عكس الفاتورة لإعادة تحريرها','Reverse invoice for editing'],
+  'invoice.manager_import.edit':['تعديل فاتورة مبيعات مستوردة','Edit imported Manager sales invoice'],
+  'journal_entry.update':['تعديل قيد يومية','Update journal entry'],
+  'payment.reverse':['عكس سند','Reverse payment'],
+  'payment.batch':['ترحيل دفعة سندات','Post payment batch'],
+  'work_order.create':['إنشاء أمر إنتاج','Create production order'],
+  'work_order.update':['تعديل أمر إنتاج','Update production order'],
+  'work_order.start':['بدء أمر إنتاج','Start production order'],
+  'work_order.complete':['إكمال أمر إنتاج','Complete production order'],
+  'work_order.cancel':['إلغاء أمر إنتاج','Cancel production order'],
+  'work_order.cost':['إضافة تكلفة لأمر إنتاج','Add production cost'],
+  'production.create':['إنشاء أمر إنتاج','Create production order'],
+  'production.cost':['إضافة تكلفة لأمر إنتاج','Add production cost'],
+  'account.create':['إضافة حساب','Create account'],
+  'account.update':['تعديل حساب','Update account'],
+  'account.delete':['حذف حساب','Delete account'],
+  'warehouse.create':['إضافة مخزن','Create warehouse'],
+  'warehouse.update':['تعديل مخزن','Update warehouse'],
+  'warehouse.delete':['حذف مخزن','Delete warehouse'],
+  'settings.update':['تعديل الإعدادات','Update settings'],
+  'item.variant.add':['إضافة متغير صنف','Add item variant']
 };
 const entityLabels = {
   invoice:['الفواتير','Invoices'],
@@ -312,7 +335,9 @@ function renderRows() {
   const actionTerms={create:['create','add'],update:['update','edit'],issue:['issue','post'],reverse:['reverse','reversal','void','cancel'],delete:['delete','remove']};
   const visible = rows.filter(row => {
     const day=String(row.created_at||'').slice(0,10),actionName=String(row.action||'').toLowerCase();
-    const actionMatch=!action||(actionTerms[action]||[action]).some(term=>actionName.includes(term));
+    const actionMatch=!action||(action==='reverse'
+      ? (actionTerms.reverse.some(term=>actionName.includes(term))||/عكس|reversal/i.test(String(row.summary||'')))
+      : (actionTerms[action]||[action]).some(term=>actionName.includes(term)));
     return (!query || [row.action,row.entity_type,row.entity_id,row.summary,actionLabel(row.action),entityLabel(row.entity_type)].join(' ').toLocaleLowerCase().includes(query)) &&
       (!entity || (entity==='production_order'?['production_order','work_order'].includes(row.entity_type):row.entity_type===entity)) &&
       actionMatch &&
