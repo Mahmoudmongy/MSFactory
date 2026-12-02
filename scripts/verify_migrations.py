@@ -119,6 +119,8 @@ select
   has_function_privilege('authenticated','private.complete_work_order_manager_atomic_internal(integer,integer,jsonb)','EXECUTE') as authenticated_private_complete_internal,
   has_function_privilege('authenticated','private.add_work_order_cost_manager_atomic_internal(integer,integer,jsonb)','EXECUTE') as authenticated_private_cost_internal,
   has_function_privilege('authenticated','private.cancel_work_order_manager_atomic_internal(integer,integer,text)','EXECUTE') as authenticated_private_cancel_internal,
+  has_function_privilege('anon','public.cancel_work_order(integer,integer,text)','EXECUTE') as anon_cancel_work_order,
+  has_function_privilege('authenticated','public.cancel_work_order(integer,integer,text)','EXECUTE') as authenticated_cancel_work_order,
   has_function_privilege('anon','private.has_any_screen_access(integer,text[],text)','EXECUTE') as anon_screen_access,
   has_function_privilege('authenticated','private.has_any_screen_access(integer,text[],text)','EXECUTE') as authenticated_screen_access,
   has_function_privilege('anon','public.link_manager_import_source_objects_to_masters(integer,integer)','EXECUTE') as anon_source_link,
@@ -163,7 +165,7 @@ MIGRATION_VERSIONS = (
     "20261129220000", "20261129230000", "20261130180000",
     "20261130190000", "20261130200000", "20261130210000",
     "20261130220000", "20261201020000", "20261201030000", "20261201040000", "20261201050000", "20261201091254", "20261201110000", "20261201170000", "20261201190000",
-    "20261201200000", "20261201210000", "20261201220000",
+    "20261201200000", "20261201210000", "20261201220000", "20261202171653",
 )
 MIGRATION_VERSION_ALIASES = {
     "20261201170000": ("20261201171729",),
@@ -221,12 +223,12 @@ else:
                 "authenticated_private_provenance", "authenticated_private_stock_rebuild", "authenticated_private_invoice_edit", "authenticated_private_work_order_guard",
                 "authenticated_private_start_internal", "authenticated_private_complete_internal",
                 "authenticated_private_cost_internal", "authenticated_private_cancel_internal",
-                "anon_screen_access", "anon_source_link", "authenticated_source_link", "anon_source_list", "anon_source_types", "anon_source_image_upsert", "authenticated_source_image_upsert", "anon_source_image_list", "anon_source_image_read", "anon_source_image_update"):
+                "anon_cancel_work_order", "anon_screen_access", "anon_source_link", "authenticated_source_link", "anon_source_list", "anon_source_types", "anon_source_image_upsert", "authenticated_source_image_upsert", "anon_source_image_list", "anon_source_image_read", "anon_source_image_update"):
         if grants.get(key) is not False:
             problems.append(f"least-privilege grant check failed: {key}={grants.get(key)}")
     for key in ("authenticated_update_payment", "authenticated_update_invoice",
                 "authenticated_update_journal", "authenticated_private_post_journal", "authenticated_private_reverse_journal",
-                "authenticated_update_work_order", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types", "authenticated_source_image_list", "authenticated_source_image_read", "authenticated_source_image_update", "service_source_image_upsert"):
+                "authenticated_update_work_order", "authenticated_cancel_work_order", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types", "authenticated_source_image_list", "authenticated_source_image_read", "authenticated_source_image_update", "service_source_image_upsert"):
         if grants.get(key) is not True:
             problems.append(f"authenticated RPC grant missing: {key}={grants.get(key)}")
 
@@ -234,6 +236,19 @@ if problems:
     for problem in problems:
         print("PROBLEM:", problem)
     sys.exit(1)
+
+GUARDS_SQL = """
+select
+  pg_get_functiondef('public.cancel_work_order(integer,integer,text)'::regprocedure) as cancel_definition,
+  exists (
+    select 1 from pg_trigger
+    where tgrelid='public.journal_entries'::regclass
+      and tgname='guard_manual_journal_entry_closed_period'
+      and not tgisinternal
+  ) as closed_period_trigger_exists,
+  has_function_privilege('authenticated','private.prevent_closed_manual_journal_entry_edit()'::regprocedure,'EXECUTE') as authenticated_trigger_function_execute,
+  has_function_privilege('anon','private.prevent_closed_manual_journal_entry_edit()'::regprocedure,'EXECUTE') as anon_trigger_function_execute;
+"""
 
 FUNCTION_DEFS_SQL = """
 select p.proname, pg_get_functiondef(p.oid) as definition
@@ -268,6 +283,20 @@ else:
     )
     if missing_versions:
         problems.append("missing migration history versions: " + ", ".join(missing_versions))
+
+status, guard_rows = run(GUARDS_SQL)
+if status not in (200, 201) or not guard_rows:
+    problems.append("could not verify delete and closed-period guards")
+else:
+    guard = guard_rows[0]
+    if "document:delete" not in guard.get("cancel_definition", ""):
+        problems.append("work-order cancellation does not enforce document:delete")
+    if guard.get("closed_period_trigger_exists") is not True:
+        problems.append("manual journal closed-period edit trigger is missing")
+    if guard.get("authenticated_trigger_function_execute") is not False:
+        problems.append("authenticated can execute the private closed-period trigger function")
+    if guard.get("anon_trigger_function_execute") is not False:
+        problems.append("anon can execute the private closed-period trigger function")
 
 if problems:
     for problem in problems:
