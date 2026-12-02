@@ -1510,7 +1510,7 @@ function goNew(t){ go(t,0,true); }
 function render(){if(!CUR||CUR.kind!="screen")return;RENDER_GEN++;ACT.innerHTML=SCR[CUR.sid]();enh()}
 function closeTab(t,force){if(!t)return;if(!force&&t.dirty){askClose(t);return}t.modalCleanup?.();const wasCur=CUR===t;t.el.remove();TB.splice(TB.indexOf(t),1);hs=hs.filter(x=>x!==t.id);hi=Math.min(hi,hs.length-1);if(wasCur){CUR=null;ACT=null;const id=[...hs].reverse().find(x=>TB.some(y=>y.id===x)),n=TB.find(y=>y.id===id)||TB.find(y=>y.kind=="screen");if(n)actTab(n,1);else go("home");t.restoreScroll?.()}else{t.restoreScroll?.();drawTabs()}}
 function tryClose(){closeTab(CUR)}
-const cl=()=>{if(CUR&&CUR.kind=="page")closeTab(CUR,1);else{window.__factoryPermissionScreenOverride=null;render()}};
+const closePageNow=()=>{if(CUR&&CUR.kind=="page")closeTab(CUR,1);else{window.__factoryPermissionScreenOverride=null;render()}};window.__factoryClosePageNow=closePageNow;const cl=()=>{const deferred=window.__factoryDeferredCloses;if(Array.isArray(deferred)){deferred.push(closePageNow);return}closePageNow()};
 function askClose(t){
  const d=document.createElement("div"),previous=document.activeElement,previousOverflow=document.body.style.overflow;
  d.id="cfm";d.innerHTML=`<section class="cb" role="dialog" aria-modal="true" aria-labelledby="cfm-title" aria-describedby="cfm-desc" tabindex="-1">
