@@ -624,3 +624,10 @@ def test_preview_deploy_only_triggers_after_green_ci_on_the_dedicated_preview_br
     assert "preview/msfactory-mainline-2026-11-23" not in source
     assert "feature/msfactory-ui-rebuild-20261126" not in source
     assert "MSFACTORY_ENV: preview" in source
+
+
+def test_ci_checks_out_the_exact_event_commit_sha():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "ref: ${{ github.event.pull_request.head.sha || github.sha }}" in source
+    assert "github.head_ref || github.ref" not in source
