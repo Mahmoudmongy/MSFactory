@@ -60,9 +60,10 @@
   const dayFmt = (v) => (typeof dfm === 'function' ? dfm(v) : v);
   // Always start collapsed; a saved "open" used to reopen the panel on load.
   let DASH_PERIOD_OPEN = false;
-  /* One financial period for the whole app. The dashboard reads S.per like the
-     summary does, so the two screens never disagree about the active dates. */
-  const activePeriod = () => (typeof S !== 'undefined' && S.per) || {};
+  let DASH_PERIOD_RANGE = null;
+  /* Dashboard period is independent from the summary and financial statements.
+     S.per is used only as the initial legacy default until this screen is changed. */
+  const activePeriod = () => DASH_PERIOD_RANGE || ((typeof S !== 'undefined' && S.per) || {});
   const periodEnd = () => activePeriod().to || today();
   const periodStart = () => activePeriod().from || '';
 
@@ -803,9 +804,7 @@
     { id: 'today', ar: 'اليوم', en: 'Today' },
     { id: 'week', ar: 'الأسبوع', en: 'This week' },
     { id: 'month', ar: 'الشهر', en: 'Month' },
-    { id: 'q', ar: 'هذا الربع', en: 'This quarter' },
-    { id: 'year', ar: 'هذه السنة', en: 'This year' },
-    { id: 'all', ar: 'كل الفترة', en: 'All time' },
+    { id: 'year', ar: 'السنة', en: 'Year' },
   ];
 
   const isoDay = (d) =>
@@ -813,27 +812,24 @@
 
   function presetRange(id,offset=0) {
     const now = new Date(today() + 'T12:00:00');
+    const key = id === 'today' ? 'd' : id === 'week' ? 'w' : id === 'month' ? 'm' : id === 'year' ? 'y' : null;
+    if (key && typeof window.factoryPeriodRange === 'function') {
+      const range = window.factoryPeriodRange(key, offset);
+      return { from: range[0], to: range[1] };
+    }
     if (id === 'today') return { from: isoDay(now), to: isoDay(now) };
-    if (id === 'week' || id === 'month') {
-      if (typeof window.factoryPeriodRange === 'function') {
-        const range = window.factoryPeriodRange(id === 'week' ? 'w' : 'm', offset);
-        return { from: range[0], to: range[1] };
-      }
-      if (id === 'week') {
-        const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset * 7);
-        const start = new Date(end);
-        start.setDate(start.getDate() - 6);
-        return { from: isoDay(start), to: isoDay(end) };
-      }
+    if (id === 'week') {
+      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset * 7);
+      const start = new Date(end);
+      start.setDate(start.getDate() - 6);
+      return { from: isoDay(start), to: isoDay(end) };
+    }
+    if (id === 'month') {
       const first = new Date(now.getFullYear(), now.getMonth() - offset, 1);
       const last = offset === 0 ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : new Date(first.getFullYear(), first.getMonth() + 1, 0);
       return { from: isoDay(first), to: isoDay(last) };
     }
-    if (id === 'q') {
-      const q = Math.floor(now.getMonth() / 3) * 3;
-      return { from: isoDay(new Date(now.getFullYear(), q, 1)), to: isoDay(now) };
-    }
-    if (id === 'year') return { from: isoDay(new Date(now.getFullYear(), 0, 1)), to: isoDay(now) };
+    if (id === 'year') return { from: isoDay(new Date(now.getFullYear() - offset, 0, 1)), to: offset ? isoDay(new Date(now.getFullYear() - offset, 11, 31)) : isoDay(now) };
     return { from: '', to: isoDay(now) };
   }
 
@@ -843,8 +839,8 @@
   function periodBar() {
     const from=periodStart(),to=periodEnd(),open=DASH_PERIOD_OPEN;
     const activePreset=PRESETS.find(p=>{
-      const key=p.id==="today"?"d":p.id==="week"?"w":p.id==="month"?"m":null;
-      const offset=key&&typeof window.factoryPeriodOffset==="function"?window.factoryPeriodOffset("shared",key):0;
+      const key=p.id==="today"?"d":p.id==="week"?"w":p.id==="month"?"m":p.id==="year"?"y":null;
+      const offset=key&&typeof window.factoryPeriodOffset==="function"?window.factoryPeriodOffset("dashboard",key):0;
       const r=presetRange(p.id,offset);return r.from===from&&r.to===to;
     });
     const chip=p=>{
@@ -856,7 +852,7 @@
       '<div class="home-period-heading">'+
       '<span class="mu">'+esc(L("الفترة الحالية","Current period"))+': '+esc(dayFmt(from||L("البداية","Start")))+' '+esc(L("إلى","to"))+' '+esc(dayFmt(to))+'</span>'+
       '<div class="home-period-actions">'+
-      '<div class="dash-period-presets">'+["today","week","month"].map(id=>PRESETS.find(p=>p.id===id)).filter(Boolean).map(chip).join("")+'</div>'+
+      '<div class="dash-period-presets">'+["today","week","month","year"].map(id=>PRESETS.find(p=>p.id===id)).filter(Boolean).map(chip).join("")+'</div>'+
       '<button type="button" class="g home-period-toggle filter-date-toggle" data-period-toggle aria-expanded="'+String(open)+'">'+esc(L(open?"إخفاء الفترة":"تحديد الفترة",open?"Hide period":"Set period"))+'</button>'+
       '<button type="button" class="g filter-clear" data-period-reset>'+esc(L("مسح الفلاتر","Clear filters"))+'</button>'+
       '<button type="button" class="g home-period-export" data-period-export>'+esc(L("تصدير (Excel)","Export (Excel)"))+'</button>'+
@@ -906,7 +902,7 @@
             toggle.textContent = L('تحديد الفترة', 'Set period');
           }
         }
-        if(typeof window.factoryResetPeriodCycle==="function")window.factoryResetPeriodCycle("shared");
+        if(typeof window.factoryResetPeriodCycle==="function")window.factoryResetPeriodCycle("dashboard");
         setPeriod({
           from: next.from,
           to: next.to,
@@ -915,9 +911,9 @@
       }
       const preset = e.target.closest('[data-period-preset]');
       if (preset) {
-        const id=preset.dataset.periodPreset,key=id==="today"?"d":id==="week"?"w":id==="month"?"m":null;
+        const id=preset.dataset.periodPreset,key=id==="today"?"d":id==="week"?"w":id==="month"?"m":id==="year"?"y":null;
         if(key&&typeof window.factoryCyclePeriod==="function"){
-          const range=window.factoryCyclePeriod("shared",key);
+          const range=window.factoryCyclePeriod("dashboard",key);
           setPeriod({from:range[0],to:range[1]});
         }else{
           if(typeof window.factoryResetPeriodCycle==="function")window.factoryResetPeriodCycle("shared");
@@ -931,10 +927,7 @@
       if (e.target.closest('[data-period-reset]')) {
         if(typeof window.factoryResetPeriodCycle==="function")window.factoryResetPeriodCycle("shared");
         DASH_PERIOD_OPEN=false;
-        const rep = typeof factoryReportingPeriod === 'function'
-          ? factoryReportingPeriod()
-          : { from: typeof factoryBooksStart === 'function' ? factoryBooksStart() : '', to: today() };
-        if (typeof S !== 'undefined' && S) S.per = { ...(S.per || {}), from: rep.from, to: rep.to };
+        DASH_PERIOD_RANGE = null;
         if (typeof render === 'function') render();
         return;
       }
@@ -946,10 +939,8 @@
   }
 
 
-  /* Applies to the shared financial period, exactly like the summary: the
-     dashboard is not a separate bookkeeping scope, so a period chosen here has
-     to reach every screen that reads S.per. A screen-local override made the
-     same-looking button do a different thing on each screen. */
+  /* Dashboard filters are local to this screen. They must never change the
+     summary period or the financial statements' master reporting period. */
   function setPeriod(next) {
     if (typeof S === 'undefined' || !S) return;
     const from = next.from || '';
@@ -958,7 +949,7 @@
       if (typeof toast === 'function') toast(L("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية","Start date must not be after end date"));
       return;
     }
-    S.per = { ...(S.per || {}), from, to };
+    DASH_PERIOD_RANGE = { from, to };
     if (typeof render === 'function') render();
   }
 
