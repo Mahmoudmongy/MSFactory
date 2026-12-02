@@ -248,11 +248,11 @@ if status not in (200, 201):
     problems.append("could not verify private journal helper definitions")
 else:
     definitions = {row["proname"]: row["definition"] for row in function_rows}
-    post_definition = definitions.get("post_journal_entry_screen_internal", "")
-    reverse_definition = definitions.get("reverse_journal_entry_screen_internal", "")
-    if "cash-transfer:%" not in post_definition or "has_screen_access(p_company_id, 'bank', 'write')" not in post_definition:
+    post_definition = "".join(definitions.get("post_journal_entry_screen_internal", "").split())
+    reverse_definition = "".join(definitions.get("reverse_journal_entry_screen_internal", "").split())
+    if "cash-transfer:%" not in post_definition or "private.has_screen_access(p_company_id,'bank','write')" not in post_definition:
         problems.append("cash-transfer posting does not honor bank-screen write access")
-    if "journal_entry_is_cash_only(p_company_id, p_entry_id)" not in reverse_definition or "has_screen_access(p_company_id, 'bank', 'write')" not in reverse_definition:
+    if "private.journal_entry_is_cash_only(p_company_id,p_entry_id)" not in reverse_definition or "private.has_screen_access(p_company_id,'bank','write')" not in reverse_definition:
         problems.append("cash-transfer reversal does not honor bank-screen write access")
 
 status, history_rows = run(HISTORY_SQL)
