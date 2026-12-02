@@ -71,7 +71,7 @@
 
 ## H. التحقق والتسليم
 - [x] H1 تحديث اختبارات Python/JS/SQL وRLS والـRPC والـmigrations للتغييرات المنفذة في هذا الفرع.
-- [x] H2 نجاح lint/typecheck/build والاختبارات وGitHub CI على SHA `fb693ffb0076e0d0958dc31aec6bc5b1fe9f7542`؛ [CI run 46896572964](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46896572964)، وManager source decoder [run 46896573519](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46896573519).
+- [x] H2 نجاح lint/typecheck/build والاختبارات وGitHub CI على SHA الحالي `fb50f7b10e219b1e041df0061efd983f4f9ddda1`؛ [CI run 46898090634](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46898090634)، وManager source decoder [run 46898090641](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46898090641).
 - [ ] H3 مراجعة diff كاملاً والتأكد من عدم وجود ملفات UI مكررة/متعارضة أو تغييرات خارج النطاق.
 - [ ] H4 اختبار Desktop وTablet وMobile مع حالات light/dark وRTL والنوافذ المتداخلة والطباعة.
 - [ ] H5 تحديث دليل المشروع وسجل المهمة بنتائج كل AC وروابط أدلة CI والـSHA.
