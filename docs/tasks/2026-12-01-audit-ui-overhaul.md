@@ -309,3 +309,18 @@
 ## تدقيق سباق النشر — 2 ديسمبر 2026
 - مراجعة Workflow المعاينة والإنتاج كشفت أن التحقق من ثبات SHA الحالي كان يحدث قبل تطبيق Migrations فقط؛ يمكن أن يتحرك فرع النشر أثناء تطبيقها ثم ينشر Workflow نسخة قديمة بعد تغيير الفرع.
 - سيُضاف تحقق ثانٍ بعد تطبيق Migrations وقبل أمر Wrangler مباشرة: Preview يجب أن يظل على SHA المختبَر وأن يحتوي أحدث Main، وProduction يجب أن يظل على SHA المختبَر. الملفات المحددة: `.github/workflows/deploy-preview.yml`, `.github/workflows/deploy-production.yml`, `tests/test_deployment_portability.py`.
+
+## إغلاق مراجعة سباق النشر — 2 ديسمبر 2026
+
+**آخر SHA للكود تمت مراجعته:** `0cb0576f87a26d6f6edf5a9c89a4af38aca660c5`
+
+تم تنفيذ ما كان مسجلاً أعلاه كعمل متبقٍ:
+- Preview: CI يعمل على Push إلى الفرع `preview`؛ Workflow النشر ينتظر نجاح CI على نفس SHA، ويحدّث remote-tracking refs صراحةً، ويتحقق من Main وPreview قبل Migrations، ثم يعيد التحقق من Preview وMain بعد Migrations مباشرةً قبل نشر Worker.
+- Production: Workflow ينتظر CI على Main، ويحدّث remote-tracking ref صراحةً، ويتحقق من Main قبل Migrations ثم مرة أخرى بعد Migrations مباشرةً قبل نشر Worker.
+- في المسارين: البناء وفحص إعداد Supabase وحساب Cloudflare يسبقان Migrations. لم يُشغّل أي Workflow نشر أثناء هذه المراجعة.
+- اختبارات العقود والتوثيق عُدلت لتثبت ترتيب CI والبناء والتحقق وMigrations والنشر.
+- الحالة الحالية لـPR #57: OPEN / DRAFT / NOT MERGED، قابل للدمج، 73 ملفًا متغيرًا، و710 commits في تاريخ الفرع؛ يظل Squash merge هو الأنسب بعد اجتياز جميع بوابات القبول.
+- لا توجد Status Checks أو Workflow Runs على SHA الحالي. لا يمكن اعتبار أي اختبار ناجح قديم إثباتًا لهذه النسخة.
+- قائمة القبول: 66 بندًا، 7 مكتملة و59 غير مكتملة/غير مثبتة. لا تزال المراجعة البصرية والطباعة الفعلية وقياس الأداء وإجراءات حركات المخزون اليدوية مفتوحة.
+
+لم يحدث دمج أو نشر أو تطبيق Migrations أو كتابة على قاعدة Production.
