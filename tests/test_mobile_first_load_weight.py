@@ -218,7 +218,7 @@ def test_startup_does_not_read_legacy_local_factory_workspace():
 
 def test_service_worker_cache_version_is_bumped_for_this_release():
     source = (LEGACY / "sw.js").read_text(encoding="utf-8")
-    match = re.search(r"const VERSION = 'factory-v(\\d+)';", source)
+    match = re.search(r"const VERSION = 'factory-v(\d+)';", source)
     assert match and int(match.group(1)) > 452, "Service Worker cache version must advance beyond Main v452"
 
 
