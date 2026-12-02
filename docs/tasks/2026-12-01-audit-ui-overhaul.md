@@ -382,3 +382,44 @@
 - تحقق SQL بعد التطبيق: `anon` لا يستطيع تنفيذ الدالتين، و`authenticated` يستطيع؛ كما اختفت تحذيرات anon SECURITY DEFINER من فحص Security Advisor في بيئة الاختبار. بقيت تحذيرات عامة لدوال RPC المتاحة للمستخدمين المسجلين، إضافة إلى إعداد Leaked Password Protection المعطل؛ لم تُغيّر إعدادات Auth.
 - كل تغييرات Supabase في هذه الجولة طُبقت على `MSFactory-Testing` فقط. لم تُطبق أي Migration أو تعديل صلاحيات على Production.
 - رأس PR عند هذه الجولة: `c5627276adb8f607a64e2d9c0d0b8dc87c52006a`، 76 ملفاً متغيراً و774 commit، OPEN / Ready for review. لم تظهر Workflow Runs أو Status Checks على هذا الرأس.
+
+## 2026-12-02 continuation — backend integration verification
+
+Verification snapshot before this log update: PR #57 was open and ready for review, mergeable, based on `main`, with 75 changed files and head `8f4d2cbc600a5ea1b8d9bca9c2b5b1a50efb817f` (779 commits ahead, zero commits behind).
+
+### Test database only
+
+- Brought the isolated MSFactory test project up to the relevant migration schema, including the prerequisite `20261125233000_backend_screen_permissions.sql` and the pending migration set through `20261201220000_bootstrap_invoice_journal_links.sql`. The test project already contained the `20261202171653` guard migration.
+- No migration was applied to the Production Supabase project. Its migration history was checked and remained unchanged.
+- Created synthetic users, accounts, supplier/item fixtures, work order, journal entry, and purchase invoice only in the test project.
+
+### Actual database scenarios exercised
+
+1. **Bank-only cash transfer:** used a viewer/custom test user with `bank:write` and `document:delete`, and verified `journal:manage` was false. `public.post_journal_entry` successfully posted a cash-only transfer; `public.reverse_journal_entry` successfully reversed it. The bootstrap response was then checked for `is_cash_only`, `reversed_by_entry_id`, and `reverses_entry_id`.
+2. **Work-order edit:** created and edited a draft order, changed output quantities, retained the material line, added a cost, replayed the same idempotency key, and verified the resulting output/material/cost rows and a single update audit event.
+3. **Manual journal edit:** updated a posted manual entry and verified the memo, balanced debit/credit totals, and update audit event.
+4. **Issued purchase invoice edit:** edited an issued local purchase invoice. The original journal was reversed, a replacement journal was posted, and the expected stock receipt / void / replacement receipt movements were present.
+5. **Purchase edit guard:** transferred the received stock out of its source warehouse, retried the edit, and verified it was rejected without changing the invoice total or its replacement journal link.
+
+### Fixes added from these findings
+
+- Client permission hydration now honors explicit granular permission overrides for `account:manage`, `journal:manage`, and `document:delete`; bank-screen write access is resolved consistently with the server.
+- Journal reversal UI now requires the separate delete permission.
+- Private journal helpers now honor the bank-screen path for cash-only transfers while retaining journal-management requirements for ordinary manual journals.
+- Bootstrap now returns cash-only classification and both directions of journal reversal linkage. Cash-only entries are not offered as editable manual journals.
+- Added PostgreSQL integration coverage for the bank-only transfer lifecycle and bootstrap reversal metadata, plus static UI/permission contract assertions.
+- Removed the duplicate `20261202172058_revoke_anon_manager_import_source_read.sql`; the identical `20261202172047` migration remains, and the apply/verify registries now list it once.
+
+### Static performance and review checks
+
+- `legacy/js/app.js`: 474,682 UTF-8 bytes against the 630,000-byte source budget.
+- Initial stylesheet set: 297,790 UTF-8 bytes against the 300,000-byte source budget. This passes narrowly; it is a source-size check, not a browser performance measurement.
+- PR patch scan: 75 files; no added conflict markers, TODO/FIXME/XXX markers, debugger statements, console.log calls, or eval/new Function usage. Remaining trailing whitespace is in Markdown hard-break formatting.
+- Print contract tests exist, but actual browser print rendering has not yet been verified.
+
+### Remaining release gates
+
+- No GitHub Actions workflow run or commit status was available for the latest PR head at this verification point. The workflow is configured for feature-branch pushes and checks out the exact PR head, but CI success is not claimed.
+- Desktop/tablet/mobile visual verification in light and dark themes remains outstanding because the connected browser session could not access the preview host.
+- Actual print rendering and real-device performance measurements remain outstanding.
+- PR #57 has not been merged. No preview or Production deployment has been performed. The existing release policy requires the preview deployment path to follow `main`; merging to `main` also triggers the Production deployment workflow, and the preview workflow applies pending migrations to the Production database. This must be resolved explicitly before publishing a preview-only release.
