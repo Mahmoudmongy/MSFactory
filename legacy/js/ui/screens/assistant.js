@@ -7,6 +7,8 @@ function factoryRenderAssistantScreen(){
  '<div class="ai-prompts" role="group" aria-label="أسئلة سريعة">'+
  '<button type="button" class="g ai-prompt" onclick="askPreset('+jsArg("إجمالي المبيعات")+')"><span>إجمالي المبيعات</span></button>'+
  '<button type="button" class="g ai-prompt" onclick="askPreset('+jsArg("أكثر صنف مبيعًا")+')"><span>أكثر صنف مبيعًا</span></button>'+
+ '<button type="button" class="g ai-prompt" onclick="askPreset('+jsArg("رصيد العملاء")+')"><span>رصيد العملاء</span></button>'+
+ '<button type="button" class="g ai-prompt" onclick="askPreset('+jsArg("المشتريات خلال الفترة")+')"><span>المشتريات خلال الفترة</span></button>'+
  '</div>'+
  '<div class="ai-assistant-tools">'+
  '<section class="ai-partner-lookup" aria-label="كشف حساب عميل أو مورد">'+
