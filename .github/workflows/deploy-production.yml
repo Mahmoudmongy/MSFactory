@@ -60,7 +60,13 @@ jobs:
             echo "Main advanced past $GITHUB_SHA; a newer run will deploy it."
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           else
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            commit_message="$(git log -1 --format=%B HEAD)"
+            if printf '%s' "$commit_message" | grep -Fq '[preview-only:PR-57]'; then
+              echo "::notice::PR #57 is explicitly Preview-only. Production migrations and Worker deployment are skipped for this commit."
+              echo "deploy=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "deploy=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
   deploy-production:
