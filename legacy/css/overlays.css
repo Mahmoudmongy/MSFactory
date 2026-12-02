@@ -1,3 +1,5 @@
+.factory-search-select{position:relative;display:block;min-width:0;flex:1 1 180px}
+.factory-search-select>input{width:100%;min-width:0}
 .factory-search-options{position:absolute;top:calc(100% + 3px);right:0;left:0;z-index:100300;max-height:260px;overflow:auto;background:var(--card,#fff);color:var(--tx,#17212b);border:1px solid var(--bd,#cbd5e1);border-radius:8px;box-shadow:0 8px 22px #0002;padding:4px}
 .factory-search-options button{display:block;width:100%;text-align:right;border:0;border-radius:5px;background:transparent;color:inherit;padding:8px 10px;cursor:pointer}
 .factory-search-options button:hover,.factory-search-options button:focus{background:rgba(15,118,110,.12)}
