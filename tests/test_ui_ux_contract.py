@@ -11,6 +11,10 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def read(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
 LEGACY_JS = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
 LEGACY_TABS_JS = (ROOT / "legacy" / "js" / "ui" / "tabs.js").read_text(encoding="utf-8")
 LEGACY_SIDEBAR_JS = (ROOT / "legacy" / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
