@@ -1,20 +1,8 @@
 -- Keep the item master, opening stock receipt and journal entry atomic.
 -- The item creation key is replay-safe; the nested receipt has its own key.
 ALTER TABLE public.items
-  ADD COLUMN IF NOT EXISTS wholesale_price numeric(18,6) NOT NULL DEFAULT 0;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conname='ck_items_wholesale_price_nonnegative'
-      AND conrelid='public.items'::regclass
-  ) THEN
-    ALTER TABLE public.items
-      ADD CONSTRAINT ck_items_wholesale_price_nonnegative CHECK (wholesale_price >= 0);
-  END IF;
-END
-$$;
+  ADD COLUMN IF NOT EXISTS wholesale_price numeric(18,6) NOT NULL DEFAULT 0
+  CHECK (wholesale_price >= 0);
 
 COMMENT ON COLUMN public.items.wholesale_price IS 'Company-specific wholesale sale price for the item master.';
 
