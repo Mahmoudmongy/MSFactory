@@ -863,7 +863,7 @@ async function factorySaveDoc(){
    restoreDraft();
   });
   if(!saved){toast("تعذر حفظ الفاتورة في قاعدة البيانات؛ تم إلغاء القيد والمخزون وإعادة بيانات النموذج");return}
-  toast("تم حفظ "+TN[t]+" "+no);cl();if(t==="pur"&&!old)docLb(id);
+  toast("تم حفظ "+TN[t]+" "+no);cl();
  }catch(error){
   if(!rolledBack)rollbackOperation();
   restoreDraft();console.error("saveDoc failed:",error);toast("تعذر إتمام حفظ الفاتورة؛ لم يتم اعتماد العملية");
