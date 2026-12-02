@@ -98,6 +98,8 @@ def test_audit_log_has_permission_aware_edit_actions_and_uses_the_master_period(
     assert "window.factoryCan('del',permissionScreen)" in AUDIT
     assert "record.reversed_at||record.reversedAt" in AUDIT
     assert ":source==='po'?Number(record.st)===1" in AUDIT
+    assert "returnInvoice=source==='doc'&&['sales_return','purchase_return','sret','pret']" in AUDIT
+    assert "['sales_return', 'purchase_return', 'sret', 'pret']" in (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
     assert "function resetAuditPeriod()" in AUDIT
     assert "z-index:99990" in AUDIT
     assert "z-index:100510" not in AUDIT
