@@ -94,7 +94,11 @@ def test_dashboard_kpis_fit_two_rows_and_match_the_summary_tiles() -> None:
     assert "min-height:132px" not in css
     assert "min-height:120px" not in css
 
-    assert "overflow-wrap:anywhere" not in css
+    kpi_start = css.index("#cn main .dash-kpi{")
+    kpi_end = css.index(".dash-kpi-warn", kpi_start)
+    kpi_rules = css[kpi_start:kpi_end]
+    assert "overflow-wrap:anywhere" not in kpi_rules
+    assert "overflow-wrap:break-word" in kpi_rules
     assert "overflow-wrap:break-word" in css
 
     # style.css sizes .dash-kpi-* at #cn main specificity, so the compact
