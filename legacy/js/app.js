@@ -195,6 +195,7 @@ const can=p=>{
  if(p==="del")return who=="0"||(localPerm.includes("del")&&localPerm.includes("edit"));
  return who=="0"||localPerm.includes(p);
 };
+window.factoryCan=can;
 /* ===== user-facing error text =====
    Backend and browser failures arrive in English ("JWT expired",
    "Failed to fetch", "duplicate key value violates unique constraint").
