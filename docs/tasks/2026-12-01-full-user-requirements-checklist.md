@@ -71,12 +71,12 @@
 
 ## H. التحقق والتسليم
 - [x] H1 تحديث اختبارات Python/JS/SQL وRLS والـRPC والـmigrations للتغييرات المنفذة في هذا الفرع.
-- [ ] H2 إعادة نجاح lint/typecheck/build والاختبارات وGitHub CI على أحدث SHA للكود. آخر CI ناجح موثق: `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8` ([CI run 46920792954](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920792954)، [Manager source decoder 46920793000](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920793000)). آخر SHA للكود بعد الإصلاحات الحالية: `a12d6dd66be49f6d191a2d100f2d14c824782954`؛ لا توجد له Status Checks أو Workflow Runs.
+- [ ] H2 إعادة نجاح lint/typecheck/build والاختبارات وGitHub CI على أحدث SHA للكود. آخر CI ناجح موثق: `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8` ([CI run 46920792954](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920792954)، [Manager source decoder 46920793000](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920793000)). آخر SHA للكود بعد الإصلاحات الحالية: `96f1bdee3ee0aa85fd977d469f9a2e3a95cc8111`؛ لا توجد له Status Checks أو Workflow Runs.
 - [ ] H3 مراجعة diff كاملاً والتأكد من عدم وجود ملفات UI مكررة/متعارضة أو تغييرات خارج النطاق.
 - [ ] H4 اختبار Desktop وTablet وMobile مع حالات light/dark وRTL والنوافذ المتداخلة والطباعة.
 - [ ] H5 تحديث دليل المشروع وسجل المهمة بنتائج كل AC وروابط أدلة CI والـSHA.
-- [ ] H6 دمج ونشر مساري Preview وProduction فقط بعد تحقق CI وخطة التراجع، ثم smoke tests؛ لا تُستخدم قاعدة Production لاختبارات كتابة.
-- [ ] H7 تحديث Main وPreview ومطابقة SHA والنشر الفعلي، ثم تقرير نهائي يفصل IMPLEMENTED/TESTED/MERGED/DEPLOYED.
+- [ ] H6 بعد نجاح CI ومراجعة SQL: دمج PR في Main بعنوان يتضمن `[preview-only:PR-57]` لتفعيل بوابة تخطي Production لهذا الإصدار فقط، ثم Fast-forward لفرع Preview ونشر Preview Worker فقط. سيطبق Preview Migrations المراجعة على قاعدة Production المشتركة؛ لا يُنشر Production Worker.
+- [ ] H7 التحقق من SHA المنشور على Preview وSmoke Tests، والتأكد أن Production Worker لم يتغير، ثم تقرير نهائي يفصل IMPLEMENTED/TESTED/MERGED/DEPLOYED.
 
 ## تقرير التقدم الحالي
 - [x] إنشاء PR #57 وسجل المهمة.
@@ -206,11 +206,26 @@
 
 ## تحديث مراجعة الكود — 2 ديسمبر 2026، 21:05 القاهرة
 
-- رأس PR الحالي: `628cc5be9b99db283e0012312036d77a0078b5b4`، والقاعدة `main` عند `bc5251840586414af4abd85d6bec6051fd7ada61`.
-- PR #57 مفتوح Ready for review، وGitHub يؤكد قابلية الدمج تقنياً. عدد التغييرات الحالي 77 ملفاً، 6,328 إضافة و986 حذفاً.
+- رأس PR الحالي: `96f1bdee3ee0aa85fd977d469f9a2e3a95cc8111`، والقاعدة `main` عند `bc5251840586414af4abd85d6bec6051fd7ada61`.
+- PR #57 مفتوح Ready for review، وGitHub يؤكد قابلية الدمج تقنياً. عدد التغييرات الحالي 77 ملفاً، 6,868 إضافة و1,007 حذفاً.
 - لا توجد Workflow Runs ولا Commit Status على الرأس الحالي؛ لا يوجد دليل CI حديث.
 - إصلاح حماية الحالة المحلية عند فشل الحفظ: أضيفت `L` إلى لقطات المراجعة والاستعادة في حفظ المستندات والقيود والسندات والهالك وأوامر الإنتاج وتكاليفها، وأضيفت `po` لحالة تكلفة أمر الإنتاج. أضيف Regression contract test.
 - إصلاح دورة بيانات الصنف: تحميل `image_url` و`description` من قاعدة البيانات وإرسالهما عند إنشاء/تعديل الصنف؛ أضيف اختبار للـround-trip. مسار `update_item` موجود بالفعل في Supabase client وتم التحقق منه.
 - ما زال يلزم إغلاق الفجوات التالية قبل اعتبار العمل كاملاً: الرصيد الافتتاحي للصنف لا يدخل حالياً ضمن RPC إنشاء الصنف؛ حقل سعر الجملة غير موجود في مخطط جدول items؛ واختيار تحميل الهالك على أمر إنتاج لا يمرر work_order_id إلى RPC الحالي. يجب إما تنفيذها ذرياً أو إخفاء/منع الخيارات التي لا يمكن حفظها بأمان، ولا يجوز إظهار نجاح زائف.
 - لا تزال معاينة Desktop/Tablet/Mobile وLight/Dark والطباعة الفعلية وقياسات الأداء غير متحققة بصرياً.
 - لم تُدمج التغييرات ولم تُنشر أي نسخة ولم تُطبق Migration على Production.
+
+
+### تحديث إصلاحات الأصناف والنشر — 2 ديسمبر 2026، 21:35 القاهرة
+
+- رأس PR الحالي: `96f1bdee3ee0aa85fd977d469f9a2e3a95cc8111`. PR #57 مفتوح على `main`، قابل للدمج تقنياً، 78 ملفاً متغيراً، 6,868 إضافة و1,007 حذف.
+- اكتُشف أن Migration Runner وملف التحقق واختبار توقعات الإصدارات لم تكن متوافقة مع Migration التحويلات البنكية `20261202180000`. تم توحيد القوائم وإضافة Migration الصنف الجديدة `20261202210000`.
+- أضيفت Migration `20261202210000_create_item_opening_balance_and_wholesale_price.sql`: عمود `wholesale_price` مع قيد non-negative، وتحديث RPC إنشاء/تعديل الصنف لحفظ السعر والموديل والصورة، وإنشاء الرصيد الافتتاحي وحركة المخزون وقيد اليومية في معاملة واحدة مع Idempotency. يتطلب الرصيد الافتتاحي صلاحية `stock:manage` بالإضافة إلى `item:manage`.
+- أضيف اختبار تكاملي إلى `scripts/test_supabase_migration.py` يغطي إنشاء الصنف والرصيد الافتتاحي وIdempotency وقيمة المخزون والقيد وسعر الجملة والموديل والصورة.
+- تم تطبيق Migration على مشروع `MSFactory-Testing` فقط. اختبار SQL داخل معاملة فرعية تحقق من كمية 5 وقيمة 35، حركة واحدة، قيد يومية موجود، إعادة الطلب دون تكرار، تعديل metadata ورفض السعر السالب؛ ثم تم التراجع عن كل بيانات الاختبار. تحقق الاستعلام اللاحق من عدم بقاء أي صنف أو حركة أو مفتاح Idempotency تجريبي.
+- استعلام قراءة فقط على Production `wgdldjvmjrvpzqivauii` أكد أن عمود `wholesale_price` غير موجود وأن Migration `20261202210000` غير مطبقة؛ عدد الأصناف الحالي 71. لم تُكتب بيانات ولم تُطبق Migration على Production.
+- تم إصلاح الاختبار الذي كان يتوقع إصدارات Migration أقدم من قائمة التنفيذ، وأضيفت اختبارات تحقق وظائف `create_item_with_variants` و`update_item` ومنح التنفيذ لـauthenticated ومنعه عن anon.
+- تم إضافة بوابة ضيقة في `.github/workflows/deploy-production.yml`: إذا احتوى عنوان Commit دمج PR #57 على `[preview-only:PR-57]`، يتخطى Workflow الإنتاج كاملاً لهذا الإصدار. أضيف اختبار عقد للبوابة. يجب استخدام العلامة نفسها في عنوان Squash merge؛ لم يحدث دمج بعد.
+- تم منع حفظ الهالك المرتبط بأمر إنتاج برسالة صريحة لأن RPC الحالي لا يربط تكلفة الهالك بأمر الإنتاج؛ هذا يمنع نجاحاً زائفاً أو تكلفة غير مسجلة. تسجيل الهالك غير المرتبط بأمر إنتاج يظل متاحاً. ربط الهالك بأمر الإنتاج يظل وظيفة متابعة.
+- لا توجد Workflow Runs أو Status Checks على الرأس الحالي؛ كل الاختبارات الجديدة لم تُشغّل عبر CI بعد.
+- الفحص البصري والطباعة والأداء ما زالت مفتوحة. لم يحدث دمج أو نشر. Preview سيطبق Migrations المعتمدة على قاعدة Production المشتركة، لكن بوابة الإصدار تمنع نشر Production Worker.
