@@ -1078,6 +1078,8 @@ def test_filter_row_order_actions_and_session_period_visibility():
     assert "persistFilterDateUi(key,open);" in app
     assert "FILTER_DATE_UI_KEY" not in app
     assert ".filter-card .filter-controls>.filter-actions" in css
+    assert "grid-column:1/-1!important;align-items:center!important" in css
+    assert "grid-column:span 2!important;align-items:flex-end!important" not in css
     assert ".filter-value-field.factory-global-search::before" in css
     assert "height:38px!important" in css
 
