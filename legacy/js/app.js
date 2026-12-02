@@ -187,6 +187,7 @@ const can=(p,screenOverride)=>{
   if(p==="del")return cloudCan("delete")===true&&(screenAccess?writable:cloudCan("edit")===true);
   return key!=="reports";
  }
+ if(cp?.is_admin)return true;
  const localPerm=employee?.perm||[];
  if(screenAccess&&typeof screenAccess==="object"){
   if(p==="del")return localPerm.includes("del")&&writable;
