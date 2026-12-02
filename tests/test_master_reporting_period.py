@@ -170,5 +170,6 @@ def test_smart_assistant_sales_and_purchase_summaries_use_the_master_period():
     assistant = body(source, "localAssistantAnswer")
     assert "factoryReportingPeriod()" in assistant
     assert "S.per" not in assistant
+    assert assistant.index("const period=factoryReportingPeriod()") < assistant.index("inPeriod(d)")
     assert 'd.t==="sale"&&inPeriod(d)' in assistant
     assert 'd.t==="pur"&&inPeriod(d)' in assistant
