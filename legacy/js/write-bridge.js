@@ -99,6 +99,13 @@ function wrapSave(name, { watch, plan, detectUpdates = false }) {
         return result;
       }
 
+      if (name === 'saveDoc') {
+        const savedDocument = created.find((entry) => entry.key === 'docs')?.row;
+        const isNewDocument = savedDocument && !(before.docs || []).some((row) => String(row.id) === String(savedDocument.id));
+        if (isNewDocument && savedDocument.t === 'pur' && typeof window.docLb === 'function') {
+          window.docLb(savedDocument.id);
+        }
+      }
       ui.commit();
       return result;
     } catch (error) {
