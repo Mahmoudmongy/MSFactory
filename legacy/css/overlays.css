@@ -106,3 +106,30 @@
 }
 
 [dir="ltr"] .factory-search-options button{text-align:left}
+
+/* Stock-movement detail opens in its own modal, outside the audit panel. */
+.factory-stock-movement-detail{
+  display:grid;
+  gap:6px;
+  margin:10px 0 0;
+}
+.factory-stock-movement-detail-row{
+  display:grid;
+  grid-template-columns:minmax(110px,.32fr) minmax(0,1fr);
+  gap:10px;
+  align-items:start;
+  padding:8px 10px;
+  border:1px solid var(--bd,#e2e8f0);
+  border-radius:8px;
+  background:var(--panel,var(--card,#fff));
+}
+.factory-stock-movement-detail-row dt{
+  color:var(--mu,#64748b);
+  font-weight:650;
+}
+.factory-stock-movement-detail-row dd{
+  min-width:0;
+  margin:0;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+}
