@@ -1,6 +1,5 @@
 """Regression contracts for the audit log and warehouse editor fixes."""
 from pathlib import Path
-import re
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT = (ROOT / "legacy/js/audit-trail.js").read_text(encoding="utf-8")
