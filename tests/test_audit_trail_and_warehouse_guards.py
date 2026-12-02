@@ -298,7 +298,7 @@ def test_audit_actions_are_localized_and_journal_reversals_match_reverse_filter(
 
 
 def test_stock_movement_audit_rows_open_a_read_only_movement_detail():
-    read = read_text("legacy/js/read-bridge.js")
+    read = READ_BRIDGE
     audit = AUDIT
     assert "sourceType: m.source_type || ''" in read
     assert "sourceId: m.source_id ?? null" in read
