@@ -560,5 +560,11 @@ test('invoice bridge preserves free-line accounts and blocks unsupported invoice
   assert.match(bridge, /account_id:\s*line\.a\s*\?\s*serverIdOf\(accounts\s*\|\|\s*\[\],\s*line\.a\)/);
   assert.match(bridge, /لا يمكن إنشاء صنف جديد من داخل فاتورة المشتريات/);
   assert.match(bridge, /توجيه فاتورة مشتريات مباشرة إلى أمر إنتاج غير مدعوم/);
+  assert.match(bridge, /due_date: doc\.due \? day\(doc\.due\) : null/);
+  assert.match(bridge, /reference: doc\.ref \|\| ''/);
+  assert.match(bridge, /إرفاق صورة بالفاتورة غير مدعوم/);
+  assert.match(bridge, /إرفاق صورة بالسند غير مدعوم/);
+  assert.match(bridge, /work-order-output-item:/);
+  assert.match(bridge, /allocations: Object\.entries\(row\.alloc \|\| \{\}\)/);
   assert.doesNotMatch(app, /i=\{id:itemId,cloudId:String\(itemId\)/);
 });
