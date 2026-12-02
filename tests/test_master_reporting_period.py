@@ -141,3 +141,10 @@ def test_master_period_persistence_failure_is_visible_and_restores_the_previous_
     assert "window.factoryResetAllPeriodOverrides()" in wrapper
     assert "تعذر حفظ فترة القوائم المالية" in wrapper
     assert "catch(() => {})" not in wrapper
+
+
+def test_an_explicitly_blank_master_start_date_is_not_replaced_by_a_local_default():
+    source = read(APP)
+    period = body(source, "factoryReportingPeriod")
+    assert 'hasOwnProperty.call(rep,"from")?String(rep.from??"")' in period
+    assert 'hasOwnProperty.call(rep,"to")?String(rep.to??"")' in period
