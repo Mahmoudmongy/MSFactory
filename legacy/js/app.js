@@ -1306,7 +1306,7 @@ async function saveE(id){
 /* ===== smart assistant ===== */
 function vAi(){return factoryRenderAssistantScreen();}
 
-function fillAssistantPartners(){const kind=$("#assistant-partner-kind")?.value||"customer",select=$("#assistant-partner-id");if(!select)return;const list=S.partners.filter(p=>kind==="supplier"?p.s:p.c).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar"));select.innerHTML=list.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");if(!list.length)select.innerHTML='<option value="">لا توجد أسماء مسجلة في هذا القسم</option>';}
+function fillAssistantPartners(){const kind=$("#assistant-partner-kind")?.value||"customer",select=$("#assistant-partner-id");if(!select)return;const list=S.partners.filter(p=>kind==="supplier"?p.s:p.c).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar"));select.innerHTML='<option value="">'+(kind==="supplier"?"— اختر موردًا —":"— اختر عميلًا —")+'</option>'+list.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");if(!list.length)select.innerHTML='<option value="">لا توجد أسماء مسجلة في هذا القسم</option>';}
 function openAssistantPartnerStatement(){const kind=$("#assistant-partner-kind")?.value||"customer",id=Number($("#assistant-partner-id")?.value);if(!id){toast("اختر اسم العميل أو المورد أولاً");return}drillPartner(id,kind)}
 function askPreset(q){const e=$("#aq");if(e)e.value=q;ask()}
 function normalizeAssistantText(v){return String(v||"").toLowerCase().replace(/[ً-ْـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").trim()}
