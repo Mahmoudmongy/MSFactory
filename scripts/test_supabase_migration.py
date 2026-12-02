@@ -5045,6 +5045,73 @@ def main() -> None:
                 ).fetchone()[0])
                 assert deleted_screen_invoice["id"] == created_screen_invoice["id"]
 
+        # A bank-only custom screen writer can create and reverse a cash
+        # transfer without receiving manual journal-management permission.
+        bank_permissions = {
+            **read_only_permissions,
+            "delete": True,
+            "selected": ["bank", "edit", "del"],
+            "screen_access": {"bank": "write"},
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute(
+                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                (company_a, user_c, json.dumps(bank_permissions)),
+            )
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            assert not conn.execute(
+                "SELECT private.has_permission(%s,'journal:manage')", (company_a,)
+            ).fetchone()[0], "The bank-only test user must not receive journal management"
+            assert conn.execute(
+                "SELECT private.has_screen_access(%s,'bank','write')", (company_a,)
+            ).fetchone()[0], "The test user must have bank-screen write access"
+            assert conn.execute(
+                "SELECT private.has_permission(%s,'document:delete')", (company_a,)
+            ).fetchone()[0], "Cash-transfer reversal must retain the separate delete permission"
+            cash_accounts = [
+                row[0] for row in conn.execute(
+                    """SELECT id FROM public.accounts
+                       WHERE company_id=%s AND is_active AND NOT is_group
+                         AND private.is_cash_account(%s,id)
+                       ORDER BY id LIMIT 2""",
+                    (company_a, company_a),
+                ).fetchall()
+            ]
+            assert len(cash_accounts) >= 2, "The test chart must contain two cash/bank accounts"
+            cash_transfer_key = "cash-transfer:bank-only-" + uuid.uuid4().hex
+            cash_transfer = unpack_json(conn.execute(
+                "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s,%s)",
+                (
+                    company_a, date.today(), "تحويل بنكي بصلاحية شاشة البنك",
+                    json.dumps([
+                        {"account_id": cash_accounts[0], "debit": 25, "credit": 0, "description": "تحويل"},
+                        {"account_id": cash_accounts[1], "debit": 0, "credit": 25, "description": "تحويل"},
+                    ]),
+                    cash_transfer_key, "BT-BANK-ONLY",
+                ),
+            ).fetchone()[0])
+            assert cash_transfer["id"] > 0
+            assert conn.execute(
+                "SELECT private.journal_entry_is_cash_only(%s,%s)",
+                (company_a, cash_transfer["id"]),
+            ).fetchone()[0]
+            reversed_transfer = unpack_json(conn.execute(
+                "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
+                (
+                    company_a, cash_transfer["id"], date.today(),
+                    "cash-transfer-reverse:bank-only-" + uuid.uuid4().hex,
+                ),
+            ).fetchone()[0])
+            assert reversed_transfer["id"] > 0
+            assert conn.execute(
+                "SELECT reversed_by_entry_id IS NOT NULL FROM public.journal_entries WHERE id=%s AND company_id=%s",
+                (cash_transfer["id"], company_a),
+            ).fetchone()[0], "Bank-only reversal did not mark the original journal entry"
+
         print(f"Supabase migration/RLS/journal checks passed: {len(rls_rows)} RLS-protected tables")
 
 
