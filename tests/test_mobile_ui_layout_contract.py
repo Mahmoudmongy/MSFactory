@@ -649,3 +649,9 @@ def test_completed_or_manager_production_orders_do_not_show_unsupported_actions(
     production = (ROOT / "legacy/js/ui/screens/production.js").read_text(encoding="utf-8")
     assert "o.st===0&&!o.manager_read_only" in production
     assert 'can("del")&&Number(o.st)<2&&!o.manager_read_only' in production
+
+
+def test_searchable_dropdowns_measure_available_space_from_visual_viewport():
+    source = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
+    assert "viewport?.height||window.innerHeight" in source
+    assert "viewport?.width||window.innerWidth" in source
