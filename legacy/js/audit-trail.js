@@ -107,7 +107,7 @@ function ensureUi() {
   panel.setAttribute('aria-modal', 'true');
   panel.setAttribute('aria-label', text('سجل التدقيق','Audit log'));
   panel.dir = english() ? 'ltr' : 'rtl';
-  panel.style.cssText = 'display:none;position:fixed;inset:0;z-index:100510;overflow:auto;padding:clamp(8px,2vw,24px);background:var(--bg,#f7f8fa);color:var(--tx,#17212b)';
+  panel.style.cssText = 'display:none;position:fixed;inset:0;z-index:99990;overflow:auto;padding:clamp(8px,2vw,24px);background:var(--bg,#f7f8fa);color:var(--tx,#17212b)';
   panel.innerHTML =
     '<div style="max-width:1500px;margin:auto">' +
       '<div class="card row" style="justify-content:space-between;align-items:center">' +
