@@ -3188,7 +3188,12 @@ document.addEventListener("pointerdown",e=>{if(!e.target.closest(".factory-searc
    native picker) but its own digits are hidden, and a formatted label is drawn
    on top. Everything that reads .value still sees YYYY-MM-DD. */
 // Native date inputs are kept untouched so the browser renders one unambiguous date value.
-const factorySelectObserver=new MutationObserver(records=>{if(records.some(r=>r.addedNodes.length))factoryEnhanceNameSelects(document)});
+const factorySelectObserver=new MutationObserver(records=>{
+ const hasSelect=records.some(record=>[...record.addedNodes].some(node=>
+  (node.nodeType===1||node.nodeType===11)&&(node.matches?.("select")||node.querySelector?.("select"))
+ ));
+ if(hasSelect)factoryEnhanceNameSelects(document);
+});
 factorySelectObserver.observe(document.body,{childList:true,subtree:true});
 setTimeout(()=>factoryEnhanceNameSelects(document),0);
 factoryStartDayRollover();
