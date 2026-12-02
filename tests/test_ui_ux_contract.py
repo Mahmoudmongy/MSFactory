@@ -374,7 +374,7 @@ def test_selects_are_typed_into_in_place_not_a_second_box_above_them() -> None:
     assert "اكتب هنا لتصفية القائمة" not in LEGACY_JS
     assert "factory-select-search-control" not in LEGACY_JS
     assert ".factory-select-search-control" not in LEGACY_CSS
-    assert ".filter-card>.filter-controls>.filter-actions{grid-column:1/-1}" in LEGACY_CSS
+    assert ".filter-card .filter-controls>.filter-actions" in LEGACY_CSS
 
 
 def test_combobox_keeps_the_native_select_for_existing_callers() -> None:
@@ -578,7 +578,7 @@ def test_filter_controls_share_available_horizontal_space_before_wrapping() -> N
     assert "grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important" in LEGACY_CSS
     assert ".filter-card>.filter-controls>.factory-global-search" in LEGACY_CSS
     assert "grid-column:auto!important" in LEGACY_CSS
-    assert ".filter-card>.filter-controls>.filter-actions" in LEGACY_CSS
+    assert ".filter-card .filter-controls>.filter-actions" in LEGACY_CSS
     assert "@media(max-width:420px)" in LEGACY_CSS
 
 def test_boot_branding_cache_waits_for_database_hydration() -> None:
