@@ -109,3 +109,14 @@ def test_purchase_invoice_edit_blocks_live_payment_allocations_even_if_cached_pa
     assert "pa.invoice_id=p_invoice_id" in guard
     assert "pa.reversed_at IS NULL" in guard
     assert "payment.reversed_at IS NULL" in guard
+
+
+def test_rpc_array_payloads_are_type_checked_before_array_length_is_evaluated():
+    work_order = (ROOT / "supabase/migrations/20261201190000_update_draft_work_orders.sql").read_text(encoding="utf-8")
+    journal = (ROOT / "supabase/migrations/20261201200000_update_manual_journal_entries.sql").read_text(encoding="utf-8")
+    work_type = work_order.index("IF jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array' THEN")
+    work_length = work_order.index("IF jsonb_array_length(p_payload->'outputs')=0 THEN")
+    journal_type = journal.index("IF v_date IS NULL OR jsonb_typeof(p_payload->'lines') IS DISTINCT FROM 'array' THEN")
+    journal_length = journal.index("IF jsonb_array_length(p_payload->'lines')<2 THEN")
+    assert work_type < work_length
+    assert journal_type < journal_length
