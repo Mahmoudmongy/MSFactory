@@ -143,7 +143,7 @@ BEGIN
           'id',i.id,'kind',i.kind,'number',i.number,'contact_id',i.contact_id,
           'issue_date',i.issue_date,'due_date',i.due_date,'status',i.status,
           'manager_editable',private.manager_import_sales_invoice_editable(p_company_id,i.id),
-          'notes',i.notes,'currency',i.currency,'subtotal',i.subtotal,
+          'notes',i.notes,'reference',i.reference,'currency',i.currency,'subtotal',i.subtotal,
           'discount_total',i.discount_total,'tax_total',i.tax_total,
           'total',i.total,'amount_paid',i.amount_paid,'journal_entry_id',i.journal_entry_id,'return_of_id',i.return_of_id,
           'lines',COALESCE((
