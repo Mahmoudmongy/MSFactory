@@ -66,6 +66,20 @@ async function attachEmployeeDocumentUrls(storageClient, employees) {
 function legacyProfile(profile, membership, permissionRows = [], employeeProfile = null) {
   const role = membership.role || 'viewer';
   const allowed = new Set(ROLE_PERMISSIONS[role] || []);
+  const screenAccess = employeeProfile?.permissions?.screen_access;
+  // Mirror the server's explicit membership override before role defaults.
+  // These granular keys are required by journal and bank write paths.
+  const hasDirectPermission = (key) => {
+    const explicit = (permissionRows || []).find((row) => row.permission === key);
+    if (explicit) return explicit.is_allowed === true;
+    if (role === 'owner' || role === 'admin') return true;
+    if (role === 'accountant') return ['account:manage','journal:manage','document:delete'].includes(key);
+    return false;
+  };
+  const bankWrite = screenAccess && typeof screenAccess === 'object'
+    ? screenAccess.bank === 'write'
+    : hasDirectPermission('account:manage');
+
   if (role === 'custom') {
     const grants = new Set((permissionRows || []).filter((row) => row.is_allowed).map((row) => row.permission));
     if (grants.has('invoice:view') || grants.has('payment:view')) allowed.add('invoices');
@@ -79,7 +93,6 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
       if (selectedSections.includes('cust')) allowed.add('customers');
       if (selectedSections.includes('supp')) allowed.add('suppliers');
     }
-    const screenAccess = employeeProfile?.permissions?.screen_access;
     if (screenAccess && typeof screenAccess === 'object') {
       if (['bank','coa','je','set'].some((screen) => ['read','write'].includes(screenAccess[screen]))) {
         allowed.add('settings');
@@ -93,6 +106,17 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
     if ([...grants].some((permission) => permission.endsWith(':manage'))) allowed.add('edit');
     if (grants.has('document:delete')) allowed.add('delete');
   }
+  const permissions = Object.fromEntries(
+    ['invoices','customers','suppliers','inventory','production','reports','settings','edit','delete','team']
+      .map((key) => [key, allowed.has(key)]),
+  );
+  permissions.bank = bankWrite;
+  permissions['account:manage'] = hasDirectPermission('account:manage');
+  permissions['journal:manage'] = hasDirectPermission('journal:manage');
+  permissions['document:delete'] = hasDirectPermission('document:delete');
+  // Explicit denies must override coarse role defaults for destructive actions.
+  permissions.delete = hasDirectPermission('document:delete');
+
   return {
     id: profile.id,
     auth_user_id: profile.auth_user_id,
@@ -100,13 +124,8 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
     is_admin: role === 'owner' || role === 'admin',
     role,
     permissions: {
-      ...Object.fromEntries(
-        ['invoices','customers','suppliers','inventory','production','reports','settings','edit','delete','team']
-          .map((key) => [key, allowed.has(key)]),
-      ),
-      screen_access: employeeProfile?.permissions?.screen_access &&
-        typeof employeeProfile.permissions.screen_access === 'object'
-        ? employeeProfile.permissions.screen_access : null,
+      ...permissions,
+      screen_access: screenAccess && typeof screenAccess === 'object' ? screenAccess : null,
     },
     must_change_password: false,
     username: employeeProfile?.username || profile.username || '',
