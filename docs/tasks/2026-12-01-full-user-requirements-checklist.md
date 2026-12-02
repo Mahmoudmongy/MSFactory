@@ -71,7 +71,7 @@
 
 ## H. التحقق والتسليم
 - [x] H1 تحديث اختبارات Python/JS/SQL وRLS والـRPC والـmigrations للتغييرات المنفذة في هذا الفرع.
-- [ ] H2 إعادة نجاح lint/typecheck/build والاختبارات وGitHub CI على أحدث SHA للكود. آخر CI ناجح موثق: `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8` ([CI run 46920792954](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920792954)، [Manager source decoder 46920793000](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920793000)). آخر SHA للكود تمت مراجعته: `cac0c8c4d4a35876d7ef5c9b97bc2d2d4db2b864`؛ لا توجد له Status Checks أو Workflow Runs.
+- [ ] H2 إعادة نجاح lint/typecheck/build والاختبارات وGitHub CI على أحدث SHA للكود. آخر CI ناجح موثق: `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8` ([CI run 46920792954](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920792954)، [Manager source decoder 46920793000](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920793000)). آخر SHA للكود بعد الإصلاحات الحالية: `a12d6dd66be49f6d191a2d100f2d14c824782954`؛ لا توجد له Status Checks أو Workflow Runs.
 - [ ] H3 مراجعة diff كاملاً والتأكد من عدم وجود ملفات UI مكررة/متعارضة أو تغييرات خارج النطاق.
 - [ ] H4 اختبار Desktop وTablet وMobile مع حالات light/dark وRTL والنوافذ المتداخلة والطباعة.
 - [ ] H5 تحديث دليل المشروع وسجل المهمة بنتائج كل AC وروابط أدلة CI والـSHA.
@@ -128,7 +128,7 @@
 
 
 ### مراجعة إضافية — 2 ديسمبر 2026
-- أحدث SHA وقت التحديث: `d5d2991b08ea046e2b30473fda9958a06e1e7ba0`؛ PR #57 ما زال Draft ومفتوحاً، والـbase هو `main` عند `bc5251840586414af4abd85d6bec6051fd7ada61`، و68 ملفاً متغيراً.
+- أحدث SHA وقت التحديث: `a12d6dd66be49f6d191a2d100f2d14c824782954`؛ PR #57 ما زال Draft ومفتوحاً، والـbase هو `main` عند `bc5251840586414af4abd85d6bec6051fd7ada61`، و73 ملفاً متغيراً و714 commit.
 - عولجت فجوة Idempotency في `public.update_work_order`: تخزين/إعادة الاستجابة تحت مفتاح idempotency على مستوى الشركة، مع اختبار replay يؤكد عدم تكرار سجل التدقيق. نُقل إنشاء المفتاح في Write Bridge خارج callback الطلب حتى يبقى ثابتاً عند إعادة المحاولة.
 - عولج تعارض إتاحة تعديل فواتير Manager.io البيعية: الواجهة أصبحت تتعامل مع `manager_editable` مع `manager_read_only` للفواتير المؤهلة وحالات issued/partially_paid/paid؛ وتظل أهلية المصدر الفعلية مفروضة داخل RPC.
 - أزيل تكرار تنسيقات سجل التدقيق من `dialogs.css` مع الإبقاء على تعريفها في `overlays.css`، وتحديث cache keys في `index.html` و`sw.js`.
@@ -138,7 +138,7 @@
 
 
 ### تحديث مراجعة ونشر المعاينة — 2 ديسمبر 2026
-- رأس PR #57 وقت التحقق: `5f227b808f421d6c1e7229478720a21f499e9078`، الحالة OPEN / DRAFT، وGitHub يعرض `mergeable_state=clean` و68 ملفاً متغيراً.
+- رأس PR #57 وقت التحقق: `a12d6dd66be49f6d191a2d100f2d14c824782954`، الحالة OPEN / DRAFT، وGitHub يعرض `mergeable_state=clean` و68 ملفاً متغيراً.
 - لا توجد CI runs أو status checks على هذا SHA؛ يظل H2 غير مكتمل حتى نجاح CI على رأس حديث.
 - فرع `preview` الحالي سلف لرأس PR، ويمكن تحديثه Fast-forward دون دمج PR في `main`. سيتم استخدام هذا المسار لنشر Preview فقط، لأن نشر Production مرتبط تلقائياً بنجاح CI بعد push إلى `main`.
 - Workflow المعاينة يطبق Migrations على Supabase Production قبل نشر Worker. الأربع Migrations الجديدة تعرّف RPC functions وصلاحياتها ولا تنفذ DML على سجلات الأعمال عند تطبيقها؛ لكنها تغيّر تعريفات قاعدة البيانات، لذا يلزم نجاح CI والتحقق قبل تشغيلها.
@@ -149,3 +149,14 @@
 ### تصحيح بوابة النشر
 - رغم أن رأس PR يتضمن تاريخ فرع `preview`، فإن `docs/PROJECT_GUIDE_AR.md` يفرض تحديث `preview` من `main` بعد الدمج ويحظر نشر فروع الميزات مباشرة؛ لن يتم تجاوز هذه القاعدة.
 - الدمج إلى `main` قد يشغّل نشر Production تلقائياً بعد CI. لذلك لا يمكن تنفيذ طلب Preview-only عبر المسار المعتمد دون حسم أثر Production أولاً؛ لم يحدث دمج أو نشر.
+
+
+## الحالة المرجعية الأحدث — 2 ديسمبر 2026
+- PR #57: OPEN / DRAFT، لا دمج ولا نشر. Base `main` ثابت عند `bc5251840586414af4abd85d6bec6051fd7ada61`، وPR head هو `a12d6dd66be49f6d191a2d100f2d14c824782954`.
+- حجم الفرق الحالي: 73 ملفاً، 5,108 إضافة، 944 حذفاً، و714 commit في تاريخ الفرع. يُفضّل Squash Merge عند اكتمال المراجعة لتجنب نقل التاريخ التجريبي الطويل إلى Main.
+- لا توجد GitHub Actions runs أو Status Checks على الرأس الحالي. آخر CI ناجح موثق كان على SHA أقدم؛ لا يثبت الإصلاحات الحالية.
+- إصلاحات Regression المضافة: idempotency لتعديل أمر الإنتاج وثبات المفتاح عبر retries؛ إتاحة تحرير فواتير Manager البيعية المؤهلة؛ إزالة تكرار CSS؛ إصلاح فلاتر سجل التدقيق وإجراءات cash transfer والهالك؛ عرض تفاصيل حركة المخزون؛ تتبع visualViewport؛ تباين الوضع الداكن؛ placeholders للمساعد وإظهار أوامر الإنتاج المكتملة؛ إخفاء إجراءات أوامر الإنتاج غير المدعومة؛ والتحقق من نطاق الفترة المالية في SettingsService.
+- تم الحفاظ على سلوك كشف الحسابات: الحساب ذو صافي صفر لكنه شهد حركة يظل ظاهراً عند إيقاف خيار إظهار الحسابات الصفرية، وفق الاختبار القائم `test_financial_statement_activity.py`؛ الخيار يخفي الحسابات الصفرية التي لا نشاط لها.
+- لم يُنشر فرع PR إلى Preview، ولم تُطبق أي Migration أو كتابة على Supabase Production. Preview workflow يطبق Migrations على قاعدة Production المشتركة قبل نشر واجهة المعاينة، لذلك لن يُستخدم قبل CI ناجح ومراجعة migrations.
+- الفحص البصري Desktop/Tablet/Mobile وLight/Dark، والطباعة الفعلية وقياس الأداء لم تكتمل؛ اتصال المتصفح غير متاح في هذه الجلسة.
+- لا تزال المراجعة التفصيلية لكل الملفات الـ73 ومصفوفة القبول غير مكتملة؛ لا يُعتبر نجاح CI القديم أو الاختبارات الساكنة بديلاً عن التحقق على الرأس الحالي.
