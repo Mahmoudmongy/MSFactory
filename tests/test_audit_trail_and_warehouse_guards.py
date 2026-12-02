@@ -122,3 +122,17 @@ def test_rpc_array_payloads_are_type_checked_before_array_length_is_evaluated():
     journal_length = journal.index("IF jsonb_array_length(p_payload->'lines')<2 THEN")
     assert work_type < work_length
     assert journal_type < journal_length
+
+
+def test_reversals_and_draft_deletes_wait_for_server_success_before_refresh_or_success_notice():
+    source = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
+    start = source.index("function wrapDocumentDelete()")
+    end = source.index("/** Install the wrappers.", start)
+    wrapper = source[start:end]
+    assert "await writeQueue.enqueue(operation, work, runWork)" in wrapper
+    assert "const refreshed = await refreshFromServer()" in wrapper
+    assert wrapper.index("await writeQueue.enqueue(operation, work, runWork)") < wrapper.index("const refreshed = await refreshFromServer()")
+    assert wrapper.index("const refreshed = await refreshFromServer()") < wrapper.index("notify(successMessage)")
+    assert "original.call(this" not in wrapper
+    assert "void writeQueue.enqueue" not in wrapper
+    assert "لم يتم تغيير السجل محليًا" in wrapper
