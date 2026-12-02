@@ -1177,11 +1177,7 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
    is the ceiling now; the slack is left empty on purpose rather than given to
    the date, which never needs it. */
 .fpage .row.doc-row-head{grid-template-columns:minmax(132px,150px) minmax(0,411px)}
-/* Tab + warehouse + item: the tab keeps its short fixed track, and the warehouse
-   and the item now share the rest at roughly equal weight. The warehouse used to
-   be capped at 132px while the item absorbed everything left, so a 132px picker
-   sat beside a 727px one. `1fr 1fr` keeps them close at every width; the item
-   still wins slightly at the top end because its names are longer. */
+/* Balanced tab, warehouse, and item columns. */
 .fpage .row.doc-row-triad{grid-template-columns:minmax(78px,104px) minmax(120px,1fr) minmax(120px,1.05fr)}
 .fpage .row.doc-row-triad>div>select,
 .fpage .row.doc-row-triad>div>input{width:100%;min-width:0}
