@@ -500,6 +500,16 @@ function factoryReportingPeriod(){
  const rep=(typeof S!=="undefined"&&S&&S.rep)||{};
  return {from:rep.from||td().slice(0,4)+"-01-01",to:rep.to||td()};
 }
+function factoryResetAllPeriodOverrides(){
+ for(const key of Object.keys(FL||{})){
+  FL[key]=FL[key]||{};
+  delete FL[key].from;delete FL[key].to;delete FL[key]._quickPeriod;
+  factoryResetPeriodCycle("filter:"+key);
+ }
+ if(typeof FILTER_DATE_PENDING!=="undefined")FILTER_DATE_PENDING=Object.create(null);
+ HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;
+ if(typeof window.factoryResetDashboardPeriod==="function")window.factoryResetDashboardPeriod();
+}
 function clearHomeFilters(){
  factoryResetPeriodCycle("home");HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=false;
  render();
@@ -509,7 +519,7 @@ function commitHomePeriod(card){
  // The button must always respond: a user who opens the panel and taps apply
  // without touching the dates still expects the panel to close and the figures
  // to stay. Bailing out silently here made the button look broken.
- const base=HOME_PERIOD_OVERRIDE||S.per||{};
+ const base=HOME_PERIOD_OVERRIDE||factoryReportingPeriod();
  const from=card?.querySelector('[data-home-period-field="from"]')?.value??HOME_PERIOD_PENDING?.from??base.from;
  const to=card?.querySelector('[data-home-period-field="to"]')?.value??HOME_PERIOD_PENDING?.to??base.to;
  if(from&&to&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
@@ -1607,6 +1617,7 @@ function updateStatements(){
  if(!to){toast("حدد تاريخ نهاية الفترة");return;}
  if(from&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
  S.rep={...(S.rep||{}),from,to};
+ factoryResetAllPeriodOverrides();
  sv();render();
 }
 function printStatements(){
@@ -1665,7 +1676,7 @@ function resetPeriodFiltersForScreen(sid){
  // Screen-level date filters are temporary overrides of S.per. Keep them while
  // navigating; signOutNow clears them so the next session starts from S.per.
 }
-const fv=(k,i)=>{const state=FL[k]||{};if(Object.prototype.hasOwnProperty.call(state,i))return state[i]||"";return i==="from"?"":i==="to"?td():"";},ci=(s,q)=>!q||String(s||"").toLowerCase().includes(String(q).toLowerCase()),fin=(k,d)=>(!fv(k,"from")||d>=fv(k,"from"))&&(!fv(k,"to")||d<=fv(k,"to"));
+const fv=(k,i)=>{const state=FL[k]||{};if(Object.prototype.hasOwnProperty.call(state,i))return state[i]??"";const period=factoryReportingPeriod();return i==="from"?period.from:i==="to"?period.to:"";},ci=(s,q)=>!q||String(s||"").toLowerCase().includes(String(q).toLowerCase()),fin=(k,d)=>(!fv(k,"from")||d>=fv(k,"from"))&&(!fv(k,"to")||d<=fv(k,"to"));
 function fpr(k,x){FL[k]=FL[k]||{};[FL[k].from,FL[k].to]=factoryCyclePeriod("filter:"+k,x);FL[k]._quickPeriod=x;render()}
 function persistFilterDateUi(key,open){FL[key]=FL[key]||{};FL[key]._dateOpen=!!open;}
 function toggleFilterDates(btn){const card=btn?.closest(".filter-card");if(!card)return;const open=card.classList.toggle("date-range-open"),key=card.dataset.filterGroup,panel=card.querySelector(".filter-date-panel");if(key)persistFilterDateUi(key,open);if(panel){panel.hidden=!open;panel.setAttribute("aria-hidden",String(!open));}btn.setAttribute("aria-expanded",String(open));btn.textContent=open?"⌃ إخفاء الفترة":"⌄ تحديد الفترة";}
@@ -3103,7 +3114,10 @@ function factoryHandleGlobalSearchEvent(event){
 }
 function clearFactoryFilters(k){
  factoryResetPeriodCycle("filter:"+k);
- const dateOpen=FL[k]?._dateOpen,advOpen=FL[k]?._advOpen;FL[k]=k==="reports"?{from:"",to:td(),cat:"all"}:{};if(typeof dateOpen==="boolean")FL[k]._dateOpen=dateOpen;if(typeof advOpen==="boolean")FL[k]._advOpen=advOpen;if(typeof FILTER_DATE_PENDING!=="undefined")delete FILTER_DATE_PENDING[k];
+ const period=factoryReportingPeriod(),dateOpen=FL[k]?._dateOpen,advOpen=FL[k]?._advOpen;
+ FL[k]={from:period.from,to:period.to,...(k==="reports"?{cat:"all"}:{})};
+ if(typeof dateOpen==="boolean")FL[k]._dateOpen=dateOpen;if(typeof advOpen==="boolean")FL[k]._advOpen=advOpen;
+ if(typeof FILTER_DATE_PENDING!=="undefined")delete FILTER_DATE_PENDING[k];
  const sid=String((CUR&&CUR.sid)||tab||"");
  try{for(let i=sessionStorage.length-1;i>=0;i--){const key=sessionStorage.key(i);if(key&&(key.startsWith("factory-search:"+sid+":")||key.startsWith("factory-table-search:"+sid+"|")))sessionStorage.removeItem(key);}}catch(_){}
  try{(ACT||document).querySelectorAll("[data-search-scope],[data-filter-key],.factory-table-tools input[type=search]").forEach(el=>{if(el.tagName==="INPUT"||el.tagName==="SELECT")el.value="";});}catch(_){}
