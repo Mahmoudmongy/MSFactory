@@ -326,18 +326,68 @@ function factoryEnhanceNameSelects(root){
  const ids=["pt","vp","wi","it","materialItem","materialWarehouse","a0","pwh","ty","ww","rw"];
  root.querySelectorAll("select").forEach(sel=>{
   if(!ids.includes(sel.id)||sel.multiple||sel.dataset.factorySearchReady==="1")return;
-  // This enhancer owns the field once it runs, so the generic combo wrapper must
-  // not add a second box for the same select.
   if(sel.dataset.factoryCombo==="1")return;
   sel.dataset.factorySearchReady="1";
   const wrapper=document.createElement("div");wrapper.className="factory-search-select";
   const input=document.createElement("input");input.type="search";input.autocomplete="off";input.spellcheck=false;
   input.placeholder=({pt:"ابحث باسم العميل أو المورد",vp:"ابحث باسم الطرف",wi:"ابحث باسم الصنف",it:"— اختر صنفًا —",materialItem:"ابحث باسم المادة",materialWarehouse:"ابحث باسم المخزن",a0:"ابحث باسم المخزن",pwh:"ابحث باسم المخزن",ty:"ابحث باسم المخزن",ww:"ابحث باسم المخزن",rw:"ابحث باسم المخزن"})[sel.id]||"اكتب الاسم للاختيار";
+  input.setAttribute("aria-haspopup","listbox");input.setAttribute("aria-expanded","false");
   const list=document.createElement("div");list.className="factory-search-options";list.hidden=true;list.setAttribute("role","listbox");
+  list.dataset.factoryDropdownPortal="1";list.style.position="fixed";list.style.zIndex="100150";list.style.maxWidth="calc(100vw - 16px)";
   const selected=()=>sel.options[sel.selectedIndex]?.textContent?.trim()||"";
-  const draw=filter=>{const q=String(filter||"").trim().toLocaleLowerCase("ar");list.replaceChildren();[...sel.options].filter(o=>!q||o.textContent.toLocaleLowerCase("ar").includes(q)).slice(0,80).forEach(o=>{const b=document.createElement("button");b.type="button";b.textContent=o.textContent.trim();b.setAttribute("role","option");b.addEventListener("pointerdown",e=>e.preventDefault());b.addEventListener("click",()=>{sel.value=o.value;input.value=o.textContent.trim();list.hidden=true;sel.dispatchEvent(new Event("change",{bubbles:true}))});list.appendChild(b)});if(!list.childElementCount){const empty=document.createElement("div");empty.className="factory-search-empty";empty.textContent="لا توجد أسماء مطابقة";list.appendChild(empty)}};
-  input.value=selected();input.dataset.lastValue=sel.value;input.addEventListener("focus",()=>{if(input.dataset.lastValue!==sel.value){input.value=selected();input.dataset.lastValue=sel.value}draw(input.value);list.hidden=false});input.addEventListener("input",()=>{draw(input.value);list.hidden=false});input.addEventListener("keydown",e=>{if(e.key==="Escape"){list.hidden=true;input.blur()}if(e.key==="Enter"){const first=list.querySelector("button");if(first){e.preventDefault();first.click()}}});
-  sel.addEventListener("change",()=>{input.value=selected();input.dataset.lastValue=sel.value});sel.insertAdjacentElement("beforebegin",wrapper);wrapper.append(input,list);wrapper.append(sel);sel.style.display="none";
+  const closeList=()=>{list.hidden=true;input.setAttribute("aria-expanded","false");};
+  const positionList=()=>{
+   if(list.hidden||!wrapper.isConnected||!input.isConnected){closeList();return;}
+   const rect=input.getBoundingClientRect();
+   if(!rect.width||rect.bottom<0||rect.top>window.innerHeight){closeList();return;}
+   const below=Math.max(0,window.innerHeight-rect.bottom-8),above=Math.max(0,rect.top-8);
+   const showAbove=below<150&&above>below;
+   list.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-rect.width-8))+"px";
+   list.style.width=Math.min(rect.width,window.innerWidth-16)+"px";
+   list.style.right="auto";
+   list.style.top=showAbove?"auto":(rect.bottom+3)+"px";
+   list.style.bottom=showAbove?(window.innerHeight-rect.top+3)+"px":"auto";
+   list.style.maxHeight=Math.max(80,Math.min(260,showAbove?above:below))+"px";
+   list.dir=input.closest("[dir]")?.getAttribute("dir")||document.documentElement.dir||"rtl";
+  };
+  const draw=filter=>{
+   const q=String(filter||"").trim().toLocaleLowerCase("ar");list.replaceChildren();
+   [...sel.options].filter(o=>!q||o.textContent.toLocaleLowerCase("ar").includes(q)).slice(0,80).forEach(o=>{
+    const b=document.createElement("button");b.type="button";b.textContent=o.textContent.trim();b.setAttribute("role","option");
+    b.addEventListener("pointerdown",e=>e.preventDefault());
+    b.addEventListener("click",()=>{sel.value=o.value;input.value=o.textContent.trim();input.dataset.lastValue=sel.value;closeList();sel.dispatchEvent(new Event("change",{bubbles:true}))});
+    list.appendChild(b);
+   });
+   if(!list.childElementCount){const empty=document.createElement("div");empty.className="factory-search-empty";empty.textContent="لا توجد أسماء مطابقة";list.appendChild(empty);}
+  };
+  const openList=()=>{
+   if(input.dataset.lastValue!==sel.value){input.value=selected();input.dataset.lastValue=sel.value;}
+   draw(input.value);list.hidden=false;input.setAttribute("aria-expanded","true");positionList();
+  };
+  input.value=selected();input.dataset.lastValue=sel.value;
+  input.addEventListener("focus",openList);
+  input.addEventListener("input",()=>{draw(input.value);list.hidden=false;input.setAttribute("aria-expanded","true");positionList();});
+  input.addEventListener("keydown",e=>{
+   if(e.key==="Escape"){closeList();input.blur();}
+   if(e.key==="Enter"){const first=list.querySelector("button");if(first){e.preventDefault();first.click();}}
+  });
+  sel.addEventListener("change",()=>{input.value=selected();input.dataset.lastValue=sel.value;closeList();});
+  sel.insertAdjacentElement("beforebegin",wrapper);wrapper.append(input,sel);sel.style.display="none";
+  document.body.appendChild(list);
+  const onOutsidePointerDown=event=>{if(!wrapper.contains(event.target)&&!list.contains(event.target))closeList();};
+  const onViewportChange=()=>positionList();
+  document.addEventListener("pointerdown",onOutsidePointerDown,true);
+  document.addEventListener("scroll",onViewportChange,true);
+  window.addEventListener("resize",onViewportChange);
+  const cleanupObserver=new MutationObserver(()=>{
+   if(!wrapper.isConnected){
+    closeList();list.remove();cleanupObserver.disconnect();
+    document.removeEventListener("pointerdown",onOutsidePointerDown,true);
+    document.removeEventListener("scroll",onViewportChange,true);
+    window.removeEventListener("resize",onViewportChange);
+   }else if(!list.hidden)positionList();
+  });
+  cleanupObserver.observe(document.body,{childList:true,subtree:true});
  });
 }
 
