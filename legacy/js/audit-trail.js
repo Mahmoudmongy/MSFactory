@@ -180,8 +180,8 @@ async function verifyAdmin() {
   if (context.membership.is_active === false || context.company.is_active === false) {
     throw new Error(text('عضوية الشركة غير نشطة.','The company membership is inactive.'));
   }
-  if (!['owner','admin'].includes(String(context.membership.role || '').toLowerCase())) {
-    throw new Error(text('سجل التدقيق متاح لصاحب الشركة والمدير المخول فقط.','The audit log is available to the owner and authorized administrators only.'));
+  if (context.legacyProfile?.permissions?.audit_view !== true) {
+    throw new Error(text('لا تملك صلاحية عرض سجل التدقيق لهذه الشركة.','You do not have permission to view this company audit log.'));
   }
   companyId = Number(context.company.id);
   if (!Number.isSafeInteger(companyId) || companyId <= 0) {
