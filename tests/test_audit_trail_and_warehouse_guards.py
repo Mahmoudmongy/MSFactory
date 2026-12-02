@@ -136,3 +136,9 @@ def test_reversals_and_draft_deletes_wait_for_server_success_before_refresh_or_s
     assert "original.call(this" not in wrapper
     assert "void writeQueue.enqueue" not in wrapper
     assert "The write queue reports the server error" in wrapper
+
+
+def test_journal_reversal_is_limited_to_supported_manual_and_cash_transfer_sources():
+    bridge = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
+    assert "!['manual', 'cash_transfer'].includes(String(entry.source_type || 'manual'))" in bridge
+    assert "['manual','cash_transfer'].includes(String(record.source_type||''))" in AUDIT
