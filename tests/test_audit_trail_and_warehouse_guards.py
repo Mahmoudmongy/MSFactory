@@ -7,6 +7,7 @@ APP = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
 BRIDGE = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
 SUPABASE = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")
 READ_BRIDGE = (ROOT / "legacy/js/read-bridge.js").read_text(encoding="utf-8")
+ENHANCEMENTS = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
 
 
 def test_audit_details_are_structured_and_not_raw_json():
@@ -329,3 +330,19 @@ def test_manual_stock_movements_open_read_only_details_from_the_audit_log():
     assert "variantLabel" in body
     assert "unitCost: num(m.unit_cost)" in body
     assert "reversedByMovementId: m.reversed_by_movement_id ?? null" in body
+
+def test_audit_reversal_confirmation_uses_the_database_first_delete_adapter():
+    start = ENHANCEMENTS.index("function factoryDelRef(src,id,screenOverride)")
+    end = ENHANCEMENTS.index("\n}", start) + 2
+    body = ENHANCEMENTS[start:end]
+    assert 'can("del",targetScreen)' in body
+    assert 'onclick="delGo(' in body
+    assert "undoRef(" not in body
+    assert "async function undoRef(" not in APP
+
+
+def test_manual_journal_actions_require_the_same_permission_as_the_database():
+    assert 'if(screen==="je"&&(p==="edit"||p==="del"))' in APP
+    assert 'cloudCan("journal:manage")===true' in APP
+    assert "journal:manage" in BRIDGE
+    assert "source === 'je' ? 'journal:manage'" in BRIDGE
