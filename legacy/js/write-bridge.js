@@ -71,75 +71,79 @@ function invokeWithUiContext(context, callback) {
  * depends on the form's DOM. ``plan`` turns the added rows (and the edited row,
  * when ``args[0]`` is an id) into API calls.
  */
-function wrapSave(name, { watch, plan, detectUpdates = false }) {
+function wrapSave(name, { watch, plan, detectUpdates = false, rollbackKeys = [] }) {
   const original = window[name];
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
   const wrapped = function (...args) {
     const context = captureUiContext();
     return serializeUiMutation(async () => {
-    const state = window.__factoryGetState?.() || {};
-    const before = Object.fromEntries(watch.map((key) => [key, [...(state[key] || [])]]));
-    const beforeValues = detectUpdates
-      ? Object.fromEntries(watch.map((key) => [
-          key,
-          new Map((state[key] || []).map((row) => [String(row.id), JSON.stringify(row)])),
-        ]))
-      : null;
-    const ui = beginWriteUiDeferral(context);
-    let result;
-    let queueStarted = false;
+      const state = window.__factoryGetState?.() || {};
+      const snapshotKeys = [...new Set([...rollbackKeys, ...(detectUpdates ? watch : [])])];
+      const snapshot = captureMutationSnapshot(state, watch, snapshotKeys);
+      const before = snapshot.arrays;
+      const beforeValues = detectUpdates
+        ? Object.fromEntries(watch.map((key) => [
+            key,
+            new Map((snapshot.rows[key] || []).map(({ row, snapshot: saved }) => [String(row.id), JSON.stringify(saved)])),
+          ]))
+        : null;
+      const ui = beginWriteUiDeferral(context);
+      let result;
+      let queueStarted = false;
 
-    try {
-      result = await invokeWithUiContext(context, () => original.apply(this, args));
+      try {
+        result = await invokeWithUiContext(context, () => original.apply(this, args));
 
-      const created = [];
-      const updated = [];
-      let changed = false;
-      for (const key of watch) {
-        const seen = new Set(before[key]);
-        const previousValues = beforeValues[key];
-        for (const row of state[key] || []) {
-          const id = String(row.id);
-          if (!seen.has(row)) {
-            created.push({ key, row });
-            changed = true;
-          } else if (detectUpdates && previousValues.get(id) !== JSON.stringify(row)) {
-            updated.push({ key, row });
-            changed = true;
+        const created = [];
+        const updated = [];
+        let changed = false;
+        for (const key of watch) {
+          const seen = new Set(before[key]);
+          const previousValues = beforeValues?.[key];
+          for (const row of state[key] || []) {
+            const id = String(row.id);
+            if (!seen.has(row)) {
+              created.push({ key, row });
+              changed = true;
+            } else if (detectUpdates && previousValues.get(id) !== JSON.stringify(row)) {
+              updated.push({ key, row });
+              changed = true;
+            }
           }
+          if ((before[key] || []).some((row) => !(state[key] || []).includes(row))) changed = true;
         }
-        if ((before[key] || []).some((row) => !(state[key] || []).includes(row))) changed = true;
-      }
 
-      const work = plan({ state, created, updated, args, before });
-      if (work && work.length) {
-        queueStarted = true;
-        await writeQueue.enqueue(name, work, runWork);
-      } else if (changed) {
-        if (!ui.notified) notify('تعذر تحديد عملية الحفظ في قاعدة البيانات؛ لم يتم اعتماد التغيير.');
+        const work = plan({ state, created, updated, args, before });
+        if (work && work.length) {
+          queueStarted = true;
+          await writeQueue.enqueue(name, work, runWork);
+        } else if (changed) {
+          restoreMutationSnapshot(state, snapshot);
+          if (!ui.notified) notify('تعذر تحديد عملية الحفظ في قاعدة البيانات؛ تم إلغاء التغيير المحلي.');
+          ui.discard();
+          return result;
+        }
+
+        let labelDocumentId = null;
+        if (name === 'saveDoc') {
+          const savedDocument = created.find((entry) => entry.key === 'docs')?.row;
+          const isNewDocument = savedDocument && !(before.docs || []).some((row) => String(row.id) === String(savedDocument.id));
+          if (isNewDocument && savedDocument.t === 'pur') labelDocumentId = savedDocument.id;
+        }
+        const shouldOpenLabels = labelDocumentId != null
+          && window.__factoryGetCurrentTab?.() === ui.tab;
+        ui.commit();
+        if (shouldOpenLabels && typeof window.docLb === 'function') window.docLb(labelDocumentId);
+        return result;
+      } catch (error) {
+        if ((!queueStarted || writeQueue.needsReconciliation) && mutationSnapshotChanged(state, snapshot)) {
+          restoreMutationSnapshot(state, snapshot);
+        }
         ui.discard();
+        if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر إتمام الحفظ في قاعدة البيانات.');
         return result;
       }
-
-      let labelDocumentId = null;
-      if (name === 'saveDoc') {
-        const savedDocument = created.find((entry) => entry.key === 'docs')?.row;
-        const isNewDocument = savedDocument && !(before.docs || []).some((row) => String(row.id) === String(savedDocument.id));
-        if (isNewDocument && savedDocument.t === 'pur') labelDocumentId = savedDocument.id;
-      }
-      const shouldOpenLabels = labelDocumentId != null
-        && window.__factoryGetCurrentTab?.() === ui.tab;
-      ui.commit();
-      if (shouldOpenLabels && typeof window.docLb === 'function') window.docLb(labelDocumentId);
-      return result;
-    } catch (error) {
-      ui.discard();
-      if (!queueStarted && !ui.notified) {
-        notify(error?.message || 'تعذر إتمام الحفظ في قاعدة البيانات.');
-      }
-      return result;
-    }
     });
   };
   wrapped.__factoryWrapped = true;
@@ -220,6 +224,59 @@ function beginWriteUiDeferral(context = null) {
       restore();
     },
   };
+}
+
+function cloneWriteSnapshot(value) {
+  try {
+    if (typeof structuredClone === 'function') return structuredClone(value);
+  } catch (_) {}
+  return JSON.parse(JSON.stringify(value));
+}
+
+function captureMutationSnapshot(state, watch, rollbackKeys = []) {
+  const arrays = Object.fromEntries(watch.map((key) => [key, [...(state[key] || [])]]));
+  const keys = [...new Set(rollbackKeys)];
+  const rows = Object.fromEntries(keys.map((key) => [
+    key,
+    (state[key] || []).map((row) => ({ row, snapshot: cloneWriteSnapshot(row) })),
+  ]));
+  return { arrays, rows };
+}
+
+function mutationSnapshotChanged(state, snapshot) {
+  for (const [key, before] of Object.entries(snapshot.arrays)) {
+    const current = state[key] || [];
+    if (current.length !== before.length || current.some((row, index) => row !== before[index])) return true;
+  }
+  for (const [key, entries] of Object.entries(snapshot.rows)) {
+    const current = state[key] || [];
+    if (current.length !== entries.length) return true;
+    for (let index = 0; index < entries.length; index += 1) {
+      if (current[index] !== entries[index].row) return true;
+      try {
+        if (JSON.stringify(current[index]) !== JSON.stringify(entries[index].snapshot)) return true;
+      } catch (_) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function restoreMutationSnapshot(state, snapshot) {
+  for (const [key, rows] of Object.entries(snapshot.arrays)) state[key] = [...rows];
+  for (const [key, entries] of Object.entries(snapshot.rows)) {
+    state[key] = entries.map(({ row, snapshot: saved }) => {
+      if (row && typeof row === 'object' && saved && typeof saved === 'object') {
+        for (const property of Object.keys(row)) {
+          if (!Object.prototype.hasOwnProperty.call(saved, property)) delete row[property];
+        }
+        Object.assign(row, cloneWriteSnapshot(saved));
+      }
+      return row;
+    });
+  }
+  if (typeof window.render === 'function') window.render();
 }
 
 const json = (path, method, body) => apiJson(path, { method, body: JSON.stringify(body) });
