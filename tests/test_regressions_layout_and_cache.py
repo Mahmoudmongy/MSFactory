@@ -26,17 +26,17 @@ def test_every_page_asset_is_in_the_offline_precache():
     page = set()
     pending = []
     for html in pages:
-        page.update(re.findall(r'(?:src|href)="\\./([^"]+\\.(?:js|css))\\?v=\\d+"', html))
-        for source in re.findall(r'<script\\b[^>]*\\bsrc=["\\']([^"\\']+)["\\']', html):
+        page.update(re.findall(r'(?:src|href)="\./([^"]+\.(?:js|css))\?v=\d+"', html))
+        for source in re.findall(r'<script\b[^>]*\bsrc=["\']([^"\']+)["\']', html):
             path = source.split("?", 1)[0]
             if path.endswith((".js", ".mjs")):
                 pending.append(LEGACY / path.removeprefix("./"))
-    cached = set(re.findall(r"'\\./([^']+\\.(?:js|css))\\?v=\\d+'", sw))
+    cached = set(re.findall(r"'\./([^']+\.(?:js|css))\?v=\d+'", sw))
 
     # CORE must also contain versioned static-module dependencies that are not
     # referenced directly by the HTML pages (for example, supabase.js).
     seen = set()
-    import_pattern = re.compile(r"""(?:from\\s+|import\\s*(?:\\(\\s*)?)["'](\\.{1,2}/[^"']+)["']""")
+    import_pattern = re.compile(r"""(?:from\s+|import\s*(?:\(\s*)?)["'](\.{1,2}/[^"']+)["']""")
     while pending:
         source_path = pending.pop()
         if source_path in seen or not source_path.is_file():
