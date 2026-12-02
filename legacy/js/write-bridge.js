@@ -99,14 +99,14 @@ function wrapSave(name, { watch, plan, detectUpdates = false }) {
         return result;
       }
 
+      let labelDocumentId = null;
       if (name === 'saveDoc') {
         const savedDocument = created.find((entry) => entry.key === 'docs')?.row;
         const isNewDocument = savedDocument && !(before.docs || []).some((row) => String(row.id) === String(savedDocument.id));
-        if (isNewDocument && savedDocument.t === 'pur' && typeof window.docLb === 'function') {
-          window.docLb(savedDocument.id);
-        }
+        if (isNewDocument && savedDocument.t === 'pur') labelDocumentId = savedDocument.id;
       }
       ui.commit();
+      if (labelDocumentId != null && typeof window.docLb === 'function') window.docLb(labelDocumentId);
       return result;
     } catch (error) {
       ui.discard();
