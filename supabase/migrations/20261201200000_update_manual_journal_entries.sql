@@ -84,6 +84,19 @@ BEGIN
   END IF;
   IF v_status>0 THEN RETURN v_body::jsonb; END IF;
 
+  -- A manual entry cannot be moved out of a closed period to bypass
+  -- period protection. Both its original period and its destination must be open.
+  SELECT status INTO v_period_status
+  FROM public.fiscal_periods
+  WHERE company_id=p_company_id
+    AND year=extract(year FROM v_entry.entry_date)::integer
+    AND month=extract(month FROM v_entry.entry_date)::integer
+  FOR UPDATE;
+  IF FOUND AND v_period_status IS DISTINCT FROM 'open' THEN
+    RAISE EXCEPTION 'Cannot edit a journal entry originating in a closed fiscal period'
+      USING ERRCODE='55000';
+  END IF;
+
   INSERT INTO public.fiscal_periods(year,month,status,company_id,created_at,updated_at)
   VALUES(extract(year FROM v_date)::integer,extract(month FROM v_date)::integer,'open',p_company_id,now(),now())
   ON CONFLICT(company_id,year,month) DO NOTHING;
