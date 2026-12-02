@@ -397,12 +397,15 @@ function wrapStatementsPeriod() {
         await persistReportingPeriod(period.from, period.to);
         return result;
       } catch (_) {
-        state.rep = previous;
-        if (typeof window.factoryResetAllPeriodOverrides === 'function') {
-          window.factoryResetAllPeriodOverrides();
+        if (writeQueue.needsReconciliation) {
+          state.rep = previous;
+          if (typeof window.factoryResetAllPeriodOverrides === 'function') {
+            window.factoryResetAllPeriodOverrides();
+          }
+          if (typeof window.render === 'function') window.render();
         }
-        if (typeof window.render === 'function') window.render();
-        // writeQueue already reports the failed request; avoid a duplicate toast.
+        // A successful reconciliation already restored the authoritative server period.
+        // writeQueue reports the failed request; avoid a duplicate toast.
         return null;
       }
     });
