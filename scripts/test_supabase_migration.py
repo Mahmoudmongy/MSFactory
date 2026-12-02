@@ -2647,6 +2647,7 @@ def main() -> None:
                     "item_id":item_id,"warehouse_id":fg_wh,
                     "start_date":date.today().isoformat(),"due_date":date.today().isoformat(),
                     "notes":"أمر إنتاج بعد التعديل",
+                    "idempotency_key":"work-order-edit-test-0001",
                     "outputs":[
                         {"variant_id":variant_id,"quantity":3},
                         {"variant_id":alt_variant_id,"quantity":1}
@@ -2661,6 +2662,11 @@ def main() -> None:
                     "SELECT public.update_work_order(%s,%s,%s::jsonb)",
                     (company_a,production_order["id"],json.dumps(work_order_edit_payload))
                 ).fetchone()[0])
+                work_order_replay = unpack_json(conn.execute(
+                    "SELECT public.update_work_order(%s,%s,%s::jsonb)",
+                    (company_a,production_order["id"],json.dumps(work_order_edit_payload))
+                ).fetchone()[0])
+                assert work_order_updated == work_order_replay, "A retried work-order edit must return its cached response"
                 assert work_order_updated["updated"] is True
                 assert work_order_updated["status"] == "draft" and work_order_updated["quantity"] == 4
                 assert conn.execute(
