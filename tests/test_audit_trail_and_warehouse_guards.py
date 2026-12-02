@@ -135,4 +135,4 @@ def test_reversals_and_draft_deletes_wait_for_server_success_before_refresh_or_s
     assert wrapper.index("const refreshed = await refreshFromServer()") < wrapper.index("notify(successMessage)")
     assert "original.call(this" not in wrapper
     assert "void writeQueue.enqueue" not in wrapper
-    assert "لم يتم تغيير السجل محليًا" in wrapper
+    assert "The write queue reports the server error" in wrapper
