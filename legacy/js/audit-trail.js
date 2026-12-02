@@ -281,10 +281,10 @@ function auditActions(row) {
       else
         html+='<button type="button" class="g factory-icon-action" disabled title="'+text('لا يمكن تعديل أمر إنتاج بدأ التنفيذ أو اكتمل','A started or completed production order cannot be edited')+'">'+text('غير متاح','Unavailable')+'</button>';
     }else if(source==='je'){
-      if(record.source_type==='manual'&&!record.manager_read_only&&!record.reversed_by_entry_id)
+      if(record.source_type==='manual'&&!record.is_cash_only&&!record.manager_read_only&&!record.reversed_by_entry_id)
         html+='<button type="button" class="g factory-icon-action" data-audit-action="edit" data-source="je" data-screen="'+esc(permissionScreen)+'" data-record-id="'+id+'" title="'+text('تعديل قيد اليومية','Edit journal entry')+'">'+text('تعديل','Edit')+'</button>';
       else
-        html+='<button type="button" class="g factory-icon-action" disabled title="'+text('القيد مرتبط بمصدر أو تم عكسه ولا يمكن تعديله مباشرة','Source-generated or reversed journal entries cannot be edited')+'">'+text('غير متاح','Unavailable')+'</button>';
+        html+='<button type="button" class="g factory-icon-action" disabled title="'+text(record.is_cash_only?'التحويل البنكي يُصحّح بالتراجع وتسجيل تحويل بديل':'القيد مرتبط بمصدر أو تم عكسه ولا يمكن تعديله مباشرة','Source-generated or reversed journal entries cannot be edited')+'">'+text('غير متاح','Unavailable')+'</button>';
     }else if(source==='vch'&&!record.manager_read_only){
       if(!reversed)
         html+='<button type="button" class="g factory-icon-action" data-audit-action="edit" data-source="vch" data-screen="'+esc(permissionScreen)+'" data-record-id="'+id+'" title="'+text('تعديل السند','Edit voucher')+'">'+text('تعديل','Edit')+'</button>';
