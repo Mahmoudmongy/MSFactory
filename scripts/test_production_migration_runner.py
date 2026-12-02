@@ -46,6 +46,8 @@ EXPECTED_FUNCTIONS = {
     ("public", "issue_invoice"),
     ("public", "void_invoice"),
     ("public", "reverse_journal_entry"),
+    ("private", "post_journal_entry_screen_internal"),
+    ("private", "reverse_journal_entry_screen_internal"),
     ("public", "update_journal_entry"),
     ("public", "update_work_order"),
     ("private", "assert_manager_work_order_mutable"),
