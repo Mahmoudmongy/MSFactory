@@ -1128,7 +1128,8 @@ def test_searchable_dropdowns_portal_above_modal_overflow_and_follow_mobile_view
     assert "z-index:100000!important" in LEGACY_DIALOGS_CSS
     assert "z-index:100200" in rebuild_css
     assert "z-index:100300!important" in rebuild_css
-    assert '[dir="ltr"] .factory-search-options button{text-align:left}' in rebuild_css
+    overlays_css = read("legacy/css/overlays.css")
+    assert '[dir="ltr"] .factory-search-options button{text-align:left}' in overlays_css
 
 
 def test_permission_context_follows_nested_modal_pages_and_returns_to_parent():
