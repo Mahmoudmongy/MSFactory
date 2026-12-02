@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# Preview shares the Production database. Serialize schema changes and both
+# Worker deployments so two runs cannot apply the same migration concurrently.
+concurrency:
+  group: msfactory-production-schema-and-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy-preview:
     runs-on: ubuntu-latest
@@ -39,6 +45,18 @@ jobs:
             echo "::error::A privileged Supabase key must never be shipped to the Preview browser."
             exit 1
           fi
+
+      - name: Apply and verify pending Production database migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: wgdldjvmjrvpzqivauii
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN is not configured; Preview cannot use the required Production schema."
+            exit 1
+          fi
+          python3 scripts/apply_migrations.py
+          python3 scripts/verify_migrations.py
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
