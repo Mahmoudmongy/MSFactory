@@ -118,7 +118,7 @@ function ensureUi() {
         '<input id="factory-audit-search" type="search" placeholder="بحث بالمرجع أو البيان أو العملية">' +
         '<select id="factory-audit-entity"><option value="">كل الأقسام</option><option value="invoice">الفواتير</option><option value="journal_entry">القيود اليومية</option><option value="payment">السندات</option><option value="stock_movement">حركات المخزون</option><option value="production_order">أوامر الإنتاج</option><option value="work_order">الهالك</option><option value="contact">العملاء والموردون</option><option value="item">الأصناف</option></select>' +
         '<select id="factory-audit-action"><option value="">كل الإجراءات</option><option value="create">إضافة</option><option value="update">تعديل</option><option value="issue">ترحيل</option><option value="reverse">عكس / تراجع</option><option value="delete">حذف</option></select>' +
-        '<input id="factory-audit-user" type="search" placeholder="معرّف المستخدم">' +
+        '<input id="factory-audit-user" type="search" placeholder="اسم المستخدم أو معرّفه">' +
         '<label>من <input id="factory-audit-from" type="date"></label><label>إلى <input id="factory-audit-to" type="date"></label>' +
         '<button type="button" class="g" id="factory-audit-clear">مسح الفلاتر</button>' +
         '<span id="factory-audit-status"></span></div>' +
@@ -287,6 +287,15 @@ async function loadRows() {
   renderRows();
 }
 
+function auditUserLabel(userId) {
+  const state=window.__factoryGetState?.()||{};
+  const employee=(state.emp||[]).find(item=>
+    String(item.authUserId||item.auth_user_id||'')===String(userId)||
+    String(item.id||'')===String(userId)
+  );
+  return employee?.name||employee?.username||String(userId??'—');
+}
+
 function renderRows() {
   const root = panel?.querySelector('#factory-audit-content');
   if (!root) return;
@@ -300,7 +309,7 @@ function renderRows() {
     return (!query || [row.action,row.entity_type,row.entity_id,row.summary,actionLabel(row.action),entityLabel(row.entity_type)].join(' ').toLocaleLowerCase().includes(query)) &&
       (!entity || row.entity_type===entity) &&
       (!action || actionName.includes(action)) &&
-      (!user || String(row.user_id||'').toLocaleLowerCase().includes(user)) &&
+      (!user || [String(row.user_id||''),auditUserLabel(row.user_id)].join(' ').toLocaleLowerCase().includes(user)) &&
       (!from || day>=from) && (!to || day<=to);
   });
 
@@ -326,7 +335,7 @@ function renderRows() {
       '<td>' + esc(actionLabel(row.action)) + '</td>' +
       '<td>' + esc(entityLabel(row.entity_type)) + '</td>' +
       '<td>' + esc(row.entity_id ?? '—') + '</td>' +
-      '<td>' + esc(row.user_id ?? '—') + '</td>' +
+      '<td>' + esc(auditUserLabel(row.user_id)) + '</td>' +
       '<td>' + esc(row.summary || '—') + '</td>' +
       '<td><details class="factory-audit-human-details"><summary>' + text('عرض التفاصيل','View details') + '</summary>' + details + '</details></td>' +
       '<td>' + auditActions(row) + '</td>' +
@@ -376,13 +385,15 @@ function applyLanguage() {
   if (title) title.textContent = text('سجل التدقيق','Audit log');
   const subtitle = panel.querySelector('#factory-audit-subtitle');
   if (subtitle) subtitle.textContent = text(
-    'يعرض الحركات المؤكدة المسجلة في قاعدة البيانات. التراجع العام غير متاح في هذا المخطط لعدم وجود لقطات قبل/بعد أو إجراء تراجع آمن.',
-    'Shows confirmed database events. Generic undo is unavailable in this schema because it has no before/after snapshots or safe undo procedure.'
+    'يعرض الحركات المؤكدة المسجلة في قاعدة البيانات. التراجع ليس عامًا؛ يتاح كعملية عكس متخصصة للأنواع التي تدعمها قاعدة البيانات، والحذف يقتصر على المسودات غير المرحلة.',
+    'Shows confirmed database events. Reversal is type-specific and available only where the database supports a safe compensating operation; deletion is limited to unposted drafts.'
   );
   const close = panel.querySelector('#factory-audit-close');
   if (close) close.textContent = text('إغلاق ✕','Close ✕');
   const search = panel.querySelector('#factory-audit-search');
   if (search) search.placeholder = text('بحث بالمرجع أو البيان أو العملية','Search by reference, description or operation');
+  const user = panel.querySelector('#factory-audit-user');
+  if (user) user.placeholder = text('اسم المستخدم أو معرّفه','User name or ID');
   renderRows();
 }
 
