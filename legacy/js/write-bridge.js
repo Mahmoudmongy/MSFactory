@@ -418,31 +418,50 @@ function wrapBizSave() {
   const wrapped = function (...args) {
     const context = captureUiContext();
     return serializeUiMutation(async () => {
-    const ui = beginWriteUiDeferral(context);
-    let result, queueStarted = false;
-    try {
-      result = await invokeWithUiContext(context, () => original.apply(this, args));
       const state = window.__factoryGetState?.() || {};
-      const biz = state.biz || {};
-      const settings = {
-        company_name: String(state.name || '').trim(),
-        logo: typeof state.logo === 'string' ? state.logo : '',
-        tax_number: String(biz.tax_no || '').trim(),
-        phone: String(biz.phone || '').trim(),
-        address: String(biz.address || '').trim(),
+      const before = {
+        name: state.name,
+        logo: state.logo,
+        biz: cloneWriteSnapshot(state.biz || {}),
       };
-      if (!settings.company_name) delete settings.company_name;
-      if (Object.keys(settings).length) {
-        queueStarted = true;
-        await writeQueue.enqueue('saveBiz', [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }], runWork);
+      const changed = () => state.name !== before.name
+        || state.logo !== before.logo
+        || JSON.stringify(state.biz || {}) !== JSON.stringify(before.biz);
+      const restore = () => {
+        state.name = before.name;
+        state.logo = before.logo;
+        state.biz = cloneWriteSnapshot(before.biz);
+        if (typeof window.render === 'function') window.render();
+      };
+      const ui = beginWriteUiDeferral(context);
+      let result, queueStarted = false, queueSucceeded = false;
+      try {
+        result = await invokeWithUiContext(context, () => original.apply(this, args));
+        const biz = state.biz || {};
+        const settings = {
+          company_name: String(state.name || '').trim(),
+          logo: typeof state.logo === 'string' ? state.logo : '',
+          tax_number: String(biz.tax_no || '').trim(),
+          phone: String(biz.phone || '').trim(),
+          address: String(biz.address || '').trim(),
+        };
+        if (!settings.company_name) delete settings.company_name;
+        if (Object.keys(settings).length) {
+          queueStarted = true;
+          await writeQueue.enqueue('saveBiz', [{
+            entity: null,
+            request: () => json('/settings', 'PATCH', { settings }),
+          }], runWork);
+          queueSucceeded = true;
+        }
+        ui.commit();
+        return result;
+      } catch (error) {
+        if (!queueSucceeded && (queueStarted ? writeQueue.needsReconciliation : changed())) restore();
+        ui.discard();
+        if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ بيانات الشركة.');
+        return result;
       }
-      ui.commit();
-      return result;
-    } catch (error) {
-      ui.discard();
-      if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ بيانات الشركة.');
-      return result;
-    }
     });
   };
   wrapped.__factoryWrapped = true;
@@ -460,25 +479,36 @@ function wrapProfitMarginSave() {
   const wrapped = function (...args) {
     const context = captureUiContext();
     return serializeUiMutation(async () => {
-    const ui = beginWriteUiDeferral(context);
-    let result, queueStarted = false;
-    try {
-      result = await invokeWithUiContext(context, () => original.apply(this, args));
       const state = window.__factoryGetState?.() || {};
-      const pct = state.pct || {};
-      const settings = {
-        profit_margin_wholesale: Number(pct.w) || 0,
-        profit_margin_retail: Number(pct.r) || 0,
+      const before = cloneWriteSnapshot(state.pct || {});
+      const changed = () => JSON.stringify(state.pct || {}) !== JSON.stringify(before);
+      const restore = () => {
+        state.pct = cloneWriteSnapshot(before);
+        if (typeof window.render === 'function') window.render();
       };
-      queueStarted = true;
-      await writeQueue.enqueue('saveProfitMargins', [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }], runWork);
-      ui.commit();
-      return result;
-    } catch (error) {
-      ui.discard();
-      if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ نسب الربح.');
-      return result;
-    }
+      const ui = beginWriteUiDeferral(context);
+      let result, queueStarted = false, queueSucceeded = false;
+      try {
+        result = await invokeWithUiContext(context, () => original.apply(this, args));
+        const pct = state.pct || {};
+        const settings = {
+          profit_margin_wholesale: Number(pct.w) || 0,
+          profit_margin_retail: Number(pct.r) || 0,
+        };
+        queueStarted = true;
+        await writeQueue.enqueue('saveProfitMargins', [{
+          entity: null,
+          request: () => json('/settings', 'PATCH', { settings }),
+        }], runWork);
+        queueSucceeded = true;
+        ui.commit();
+        return result;
+      } catch (error) {
+        if (!queueSucceeded && (queueStarted ? writeQueue.needsReconciliation : changed())) restore();
+        ui.discard();
+        if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ نسب الربح.');
+        return result;
+      }
     });
   };
   wrapped.__factoryWrapped = true;
