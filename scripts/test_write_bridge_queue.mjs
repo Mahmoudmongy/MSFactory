@@ -104,6 +104,7 @@ test('item writes persist the model description and image URL returned by bootst
   assert.match(bridge, /openingMovement\.cloudId = String\(data\.opening_balance\.id\)/);
   assert.match(reader, /img:\s*txt\(row\.image_url\)/);
   assert.match(reader, /model:\s*txt\(row\.description\)/);
+  assert.match(reader, /manager_editable:\s*inv\.manager_editable === true/);
   assert.match(reader, /wholesale:\s*Number\(row\.wholesale_price\)/);
   const migration = await readFile(new URL('../supabase/migrations/20261202210000_create_item_opening_balance_and_wholesale_price.sql', import.meta.url), 'utf8');
   assert.match(migration, /public\.record_manual_stock_movement/);
