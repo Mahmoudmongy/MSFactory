@@ -16,7 +16,7 @@
  * created a moment ago.
  */
 import { apiJson } from './supabase.js?v=28';
-import { hydrateLegacyState } from './read-bridge.js?v=14';
+import { hydrateLegacyState } from './read-bridge.js?v=15';
 import { createWriteQueue } from './write-bridge-queue.mjs';
 
 /** The database id behind a legacy row (local ids live in ``cloudId``). */
