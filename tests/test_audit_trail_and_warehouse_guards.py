@@ -385,5 +385,5 @@ def test_cash_transfer_post_and_reverse_helpers_accept_bank_screen_write():
     assert "private.has_screen_access(p_company_id,'bank','write')" in post
     assert "private.journal_entry_is_cash_only(p_company_id,p_entry_id)" in reverse
     assert "private.has_screen_access(p_company_id,'bank','write')" in reverse
-    assert "REVOKE ALL ON FUNCTION private.post_journal_entry_screen_internal" in reverse
-    assert "REVOKE ALL ON FUNCTION private.reverse_journal_entry_screen_internal" in reverse
+    assert "REVOKE ALL ON FUNCTION private.post_journal_entry_screen_internal" in sql
+    assert "REVOKE ALL ON FUNCTION private.reverse_journal_entry_screen_internal" in sql
