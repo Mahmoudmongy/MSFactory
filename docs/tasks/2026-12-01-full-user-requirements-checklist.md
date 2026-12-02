@@ -71,7 +71,7 @@
 
 ## H. التحقق والتسليم
 - [x] H1 تحديث اختبارات Python/JS/SQL وRLS والـRPC والـmigrations للتغييرات المنفذة في هذا الفرع.
-- [x] H2 نجاح lint/typecheck/build والاختبارات وGitHub CI على SHA الحالي `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8`؛ [CI run 46920792954](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920792954)، وManager source decoder [run 46920793000](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920793000).
+- [ ] H2 إعادة نجاح lint/typecheck/build والاختبارات وGitHub CI على أحدث SHA؛ آخر دليل CI ناجح سابق هو SHA `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8` ([CI run 46920792954](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920792954)، [Manager source decoder 46920793000](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920793000)). أحدث SHA الحالي `d5d2991b08ea046e2b30473fda9958a06e1e7ba0` لم يظهر له CI run أو status check حتى وقت التحديث؛ لا تُعتبر التغييرات اللاحقة متحققة آلياً.
 - [ ] H3 مراجعة diff كاملاً والتأكد من عدم وجود ملفات UI مكررة/متعارضة أو تغييرات خارج النطاق.
 - [ ] H4 اختبار Desktop وTablet وMobile مع حالات light/dark وRTL والنوافذ المتداخلة والطباعة.
 - [ ] H5 تحديث دليل المشروع وسجل المهمة بنتائج كل AC وروابط أدلة CI والـSHA.
@@ -125,3 +125,13 @@
 - تمت إضافة `report_period_from` و`report_period_to` إلى `EDITABLE_SETTINGS` في الخادم.
 - اختبار API يحفظ بداية فارغة ونهاية محددة ثم يتحقق من القيم بعد إعادة القراءة.
 - CI وManager source decoder ناجحان على SHA `3af32b3aca68fca65354ad4f480a5d0d362898c2`.
+
+
+### مراجعة إضافية — 2 ديسمبر 2026
+- أحدث SHA وقت التحديث: `d5d2991b08ea046e2b30473fda9958a06e1e7ba0`؛ PR #57 ما زال Draft ومفتوحاً، والـbase هو `main` عند `bc5251840586414af4abd85d6bec6051fd7ada61`، و68 ملفاً متغيراً.
+- عولجت فجوة Idempotency في `public.update_work_order`: تخزين/إعادة الاستجابة تحت مفتاح idempotency على مستوى الشركة، مع اختبار replay يؤكد عدم تكرار سجل التدقيق. نُقل إنشاء المفتاح في Write Bridge خارج callback الطلب حتى يبقى ثابتاً عند إعادة المحاولة.
+- عولج تعارض إتاحة تعديل فواتير Manager.io البيعية: الواجهة أصبحت تتعامل مع `manager_editable` مع `manager_read_only` للفواتير المؤهلة وحالات issued/partially_paid/paid؛ وتظل أهلية المصدر الفعلية مفروضة داخل RPC.
+- أزيل تكرار تنسيقات سجل التدقيق من `dialogs.css` مع الإبقاء على تعريفها في `overlays.css`، وتحديث cache keys في `index.html` و`sw.js`.
+- أضيفت اختبارات regression لهذه الحالات. لم يظهر CI أو status check على SHA الحالي بعد؛ لذلك H2 غير مكتمل.
+- لم يتم تشغيل اختبار بصري على الفرع؛ اتصال المتصفح غير متاح، ونشر هذا الفرع إلى Preview غير مسموح قبل مراجعة migrations لأنه يستخدم قاعدة Production المشتركة.
+- لا دمج ولا نشر ولا كتابة أو migration على قاعدة Production.
