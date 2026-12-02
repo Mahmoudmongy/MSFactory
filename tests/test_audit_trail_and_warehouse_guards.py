@@ -99,3 +99,13 @@ def test_audit_log_has_permission_aware_edit_actions_and_uses_the_master_period(
     assert "resetAuditPeriod();" in AUDIT
     assert "window.factoryResetAuditPeriod()" in APP
     assert "window.factoryCan=can" in APP
+
+
+def test_purchase_invoice_edit_blocks_live_payment_allocations_even_if_cached_paid_total_is_zero():
+    sql = (ROOT / "supabase/migrations/20261201210000_edit_issued_purchase_invoices.sql").read_text(encoding="utf-8")
+    guard = sql[sql.index("IF COALESCE(v_invoice.amount_paid,0)>0"):]
+    guard = guard[:guard.index("  IF EXISTS(")]
+    assert "public.payment_allocations pa" in guard
+    assert "pa.invoice_id=p_invoice_id" in guard
+    assert "pa.reversed_at IS NULL" in guard
+    assert "payment.reversed_at IS NULL" in guard
