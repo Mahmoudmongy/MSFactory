@@ -612,3 +612,19 @@ def test_invoice_actions_match_shared_stock_and_production_icon_contract():
     for title in ("إنشاء مرتجع", "عرض وطباعة PDF", "طباعة ملصق الصنف", "تعديل", "حذف"):
         assert title in docs
     assert "factory-icon-action" in docs
+
+
+def test_every_entry_page_can_be_installed_as_an_app():
+    """Chrome refused installation because an unauthenticated visit never sees index.html.
+
+    auth-bootstrap.js replaces the URL with auth.html, and that page shipped no
+    manifest link and no service worker, so Chrome judged the page the user was
+    actually looking at to be non-installable. Every page a user can land on
+    must therefore carry the manifest and register the worker itself.
+    """
+    for page in (INDEX, AUTH, CHANGE):
+        assert 'rel="manifest"' in page
+        assert "navigator.serviceWorker.register('./sw.js')" in page
+    # start_url must not point at a document that redirects to a directory.
+    assert '"start_url": "./"' in MANIFEST
+    assert '"start_url": "./index.html"' not in MANIFEST

@@ -1,7 +1,7 @@
 {
   "name": "MS Factory",
   "short_name": "MS Factory",
-  "start_url": "./index.html",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#1877f2",
   "theme_color": "#1877f2",
@@ -33,7 +33,7 @@
       "purpose": "any"
     }
   ],
-  "id": "./index.html",
+  "id": "./",
   "scope": "./",
   "orientation": "any",
   "categories": [

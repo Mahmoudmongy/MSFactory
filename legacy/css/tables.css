@@ -1607,7 +1607,7 @@ body.factory-preview-viewport #cn main .factory-table-scroll.factory-doc-lines >
 #m table th,#m table td{text-align:center!important;vertical-align:middle}
 #m input:not([type=checkbox]):not([type=radio]):not([type=hidden]),#m select,#m textarea{min-height:34px;box-sizing:border-box;vertical-align:middle}
 #m .row{align-items:center}
-#m .row>input,#m .row>select,#m .row>.fc{align-self:center}
+#m .row>input,#m .row>select,#m .row>.fc,#m .row.factory-table-tools>*{align-self:center}
 #m .filter-card .filter-controls{display:flex;align-items:center;gap:7px}
 #m .filter-card .filter-actions{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-inline-start:auto}
 #m .filter-card .filter-actions button{white-space:nowrap}
