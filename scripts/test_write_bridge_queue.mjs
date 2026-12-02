@@ -97,8 +97,18 @@ test('item writes persist the model description and image URL returned by bootst
   assert.match(bridge, /wrapSave\('saveItem'/);
   assert.match(bridge, /description:\s*row\.model\s*\|\|\s*''/);
   assert.match(bridge, /image_url:\s*row\.img\s*\|\|\s*''/);
+  assert.match(bridge, /wholesale_price:\s*Number\(row\.wholesale\)/);
+  assert.match(bridge, /opening_quantity:\s*openingQuantity/);
+  assert.match(bridge, /opening_unit_cost:\s*openingUnitCost/);
+  assert.match(bridge, /idempotency_key:\s*`item-create:\$\{row\.id\}`/);
+  assert.match(bridge, /openingMovement\.cloudId = String\(data\.opening_balance\.id\)/);
   assert.match(reader, /img:\s*txt\(row\.image_url\)/);
   assert.match(reader, /model:\s*txt\(row\.description\)/);
+  assert.match(reader, /wholesale:\s*Number\(row\.wholesale_price\)/);
+  const migration = await readFile(new URL('../supabase/migrations/20261202210000_create_item_opening_balance_and_wholesale_price.sql', import.meta.url), 'utf8');
+  assert.match(migration, /public\.record_manual_stock_movement/);
+  assert.match(migration, /inventory\.item\.create/);
+  assert.match(migration, /wholesale_price/);
 });
 
 test('production work orders persist their multi-variant outputs and lifecycle through RPCs', async () => {
