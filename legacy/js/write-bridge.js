@@ -743,6 +743,10 @@ export function installWriteBridge() {
           const message = 'توجيه فاتورة مشتريات مباشرة إلى أمر إنتاج غير مدعوم في مسار قاعدة البيانات الحالي؛ لم يتم حفظ الفاتورة. اختر المخزن ثم سجّل تكلفة أمر الإنتاج من شاشة تكاليف الأمر.';
           return { entity: doc, request: async () => ({ data: null, error: new Error(message) }) };
         }
+        if (doc.img) {
+          const message = 'إرفاق صورة بالفاتورة غير مدعوم في قاعدة البيانات الحالية؛ لم يتم حفظ الفاتورة. احذف المرفق ثم أعد الحفظ.';
+          return { entity: doc, request: async () => ({ data: null, error: new Error(message) }) };
+        }
         const contactId = serverIdOf(partners, doc.pid);
         const previousDoc = (before.docs || []).find((row) => String(row.id) === String(doc.id));
         const managerImportedEdit = previousDoc?.manager_read_only === true && previousDoc?.manager_editable === true;
@@ -789,6 +793,8 @@ export function installWriteBridge() {
           kind,
           contact_id: contactId,
           issue_date: day(doc.date),
+          due_date: doc.due ? day(doc.due) : null,
+          reference: doc.ref || '',
           notes: doc.note || '',
           discount_total: Number(doc.disc) || 0,
           lines: invoiceLines(doc, items, codes, state.accts || []),
@@ -1344,6 +1350,10 @@ export function installWriteBridge() {
           notify('ربط السند بأمر إنتاج غير مدعوم في مسار قاعدة البيانات الحالي؛ لم يتم حفظ السند. احفظه كسند عادي ثم أضف تكلفة أمر الإنتاج من شاشة تكاليف الأمر.');
           return null;
         }
+        if (row.img) {
+          notify('إرفاق صورة بالسند غير مدعوم في قاعدة البيانات الحالية؛ لم يتم حفظ السند. احذف المرفق ثم أعد الحفظ.');
+          return null;
+        }
         const allocations = Object.entries(row.alloc || {})
           .map(([invoiceId, amount]) => ({
             invoice_id: serverIdOf(state.docs || [], invoiceId),
@@ -1367,7 +1377,7 @@ export function installWriteBridge() {
             amount: account.amount,
           })),
           allocations,
-          reference: row.desc || row.title || '',
+          reference: [row.title, row.desc].filter(Boolean).join(' — '),
           idempotency_key: idempotencyKey,
         };
       };
