@@ -627,8 +627,6 @@ button,input,select,table,textarea{font-family:inherit}
 .production-material-entry input{flex:0 1 150px;min-width:110px}
 @media(max-width:700px){.factory-table-scroll table.l{min-width:0}.factory-column-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.factory-table-tools input{max-width:100%;width:100%}.production-material-entry{display:grid;grid-template-columns:1fr 1fr}.production-material-entry button{min-height:40px}}
 
-.factory-search-select{position:relative;display:block;min-width:0;flex:1 1 180px}
-.factory-search-select>input{width:100%;min-width:0}
 /* Shared table density, wrapping, pinned headings and summary placement. */
 .factory-table-scroll{max-width:100%;overflow:auto;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
 .factory-table-scroll table.l{width:100%;table-layout:auto}
