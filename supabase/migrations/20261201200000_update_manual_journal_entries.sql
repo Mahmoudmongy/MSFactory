@@ -57,9 +57,11 @@ BEGIN
   v_date:=COALESCE(NULLIF(p_payload->>'entry_date','')::date,v_entry.entry_date);
   v_memo:=COALESCE(p_payload->>'memo',v_entry.memo);
   v_reference:=COALESCE(NULLIF(p_payload->>'reference',''),v_entry.reference);
-  IF v_date IS NULL OR jsonb_typeof(p_payload->'lines') IS DISTINCT FROM 'array'
-     OR jsonb_array_length(p_payload->'lines')<2 THEN
-    RAISE EXCEPTION 'A journal entry requires a date and at least two lines' USING ERRCODE='22023';
+  IF v_date IS NULL OR jsonb_typeof(p_payload->'lines') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'A journal entry requires a date and a lines array' USING ERRCODE='22023';
+  END IF;
+  IF jsonb_array_length(p_payload->'lines')<2 THEN
+    RAISE EXCEPTION 'A journal entry requires at least two lines' USING ERRCODE='22023';
   END IF;
 
   v_key:=COALESCE(NULLIF(p_payload->>'idempotency_key',''),
