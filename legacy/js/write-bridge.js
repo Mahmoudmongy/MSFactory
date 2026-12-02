@@ -234,13 +234,20 @@ function wrapStatementsPeriod() {
   const original = window.updateStatements;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
   const wrapped = function (...args) {
-    const result = original.apply(this, args);
     const state = window.__factoryGetState?.() || {};
+    const previous = { ...(state.rep || {}) };
+    const result = original.apply(this, args);
     const period = state.rep || {};
-    if (period.from && period.to) {
-      void persistReportingPeriod(period.from, period.to).catch(() => {});
-    }
-    return result;
+    if (!period.from || !period.to) return result;
+    return persistReportingPeriod(period.from, period.to).then(() => result).catch(error => {
+      state.rep = previous;
+      if (typeof window.factoryResetAllPeriodOverrides === 'function') {
+        window.factoryResetAllPeriodOverrides();
+      }
+      if (typeof window.render === 'function') window.render();
+      notify('تعذر حفظ فترة القوائم المالية؛ أُعيدت الفترة السابقة. ' + String(error?.message || ''));
+      return null;
+    });
   };
   wrapped.__factoryWrapped = true;
   window.updateStatements = wrapped;
