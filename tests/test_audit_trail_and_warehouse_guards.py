@@ -342,7 +342,7 @@ def test_audit_reversal_confirmation_uses_the_database_first_delete_adapter():
 
 
 def test_manual_journal_actions_require_the_same_permission_as_the_database():
-    assert 'if(screen==="je"&&(p==="edit"||p==="del"))' in APP
+    assert 'if((screen==="je"||screen==="bank")&&(p==="edit"||p==="del"))' in APP
     assert 'cloudCan("journal:manage")===true' in APP
     assert "journal:manage" in BRIDGE
     assert "permissionScreen === 'bank' ? 'bank' : 'journal:manage'" in BRIDGE
