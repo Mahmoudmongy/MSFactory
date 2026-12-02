@@ -128,13 +128,18 @@ function factoryEnhanceCombos(root){
   new MutationObserver(()=>{if(!open)syncInput();else render(input.value)})
    .observe(select,{childList:true,subtree:true});
   select.addEventListener("change",()=>{if(!open)syncInput()});
-  document.addEventListener('scroll',positionList,true);
-  window.addEventListener('resize',positionList);
+  const onViewportChange=()=>requestAnimationFrame(positionList);
+  document.addEventListener('scroll',onViewportChange,true);
+  window.addEventListener('resize',onViewportChange);
+  window.visualViewport?.addEventListener('resize',onViewportChange);
+  window.visualViewport?.addEventListener('scroll',onViewportChange);
   const detachedObserver=new MutationObserver(()=>{
    if(input.isConnected)return;
    list.remove();
-   document.removeEventListener('scroll',positionList,true);
-   window.removeEventListener('resize',positionList);
+   document.removeEventListener('scroll',onViewportChange,true);
+   window.removeEventListener('resize',onViewportChange);
+   window.visualViewport?.removeEventListener('resize',onViewportChange);
+   window.visualViewport?.removeEventListener('scroll',onViewportChange);
    detachedObserver.disconnect();
   });
   detachedObserver.observe(document.body,{childList:true,subtree:true});
