@@ -457,3 +457,18 @@ Verification snapshot before this log update: PR #57 was open and ready for revi
 - Commit الإصلاحات: 2bebe26c (أمر الإنتاج)، 24ed7c4e (قيد اليومية)، b82b01a8 (اختبار regression).
 - CI لم يُعد تشغيله بعد هذه الإصلاحات؛ الحالة UNVERIFIED حتى تشغيل test على الرأس الجديد.
 - Agent delivery gate فشل لأن PR body يفتقد أقسام التسليم الإلزامية ومعايير AC وقائمة التسليم الكاملة. سيُعاد بناء الوصف بدليل حقيقي، ولن تُعلّم البنود غير المثبتة كمكتملة.
+
+
+## مراجعة مستقلة إضافية — 2 ديسمبر 2026، 20:45 بتوقيت القاهرة
+
+- رأس PR #57 عند التحقق: `2bebe26c864370c7c26709a20bb090312549415c`؛ الحالة OPEN / Ready for review، والقاعدة الحالية `main`، وGitHub يعرض 75 ملفاً و5,832 إضافة و982 حذفاً. GitHub يؤكد أن الدمج ممكن تقنياً.
+- لا توجد Workflow Runs على هذا الرأس لأي من حدثي `push` أو `pull_request`؛ لا يجوز اعتبار نتائج SHA أقدم بديلاً عن CI للرأس الحالي.
+- مقارنة الفروع: `main` عند `bc5251840586414af4abd85d6bec6051fd7ada61`، و`preview` عند `94d3fde9f46898dd41e540729021f5ec74f8f21b`. فرع Preview يحتوي Main بالكامل ويتقدم عليه بـ317 commit؛ وفرع PR يحتوي Preview بالكامل ويتقدم عليه بـ478 commit. لذلك يمكن توجيه PR إلى `preview` ثم الدمج هناك لنشر Preview فقط، دون دمج إلى Main أو إطلاق Production.
+- تم التحقق من حساب Supabase المرتبط الصحيح: Production `wgdldjvmjrvpzqivauii` وTesting `lwdoxnetioqtgmkloygp`. لم تُنفذ أي كتابة أو Migration على Production.
+- استعلام قراءة فقط على Testing أكد وجود RPCs الجديدة `update_work_order` و`update_journal_entry` و`update_invoice_draft` و`cancel_work_order`، وأنها متاحة لـ`authenticated` وغير متاحة لـ`anon`. كما أن `factory_load_bootstrap` يعمل بصلاحية `SECURITY INVOKER`، ومشغل حماية القيود في الفترات المغلقة موجود.
+- فحص Supabase Issues لم يُظهر أي Critical issues في Production أو Testing. توجد تحذيرات قائمة تشمل تعطيل Leaked Password Protection وعدداً من دوال SECURITY DEFINER المتاحة للمستخدمين المسجلين؛ لا يُعد ذلك إثباتاً لعدم وجود مخاطر، ويجب مراجعة صلاحيات الدوال المتأثرة ضمن النطاق الأمني.
+- Migration history في Production لم يتغير أثناء هذه المراجعة؛ ما زالت Migrations الجديدة الخاصة بهذا PR غير مطبقة. اختبار الدوال أعلاه كان على Testing فقط.
+- فشل الوصول البصري إلى Preview من جلسة المتصفح بسبب عدم امتلاك الامتداد صلاحية قراءة نطاق الموقع، وجهاز Desktop Commander المسجل غير متصل. لذلك لم يتم ادعاء اجتياز فحص Desktop/Tablet/Mobile أو Light/Dark أو معاينة الطباعة الفعلية أو قياس الأداء.
+- الإجراء التالي: استكمال مراجعة الكود والاختبارات، ثم توجيه PR إلى `preview` بدلاً من `main` قبل الدمج؛ هذا يحافظ على طلب المستخدم بنشر Preview فقط ويمنع تشغيل Workflow الإنتاج المرتبط بـMain.
+
+الحالة: IN_PROGRESS. لا دمج، لا نشر، لا Migration على Production، ولا كتابة بيانات Production.
