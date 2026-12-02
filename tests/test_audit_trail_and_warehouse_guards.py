@@ -345,4 +345,4 @@ def test_manual_journal_actions_require_the_same_permission_as_the_database():
     assert 'if(screen==="je"&&(p==="edit"||p==="del"))' in APP
     assert 'cloudCan("journal:manage")===true' in APP
     assert "journal:manage" in BRIDGE
-    assert "source === 'je' ? 'journal:manage'" in BRIDGE
+    assert "permissionScreen === 'bank' ? 'bank' : 'journal:manage'" in BRIDGE
