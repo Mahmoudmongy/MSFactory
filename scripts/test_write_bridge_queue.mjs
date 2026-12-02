@@ -43,7 +43,7 @@ test('failed refresh blocks later writes until a successful reconciliation', asy
   await assert.rejects(first, /offline/);
   await assert.rejects(second, /إيقاف الحفظ/);
   await third;
-  assert.deepEqual(events, ['first', 'refresh', 'notify', 'refresh', 'refresh', 'third']);
+  assert.deepEqual(events, ['first', 'refresh', 'notify', 'refresh', 'notify', 'refresh', 'third']);
   assert.equal(queue.needsReconciliation, false);
 });
 
@@ -60,10 +60,12 @@ test('invoice draft deletion uses the protected RPC and issued invoices are not 
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   assert.match(bridge, /function wrapDocumentDelete\(\)/);
-  assert.match(bridge, /const status = String\(invoice\.st \|\| invoice\.status \|\| ''\)\.toLowerCase\(\)/);
-  assert.match(bridge, /if \(status === 'draft'\)/);
+  assert.match(bridge, /const status = String\(invoice\.status \?\? invoice\.st \?\? ''\)\.toLowerCase\(\)/);
+  assert.match(bridge, /if \(status === 'draft' \|\| status === '0'\)/);
   assert.match(bridge, /\/invoices\/\$\{serverRef\(invoice\)\}\/void/);
   assert.match(bridge, /amount_paid \|\| invoice\.paid_amount/);
+  assert.match(bridge, /await writeQueue\.enqueue\(operation, work, runWork\)/);
+  assert.match(bridge, /const refreshed = await refreshFromServer\(\)/);
   assert.match(client, /rpc\('delete_invoice_draft'/);
   assert.match(client, /method === 'DELETE'/);
 });
