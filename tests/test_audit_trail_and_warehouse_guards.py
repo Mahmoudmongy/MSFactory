@@ -274,3 +274,8 @@ def test_audit_action_filter_normalizes_edit_post_and_reversal_action_names():
 def test_audit_reversal_actions_include_cash_transfer_journal_lines():
     assert "['je','cash_transfer'].includes(line.src)" in AUDIT
     assert "['manual','cash_transfer'].includes(String(record.source_type||''))" in AUDIT
+
+
+def test_active_stock_damage_events_are_reversible_without_ledger_line_projection():
+    assert ":source==='wo'?true" in AUDIT
+    assert "reverseInventoryDamage" in BRIDGE
