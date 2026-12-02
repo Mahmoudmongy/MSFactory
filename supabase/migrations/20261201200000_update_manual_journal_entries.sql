@@ -82,7 +82,18 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
   END IF;
-  IF v_status>0 THEN RETURN v_body::jsonb; END IF;
+  -- Check both the entry's original period and the destination period before
+  -- replaying a cached response; a retry must not report a successful edit
+  -- after the source period has been closed.
+  IF EXISTS(
+    SELECT 1 FROM public.fiscal_periods
+    WHERE company_id=p_company_id
+      AND year=extract(year FROM v_entry.entry_date)::integer
+      AND month=extract(month FROM v_entry.entry_date)::integer
+      AND status<>'open'
+  ) THEN
+    RAISE EXCEPTION 'Cannot edit a journal entry originating in a closed fiscal period' USING ERRCODE='55000';
+  END IF;
 
   INSERT INTO public.fiscal_periods(year,month,status,company_id,created_at,updated_at)
   VALUES(extract(year FROM v_date)::integer,extract(month FROM v_date)::integer,'open',p_company_id,now(),now())
@@ -96,6 +107,7 @@ BEGIN
   IF v_period_status IS DISTINCT FROM 'open' THEN
     RAISE EXCEPTION 'Cannot edit a journal entry in a closed fiscal period' USING ERRCODE='55000';
   END IF;
+  IF v_status>0 THEN RETURN v_body::jsonb; END IF;
 
   IF EXISTS(SELECT 1 FROM public.journal_lines WHERE entry_id=p_entry_id AND company_id=p_company_id) THEN
     SELECT to_jsonb(e)||jsonb_build_object(
