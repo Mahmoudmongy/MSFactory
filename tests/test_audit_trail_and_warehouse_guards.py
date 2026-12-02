@@ -238,3 +238,11 @@ def test_work_order_edit_idempotency_key_is_stable_across_write_queue_retries():
     payload = planner.index("idempotency_key: idempotencyKey")
     assert key < request < payload
     assert "Date.now().toString(36)" in planner[key:request]
+
+
+def test_audit_overlay_styles_have_one_authoritative_stylesheet():
+    dialogs = (ROOT / "legacy/css/dialogs.css").read_text(encoding="utf-8")
+    overlays = (ROOT / "legacy/css/overlays.css").read_text(encoding="utf-8")
+    assert "#factory-audit-panel .factory-audit-filters" not in dialogs
+    assert "#factory-audit-panel .factory-audit-filters" in overlays
+    assert "window.factoryEnsureOverlayStyles?.();" in AUDIT
