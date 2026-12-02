@@ -1,6 +1,6 @@
 """Prevent duplicate Supabase/data bridge module instances in the browser."""
-from pathlib import Path
 import re
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
