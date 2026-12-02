@@ -318,7 +318,7 @@ def test_bootstrap_projects_stock_movement_id_and_source_for_audit_lookup():
 def test_manual_stock_movements_open_read_only_details_from_the_audit_log():
     sql = (ROOT / "supabase/migrations/20261201220000_bootstrap_invoice_journal_links.sql").read_text(encoding="utf-8")
     assert "stock_movement:{source:'mv',collection:'mv'}" in AUDIT
-    assert "if(source==='mv')viewStockMovement(Number(id))" in AUDIT
+    assert "if(source==='mv')window.viewStockMovement?.(Number(id))" in AUDIT
     assert "function viewStockMovement(id)" in APP
     assert "window.viewStockMovement=viewStockMovement" in APP
     assert "الحركة محفوظة كسجل مخزون غير قابل للحذف المباشر" in APP
