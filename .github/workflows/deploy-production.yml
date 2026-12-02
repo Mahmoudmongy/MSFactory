@@ -154,6 +154,16 @@ jobs:
           python3 scripts/apply_migrations.py
           python3 scripts/verify_migrations.py
 
+      - name: Reconfirm Main head immediately before Worker deployment
+        env:
+          TESTED_SHA: ${{ needs.preflight.outputs.sha }}
+        run: |
+          git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main
+          if [ "$(git rev-parse origin/main)" != "$TESTED_SHA" ]; then
+            echo "::error::Main advanced while Production migrations were being applied; refusing to publish stale Worker code."
+            exit 1
+          fi
+
       - name: Deploy Production Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
