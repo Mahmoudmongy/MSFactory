@@ -507,7 +507,7 @@ function factoryResetAllPeriodOverrides(){
   factoryResetPeriodCycle("filter:"+key);
  }
  if(typeof FILTER_DATE_PENDING!=="undefined")FILTER_DATE_PENDING=Object.create(null);
- HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;
+ HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;factoryResetPeriodCycle("home");
  if(typeof window.factoryResetDashboardPeriod==="function")window.factoryResetDashboardPeriod();
 }
 function clearHomeFilters(){
