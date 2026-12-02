@@ -878,11 +878,26 @@ def main() -> None:
 
 
             closed_period_entry = None
+            closed_period_edit_payload = None
             if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
                 closed_period_entry = unpack_json(conn.execute(
                     "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)",
                     (company_a,date.today(),"قيد اختبار حماية الفترة المغلقة",json.dumps(journal_lines),"journal-closed-edit-source"),
                 ).fetchone()[0])
+                closed_period_edit_payload = {
+                    "entry_date":date.today().isoformat(),"memo":"تعديل قبل إغلاق الفترة",
+                    "reference":"CLOSED-PERIOD-REPLAY",
+                    "idempotency_key":"journal-closed-period-replay-0001",
+                    "lines":[
+                        {"account_id":cash_account,"debit":125,"credit":0},
+                        {"account_id":capital_account,"debit":0,"credit":125}
+                    ]
+                }
+                pre_close_edit = unpack_json(conn.execute(
+                    "SELECT public.update_journal_entry(%s,%s,%s::jsonb)",
+                    (company_a,closed_period_entry["id"],json.dumps(closed_period_edit_payload)),
+                ).fetchone()[0])
+                assert pre_close_edit["updated"] is True and float(pre_close_edit["debit"])==125
             reversal = unpack_json(conn.execute(
                 "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
                 (company_a, first_entry["id"], date.today(), "journal-reversal-0001"),
@@ -916,6 +931,16 @@ def main() -> None:
             ).fetchone()[0])
             assert period_result["status"]=="closed" and period_result["closed_at"]
             if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+                try:
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.update_journal_entry(%s,%s,%s::jsonb)",
+                            (company_a,closed_period_entry["id"],json.dumps(closed_period_edit_payload)),
+                        )
+                except psycopg.Error as exc:
+                    assert exc.sqlstate=="55000"
+                else:
+                    raise AssertionError("An idempotent journal edit replay succeeded after its source period closed")
                 try:
                     with conn.transaction():
                         moved_period_payload = {
