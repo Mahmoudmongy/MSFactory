@@ -8,6 +8,7 @@ VERIFY_PATH = ROOT / "scripts/verify_migrations.py"
 WORKFLOW_PATH = ROOT / ".github/workflows/apply-pending-migrations.yml"
 PREVIEW_WORKFLOW_PATH = ROOT / ".github/workflows/deploy-preview.yml"
 PRODUCTION_WORKFLOW_PATH = ROOT / ".github/workflows/deploy-production.yml"
+CI_WORKFLOW_PATH = ROOT / ".github/workflows/ci.yml"
 
 EXPECTED_VERSIONS = (
     "20261129220000",
@@ -84,6 +85,7 @@ verify_source = VERIFY_PATH.read_text(encoding="utf-8")
 workflow_source = WORKFLOW_PATH.read_text(encoding="utf-8")
 preview_workflow_source = PREVIEW_WORKFLOW_PATH.read_text(encoding="utf-8")
 production_workflow_source = PRODUCTION_WORKFLOW_PATH.read_text(encoding="utf-8")
+ci_workflow_source = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
 
 compile(apply_source, str(APPLY_PATH), "exec")
 compile(verify_source, str(VERIFY_PATH), "exec")
@@ -124,6 +126,18 @@ for deployment in (preview_workflow_source, production_workflow_source):
     assert "python3 scripts/verify_migrations.py" in deployment
     assert deployment.index("python3 scripts/apply_migrations.py") < deployment.index("wrangler deploy")
 assert "group: msfactory-production-schema-and-deploy" in workflow_source
+assert "'preview'," in ci_workflow_source
+assert "workflow_run:" in preview_workflow_source
+assert 'workflows: ["CI"]' in preview_workflow_source
+assert "branches: [preview]" in preview_workflow_source
+assert "github.event.workflow_run.conclusion == 'success'" in preview_workflow_source
+assert "github.event.workflow_run.event == 'push'" in preview_workflow_source
+assert "github.event.workflow_run.head_branch == 'preview'" in preview_workflow_source
+assert "ref: ${{ github.event.workflow_run.head_sha }}" in preview_workflow_source
+assert "git rev-parse origin/preview" in preview_workflow_source
+for deployment in (preview_workflow_source, production_workflow_source):
+    assert deployment.index("npm run build") < deployment.index("python3 scripts/apply_migrations.py")
+    assert deployment.index("python3 scripts/apply_migrations.py") < deployment.index("wrangler deploy")
 assert "POLICIES_SQL" in verify_source
 assert "select_count" in verify_source and "restrictive_delete_count" in verify_source
 
