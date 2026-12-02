@@ -108,7 +108,7 @@ function mapItems(rows, stock, units) {
       wh: 0,
       buy: num(row.purchase_price),
       retail: num(row.sale_price),
-      wholesale: 0,
+      wholesale: Number(row.wholesale_price) || 0,
       img: txt(row.image_url),
       model: txt(row.description),
       st: {},
