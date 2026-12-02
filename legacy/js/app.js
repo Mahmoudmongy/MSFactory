@@ -180,9 +180,9 @@ const can=(p,screenOverride)=>{
  const mode=screenAccess&&typeof screenAccess==="object"?screenAccess[screen]:null;
  const readable=mode==="read"||mode==="write",writable=mode==="write";
  if(cp&&!cp.is_admin){
-  if(screen==="je"&&(p==="edit"||p==="del")){
+  if((screen==="je"||screen==="bank")&&(p==="edit"||p==="del")){
    if(screenAccess&&!writable)return false;
-   return cloudCan("journal:manage")===true;
+   return cloudCan(screen==="je"?"journal:manage":"bank")===true;
   }
   const key=CLOUD_SCREEN_PERMISSIONS[screen];
   if(!key||cloudCan(key)!==true)return false;
