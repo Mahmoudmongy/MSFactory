@@ -1,6 +1,6 @@
 # الحالة الحالية لمشروع MSFactory
 
-**آخر تحديث:** 1 ديسمبر 2026، بعد دمج PR #54 وPR #55.
+**آخر تحديث:** 2 ديسمبر 2026، مع استكمال PR #57 وتدقيق مسارات النشر.
 **المستودع:** Mahmoudmongy/MSFactory
 **الفرع المعتمد:** [main](https://github.com/Mahmoudmongy/MSFactory/tree/main) هو مصدر الحقيقة للكود المعتمد.
 **فرع المعاينة:** [preview](https://github.com/Mahmoudmongy/MSFactory/tree/preview) هو فرع التكامل الوحيد للمعاينة، ويُحدّث إلى Main بعملية fast-forward بعد الدمج؛ لا يُستخدم Force Push.
@@ -24,8 +24,8 @@
 | Production | wgdldjvmjrvpzqivauii | legacy/api-config.production.js وMSFACTORY_ENV=production | msfactory |
 
 **هذان هما مسارا النشر الوحيدان:**
-1. Preview: أي تحديث يصل إلى فرع `preview` ينشر إلى Worker المعاينة المتصل بقاعدة Supabase Production نفسها.
-2. Production: لا ينشر إلا بعد نجاح CI الناتج عن Push إلى `main`، ويتحقق Workflow من SHA الحالي وإعداد Supabase وحساب Cloudflare قبل النشر.
+1. Preview: Push إلى فرع `preview` يشغّل CI أولاً؛ لا يبدأ Workflow النشر إلا بعد نجاح CI على نفس SHA، ويتحقق أن الفرع لم يتحرك إلى SHA أحدث وأنه يحتوي Main الحالي. بعد اكتمال البناء والتحقق من إعداد Supabase وحساب Cloudflare، تُطبق Migrations ثم يُنشر Worker المعاينة.
+2. Production: لا ينشر إلا بعد نجاح CI الناتج عن Push إلى `main`؛ يتحقق Workflow من SHA الحالي وإعداد Supabase وحساب Cloudflare، وينفذ البناء قبل Migrations، ثم ينشر Worker الإنتاج.
 
 **المعاينة والإنتاج واجهتان منفصلتان لكنهما تتصلان بقاعدة Production نفسها وبنفس Auth.** أي كتابة أو حذف ناجح من المعاينة يؤثر فوراً على البيانات الحية ويخضع لصلاحيات المستخدم وRLS وقيود PostgreSQL. لا توجد قاعدة Testing مستقلة لمسار المعاينة حالياً.
 
