@@ -148,3 +148,18 @@ def test_an_explicitly_blank_master_start_date_is_not_replaced_by_a_local_defaul
     period = body(source, "factoryReportingPeriod")
     assert 'hasOwnProperty.call(rep,"from")?String(rep.from??"")' in period
     assert 'hasOwnProperty.call(rep,"to")?String(rep.to??"")' in period
+
+
+def test_blank_master_start_date_survives_database_hydration():
+    reader = read(READ_BRIDGE)
+    assert "hasOwnProperty.call(settings, 'report_period_from')" in reader
+    assert "String(settings.report_period_from ?? '').slice(0, 10)" in reader
+
+
+def test_blank_master_start_date_is_persisted_instead_of_skipped():
+    writer = read(WRITE_BRIDGE)
+    persist = writer.split("function persistReportingPeriod", 1)[1].split("\n}", 1)[0]
+    wrapper = writer.split("function wrapStatementsPeriod()", 1)[1].split("function wrapBizSave()", 1)[0]
+    assert "if(!end||(start&&start>end))" in persist
+    assert "report_period_from:start" in persist
+    assert "if (!period.to) return result;" in wrapper
