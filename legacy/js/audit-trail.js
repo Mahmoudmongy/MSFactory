@@ -73,7 +73,6 @@ function status(message, error = false) {
 }
 
 function ensureUi() {
-  window.factoryEnsureOverlayStyles?.();
   if (document.getElementById('factory-audit-open')) return;
   const tabs = document.getElementById('tabs');
   if (!tabs?.parentNode) return;
@@ -354,6 +353,7 @@ function renderRows() {
 }
 
 async function openPanel() {
+  window.factoryEnsureOverlayStyles?.();
   ensureUi();
   if (!panel) return;
   panel.style.display = 'block';
