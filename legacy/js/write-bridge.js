@@ -239,7 +239,7 @@ function wrapStatementsPeriod() {
     const result = original.apply(this, args);
     const period = state.rep || {};
     if (!period.from || !period.to) return result;
-    return persistReportingPeriod(period.from, period.to).then(() => result).catch(error => {
+    return persistReportingPeriod(period.from, period.to).then(() => result).catch(() => {
       state.rep = previous;
       if (typeof window.factoryResetAllPeriodOverrides === 'function') {
         window.factoryResetAllPeriodOverrides();
