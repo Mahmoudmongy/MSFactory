@@ -1,18 +1,7 @@
-/* MSFactory design system — the single source of truth for type, space,
-   elevation, colour and control sizing.
 
-   Two complete systems live here, not one system squeezed through breakpoints:
-
-     phone   <= 640px   compact scale, 44px touch targets, tight rhythm
-     desktop >= 641px   comfortable scale, 34px controls, generous rhythm
-
-   Every component rule should read a token instead of hard-coding a px value.
-   Changing a number here changes the whole product consistently. */
 
 :root{
-  /* ---- Type scale (phone) ------------------------------------------------
-     Only these six sizes may appear in component CSS. The old stylesheet
-     carried 20 different font sizes, which is why nothing looked related. */
+  
   --fs-xs:12px;    /* micro labels, table counts */
   --fs-sm:13px;    /* secondary text, table cells */
   --fs-md:14px;    /* body default */
@@ -54,17 +43,7 @@
   --el-2:0 4px 14px rgba(16,32,42,.10);
   --el-3:0 18px 55px rgba(0,0,0,.20);
 
-  /* ---- Brand + surfaces ------------------------------------------------
-     Two roles, deliberately separate because they need different values in
-     the dark theme:
-
-       --pr        accent colour used as TEXT or a border (may be light)
-       --pr-fill   solid surface carrying white text (table headers, active
-                   chips, primary buttons) — must stay >= 4.5:1 against
-                   --on-pr in BOTH themes
-
-     Collapsing these into one token is what made the dark-theme table
-     headers render white-on-light-blue at 2.1:1. */
+  
   --brand:#1877f2;
   --brand-ink:#1565c0;
   --brand-soft:#e7f0fe;
@@ -76,9 +55,7 @@
   --focus-ring:0 0 0 3px color-mix(in srgb,var(--pr) 34%,transparent);
 }
 
-/* Desktop: same tokens, roomier values. Nothing is "overridden with
-   !important" — the values simply differ, and components keep reading the
-   same token names. */
+
 @media(min-width:641px){
   :root{
     --fs-xs:12px;
@@ -112,9 +89,7 @@
   }
 }
 
-/* Dark theme keeps the SAME token names. --pr turns light so it stays legible
-   as text on dark cards; --pr-fill stays dark so white header text keeps a
-   4.5:1+ ratio. These two must never be the same value in dark mode. */
+
 :root[data-theme="dark"]{
   --brand:#7db4ff;
   --brand-ink:#7db4ff;
@@ -135,13 +110,7 @@
   }
 }
 
-/* ---- Print document on screen -------------------------------------------
-   `#pr` is the paper sheet. Its padding is the printable margin in mm, which
-   is correct on paper but wrong on a phone: 10mm ~= 38px per side inside a
-   390px viewport, so the sheet lost 22% of its width and every cell wrapped.
-   --doc-mg keeps the paper margin on print and uses a small inset on screen.
-   The font size is raised on the phone because the template's print size is
-   unreadable at arm's length. */
+
 #pr.factory-print-document{
   --doc-mg:var(--sp-4);
   --doc-fs:var(--fs-sm);
