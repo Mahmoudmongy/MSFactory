@@ -139,8 +139,8 @@ function ensureUi() {
     const button=event.target.closest('[data-audit-action]');if(!button)return;
     const source=button.dataset.source,id=button.dataset.recordId,action=button.dataset.auditAction;
     if(action==='view'&&typeof window.openRef==='function')window.openRef(source,Number(id));
-    else if(action==='edit'&&typeof window.editRef==='function')window.editRef(source,Number(id));
-    else if(action==='reverse'&&typeof window.delRef==='function')window.delRef(source,Number(id));
+    else if(action==='edit'&&typeof window.editRef==='function')window.editRef(source,Number(id),button.dataset.screen);
+    else if(action==='reverse'&&typeof window.delRef==='function')window.delRef(source,Number(id),button.dataset.screen);
     else if(action==='delete-draft'&&typeof window.delRef==='function')window.delRef(source,Number(id));
   });
   document.addEventListener('keydown', event => {
@@ -241,25 +241,26 @@ function auditActions(row) {
     !!(record.reversed_at||record.reversedAt||record.reversed_by_entry_id||record.reversedByEntryId||record.reversed_by_payment_id||record.reversedByPaymentId)||
     (state.je||[]).some(entry=>String(entry.reverses_entry_id||entry.reversesEntryId||'')===String(record.cloudId||record.id))||
     (state.L||[]).some(line=>line.src==='undo'&&line.undoOf&&line.undoOf.src===source&&String(line.undoOf.id)===String(record.id));
-  const canEdit=typeof window.factoryCan==='function'&&window.factoryCan('edit');
-  const canDelete=typeof window.factoryCan==='function'&&window.factoryCan('del');
+  const permissionScreen=window.factoryPermissionScreenForSource?.(source,record.id)||null;
+  const canEdit=typeof window.factoryCan==='function'&&window.factoryCan('edit',permissionScreen);
+  const canDelete=typeof window.factoryCan==='function'&&window.factoryCan('del',permissionScreen);
   let html='<span class="factory-row-actions">';
   html+='<button type="button" class="g factory-icon-action" data-audit-action="view" data-source="'+source+'" data-record-id="'+id+'" title="'+text('عرض الحركة','View movement')+'">'+text('عرض','View')+'</button>';
   if(canEdit){
     if(source==='doc'&&typeof window.invoiceEditAction==='function'){
-      html+=window.invoiceEditAction(record);
+      html+=window.invoiceEditAction(record,permissionScreen);
     }else if(source==='po'){
       if(Number(record.st)===0&&!record.manager_read_only)
-        html+='<button type="button" class="g factory-icon-action" data-audit-action="edit" data-source="po" data-record-id="'+id+'" title="'+text('تعديل أمر الإنتاج','Edit production order')+'">'+text('تعديل','Edit')+'</button>';
+        html+='<button type="button" class="g factory-icon-action" data-audit-action="edit" data-source="po" data-screen="'+esc(permissionScreen)+'" data-record-id="'+id+'" title="'+text('تعديل أمر الإنتاج','Edit production order')+'">'+text('تعديل','Edit')+'</button>';
       else
         html+='<button type="button" class="g factory-icon-action" disabled title="'+text('لا يمكن تعديل أمر إنتاج بدأ التنفيذ أو اكتمل','A started or completed production order cannot be edited')+'">'+text('غير متاح','Unavailable')+'</button>';
     }else if(source==='je'){
       if(record.source_type==='manual'&&!record.manager_read_only&&!record.reversed_by_entry_id)
-        html+='<button type="button" class="g factory-icon-action" data-audit-action="edit" data-source="je" data-record-id="'+id+'" title="'+text('تعديل قيد اليومية','Edit journal entry')+'">'+text('تعديل','Edit')+'</button>';
+        html+='<button type="button" class="g factory-icon-action" data-audit-action="edit" data-source="je" data-screen="'+esc(permissionScreen)+'" data-record-id="'+id+'" title="'+text('تعديل قيد اليومية','Edit journal entry')+'">'+text('تعديل','Edit')+'</button>';
       else
         html+='<button type="button" class="g factory-icon-action" disabled title="'+text('القيد مرتبط بمصدر أو تم عكسه ولا يمكن تعديله مباشرة','Source-generated or reversed journal entries cannot be edited')+'">'+text('غير متاح','Unavailable')+'</button>';
     }else if(source==='vch'&&!record.manager_read_only){
-      html+='<button type="button" class="g factory-icon-action" data-audit-action="edit" data-source="vch" data-record-id="'+id+'" title="'+text('تعديل السند','Edit voucher')+'">'+text('تعديل','Edit')+'</button>';
+      html+='<button type="button" class="g factory-icon-action" data-audit-action="edit" data-source="vch" data-screen="'+esc(permissionScreen)+'" data-record-id="'+id+'" title="'+text('تعديل السند','Edit voucher')+'">'+text('تعديل','Edit')+'</button>';
     }
   }
   if(posted&&canDelete&&!record.manager_read_only&&!reversed&&['doc','vch','po','je','wo'].includes(source))
