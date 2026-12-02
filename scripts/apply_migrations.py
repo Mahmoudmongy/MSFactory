@@ -51,6 +51,12 @@ def run(sql):
         return e.code, e.read().decode("utf-8", "ignore")
 
 
+# Supabase previously recorded this same idempotent source-image migration
+# under an auto-generated timestamp before the repository version was normalized.
+VERSION_ALIASES = {
+    "20261201170000": ("20261201171729",),
+}
+
 versions = [pathlib.Path(path).name.split("_")[0] for path in MIGRATIONS]
 if len(set(versions)) != len(versions):
     raise SystemExit("Duplicate migration version in MIGRATIONS")
@@ -65,6 +71,9 @@ if status not in (200, 201):
     sys.exit(1)
 
 already_versions = {version for version in versions if version in already_body}
+for version, aliases in VERSION_ALIASES.items():
+    if version in versions and any(alias in already_body for alias in aliases):
+        already_versions.add(version)
 print("already applied:", ", ".join(sorted(already_versions)) or "none")
 
 for path in MIGRATIONS:
