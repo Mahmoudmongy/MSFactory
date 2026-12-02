@@ -308,19 +308,24 @@ function wrapStatementsPeriod() {
   const original = window.updateStatements;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
   const wrapped = function (...args) {
-    const state = window.__factoryGetState?.() || {};
-    const previous = { ...(state.rep || {}) };
-    const result = original.apply(this, args);
-    const period = state.rep || {};
-    if (!period.to) return result;
-    return persistReportingPeriod(period.from, period.to).then(() => result).catch(() => {
-      state.rep = previous;
-      if (typeof window.factoryResetAllPeriodOverrides === 'function') {
-        window.factoryResetAllPeriodOverrides();
+    return serializeUiMutation(async () => {
+      const state = window.__factoryGetState?.() || {};
+      const previous = { ...(state.rep || {}) };
+      const result = await original.apply(this, args);
+      const period = state.rep || {};
+      if (!period.to || (String(period.from || '') === String(previous.from || '') && String(period.to) === String(previous.to || ''))) return result;
+      try {
+        await persistReportingPeriod(period.from, period.to);
+        return result;
+      } catch (_) {
+        state.rep = previous;
+        if (typeof window.factoryResetAllPeriodOverrides === 'function') {
+          window.factoryResetAllPeriodOverrides();
+        }
+        if (typeof window.render === 'function') window.render();
+        // writeQueue already reports the failed request; avoid a duplicate toast.
+        return null;
       }
-      if (typeof window.render === 'function') window.render();
-      // writeQueue already reports the failed request; avoid a duplicate toast.
-      return null;
     });
   };
   wrapped.__factoryWrapped = true;
