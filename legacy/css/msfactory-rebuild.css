@@ -66,9 +66,9 @@ table.l tr:last-child td{border-bottom:0}
 .factory-table-tools input{flex:1 1 auto;min-width:0;max-width:none;margin:0}
 .factory-table-tools button{flex:0 0 auto;margin:0;border-radius:var(--ctl-radius,9px);white-space:nowrap}
 .lk{color:var(--brand-ink);font-weight:700;text-decoration:none}.lk:hover{text-decoration:underline}
-.filter-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:var(--sp-4,10px)}
-.filter-card .filter-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));align-items:end;gap:var(--sp-3,8px);min-width:0}
-.filter-card .filter-actions{display:flex;align-items:center;justify-content:flex-start;gap:var(--sp-2,6px);flex-wrap:wrap;min-width:0}
+.filter-card{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:var(--sp-4,10px)}
+.filter-card .filter-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));align-items:stretch;gap:var(--sp-3,8px);min-width:0}
+.filter-card .filter-actions{grid-column:span 2;display:flex;align-items:flex-end;justify-content:flex-start;gap:var(--sp-2,6px);flex-wrap:wrap;min-height:66px;min-width:0;direction:rtl}
 .filter-card .filter-controls>*,.filter-card .filter-actions>*{min-width:0}
 .filter-card input,.filter-card select{width:100%;min-width:0;max-width:100%;margin:0}
 .filter-card .factory-date-box>input{width:100%;min-width:0;flex:0 1 auto;margin:0}
@@ -961,11 +961,12 @@ button.factory-icon-action{
 
 /* Shared filter controls, form surfaces and selectable brand palettes. */
 .filter-card{padding:12px 14px;border-color:color-mix(in srgb,var(--brand-ink) 18%,var(--bd));background:color-mix(in srgb,var(--brand-soft) 18%,var(--card))}
-.filter-card .filter-controls{align-items:end;gap:9px 10px}
+.filter-card .filter-controls{align-items:stretch;gap:9px 10px}
 .filter-card .filter-value-field,.filter-card .filter-date-field{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;min-width:0}
 .filter-card .filter-value-field>label,.filter-card .filter-date-field>label{margin:0;color:var(--mu);font-size:12px;font-weight:700;line-height:1.35}
-.filter-card .filter-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px}
-.filter-card .filter-actions .g,.filter-card .filter-actions button{box-sizing:border-box;min-height:32px;height:32px;padding:5px 10px;border-radius:8px;font-size:12.5px;font-weight:600;line-height:1.5;white-space:nowrap}
+.filter-card .filter-value-field.factory-global-search::before{content:"";display:block;flex:0 0 18px;height:18px;visibility:hidden}
+.filter-card .filter-actions{grid-column:span 2;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;gap:5px;min-height:66px}
+.filter-card .filter-actions .g,.filter-card .filter-actions button{box-sizing:border-box;min-height:38px;height:38px;padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:600;line-height:1.4;white-space:nowrap;margin:0}
 .filter-card .filter-actions .filter-quick-period{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
 .filter-card .filter-actions .filter-quick-period[aria-pressed="true"],.filter-card .filter-actions .filter-quick-period.on{background:var(--info);color:var(--on-pr,#fff);border-color:var(--info)}
 .filter-card .filter-actions .filter-clear,.home-period-card .home-period-actions .filter-clear{background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
@@ -1001,7 +1002,7 @@ button.factory-icon-action{
 :root:not([data-theme="light"])[data-accent="teal"]{--brand:#67e8f9;--brand-ink:#67e8f9;--brand-soft:#10303a;--accent:#67e8f9;--pr:#67e8f9;--pr2:#10303a;--info:#67e8f9;--info-bg:#10303a;--info-bd:#24515e}
 :root:not([data-theme="light"])[data-accent="orange"]{--brand:#fdba74;--brand-ink:#fdba74;--brand-soft:#382313;--accent:#fdba74;--pr:#fdba74;--pr2:#382313;--info:#fdba74;--info-bg:#382313;--info-bd:#674222}
 :root:not([data-theme="light"])[data-accent="rose"]{--brand:#fda4af;--brand-ink:#fda4af;--brand-soft:#3b1722;--accent:#fda4af;--pr:#fda4af;--pr2:#3b1722;--info:#fda4af;--info-bg:#3b1722;--info-bd:#652b3a}}
-@media(max-width:760px){.filter-card{padding:10px}.filter-card .filter-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.filter-card .filter-actions{grid-column:1/-1;justify-content:flex-start}.filter-card .filter-actions>*{flex:0 0 auto}.filter-card .filter-date-panel{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.fpage{padding:12px}}
+@media(max-width:760px){.filter-card{padding:10px}.filter-card .filter-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.filter-card .filter-actions{grid-column:1/-1;min-height:38px;align-items:center;justify-content:flex-start}.filter-card .filter-actions>*{flex:0 0 auto}.filter-card .filter-date-panel{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.fpage{padding:12px}}
 @media(max-width:420px){.filter-card .filter-controls{grid-template-columns:minmax(0,1fr)}.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Keep workspace tabs at their content width; active state must not stretch the tab. */
@@ -1047,9 +1048,9 @@ button.factory-icon-action{
 #m .filter-card .filter-controls>*{min-width:0!important;width:auto;max-width:100%}
 #m .filter-card .filter-controls>.filter-actions,
 #m .filter-card .filter-actions{
-  grid-column:1/-1;
+  grid-column:span 2;
   display:flex!important;
-  align-items:center!important;
+  align-items:flex-end!important;
   justify-content:flex-start!important;
   flex-wrap:wrap;
   gap:6px!important;
@@ -2077,77 +2078,14 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-coa-section .account-tree-toggle{display:inline-grid;place-items:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border-radius:8px;color:var(--brand-ink);background:var(--brand-soft);font-size:18px;line-height:1}
 .factory-coa-section .account-tree-toggle[aria-expanded="true"]{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-bd)}
 
-/* Shared filter layout: field/search row first, action row below. The clear
-   button stays at the end of the field row; quick periods remain visible. */
+/* Shared filter toolbar: search, fields, clear and period actions stay grouped. */
 #cn main .filter-card,#m .filter-card{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important;gap:8px!important}
-#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important;align-items:end!important;gap:8px 10px!important;width:100%!important;min-width:0}
-#cn main .filter-card>.filter-actions,#m .filter-card>.filter-actions{display:flex!important;grid-column:1/-1!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;flex-wrap:wrap!important;width:100%!important;padding-top:7px;border-top:1px solid var(--bd);direction:rtl}
-#cn main .filter-card .filter-actions .filter-date-toggle,#m .filter-card .filter-actions .filter-date-toggle{margin-inline-start:auto!important}
+#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important;align-items:stretch!important;gap:8px 10px!important;width:100%!important;min-width:0}
+#cn main .filter-card .filter-controls>.filter-actions,#m .filter-card .filter-controls>.filter-actions{display:flex!important;grid-column:span 2!important;align-items:flex-end!important;justify-content:flex-start!important;gap:6px!important;flex-wrap:wrap!important;min-height:66px;width:auto!important;margin:0!important;padding:0!important;border:0!important;direction:rtl}
+#cn main .filter-card .filter-controls>.filter-actions button,#m .filter-card .filter-controls>.filter-actions button{height:38px!important;min-height:38px!important;margin:0!important}
 #cn main .filter-card>.filter-date-panel,#m .filter-card>.filter-date-panel,#cn main .filter-card>.filter-advanced,#m .filter-card>.filter-advanced{grid-column:1/-1!important;width:100%;min-width:0}
-#cn main .filter-card .filter-controls>.filter-clear,#m .filter-card .filter-controls>.filter-clear{align-self:end;min-height:var(--ctl-h,38px);height:var(--ctl-h,38px);padding:7px 12px;border-radius:8px;background:var(--pr2);color:var(--pr);border:1px solid var(--bd);font-weight:700;white-space:nowrap}
+#cn main .filter-card .filter-controls>.filter-actions>.filter-clear,#m .filter-card .filter-controls>.filter-actions>.filter-clear{align-self:flex-end;min-height:38px;height:38px;padding:7px 12px;border-radius:8px;background:var(--pr2);color:var(--pr);border:1px solid var(--bd);font-weight:700;white-space:nowrap}
 #cn main .filter-card .filter-date-actions,#m .filter-card .filter-date-actions{display:flex;align-items:center;justify-content:flex-start;grid-column:1/-1}
 #cn main .filter-card .filter-date-actions button,#m .filter-card .filter-date-actions button{min-height:36px;padding:7px 14px;border-radius:8px}
-@media(max-width:760px){#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important}#cn main .filter-card>.filter-actions,#m .filter-card>.filter-actions{justify-content:flex-start!important}}
+@media(max-width:760px){#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important}#cn main .filter-card .filter-controls>.filter-actions,#m .filter-card .filter-controls>.filter-actions{grid-column:1/-1!important;min-height:38px;align-items:center!important}}
 @media(max-width:420px){#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{grid-template-columns:minmax(0,1fr)!important}}
-
-
-/* Unified filter alignment: controls and actions share one RTL layout. */
-.filter-card{
-  grid-template-columns:minmax(0,1fr)!important;
-  align-items:stretch!important;
-}
-.filter-card>.filter-controls{
-  display:grid!important;
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important;
-  align-items:stretch!important;
-  gap:8px 10px!important;
-  width:100%;
-  min-width:0;
-}
-.filter-card .filter-controls>.filter-actions{
-  grid-column:span 2;
-  display:flex!important;
-  align-items:flex-end!important;
-  align-content:flex-end;
-  justify-content:flex-start!important;
-  flex-wrap:wrap!important;
-  gap:6px!important;
-  min-height:66px;
-  min-width:0;
-  margin:0!important;
-  padding:0!important;
-  border:0!important;
-  direction:rtl;
-}
-.filter-card .filter-value-field.factory-global-search::before{
-  content:"";
-  display:block;
-  flex:0 0 18px;
-  height:18px;
-  visibility:hidden;
-}
-.filter-card .filter-controls>.filter-actions button{
-  box-sizing:border-box;
-  height:38px!important;
-  min-height:38px!important;
-  padding:7px 12px;
-  margin:0!important;
-}
-@media(max-width:760px){
-  .filter-card>.filter-controls{
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  }
-  .filter-card .filter-controls>.filter-actions{
-    grid-column:1/-1;
-    min-height:38px;
-    align-items:center!important;
-  }
-}
-@media(max-width:420px){
-  .filter-card>.filter-controls{
-    grid-template-columns:minmax(0,1fr)!important;
-  }
-  .filter-card .filter-controls>.filter-actions{
-    grid-column:1;
-  }
-}
