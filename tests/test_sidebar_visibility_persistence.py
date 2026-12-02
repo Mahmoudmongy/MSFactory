@@ -32,7 +32,7 @@ def test_hidden_screens_are_restored_from_company_settings():
 
 def test_screen_visibility_changes_are_saved_through_company_settings():
     assert "function wrapScreenVisibilitySave()" in WRITE_BRIDGE
-    assert "for (const name of ['screensApply', 'screensShowAll', 'saveCust'])" in WRITE_BRIDGE
+    assert "for (const name of ['screensApply', 'screensShowAll', 'saveCust', 'saveSidebarAndScreens'])" in WRITE_BRIDGE
     assert "sidebar_hidden_screens: JSON.stringify(hidden)" in WRITE_BRIDGE
     assert "wrapScreenVisibilitySave();" in WRITE_BRIDGE
 
