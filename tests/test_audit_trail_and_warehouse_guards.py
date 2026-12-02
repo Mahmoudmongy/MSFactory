@@ -4,7 +4,10 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT = (ROOT / "legacy/js/audit-trail.js").read_text(encoding="utf-8")
-APP = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")\nBRIDGE = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")\nSUPABASE = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")\nREAD_BRIDGE = (ROOT / "legacy/js/read-bridge.js").read_text(encoding="utf-8")
+APP = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+BRIDGE = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
+SUPABASE = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")
+READ_BRIDGE = (ROOT / "legacy/js/read-bridge.js").read_text(encoding="utf-8")
 
 
 def test_audit_details_are_structured_and_not_raw_json():
