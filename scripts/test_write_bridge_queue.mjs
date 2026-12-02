@@ -544,3 +544,14 @@ test('damage linked to a work order is rejected rather than silently misposted',
   assert.match(adapter, /لم يتم حفظ الحركة/);
   assert.match(adapter, /data: null, error: new Error\(message\)/);
 });
+
+
+test('invoice bridge preserves free-line accounts and blocks unsupported invoice paths', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  assert.match(bridge, /account_id:\s*line\.a\s*\?\s*serverIdOf\(accounts\s*\|\|\s*\[\],\s*line\.a\)/);
+  assert.match(bridge, /لا يمكن إنشاء صنف جديد من داخل فاتورة المشتريات/);
+  assert.match(bridge, /توجيه فاتورة مشتريات مباشرة إلى أمر إنتاج غير مدعوم/);
+  assert.doesNotMatch(app, /i=\{id:itemId,cloudId:String\(itemId\)/);
+});
