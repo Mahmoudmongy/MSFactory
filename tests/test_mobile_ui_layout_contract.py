@@ -632,3 +632,14 @@ def test_screen_date_filters_follow_the_financial_statements_period():
     reports = (ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js").read_text(encoding="utf-8")
     assert 'const period=factoryReportingPeriod();return i==="from"?period.from:i==="to"?period.to:""' in app
     assert 'fbar("reports",[["from","date"' in reports
+
+
+def test_portalled_dropdowns_track_and_cleanup_mobile_visual_viewport_events():
+    source = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
+    start = source.index("function factoryEnhanceCombos(")
+    end = source.index("function factoryEnhanceRowActionIcons(", start)
+    combo = source[start:end]
+    assert "window.visualViewport?.addEventListener('resize',onViewportChange)" in combo
+    assert "window.visualViewport?.addEventListener('scroll',onViewportChange)" in combo
+    assert "window.visualViewport?.removeEventListener('resize',onViewportChange)" in combo
+    assert "window.visualViewport?.removeEventListener('scroll',onViewportChange)" in combo
