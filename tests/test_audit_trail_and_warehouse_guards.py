@@ -194,4 +194,5 @@ def test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close
 
     assert "if(Array.isArray(deferred))" in app
     assert "if(Array.isArray(deferred))" in app[app.index("const closePageNow="):]
+    assert "const target=CUR,close=()=>closePageNow(target)" in app
     assert "await writeQueue.enqueue(operation, work, runWork)" in source
