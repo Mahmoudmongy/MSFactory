@@ -371,6 +371,7 @@ function factoryEnhanceNameSelects(root){
    if(e.key==="Escape"){closeList();input.blur();}
    if(e.key==="Enter"){const first=list.querySelector("button");if(first){e.preventDefault();first.click();}}
   });
+  input.addEventListener("blur",()=>{if(!list.contains(document.activeElement))closeList();});
   sel.addEventListener("change",()=>{input.value=selected();input.dataset.lastValue=sel.value;closeList();});
   sel.insertAdjacentElement("beforebegin",wrapper);wrapper.append(input,sel);sel.style.display="none";
   document.body.appendChild(list);
@@ -379,12 +380,16 @@ function factoryEnhanceNameSelects(root){
   document.addEventListener("pointerdown",onOutsidePointerDown,true);
   document.addEventListener("scroll",onViewportChange,true);
   window.addEventListener("resize",onViewportChange);
+  window.visualViewport?.addEventListener("resize",onViewportChange);
+  window.visualViewport?.addEventListener("scroll",onViewportChange);
   const cleanupObserver=new MutationObserver(()=>{
    if(!wrapper.isConnected){
     closeList();list.remove();cleanupObserver.disconnect();
     document.removeEventListener("pointerdown",onOutsidePointerDown,true);
     document.removeEventListener("scroll",onViewportChange,true);
     window.removeEventListener("resize",onViewportChange);
+    window.visualViewport?.removeEventListener("resize",onViewportChange);
+    window.visualViewport?.removeEventListener("scroll",onViewportChange);
    }else if(!list.hidden)positionList();
   });
   cleanupObserver.observe(document.body,{childList:true,subtree:true});
