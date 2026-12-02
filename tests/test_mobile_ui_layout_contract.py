@@ -600,8 +600,8 @@ def test_stock_and_production_action_icons_stay_horizontal_and_compact():
     assert production.count('factory-icon-action') >= 6
     assert stock.count('factory-icon-action') >= 3
     assert 'flex-flow:row nowrap' in css
-    assert 'factory-production-table td.factory-action-column{min-width:190px}' in css
-    assert 'factory-stock-table td.factory-action-column{min-width:112px}' in css
+    assert 'factory-production-table td.factory-action-column{min-width:232px}' in css
+    assert 'factory-stock-table td.factory-action-column{min-width:136px}' in css
 
 
 def test_document_date_input_and_select_controls_share_aligned_dimensions():
