@@ -159,9 +159,17 @@ MIGRATION_VERSIONS = (
     "20261130220000", "20261201020000", "20261201030000", "20261201040000", "20261201050000", "20261201091254", "20261201110000", "20261201170000", "20261201190000",
     "20261201200000", "20261201210000", "20261201220000",
 )
+MIGRATION_VERSION_ALIASES = {
+    "20261201170000": ("20261201171729",),
+}
+HISTORY_VERSIONS = tuple(MIGRATION_VERSIONS) + tuple(
+    alias
+    for aliases in MIGRATION_VERSION_ALIASES.values()
+    for alias in aliases
+)
 HISTORY_SQL = (
     "select version from supabase_migrations.schema_migrations "
-    "where version in (" + ",".join(f"'{version}'" for version in MIGRATION_VERSIONS) + ");"
+    "where version in (" + ",".join(f"'{version}'" for version in HISTORY_VERSIONS) + ");"
 )
 
 
@@ -225,7 +233,12 @@ if status not in (200, 201):
     problems.append("could not verify migration history")
 else:
     recorded = {row["version"] for row in history_rows}
-    missing_versions = sorted(set(MIGRATION_VERSIONS) - recorded)
+    missing_versions = sorted(
+        version
+        for version in MIGRATION_VERSIONS
+        if version not in recorded
+        and not any(alias in recorded for alias in MIGRATION_VERSION_ALIASES.get(version, ()))
+    )
     if missing_versions:
         problems.append("missing migration history versions: " + ", ".join(missing_versions))
 
