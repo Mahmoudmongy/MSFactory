@@ -151,6 +151,9 @@ assert "Reconfirm Preview head immediately before applying Production migrations
 assert "Reconfirm Preview head immediately before Worker deployment" in preview_workflow_source
 assert "Reconfirm Main head immediately before applying Production migrations" in production_workflow_source
 assert "Reconfirm Main head immediately before Worker deployment" in production_workflow_source
+assert "[preview-only:PR-57]" in production_workflow_source
+assert "git log -1 --format=%B HEAD" in production_workflow_source
+assert "PR #57 is explicitly Preview-only" in production_workflow_source
 assert preview_workflow_source.index("python3 scripts/verify_migrations.py") < preview_workflow_source.index("Reconfirm Preview head immediately before Worker deployment") < preview_workflow_source.index("wrangler deploy")
 assert production_workflow_source.index("python3 scripts/verify_migrations.py") < production_workflow_source.index("Reconfirm Main head immediately before Worker deployment") < production_workflow_source.index("wrangler deploy")
 for deployment in (preview_workflow_source, production_workflow_source):
