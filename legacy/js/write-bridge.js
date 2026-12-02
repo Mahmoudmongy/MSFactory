@@ -75,8 +75,8 @@ function wrapSave(name, { watch, plan, detectUpdates = false }) {
   const original = window[name];
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (
-    const context = captureUiContext();...args) {
+  const wrapped = function (...args) {
+    const context = captureUiContext();
     return serializeUiMutation(async () => {
     const state = window.__factoryGetState?.() || {};
     const before = Object.fromEntries(watch.map((key) => [key, [...(state[key] || [])]]));
@@ -355,8 +355,8 @@ function wrapBizSave() {
   const original = window.saveBiz;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (
-    const context = captureUiContext();...args) {
+  const wrapped = function (...args) {
+    const context = captureUiContext();
     return serializeUiMutation(async () => {
     const ui = beginWriteUiDeferral(context);
     let result, queueStarted = false;
@@ -397,8 +397,8 @@ function wrapProfitMarginSave() {
   const original = window.savePct;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (
-    const context = captureUiContext();...args) {
+  const wrapped = function (...args) {
+    const context = captureUiContext();
     return serializeUiMutation(async () => {
     const ui = beginWriteUiDeferral(context);
     let result, queueStarted = false;
@@ -429,8 +429,7 @@ function wrapDocumentDelete() {
   const original = window.delGo;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (
-    const context = captureUiContext();source, id) {
+  const wrapped = function (source, id) {
     return serializeUiMutation(async () => {
     const state = window.__factoryGetState?.() || {};
     const permissionScreen = window.factoryPermissionScreenForSource?.(source, id) || null;
@@ -854,8 +853,8 @@ export function installWriteBridge() {
   function wrapProductionAction(name, makeRequest) {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) return;
-    const wrapped = function (
-    const context = captureUiContext();...args) {
+    const wrapped = function (...args) {
+    const context = captureUiContext();
       return serializeUiMutation(async () => {
       const ui = beginWriteUiDeferral(context);
       let result, queueStarted = false;
@@ -887,8 +886,8 @@ export function installWriteBridge() {
   function wrapProductionCost() {
     const original = window.saveX;
     if (typeof original !== 'function' || original.__factoryWrapped) return;
-    const wrapped = function (
-    const context = captureUiContext();id, ...args) {
+    const wrapped = function (id, ...args) {
+      const context = captureUiContext();
       return serializeUiMutation(async () => {
       const ui = beginWriteUiDeferral(context);
       const beforeState = window.__factoryGetState?.() || {};
@@ -1230,8 +1229,8 @@ function wrapScreenVisibilitySave() {
   for (const name of ['screensApply', 'screensShowAll', 'saveCust', 'saveSidebarAndScreens']) {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) continue;
-    const wrapped = function (
-    const context = captureUiContext();...args) {
+    const wrapped = function (...args) {
+    const context = captureUiContext();
       return serializeUiMutation(async () => {
       const ui = beginWriteUiDeferral(context);
       const beforeState = window.__factoryGetState?.() || {};
