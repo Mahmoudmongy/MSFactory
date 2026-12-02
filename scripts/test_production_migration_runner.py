@@ -29,6 +29,7 @@ EXPECTED_VERSIONS = (
     "20261201200000",
     "20261201210000",
     "20261201220000",
+    "20261202171653",
 )
 
 EXPECTED_FUNCTIONS = {
@@ -52,6 +53,7 @@ EXPECTED_FUNCTIONS = {
     ("private", "complete_work_order_manager_atomic_internal"),
     ("private", "add_work_order_cost_manager_atomic_internal"),
     ("private", "cancel_work_order_manager_atomic_internal"),
+    ("private", "prevent_closed_manual_journal_entry_edit"),
     ("public", "start_work_order"),
     ("public", "complete_work_order"),
     ("public", "add_work_order_cost"),
@@ -148,6 +150,9 @@ for deployment in (preview_workflow_source, production_workflow_source):
     assert deployment.index("npm run build") < deployment.index("python3 scripts/apply_migrations.py")
     assert deployment.index("python3 scripts/apply_migrations.py") < deployment.index("wrangler deploy")
 assert "POLICIES_SQL" in verify_source
+assert "document:delete" in verify_source
+assert "guard_manual_journal_entry_closed_period" in verify_source
+assert "20261202171653" in verify_source
 assert "select_count" in verify_source and "restrictive_delete_count" in verify_source
 
 print(
