@@ -57,8 +57,11 @@ BEGIN
       RAISE EXCEPTION 'Bank screen write permission is required for cash transfers'
         USING ERRCODE='42501';
     END IF;
-    IF jsonb_typeof(p_lines) IS DISTINCT FROM 'array'
-       OR jsonb_array_length(p_lines)<2 THEN
+    IF jsonb_typeof(p_lines) IS DISTINCT FROM 'array' THEN
+      RAISE EXCEPTION 'A cash transfer requires a journal-lines array'
+        USING ERRCODE='22023';
+    END IF;
+    IF jsonb_array_length(p_lines)<2 THEN
       RAISE EXCEPTION 'A cash transfer requires at least two journal lines'
         USING ERRCODE='22023';
     END IF;
@@ -140,7 +143,7 @@ BEGIN
     'debit',l.credit,
     'credit',l.debit,
     'contact_id',l.contact_id,
-    'description','عكس: '||l.description
+    'description','عكس: '||COALESCE(l.description,'')
   ) ORDER BY l.id)
   INTO v_lines
   FROM public.journal_lines l
