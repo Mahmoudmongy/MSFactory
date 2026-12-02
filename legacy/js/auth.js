@@ -1,4 +1,4 @@
-import { supabase } from './supabase.js?v=26';
+import { supabase } from './supabase.js?v=28';
 
 const $ = (id) => document.getElementById(id);
 const status = $('auth-status');
