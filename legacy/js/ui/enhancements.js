@@ -322,11 +322,17 @@ function factoryEnh(){const root=ACT||document;factoryNormalizeFormActions(root)
   try{d.open=localStorage.getItem(k)==="1"}catch(_){}
  });root.querySelectorAll("[data-factory-global-search]").forEach(factorySearchApply);if(typeof compactFormFields==="function")compactFormFields(root);factorySyncDateBoxes(root);factoryRefreshEndDates();factoryStartDayRollover();}
 
+function factoryEnsureOverlayStyles(){
+ if(document.getElementById("factory-overlays-css"))return;
+ const link=document.createElement("link");link.id="factory-overlays-css";link.rel="stylesheet";link.href="./css/overlays.css?v=1";
+ document.head.appendChild(link);
+}
 function factoryEnhanceNameSelects(root){
  const ids=["pt","vp","wi","it","materialItem","materialWarehouse","a0","pwh","ty","ww","rw"];
  root.querySelectorAll("select").forEach(sel=>{
   if(!ids.includes(sel.id)||sel.multiple||sel.dataset.factorySearchReady==="1")return;
   if(sel.dataset.factoryCombo==="1")return;
+  factoryEnsureOverlayStyles();
   sel.dataset.factorySearchReady="1";
   const wrapper=document.createElement("div");wrapper.className="factory-search-select";
   const input=document.createElement("input");input.type="search";input.autocomplete="off";input.spellcheck=false;
