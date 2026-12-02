@@ -65,3 +65,12 @@ def test_manual_journals_hydrate_with_editable_source_and_database_identity():
     assert "cloudId: String(entry.id)" in body
     assert "source_type: entry.source_type || ''" in body
     assert "reversed_by_entry_id: entry.reversed_by_entry_id ?? null" in body
+
+
+def test_draft_work_order_keeps_finished_goods_warehouse_separate_from_material_warehouses():
+    sql = (ROOT / "supabase/migrations/20261201190000_update_draft_work_orders.sql").read_text(encoding="utf-8")
+    assert "v_finished_wh integer" in sql
+    assert "v_finished_wh:=v_wh" in sql
+    assert "warehouse_id=v_finished_wh" in sql
+    assert "      v_finished_wh," in sql
+    assert "warehouse_id=v_wh AND company_id=p_company_id" not in sql
