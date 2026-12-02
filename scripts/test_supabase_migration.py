@@ -597,6 +597,8 @@ def main() -> None:
             )
 
         private_guard_signatures = [
+            "private.post_journal_entry_screen_internal(integer,date,text,jsonb,text,text)",
+            "private.reverse_journal_entry_screen_internal(integer,integer,date,text)",
             "private.is_manager_imported_record(integer,text,integer)",
             "private.update_payment_batch_screen_internal(integer,integer,jsonb)",
             "private.assert_manager_work_order_mutable(integer,integer)",
