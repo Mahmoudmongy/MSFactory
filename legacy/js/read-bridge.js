@@ -318,6 +318,7 @@ function mapJournal(rows) {
       desc: entry.memo || '',
       src: legacySource,
       source_type: entry.source_type || '',
+      is_cash_only: entry.is_cash_only === true,
       sourceId: entry.source_id ?? 0,
       reversed_by_entry_id: entry.reversed_by_entry_id ?? null,
       reverses_entry_id: entry.reverses_entry_id ?? null,
