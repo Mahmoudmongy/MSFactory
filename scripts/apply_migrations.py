@@ -40,6 +40,7 @@ MIGRATIONS = [
     "supabase/migrations/20261202230000_revoke_private_cash_only_helper_execute.sql",
     "supabase/migrations/20261203000000_bootstrap_manager_sales_editability.sql",
     "supabase/migrations/20261203010000_support_explicit_payment_batch_allocations.sql",
+    "supabase/migrations/20261203020000_route_payment_batch_through_allocation_helper.sql",
 ]
 
 
