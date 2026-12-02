@@ -324,6 +324,9 @@ def test_manual_stock_movements_open_read_only_details_from_the_audit_log():
     assert "function viewStockMovement(id)" in APP
     assert "window.viewStockMovement=viewStockMovement" in APP
     assert "الحركة محفوظة كسجل مخزون غير قابل للحذف المباشر" in APP
+    overlays = (ROOT / "legacy/css/overlays.css").read_text(encoding="utf-8")
+    assert "factory-stock-movement-detail" in APP
+    assert "factory-stock-movement-detail-row" in overlays
     assert "'variant_id',sm.variant_id" in sql
     assert "'reversed_by_movement_id',sm.reversed_by_movement_id" in sql
     start = READ_BRIDGE.index("function mapMovements(rows)")
