@@ -264,11 +264,11 @@ function auditActions(row) {
     }
   }
   if(posted&&canDelete&&!record.manager_read_only&&!reversed&&['doc','vch','po','je','wo'].includes(source))
-    html+='<button type="button" class="g factory-icon-action" data-audit-action="reverse" data-source="'+source+'" data-record-id="'+id+'" title="'+text('تراجع آمن','Safe reversal')+'">'+text('تراجع','Reverse')+'</button>';
+    html+='<button type="button" class="g factory-icon-action" data-audit-action="reverse" data-source="'+source+'" data-screen="'+esc(permissionScreen)+'" data-record-id="'+id+'" title="'+text('تراجع آمن','Safe reversal')+'">'+text('تراجع','Reverse')+'</button>';
   if(canDelete&&source==='doc'&&draft&&!record.manager_read_only)
-    html+='<button type="button" class="d factory-icon-action" data-audit-action="delete-draft" data-source="doc" data-record-id="'+id+'" title="'+text('حذف المسودة','Delete draft')+'">'+text('حذف','Delete')+'</button>';
+    html+='<button type="button" class="d factory-icon-action" data-audit-action="delete-draft" data-source="doc" data-screen="'+esc(permissionScreen)+'" data-record-id="'+id+'" title="'+text('حذف المسودة','Delete draft')+'">'+text('حذف','Delete')+'</button>';
   if(canDelete&&source==='po'&&Number(record.st)===0&&!record.manager_read_only)
-    html+='<button type="button" class="d factory-icon-action" data-audit-action="delete-draft" data-source="po" data-record-id="'+id+'" title="'+text('إلغاء مسودة أمر الإنتاج','Cancel production draft')+'">'+text('إلغاء','Cancel')+'</button>';
+    html+='<button type="button" class="d factory-icon-action" data-audit-action="delete-draft" data-source="po" data-screen="'+esc(permissionScreen)+'" data-record-id="'+id+'" title="'+text('إلغاء مسودة أمر الإنتاج','Cancel production draft')+'">'+text('إلغاء','Cancel')+'</button>';
   html+='</span>';
   return html;
 }
