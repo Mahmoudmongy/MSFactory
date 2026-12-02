@@ -73,6 +73,7 @@ function status(message, error = false) {
 }
 
 function ensureUi() {
+  window.factoryEnsureOverlayStyles?.();
   if (document.getElementById('factory-audit-open')) return;
   const tabs = document.getElementById('tabs');
   if (!tabs?.parentNode) return;
