@@ -627,8 +627,8 @@ def test_stock_and_production_print_actions_use_distinct_svg_icons():
     assert production.count('<svg viewBox="0 0 24 24"') >= 2
 
 
-def test_screen_date_filters_are_isolated_from_financial_period():
+def test_screen_date_filters_follow_the_financial_statements_period():
     app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
-    reports = (ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js").read_text(encoding="utf-8")
-    assert 'i==="from"?"":i==="to"?td():""' in app
+    reports = (ROOT / "legacy" / "js" / "screens" / "reports.js").read_text(encoding="utf-8")
+    assert 'const period=factoryReportingPeriod();return i==="from"?period.from:i==="to"?period.to:""' in app
     assert 'fbar("reports",[["from","date"' in reports
