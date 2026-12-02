@@ -20,7 +20,8 @@ def read(path: Path) -> str:
 
 
 def body(source: str, name: str) -> str:
-    return source.split(f"function {name}()", 1)[1].split("\n}", 1)[0]
+    start = source.index(f"function {name}")
+    return source[start:].split("\n}", 1)[0]
 
 
 def test_the_statements_screen_reads_the_master_period():
