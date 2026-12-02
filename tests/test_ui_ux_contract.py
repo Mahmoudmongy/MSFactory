@@ -301,9 +301,10 @@ def test_legacy_date_filters_allow_native_keyboard_entry_and_explicit_apply() ->
     assert 'type="search" inputmode="search"' in LEGACY_JS
     assert 'inputmode="none"' not in LEGACY_JS
     assert 'filter-date-apply' in LEGACY_JS
-    focusout_start = LEGACY_JS.index('document.addEventListener("focusout",factoryHandleGlobalSearchEvent,true)')
-    focusout_end = LEGACY_JS.index('document.addEventListener("compositionend",factoryHandleGlobalSearchEvent,true)', focusout_start)
-    assert 'commitFilterDateGroup(key);' not in LEGACY_JS[focusout_start:focusout_end]
+    focusout_start = LEGACY_JS.index("function factoryHandleGlobalSearchEvent(event)")
+    focusout_end = LEGACY_JS.index("function clearFactoryFilters(k)", focusout_start)
+    assert "factorySearchApply(input)" in LEGACY_JS[focusout_start:focusout_end]
+    assert "commitFilterDateGroup" not in LEGACY_JS[focusout_start:focusout_end]
     assert 'button.filter-quick-period.on' in LEGACY_CSS
     assert 'main button.g.on' in LEGACY_TABLES_CSS
 
