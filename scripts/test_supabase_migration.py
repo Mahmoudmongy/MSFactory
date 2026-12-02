@@ -314,7 +314,7 @@ def main() -> None:
             raise RuntimeError("Live RPC reconciliation migration did not install all nine canonical functions")
         expected_rpc_hashes = {
             "update_item": "a27bf2742e2655456bdb44473210245e",
-            "factory_load_bootstrap": "8e306b46fd593bb5e24c30da58dfe2b4",
+            "factory_load_bootstrap": "16f629b4d120cad152676f43c0322835",
             "archive_manager_import_copy": "d803923786a78dc75c76ed582eb52038",
             "import_manager_transactions": "1fe5501c71a40c82bdd01373d02e88dd",
             "value_manager_import_stock": "ccef9b93bd3bd4ba7655c1b8934f1831",
