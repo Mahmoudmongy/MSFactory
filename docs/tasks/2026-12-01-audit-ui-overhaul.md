@@ -345,3 +345,8 @@
 - تم التحقق من تطابق cache versions في index.html وsw.js والوحدات المشتركة؛ Service Worker cache أصبح `factory-v460`.
 - لم يحدث نشر Preview أو Production، ولم تُطبق migrations أو تُكتب بيانات على Supabase Production. نشر Preview سيطبق migrations على Production المشتركة، لذا يتطلب نجاح CI ومراجعة SQL أولاً.
 - ما زال غير مكتمل: مراجعة نهائية موثقة لكل الـ73 ملفاً، تشغيل CI على الرأس الحالي، اختبار بصري فعلي لكل المقاسات والثيمات، اختبار طباعة من المتصفح، قياس الأداء، ثم قرار الدمج والنشر والتحقق بعدهما.
+
+
+## تثبيت هوية SHA التي يختبرها CI — 2 ديسمبر 2026
+- فحص `.github/workflows/ci.yml` كشف أن Checkout في PR يستخدم اسم الفرع (`github.head_ref`) بدلاً من SHA الحدث؛ إذا تحرك الفرع قبل بدء Job فقد يختبر CI كوداً مختلفاً عن SHA المرتبط بنتيجة GitHub.
+- سيُثبّت Checkout على `github.event.pull_request.head.sha` في أحداث PR، وعلى `github.sha` في أحداث push، لضمان أن SHA المختبَر هو نفسه الذي تستخدمه بوابات النشر. الملفات المحددة: `.github/workflows/ci.yml`, `tests/test_deployment_portability.py`.
