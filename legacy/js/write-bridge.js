@@ -318,9 +318,8 @@ function wrapDocumentDelete() {
     }
     const cp = window.__factoryAuthProfile || null;
     const effectPermission = ({ doc: 'invoices', po: 'production', vch: 'invoices', je: 'settings', wo: 'inventory' })[source];
-    if (cp && !cp.is_admin && ((source !== 'vch' && cp.permissions?.inventory !== true) ||
-        cp.permissions?.[effectPermission] !== true)) {
-      notify('حذف الحركة يتطلب صلاحية القسم المرتبط بها' + (source === 'vch' ? '' : ' وصلاحية المخزون'));
+    if (cp && !cp.is_admin && cp.permissions?.[effectPermission] !== true) {
+      notify('تنفيذ التراجع أو الحذف يتطلب صلاحية القسم المرتبط بالحركة.');
       return;
     }
 
