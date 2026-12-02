@@ -786,7 +786,7 @@ function editDoc(id){
  if(d.manager_read_only&&!d.manager_editable){
   toast(d.t==="sret"||d.t==="pret"
    ?"مرتجعات Manager تُصحح بمستند عكسي مستقل حتى لا تتكرر حركة المخزون أو القيد"
-   :"هذا المستند المستورد غير متاح للتعديل المباشر");
+   :"هذه الفاتورة المستوردة لا تستوفي شروط التعديل الآمن: يلزم استيراد مكتمل وربط القيد الأصلي.");
   return;
  }
  const source=returnSourceFor(d.t,d.originalId);
@@ -2217,7 +2217,7 @@ function invoiceEditAction(d,screenOverride){
   (d.t==="pur"&&status==="issued"&&!d.manager_read_only&&Number(d.paid||0)===0);
  const arg=JSON.stringify(String(d.id));
  if(!eligible){
-  const reason=d.manager_read_only?"مستند تاريخي من Manager.io لا يسمح هذا المسار بتعديله":
+  const reason=d.manager_read_only?"لا يمكن تعديل فاتورة Manager.io بأمان دون استيراد مكتمل وربط القيد الأصلي.":
    d.t==="pur"&&status==="issued"&&Number(d.paid||0)>0?"فاتورة الشراء مرتبطة بسداد؛ سوِّ السداد أولاً قبل التعديل":
    "لا يمكن تعديل الفاتورة في حالتها الحالية";
   return `<button type="button" class="g factory-icon-action" disabled aria-label="التعديل غير متاح" title="${esc(reason)}">${ico("edit")}<span>غير متاح</span></button>`;
