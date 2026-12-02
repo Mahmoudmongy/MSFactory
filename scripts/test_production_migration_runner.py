@@ -113,6 +113,8 @@ assert "on:\n  push:" not in workflow_source
 
 assert "on conflict do nothing" in apply_source.lower()
 assert "already_versions" in apply_source
+assert "history_versions = list(dict.fromkeys(" in apply_source
+assert "alias for aliases in VERSION_ALIASES.values()" in apply_source
 assert "has_function_privilege" in verify_source
 for deployment in (preview_workflow_source, production_workflow_source):
     assert "group: msfactory-production-schema-and-deploy" in deployment
