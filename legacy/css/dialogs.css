@@ -42,7 +42,7 @@ body.factory-modal-active #tabs{display:none!important}
 
 
 @media(max-width:640px){
-  
+
   .factory-modal-panel .row:has(.factory-modal-back):not(.factory-preview-actions){gap:var(--sp-3)}
   .factory-modal-panel .row:has(.factory-modal-back):not(.factory-preview-actions)>button{
     flex:1 1 0;
@@ -56,13 +56,13 @@ body.factory-modal-active #tabs{display:none!important}
     line-height:var(--lh-tight);
   }
 
-  
+
   .factory-modal-panel .ph .row{justify-content:flex-end;width:100%;gap:6px;
     margin-inline-start:auto;flex-wrap:wrap}
-  
+
   .factory-modal-panel .ph .row>button{flex:0 1 auto;width:auto;min-width:0;
     max-width:none;padding:3px 7px;
-    
+
     font-size:11.5px!important;min-height:30px!important;height:30px!important;
     white-space:nowrap;overflow:visible;text-overflow:clip;
     /* Naskh glyphs are taller than the line box; keep room for the tails. */
@@ -71,7 +71,7 @@ body.factory-modal-active #tabs{display:none!important}
     white-space:nowrap}
   .factory-modal-panel .ph h2,.factory-modal-panel .ph h3{line-height:1.5;
     overflow:visible}
-  
+
   .factory-modal-panel .row:has(.factory-modal-back)>button.doc-back,
   .factory-modal-panel .row:has(.factory-modal-back)>button.factory-modal-back{
     flex:0 0 auto;
@@ -84,7 +84,7 @@ body.factory-modal-active #tabs{display:none!important}
 .factory-modal-panel .factory-preview-actions{
   display:flex;flex-wrap:wrap;align-items:center;gap:6px;
   margin:14px 0 0;padding:0;width:100%;min-width:0;max-width:100%;
-  
+
   direction:ltr;justify-content:flex-start}
 
 .factory-modal-panel .row.factory-preview-actions{
@@ -93,18 +93,18 @@ body.factory-modal-active #tabs{display:none!important}
 .factory-modal-panel .factory-preview-actions>button{
   flex:0 0 auto;width:auto;max-width:none;white-space:nowrap;
   box-sizing:border-box;font-size:11.5px!important;
-  
+
   min-height:34px!important;height:34px!important;padding:3px 10px!important;
   line-height:1.5;overflow:visible;text-overflow:clip;
-  
+
   display:inline-flex!important;align-items:center;justify-content:center;gap:5px}
 .factory-modal-panel .factory-preview-actions>button>svg{flex:0 0 auto}
 .factory-modal-panel .factory-preview-actions>button>span{
   white-space:nowrap;overflow:visible;text-overflow:clip;
-  
+
   display:inline-block;line-height:1.35;flex:0 0 auto}
 @media(max-width:430px){
-  
+
   .factory-modal-panel .factory-preview-actions{gap:4px;flex-wrap:nowrap}
   .factory-modal-panel .factory-preview-actions>button{
     flex:0 0 auto;padding:2px 6px!important;font-size:10.5px!important;
@@ -118,7 +118,7 @@ body.factory-modal-active #tabs{display:none!important}
  .factory-modal-panel>.fpage{padding:46px 12px 14px;border-radius:13px}
 }
 @media(max-width:420px){
- 
+
  .factory-modal-backdrop{padding:10px}
  .factory-modal-panel{width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}
  .factory-modal-panel>.fpage{padding-inline:6px}
