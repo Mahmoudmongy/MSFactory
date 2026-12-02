@@ -554,7 +554,22 @@ const srtAsc=a=>[...a].sort((x,y)=>{const p=srtDate(x),q=srtDate(y);return p<q?-
 const srt=a=>srtAsc(a).reverse();
 /* ===== view / edit / delete of any record ===== */
 function openRef(src,id){if(src=="doc")inv(id);else if(src=="po")poView(id);else refView(id,src)}
-function editRef(src,id){if(!can("edit"))return;if(src=="doc")editDoc(id);else if(src=="vch")editV(id);else if(src=="po")editPO(id);else if(src=="je"||src=="manager_import")editJ(id)}
+function factoryPermissionScreenForSource(src,id){
+ const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>String(x.id)===String(id));
+ if(src==="doc")return row?.t||"sale";
+ if(src==="vch")return row?.dir==="in"?"rc":"py";
+ if(src==="po")return "prod";
+ if(src==="je")return row?.source_type==="cash_transfer"?"bank":"je";
+ if(src==="wo")return "stock";
+ if(src==="manager_import")return "je";
+ return tab;
+}
+function editRef(src,id,screenOverride){
+ const targetScreen=screenOverride||factoryPermissionScreenForSource(src,id);
+ if(!can("edit",targetScreen))return;
+ window.__factoryPermissionScreenOverride=targetScreen;
+ if(src=="doc")editDoc(id);else if(src=="vch")editV(id);else if(src=="po")editPO(id);else if(src=="je"||src=="manager_import")editJ(id)
+}
 // Ledger rows carry (src, rid), and the same numeric id exists in several
 // namespaces, so filtering on rid alone mixed a document with an unrelated
 // voucher that happened to share the id. Match both when the caller knows the
@@ -594,7 +609,7 @@ function voucherLedgerRows(id){
  // Imported vouchers predate the journal link; fall back to the reference.
  return (S.L||[]).filter(l=>l&&(l.src==="payment"||(v.manager_read_only&&l.src==="manager_import"))&&l.ref&&v.no&&l.ref===v.no);
 }
-function delRef(src,id){if(!can("del"))return;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}
+function delRef(src,id,screenOverride){const targetScreen=screenOverride||factoryPermissionScreenForSource(src,id);if(!can("del",targetScreen))return;window.__factoryPermissionScreenOverride=targetScreen;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){window.__factoryPermissionScreenOverride=null;toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}
  if(src==="doc"&&row&&["sale","pur"].includes(row.t)&&String(row.st??row.status).toLowerCase()==="draft"){sh(`<h3>تأكيد حذف المسودة</h3><p>سيتم حذف مسودة الفاتورة غير المرحلة فقط. لن يتم حذف أي فاتورة مرحّلة أو أثر محاسبي محفوظ.</p><div class="row fpage-actions"><button class="rd" onclick="delGo('${src}',${id})">نعم، احذف المسودة</button>${bk}</div>`);return}
  if(src==="po"&&row&&Number(row.st)===0){sh(`<h3>تأكيد إلغاء أمر الإنتاج</h3><p>سيتم إلغاء أمر الإنتاج غير المنفذ مع الاحتفاظ بسجل التدقيق.</p><div class="row fpage-actions"><button class="rd" onclick="delGo('${src}',${id})">إلغاء المسودة</button>${bk}</div>`);return}
  sh(`<h3>تأكيد التراجع</h3><p>سيتم إنشاء حركة عكسية لإلغاء الأثر المحاسبي والمخزني للحركة الأصلية. سيظل المستند الأصلي وسجل التدقيق محفوظين.</p><div class="row fpage-actions"><button class="rd" onclick="delGo('${src}',${id})">تأكيد التراجع</button>${bk}</div>`)}
@@ -2162,10 +2177,11 @@ function ppage(title,html,extra,partyName){
  sh(`<div class="ph"><h3>${title}</h3></div>${html}${paperBar}${row}`);
 }
 
-function invoiceEditAction(d){
- if(!d||!can("edit")||!["sale","pur"].includes(d.t))return"";
- const status=String(d.st||d.status||"").toLowerCase();
- const eligible=status==="draft"||!!d.manager_editable||
+function invoiceEditAction(d,screenOverride){
+ const screen=screenOverride||factoryPermissionScreenForSource("doc",d?.id);
+ if(!d||!can("edit",screen)||!["sale","pur"].includes(d.t))return"";
+ const status=String(d.status??d.st??"").toLowerCase();
+ const eligible=status==="draft"||status==="0"||!!d.manager_editable||
   (d.t==="pur"&&status==="issued"&&!d.manager_read_only&&Number(d.paid||0)===0);
  const arg=JSON.stringify(String(d.id));
  if(!eligible){
@@ -2174,7 +2190,7 @@ function invoiceEditAction(d){
    "لا يمكن تعديل الفاتورة في حالتها الحالية";
   return `<button type="button" class="g factory-icon-action" disabled aria-label="التعديل غير متاح" title="${esc(reason)}">${ico("edit")}<span>غير متاح</span></button>`;
  }
- return `<button type="button" class="g factory-icon-action" onclick="editRef('doc',${arg})" aria-label="تعديل الفاتورة" title="تعديل الفاتورة">${ico("edit")}<span>تعديل</span></button>`;
+ return `<button type="button" class="g factory-icon-action" onclick="editRef('doc',${arg},${JSON.stringify(screen)})" aria-label="تعديل الفاتورة" title="تعديل الفاتورة">${ico("edit")}<span>تعديل</span></button>`;
 }
 function inv(id){const d=S.docs.find(x=>x.id==id);ppage(`${TN[d.t]} ${d.no}`,docPrintHtml(d),invoiceEditAction(d)+cloneActionFor(d),pn(d.pid))}
 // Cloning opens the normal invoice form pre-filled with the same party, items,
