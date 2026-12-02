@@ -20,7 +20,7 @@ def test_audit_rows_offer_safe_actions_and_only_delete_drafts():
     assert "data-audit-action=\"reverse\"" in AUDIT
     assert "window.delRef(source,Number(id))" in AUDIT
     assert "data-audit-action=\"delete-draft\"" in AUDIT
-    assert "String(record.st||record.status||'').toLowerCase()==='draft'" in AUDIT
+    assert "statusValue==='draft'||statusValue==='0'" in AUDIT
 
 
 def test_warehouse_editor_is_null_safe_and_server_first():
