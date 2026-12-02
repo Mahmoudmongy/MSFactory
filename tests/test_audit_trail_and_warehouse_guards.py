@@ -198,6 +198,14 @@ def test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close
     assert "if(Array.isArray(deferred))" in app[app.index("const closePageNow="):]
     assert "const target=CUR,close=()=>closePageNow(target)" in app
     assert "await writeQueue.enqueue(operation, work, runWork)" in source
+    assert "captureMutationSnapshot" in source
+    assert "mutationSnapshotChanged" in source
+    assert "restoreMutationSnapshot" in source
+    assert "writeQueue.needsReconciliation" in source
+    assert "window.__factoryCaptureUiContext" in app
+    assert "window.__factoryRunWithUiContext" in app
+    assert "window.__factoryActiveWriteUi?.tab||CUR" in app
+    assert "tab: context?.cur || window.__factoryGetCurrentTab?.() || null" in source
 
 
 def test_database_first_mode_blocks_local_only_stock_recalculation_and_excel_imports():
