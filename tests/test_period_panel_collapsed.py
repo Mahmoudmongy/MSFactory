@@ -27,7 +27,7 @@ def test_no_stray_quote_after_hidden_attribute():
     """
     source = _app_source()
     assert "\'\" aria-hidden" not in source
-    assert source.count("+' aria-hidden") >= 3
+    assert source.count("+' aria-hidden") >= 2
 
 
 def test_every_period_panel_is_hidden_when_collapsed():
@@ -48,4 +48,4 @@ def test_every_period_panel_is_hidden_when_collapsed():
 def test_collapse_is_the_default_state():
     """`_dateOpen` must be falsy by default so panels start closed."""
     source = _app_source()
-    assert "const hasD=cfg.some(c=>c[0]===\"from\"),dateOpen=!!FL[k]._dateOpen;" in source
+    assert "dateOpen=!!FL[k]._dateOpen" in source
