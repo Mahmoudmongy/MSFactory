@@ -176,7 +176,8 @@ def test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close
     start = source.index("function wrapSave(name,")
     end = source.index("async function runWork", start)
     wrapper = source[start:end]
-    assert "const wrapped = async function" in wrapper
+    assert "const wrapped = function" in wrapper
+    assert "return serializeUiMutation(async () => {" in wrapper
     assert "await original.apply(this, args)" in wrapper
     assert "await writeQueue.enqueue(name, work, runWork)" in wrapper
     assert wrapper.index("await writeQueue.enqueue(name, work, runWork)") < wrapper.index("ui.commit()")
@@ -189,6 +190,7 @@ def test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close
             end = len(source)
         body = source[start:end]
         assert "beginWriteUiDeferral()" in body, name
+        assert "serializeUiMutation(async () => {" in body, name
         assert "await writeQueue.enqueue" in body, name
         assert "ui.commit()" in body, name
 
