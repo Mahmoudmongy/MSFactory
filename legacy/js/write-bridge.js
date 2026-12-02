@@ -134,7 +134,7 @@ const json = (path, method, body) => apiJson(path, { method, body: JSON.stringif
 const day = (v) => String(v ?? '').slice(0, 10);
 async function persistReportingPeriod(from,to){
   const start=day(from),end=day(to);
-  if(!start||!end||start>end)throw new Error('فترة التقارير غير صحيحة');
+  if(!end||(start&&start>end))throw new Error('فترة التقارير غير صحيحة');
   const work=[{entity:null,request:()=>json('/settings','PATCH',{settings:{report_period_from:start,report_period_to:end}})}];
   return writeQueue.enqueue('updateStatementsPeriod',work,runWork);
 }
@@ -238,7 +238,7 @@ function wrapStatementsPeriod() {
     const previous = { ...(state.rep || {}) };
     const result = original.apply(this, args);
     const period = state.rep || {};
-    if (!period.from || !period.to) return result;
+    if (!period.to) return result;
     return persistReportingPeriod(period.from, period.to).then(() => result).catch(() => {
       state.rep = previous;
       if (typeof window.factoryResetAllPeriodOverrides === 'function') {
