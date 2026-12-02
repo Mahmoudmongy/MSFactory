@@ -198,3 +198,14 @@ def test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close
     assert "if(Array.isArray(deferred))" in app[app.index("const closePageNow="):]
     assert "const target=CUR,close=()=>closePageNow(target)" in app
     assert "await writeQueue.enqueue(operation, work, runWork)" in source
+
+
+def test_database_first_mode_blocks_local_only_stock_recalculation_and_excel_imports():
+    recalc = APP[APP.index("function recalc(){"):APP.index("function itemForm(", APP.index("function recalc(){"))]
+    assert recalc.index("if(window.__factoryDatabaseFirstReady)") < recalc.index("S.items.forEach")
+    import_go = APP[APP.index("function importGo(){"):APP.index("/* ---- settings ---- */", APP.index("function importGo(){"))]
+    assert 'if(window.__factoryDatabaseFirstReady)' in import_go
+    assert import_go.index('if(window.__factoryDatabaseFirstReady)') < import_go.index('const ok=WZ.out')
+    full_import = APP[APP.index("function importFullConfirm(){"):APP.index("function impCheck(", APP.index("function importFullConfirm(){"))]
+    assert full_import.index('if(window.__factoryDatabaseFirstReady)') < full_import.index('for(const [k,v]')
+    assert "'saveSidebarAndScreens'" in BRIDGE
