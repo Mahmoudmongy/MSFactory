@@ -1339,6 +1339,21 @@ export function installWriteBridge() {
         const cashAccounts = (row.ac || [])
           .map((a) => ({ id: serverIdOf(accts, a.a), amount: Number(a.m) || 0 }))
           .filter((a) => a.id && a.amount > 0);
+        const workOrderId = Number(row.link) || 0;
+        if (workOrderId > 0) {
+          notify('ربط السند بأمر إنتاج غير مدعوم في مسار قاعدة البيانات الحالي؛ لم يتم حفظ السند. احفظه كسند عادي ثم أضف تكلفة أمر الإنتاج من شاشة تكاليف الأمر.');
+          return null;
+        }
+        const allocations = Object.entries(row.alloc || {})
+          .map(([invoiceId, amount]) => ({
+            invoice_id: serverIdOf(state.docs || [], invoiceId),
+            amount: Number(amount) || 0,
+          }))
+          .filter((allocation) => allocation.amount > 0);
+        if (allocations.some((allocation) => !allocation.invoice_id)) {
+          notify('تعذر ربط أحد الفواتير المحددة بسجل محفوظ؛ لم يتم إرسال السند');
+          return null;
+        }
         if (!contactId || !cashAccounts.length) {
           notify('السند يحتاج طرفًا وحسابًا نقديًا محفوظين في قاعدة البيانات');
           return null;
@@ -1351,7 +1366,8 @@ export function installWriteBridge() {
             bank_account_id: account.id,
             amount: account.amount,
           })),
-          reference: row.no || '',
+          allocations,
+          reference: row.desc || row.title || '',
           idempotency_key: idempotencyKey,
         };
       };
@@ -1382,18 +1398,6 @@ export function installWriteBridge() {
         const idempotencyKey = 'payment-edit:' + String(row.id) + ':' + crypto.randomUUID();
         const payload = makePayload(row, idempotencyKey);
         if (!payload) continue;
-        const rawAllocations = Object.entries(row.alloc || {})
-          .map(([invoiceId, amount]) => ({
-            invoiceId,
-            invoice_id: serverIdOf(state.docs || [], invoiceId),
-            amount: Number(amount) || 0,
-          }))
-          .filter((allocation) => allocation.amount > 0);
-        if (rawAllocations.some((allocation) => !allocation.invoice_id)) {
-          notify('تعذر ربط أحد الفواتير المحددة بسجل محفوظ؛ لم يتم إرسال تعديل السند');
-          continue;
-        }
-        payload.allocations = rawAllocations.map(({ invoice_id, amount }) => ({ invoice_id, amount }));
         work.push({
           entity: row,
           request: () => json('/payments/batch/' + paymentId, 'PATCH', payload),
