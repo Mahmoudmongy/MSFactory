@@ -136,7 +136,7 @@ def test_master_period_persistence_failure_is_visible_and_restores_the_previous_
     source = read(WRITE_BRIDGE)
     wrapper = source.split("function wrapStatementsPeriod()", 1)[1].split("function wrapBizSave()", 1)[0]
     assert "const previous = { ...(state.rep || {}) }" in wrapper
-    assert "return persistReportingPeriod(period.from, period.to).then" in wrapper
+    assert "await persistReportingPeriod(period.from, period.to)" in wrapper
     assert "state.rep = previous" in wrapper
     assert "window.factoryResetAllPeriodOverrides()" in wrapper
     assert "writeQueue already reports the failed request" in wrapper
@@ -162,7 +162,8 @@ def test_blank_master_start_date_is_persisted_instead_of_skipped():
     wrapper = writer.split("function wrapStatementsPeriod()", 1)[1].split("function wrapBizSave()", 1)[0]
     assert "if(!end||(start&&start>end))" in persist
     assert "report_period_from:start" in persist
-    assert "if (!period.to) return result;" in wrapper
+    assert "if (!period.to ||" in wrapper
+    assert "String(period.from || '') === String(previous.from || '')" in wrapper
 
 
 def test_smart_assistant_sales_and_purchase_summaries_use_the_master_period():
