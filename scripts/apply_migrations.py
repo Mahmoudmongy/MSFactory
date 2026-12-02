@@ -35,6 +35,7 @@ MIGRATIONS = [
     "supabase/migrations/20261201220000_bootstrap_invoice_journal_links.sql",
     "supabase/migrations/20261202171653_enforce_work_order_cancel_and_closed_journal_period_guards.sql",
     "supabase/migrations/20261202172047_revoke_anon_manager_import_source_read.sql",
+    "supabase/migrations/20261202180000_allow_bank_only_cash_transfer_journal_wrappers.sql",
 ]
 
 
