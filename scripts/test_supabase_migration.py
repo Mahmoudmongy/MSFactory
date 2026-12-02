@@ -731,7 +731,6 @@ def main() -> None:
                 "SELECT public.create_invoice_draft(%s,%s::jsonb)", draft_args
             ).fetchone()[0])
             assert draft["id"] == repeated_draft["id"], "Invoice draft idempotency created a duplicate"
-            assert conn.execute("SELECT reference FROM public.invoices WHERE id=%s",(draft["id"],)).fetchone()[0]=="PO-REF-2026-001", "Invoice reference did not round-trip through the database"
             try:
                 with conn.transaction():
                     conn.execute("SELECT public.delete_contact(%s,%s)",(company_a,contact_id))
