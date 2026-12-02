@@ -23,7 +23,7 @@ const fts=t=>{const d=new Date(t);let h=d.getHours();const ap=h>=12?"PM":"AM";h=
    Saturday, so the week button highlighted "today" and appeared to do nothing. */
 function calculateFactoryPeriodRange(k,offset=0,base=new Date()){
  const day=lday(base),steps=Math.max(0,Math.trunc(Number(offset)||0));
- if(k==="d")return [day,day];
+ if(k==="d"){const selected=lday(new Date(base.getFullYear(),base.getMonth(),base.getDate()-steps));return [selected,selected];}
  if(k==="w"){
   const end=new Date(base.getFullYear(),base.getMonth(),base.getDate()-steps*7),start=new Date(end);
   start.setDate(start.getDate()-6);
@@ -41,7 +41,7 @@ const rng=(k,offset=0)=>calculateFactoryPeriodRange(k,offset);
 const FACTORY_PERIOD_CYCLES=new Map();
 function factoryCyclePeriod(scope,k){
  const key=String(scope||"shared"),current=FACTORY_PERIOD_CYCLES.get(key);
- const offset=(k==="w"||k==="m"||k==="y")&&current?.kind===k?current.offset+1:0;
+ const offset=(k==="d"||k==="w"||k==="m"||k==="y")&&current?.kind===k?current.offset+1:0;
  FACTORY_PERIOD_CYCLES.set(key,{kind:k,offset});
  return rng(k,offset);
 }
@@ -54,7 +54,7 @@ window.factoryPeriodRange=(k,offset=0)=>rng(k,offset);
 window.factoryCyclePeriod=factoryCyclePeriod;
 window.factoryPeriodOffset=factoryPeriodOffset;
 window.factoryResetPeriodCycle=factoryResetPeriodCycle;
-const prs=fn=>U([["d","اليوم"],["w","الأسبوع"],["m","الشهر"]],x=>'<button class="g" onclick="'+fn+"(\'"+x[0]+"\')"+'">'+x[1]+'</button>');
+const prs=fn=>U([["d","اليوم"],["w","الأسبوع"],["m","الشهر"],["y","السنة"]],x=>'<button class="g" onclick="'+fn+"(\'"+x[0]+"\')"+'">'+x[1]+'</button>');
 const GEO0={"القاهرة":["القاهرة الجديدة","مدينة نصر","المعادي","شبرا","مصر الجديدة"],"الجيزة":["الدقي","6 أكتوبر","الشيخ زايد","الهرم","إمبابة"],"الإسكندرية":["المنتزه","سموحة","العجمي","برج العرب"],"الدقهلية":["المنصورة","ميت غمر","السنبلاوين","طلخا"],"الشرقية":["الزقازيق","العاشر من رمضان","بلبيس","فاقوس"],"القليوبية":["بنها","شبرا الخيمة","قليوب","العبور"],"الغربية":["طنطا","المحلة الكبرى","كفر الزيات"],"المنوفية":["شبين الكوم","السادات","منوف"],"البحيرة":["دمنهور","كفر الدوار","رشيد"],"كفر الشيخ":["كفر الشيخ","دسوق"],"دمياط":["دمياط","دمياط الجديدة","رأس البر"],"بورسعيد":["بورسعيد","بورفؤاد"],"الإسماعيلية":["الإسماعيلية","التل الكبير"],"السويس":["السويس"],"الفيوم":["الفيوم","سنورس"],"بني سويف":["بني سويف","الواسطي"],"المنيا":["المنيا","ملوي","مغاغة"],"أسيوط":["أسيوط","ديروط"],"سوهاج":["سوهاج","جرجا"],"قنا":["قنا","نجع حمادي"],"الأقصر":["الأقصر","إسنا"],"أسوان":["أسوان","كوم أمبو"],"البحر الأحمر":["الغردقة","سفاجا"],"الوادي الجديد":["الخارجة","الداخلة"],"مطروح":["مرسى مطروح","العلمين"],"شمال سيناء":["العريش"],"جنوب سيناء":["شرم الشيخ","الطور"]};
 const mk=(id,code,name,t,k,cash)=>({id,code,name,t,k:k||"",cash:cash||0,cur:"EGP"});
 // Empty state shell only. Operational data is hydrated from Supabase; no demo
@@ -468,7 +468,7 @@ const card=(t,tot,rows)=>`<div class="sc"><div class="row sp sh"><b>${t}</b><b>$
 function isHtml(fr,to){const B=a=>bal(a.id,fr,to),I_=S.accts.filter(a=>a.t=="I"&&factoryStatementAccountVisible(a,B(a),fr,to)),X_=S.accts.filter(a=>a.t=="X"&&factoryStatementAccountVisible(a,B(a),fr,to)),row=a=>lr(accountLabel(a),B(a),`drillAcct(${a.id},'${fr}','${to}')`),iT=I_.reduce((s,a)=>s+B(a),0),xT=X_.reduce((s,a)=>s+B(a),0);
  return `<h4 class="mu">قائمة الدخل — للفترة من ${fr?dfm(fr):"البداية"} إلى ${dfm(to)}</h4>`+card("الدخل",iT,U(I_,row))+card("يخصم المصروفات",xT,U(X_,row))+card("صافي الربح (الخسارة)",iT-xT,"")}
 let HOME_PERIOD_OVERRIDE=null;
-function hpr(k){const [from,to]=factoryCyclePeriod("shared",k);if(window.factorySetFinancialPeriod)window.factorySetFinancialPeriod(from,to);else{S.per={...(S.per||{}),from,to};}HOME_PERIOD_OVERRIDE=null;render()}
+function hpr(k){const [from,to]=factoryCyclePeriod("home",k);HOME_PERIOD_OVERRIDE={from,to};render()}
 // The period panel always starts collapsed. Persisting "open" meant a reload
 // could show a panel the user never opened in that session.
 let HOME_PERIOD_OPEN=false,HOME_PERIOD_PENDING=null;
@@ -497,14 +497,11 @@ function factoryBooksStart(){return factoryReportingPeriod().from||td().slice(0,
    user: no filter, preset or clear action anywhere else may move it. Only
    updateStatements() and the settings bootstrap write it. */
 function factoryReportingPeriod(){
- const rep=(typeof S!=="undefined"&&S&&S.rep)||null;
- const fallback=(typeof S!=="undefined"&&S&&S.per)||{};
- return {from:(rep&&rep.from)||fallback.from||"",to:(rep&&rep.to)||fallback.to||td()};
+ const rep=(typeof S!=="undefined"&&S&&S.rep)||{};
+ return {from:rep.from||td().slice(0,4)+"-01-01",to:rep.to||td()};
 }
 function clearHomeFilters(){
- factoryResetPeriodCycle("shared");HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=false;
- const rep=factoryReportingPeriod();
- S.per={...(S.per||{}),from:rep.from,to:rep.to};
+ factoryResetPeriodCycle("home");HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;HOME_PERIOD_OPEN=false;
  render();
 }
 function stageHomePeriod(el){if(!HOME_PERIOD_PENDING)HOME_PERIOD_PENDING={};HOME_PERIOD_PENDING[el.dataset.homePeriodField]=el.value;}
@@ -516,9 +513,8 @@ function commitHomePeriod(card){
  const from=card?.querySelector('[data-home-period-field="from"]')?.value??HOME_PERIOD_PENDING?.from??base.from;
  const to=card?.querySelector('[data-home-period-field="to"]')?.value??HOME_PERIOD_PENDING?.to??base.to;
  if(from&&to&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
- factoryResetPeriodCycle("shared");
- if(window.factorySetFinancialPeriod){if(!window.factorySetFinancialPeriod(from,to))return;}else{S.per={...(S.per||{}),from,to};}
- HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;
+ factoryResetPeriodCycle("home");
+ HOME_PERIOD_OVERRIDE={from,to};HOME_PERIOD_PENDING=null;
  // Applying ends the edit, so the panel folds away and the figures get their
  // space back — the same behaviour as the dashboard's apply button.
  closeHomePeriod(card);
@@ -1611,9 +1607,6 @@ function updateStatements(){
  if(!to){toast("حدد تاريخ نهاية الفترة");return;}
  if(from&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
  S.rep={...(S.rep||{}),from,to};
- // The statements are also the screen the rest of the app reads its period
- // from, so applying here seeds the working window as well.
- S.per={...(S.per||{}),from,to};
  sv();render();
 }
 function printStatements(){
@@ -2995,7 +2988,7 @@ async function signOutNow(skipConfirm=false){
  if(typeof FILTER_DATE_PENDING!=="undefined")FILTER_DATE_PENDING=Object.create(null);
  if(typeof HOME_PERIOD_OVERRIDE!=="undefined")HOME_PERIOD_OVERRIDE=null;
  if(typeof HOME_PERIOD_PENDING!=="undefined")HOME_PERIOD_PENDING=null;
- if(typeof R!=="undefined"){R.from=S.per?.from||"2025-01-01";R.to=S.per?.to||td();}
+ if(typeof R!=="undefined"){R.from=td().slice(0,4)+"-01-01";R.to=td();}
  try{const {supabase}=await import("./supabase.js?v=28");if(supabase)await supabase.auth.signOut();}
  catch(e){console.error("Sign out failed",e)}
  location.replace("auth.html")
@@ -3291,7 +3284,7 @@ const PD={"الطرف":(d,l)=>pn(d.pid),"الصنف":(d,l)=>l.name,"التصني
 
 function factoryCoaChildren(id){return (S.accts||[]).filter(a=>String(a.parentId||"")===String(id));}
 
-function factoryCoaTreeBalance(a,seen){seen=seen||new Set();if(seen.has(String(a.id)))return 0;seen.add(String(a.id));return bal(a.id,"",S.per.to)+factoryCoaChildren(a.id).reduce((sum,ch)=>sum+factoryCoaTreeBalance(ch,seen),0);}
+function factoryCoaTreeBalance(a,seen){seen=seen||new Set();if(seen.has(String(a.id)))return 0;seen.add(String(a.id));return bal(a.id,"",td())+factoryCoaChildren(a.id).reduce((sum,ch)=>sum+factoryCoaTreeBalance(ch,seen),0);}
 
 function showProductionDetails(id){factoryProductionSelection=String(id);render();}
 
