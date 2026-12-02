@@ -69,8 +69,9 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
   END IF;
-  IF v_status>0 THEN RETURN v_body::jsonb; END IF;
 
+  -- Current lifecycle state takes precedence over a cached response. A retry
+  -- must never report a successful draft edit after the order has started.
   IF v_order.status<>'draft' THEN
     RAISE EXCEPTION 'Only draft production orders can be edited; cancel and replace an order after it starts'
       USING ERRCODE='55000';
@@ -87,6 +88,7 @@ BEGIN
     RAISE EXCEPTION 'The order has posted stock, journal or cost effects and cannot be edited as a draft'
       USING ERRCODE='55000';
   END IF;
+  IF v_status>0 THEN RETURN v_body::jsonb; END IF;
 
   v_item_id:=NULLIF(p_payload->>'item_id','')::integer;
   SELECT * INTO v_item
