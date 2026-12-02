@@ -31,7 +31,9 @@ def test_every_page_asset_is_in_the_offline_precache():
             path = source.split("?", 1)[0]
             if path.endswith((".js", ".mjs")):
                 pending.append(LEGACY / path.removeprefix("./"))
-    cached = set(re.findall(r"'\./([^']+\.(?:js|css))\?v=\d+'", sw))
+    core = re.search(r"const CORE = \[(.*?)\];", sw, re.S)
+    assert core, "Service Worker CORE cache list is missing"
+    cached = set(re.findall(r"'\./([^']+\.(?:js|css))\?v=\d+'", core.group(1)))
 
     # CORE must also contain versioned static-module dependencies that are not
     # referenced directly by the HTML pages (for example, supabase.js).
