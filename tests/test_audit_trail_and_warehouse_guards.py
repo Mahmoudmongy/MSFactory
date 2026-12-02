@@ -312,3 +312,19 @@ def test_bootstrap_projects_stock_movement_id_and_source_for_audit_lookup():
     assert "'id',sm.id" in bootstrap
     assert "'source_id',sm.source_id" in bootstrap
     assert "stock_movement:{source:'mv',collection:'mv'}" in AUDIT
+
+
+def test_manual_stock_movements_open_read_only_details_from_the_audit_log():
+    sql = (ROOT / "supabase/migrations/20261201220000_bootstrap_invoice_journal_links.sql").read_text(encoding="utf-8")
+    assert "stock_movement:{source:'mv',collection:'mv'}" in AUDIT
+    assert "if(source==='mv')viewStockMovement(Number(id))" in AUDIT
+    assert "function viewStockMovement(id)" in APP
+    assert "window.viewStockMovement=viewStockMovement" in APP
+    assert "الحركة محفوظة كسجل مخزون غير قابل للحذف المباشر" in APP
+    assert "'variant_id',sm.variant_id" in sql
+    assert "'reversed_by_movement_id',sm.reversed_by_movement_id" in sql
+    start = READ_BRIDGE.index("function mapMovements(rows)")
+    body = READ_BRIDGE[start:READ_BRIDGE.index("/** Build", start + 30)]
+    assert "variantLabel" in body
+    assert "unitCost: num(m.unit_cost)" in body
+    assert "reversedByMovementId: m.reversed_by_movement_id ?? null" in body
