@@ -794,7 +794,6 @@ export function installWriteBridge() {
           contact_id: contactId,
           issue_date: day(doc.date),
           due_date: doc.due ? day(doc.due) : null,
-          reference: doc.ref || '',
           notes: doc.note || '',
           discount_total: Number(doc.disc) || 0,
           lines: invoiceLines(doc, items, codes, state.accts || []),
