@@ -103,6 +103,11 @@ def test_audit_log_has_permission_aware_edit_actions_and_uses_the_master_period(
     assert "auditUserLabel(row.user_id)" in AUDIT
     assert "اسم المستخدم أو معرّفه" in AUDIT
     assert "التراجع ليس عامًا" in AUDIT
+    assert "' + auditActions(row) + '" in AUDIT
+    css = (ROOT / "legacy/css/msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert "#factory-audit-panel .factory-audit-payload-row" in css
+    assert "#factory-audit-panel .factory-audit-detail-actions" in css
+    assert "@media(max-width:640px)" in css
     assert "window.factoryResetAuditPeriod()" in APP
     assert "window.factoryCan=can" in APP
 
