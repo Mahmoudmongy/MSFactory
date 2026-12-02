@@ -944,29 +944,39 @@ export function installWriteBridge() {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) return;
     const wrapped = function (...args) {
-    const context = captureUiContext();
+      const context = captureUiContext();
       return serializeUiMutation(async () => {
-      const ui = beginWriteUiDeferral(context);
-      let result, queueStarted = false;
-      try {
-        result = await invokeWithUiContext(context, () => original.apply(this, args));
         const state = window.__factoryGetState?.() || {};
-        const order = (state.po || []).find((row) => String(row.id) === String(args[0]));
-        const work = order ? makeRequest(order, state) : null;
-        if (work) {
-          queueStarted = true;
-          await writeQueue.enqueue(name, [{
-            entity: order,
-            request: () => work(serverRef(order), order, state),
-          }], runWork);
+        const snapshot = captureMutationSnapshot(state, ['po', 'items', 'mv', 'accts', 'wo', 'je'], ['po', 'items', 'accts']);
+        const ui = beginWriteUiDeferral(context);
+        let result, queueStarted = false, queueSucceeded = false;
+        try {
+          result = await invokeWithUiContext(context, () => original.apply(this, args));
+          const order = (state.po || []).find((row) => String(row.id) === String(args[0]));
+          const work = order ? makeRequest(order, state) : null;
+          if (work) {
+            queueStarted = true;
+            await writeQueue.enqueue(name, [{
+              entity: order,
+              request: () => work(serverRef(order), order, state),
+            }], runWork);
+            queueSucceeded = true;
+          } else if (mutationSnapshotChanged(state, snapshot)) {
+            restoreMutationSnapshot(state, snapshot);
+            if (!ui.notified) notify('تعذر تجهيز عملية أمر الإنتاج للحفظ؛ تم إلغاء التغيير المحلي.');
+            ui.discard();
+            return result;
+          }
+          ui.commit();
+          return result;
+        } catch (error) {
+          if (!queueSucceeded && (queueStarted ? writeQueue.needsReconciliation : mutationSnapshotChanged(state, snapshot))) {
+            restoreMutationSnapshot(state, snapshot);
+          }
+          ui.discard();
+          if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ أمر الإنتاج.');
+          return result;
         }
-        ui.commit();
-        return result;
-      } catch (error) {
-        ui.discard();
-        if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ أمر الإنتاج.');
-        return result;
-      }
       });
     };
     wrapped.__factoryWrapped = true;
@@ -979,42 +989,52 @@ export function installWriteBridge() {
     const wrapped = function (id, ...args) {
       const context = captureUiContext();
       return serializeUiMutation(async () => {
-      const ui = beginWriteUiDeferral(context);
-      const beforeState = window.__factoryGetState?.() || {};
-      const beforeOrder = (beforeState.po || []).find((row) => String(row.id) === String(id));
-      const beforeCount = beforeOrder?.x?.length || 0;
-      let result, queueStarted = false;
-      try {
-        result = await invokeWithUiContext(context, () => original.apply(this, [id, ...args]));
         const state = window.__factoryGetState?.() || {};
-        const order = (state.po || []).find((row) => String(row.id) === String(id));
-        const extra = order?.x?.[beforeCount];
-        if (order && extra) {
-          const accountId = serverIdOf(state.accts || [], extra.a);
-          const work = [{
-            entity: order,
-            request: () => json(`/production/work-orders/${serverRef(order)}/costs`, 'POST', {
-              account_id: accountId,
-              amount: Number(extra.amt) || 0,
-              notes: extra.note || '',
-              idempotency_key: 'work-order-cost:' + String(order.id) + ':' + String(beforeCount),
-            }),
-          }];
-          queueStarted = true;
-          await writeQueue.enqueue('saveWorkOrderCost', work, runWork);
+        const snapshot = captureMutationSnapshot(state, ['po'], ['po']);
+        const beforeOrder = (state.po || []).find((row) => String(row.id) === String(id));
+        const beforeCount = beforeOrder?.x?.length || 0;
+        const ui = beginWriteUiDeferral(context);
+        let result, queueStarted = false, queueSucceeded = false;
+        try {
+          result = await invokeWithUiContext(context, () => original.apply(this, [id, ...args]));
+          const order = (state.po || []).find((row) => String(row.id) === String(id));
+          const extra = order?.x?.[beforeCount];
+          if (order && extra) {
+            const accountId = serverIdOf(state.accts || [], extra.a);
+            const work = [{
+              entity: order,
+              request: () => json(`/production/work-orders/${serverRef(order)}/costs`, 'POST', {
+                account_id: accountId,
+                amount: Number(extra.amt) || 0,
+                notes: extra.note || '',
+                idempotency_key: 'work-order-cost:' + String(order.id) + ':' + String(beforeCount),
+              }),
+            }];
+            queueStarted = true;
+            await writeQueue.enqueue('saveWorkOrderCost', work, runWork);
+            queueSucceeded = true;
+          } else if (mutationSnapshotChanged(state, snapshot)) {
+            restoreMutationSnapshot(state, snapshot);
+            if (!ui.notified) notify('تعذر تجهيز التكلفة الإضافية للحفظ؛ تم إلغاء التغيير المحلي.');
+            ui.discard();
+            return result;
+          }
+          ui.commit();
+          return result;
+        } catch (error) {
+          if (!queueSucceeded && (queueStarted ? writeQueue.needsReconciliation : mutationSnapshotChanged(state, snapshot))) {
+            restoreMutationSnapshot(state, snapshot);
+          }
+          ui.discard();
+          if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ التكلفة الإضافية.');
+          return result;
         }
-        ui.commit();
-        return result;
-      } catch (error) {
-        ui.discard();
-        if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ التكلفة الإضافية.');
-        return result;
-      }
       });
     };
     wrapped.__factoryWrapped = true;
     window.saveX = wrapped;
   }
+
   wrapProductionCost();
 
   wrapProductionAction('adv', (order) =>
@@ -1321,38 +1341,43 @@ function wrapScreenVisibilitySave() {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) continue;
     const wrapped = function (...args) {
-    const context = captureUiContext();
+      const context = captureUiContext();
       return serializeUiMutation(async () => {
-      const ui = beginWriteUiDeferral(context);
-      const beforeState = window.__factoryGetState?.() || {};
-      const beforeHidden = Array.isArray(beforeState.hide) ? [...beforeState.hide] : [];
-      let result, queueStarted = false;
-      try {
-        result = await invokeWithUiContext(context, () => original.apply(this, args));
-        const afterState = window.__factoryGetState?.() || {};
-        const afterHidden = JSON.stringify(Array.isArray(afterState.hide) ? afterState.hide : []);
-        if (JSON.stringify(beforeHidden) !== afterHidden) {
-          const hidden = [...new Set((afterState.hide || []).filter((id) => typeof id === 'string' && id.length <= 32))];
-          queueStarted = true;
-          await writeQueue.enqueue('saveScreenVisibility', [{
-            entity: null,
-            request: () => json('/settings', 'PATCH', { settings: { sidebar_hidden_screens: JSON.stringify(hidden) } }),
-          }], runWork);
+        const state = window.__factoryGetState?.() || {};
+        const beforeHidden = Array.isArray(state.hide) ? [...state.hide] : [];
+        const ui = beginWriteUiDeferral(context);
+        let result, queueStarted = false, queueSucceeded = false;
+        const restore = () => {
+          state.hide = [...beforeHidden];
+          if (typeof window.nav === 'function') window.nav();
+          else if (typeof window.render === 'function') window.render();
+        };
+        const changed = () => JSON.stringify(beforeHidden) !== JSON.stringify(Array.isArray(state.hide) ? state.hide : []);
+        try {
+          result = await invokeWithUiContext(context, () => original.apply(this, args));
+          if (changed()) {
+            const hidden = [...new Set((state.hide || []).filter((id) => typeof id === 'string' && id.length <= 32))];
+            queueStarted = true;
+            await writeQueue.enqueue('saveScreenVisibility', [{
+              entity: null,
+              request: () => json('/settings', 'PATCH', { settings: { sidebar_hidden_screens: JSON.stringify(hidden) } }),
+            }], runWork);
+            queueSucceeded = true;
+          }
+          ui.commit();
+          return result;
+        } catch (error) {
+          if (!queueSucceeded && (queueStarted ? writeQueue.needsReconciliation : changed())) restore();
+          ui.discard();
+          if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ الشاشات الظاهرة.');
+          return result;
         }
-        ui.commit();
-        return result;
-      } catch (error) {
-        ui.discard();
-        if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ الشاشات الظاهرة.');
-        return result;
-      }
       });
     };
     wrapped.__factoryWrapped = true;
     window[name] = wrapped;
   }
 }
-
   wrapBizSave();
   wrapProfitMarginSave();
   wrapScreenVisibilitySave();
