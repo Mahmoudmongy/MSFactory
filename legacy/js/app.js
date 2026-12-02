@@ -3126,7 +3126,7 @@ function factoryFbar(k,cfg){
  const search=textFields.length?'<div class="filter-value-field factory-global-search"><input type="search" data-factory-global-search="1" data-search-scope="'+k+'" data-filter-key="'+k+'" data-filter-id="'+textFields[0][0]+'" oninput="factorySearchApply(this)" onsearch="factorySearchApply(this)" onkeyup="factorySearchApply(this)" onfocusout="factorySearchApply(this)" placeholder="بحث (يحتوي على...) — AND / OR / > / <" value="'+esc(q)+'"></div>':"";
  const fields=mainCfg.filter(c=>c[1]!=="date"&&!(c[1]==="text"&&textFields[0]&&c[0]===textFields[0][0])).map(field).join("");
  const dateFields=mainCfg.filter(c=>c[1]==="date").map(field).join("");
- const periods=hasD?[["d","اليوم"],["w","الأسبوع"],["m","الشهر"],...(k==="reports"?[["y","السنة"]]:[])].map(x=>'<button type="button" class="g filter-quick-period '+(FL[k]._quickPeriod===x[0]?"on":"")+'" aria-pressed="'+(FL[k]._quickPeriod===x[0]?"true":"false")+'" onclick="fpr(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>').join(""):"";
+ const periods=hasD?[["d","اليوم"],["w","الأسبوع"],["m","الشهر"],["y","السنة"]].map(x=>'<button type="button" class="g filter-quick-period '+(FL[k]._quickPeriod===x[0]?"on":"")+'" aria-pressed="'+(FL[k]._quickPeriod===x[0]?"true":"false")+'" onclick="fpr(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>').join(""):"";
  const dateToggle=hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"⌃ إخفاء الفترة":"⌄ تحديد الفترة")+'</button>':"";
  const actions=periods+dateToggle;
  const clearButton='<button type="button" class="g filter-clear" onclick="clearFactoryFilters(\''+k+'\')">مسح الفلاتر</button>';
