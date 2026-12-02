@@ -71,7 +71,7 @@
 
 ## H. التحقق والتسليم
 - [x] H1 تحديث اختبارات Python/JS/SQL وRLS والـRPC والـmigrations للتغييرات المنفذة في هذا الفرع.
-- [x] H2 نجاح lint/typecheck/build والاختبارات وGitHub CI على SHA الحالي `fb50f7b10e219b1e041df0061efd983f4f9ddda1`؛ [CI run 46898090634](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46898090634)، وManager source decoder [run 46898090641](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46898090641).
+- [x] H2 نجاح lint/typecheck/build والاختبارات وGitHub CI على SHA الحالي `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8`؛ [CI run 46920792954](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920792954)، وManager source decoder [run 46920793000](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920793000).
 - [ ] H3 مراجعة diff كاملاً والتأكد من عدم وجود ملفات UI مكررة/متعارضة أو تغييرات خارج النطاق.
 - [ ] H4 اختبار Desktop وTablet وMobile مع حالات light/dark وRTL والنوافذ المتداخلة والطباعة.
 - [ ] H5 تحديث دليل المشروع وسجل المهمة بنتائج كل AC وروابط أدلة CI والـSHA.
@@ -104,7 +104,7 @@
 
 
 ### إضافة متطلب الفترة المحاسبية العامة — 2 ديسمبر 2026
-- [x] E8 نُفذ الكود واجتازت اختبارات regression وCI على SHA `fb693ffb0076e0d0958dc31aec6bc5b1fe9f7542`؛ لم يُختبر بصرياً بعد.
+- [x] E8 نُفذ الكود واجتازت اختبارات regression وCI على SHA `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8`؛ لم يُختبر بصرياً بعد.
 - الملفات: `legacy/js/app.js`, `legacy/js/ui/screens/home.js`, `legacy/js/ui/screens/dashboard.js`, `tests/test_master_reporting_period.py`.
 - لم يحدث أي تعديل على Supabase Production أو نشر.
 
