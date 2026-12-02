@@ -331,7 +331,8 @@ function wrapBizSave() {
   const original = window.saveBiz;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = async function (...args) {
+  const wrapped = function (...args) {
+    return serializeUiMutation(async () => {
     const ui = beginWriteUiDeferral();
     let result, queueStarted = false;
     try {
@@ -357,6 +358,7 @@ function wrapBizSave() {
       if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ بيانات الشركة.');
       return result;
     }
+    });
   };
   wrapped.__factoryWrapped = true;
   window.saveBiz = wrapped;
@@ -370,7 +372,8 @@ function wrapProfitMarginSave() {
   const original = window.savePct;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = async function (...args) {
+  const wrapped = function (...args) {
+    return serializeUiMutation(async () => {
     const ui = beginWriteUiDeferral();
     let result, queueStarted = false;
     try {
@@ -390,6 +393,7 @@ function wrapProfitMarginSave() {
       if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ نسب الربح.');
       return result;
     }
+    });
   };
   wrapped.__factoryWrapped = true;
   window.savePct = wrapped;
@@ -399,7 +403,8 @@ function wrapDocumentDelete() {
   const original = window.delGo;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = async function (source, id) {
+  const wrapped = function (source, id) {
+    return serializeUiMutation(async () => {
     const state = window.__factoryGetState?.() || {};
     const permissionScreen = window.factoryPermissionScreenForSource?.(source, id) || null;
     if (typeof window.factoryCan === 'function' && !window.factoryCan('del', permissionScreen)) {
@@ -525,6 +530,7 @@ function wrapDocumentDelete() {
       // Never show a success message or mutate the screen after a failed write.
       return;
     }
+    });
   };
   wrapped.__factoryWrapped = true;
   window.delGo = wrapped;
@@ -821,7 +827,8 @@ export function installWriteBridge() {
   function wrapProductionAction(name, makeRequest) {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) return;
-    const wrapped = async function (...args) {
+    const wrapped = function (...args) {
+      return serializeUiMutation(async () => {
       const ui = beginWriteUiDeferral();
       let result, queueStarted = false;
       try {
@@ -843,6 +850,7 @@ export function installWriteBridge() {
         if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ أمر الإنتاج.');
         return result;
       }
+      });
     };
     wrapped.__factoryWrapped = true;
     window[name] = wrapped;
@@ -851,7 +859,8 @@ export function installWriteBridge() {
   function wrapProductionCost() {
     const original = window.saveX;
     if (typeof original !== 'function' || original.__factoryWrapped) return;
-    const wrapped = async function (id, ...args) {
+    const wrapped = function (id, ...args) {
+      return serializeUiMutation(async () => {
       const ui = beginWriteUiDeferral();
       const beforeState = window.__factoryGetState?.() || {};
       const beforeOrder = (beforeState.po || []).find((row) => String(row.id) === String(id));
@@ -883,6 +892,7 @@ export function installWriteBridge() {
         if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ التكلفة الإضافية.');
         return result;
       }
+      });
     };
     wrapped.__factoryWrapped = true;
     window.saveX = wrapped;
@@ -1191,7 +1201,8 @@ function wrapScreenVisibilitySave() {
   for (const name of ['screensApply', 'screensShowAll', 'saveCust']) {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) continue;
-    const wrapped = async function (...args) {
+    const wrapped = function (...args) {
+      return serializeUiMutation(async () => {
       const ui = beginWriteUiDeferral();
       const beforeState = window.__factoryGetState?.() || {};
       const beforeHidden = Array.isArray(beforeState.hide) ? [...beforeState.hide] : [];
@@ -1215,6 +1226,7 @@ function wrapScreenVisibilitySave() {
         if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ الشاشات الظاهرة.');
         return result;
       }
+      });
     };
     wrapped.__factoryWrapped = true;
     window[name] = wrapped;
