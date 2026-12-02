@@ -312,7 +312,7 @@ function wrapDocumentDelete() {
 
   const wrapped = async function (source, id) {
     const state = window.__factoryGetState?.() || {};
-    if (typeof can === 'function' && !can('del')) {
+    if (typeof window.factoryCan === 'function' && !window.factoryCan('del')) {
       notify('لا تملك صلاحية تنفيذ التراجع أو الحذف.');
       return;
     }
