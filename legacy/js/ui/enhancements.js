@@ -40,7 +40,7 @@ function factoryEnhanceCombos(root){
   const options=()=>[...select.options];
   const positionList=()=>{
    if(!open||list.hidden||!input.isConnected)return;
-   const rect=input.getBoundingClientRect(),vw=window.innerWidth,vh=window.innerHeight;
+   const rect=input.getBoundingClientRect(),viewport=window.visualViewport,vw=viewport?.width||window.innerWidth,vh=viewport?.height||window.innerHeight;
    const width=Math.min(rect.width,Math.max(160,vw-16));
    const left=Math.max(8,Math.min(rect.left,vw-width-8));
    const below=Math.max(0,vh-rect.bottom-8),above=Math.max(0,rect.top-8);
@@ -349,15 +349,16 @@ function factoryEnhanceNameSelects(root){
   const closeList=()=>{list.hidden=true;input.setAttribute("aria-expanded","false");};
   const positionList=()=>{
    if(list.hidden||!wrapper.isConnected||!input.isConnected){closeList();return;}
-   const rect=input.getBoundingClientRect();
-   if(!rect.width||rect.bottom<0||rect.top>window.innerHeight){closeList();return;}
-   const below=Math.max(0,window.innerHeight-rect.bottom-8),above=Math.max(0,rect.top-8);
+   const rect=input.getBoundingClientRect(),viewport=window.visualViewport;
+   const vw=viewport?.width||window.innerWidth,vh=viewport?.height||window.innerHeight;
+   if(!rect.width||rect.bottom<0||rect.top>vh){closeList();return;}
+   const below=Math.max(0,vh-rect.bottom-8),above=Math.max(0,rect.top-8);
    const showAbove=below<150&&above>below;
-   list.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-rect.width-8))+"px";
-   list.style.width=Math.min(rect.width,window.innerWidth-16)+"px";
+   list.style.left=Math.max(8,Math.min(rect.left,vw-rect.width-8))+"px";
+   list.style.width=Math.min(rect.width,vw-16)+"px";
    list.style.right="auto";
    list.style.top=showAbove?"auto":(rect.bottom+3)+"px";
-   list.style.bottom=showAbove?(window.innerHeight-rect.top+3)+"px":"auto";
+   list.style.bottom=showAbove?(vh-rect.top+3)+"px":"auto";
    list.style.maxHeight=Math.max(80,Math.min(260,showAbove?above:below))+"px";
    list.dir=input.closest("[dir]")?.getAttribute("dir")||document.documentElement.dir||"rtl";
   };
