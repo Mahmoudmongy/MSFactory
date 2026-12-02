@@ -132,12 +132,14 @@ def test_timeline_and_reports_default_and_reset_to_the_master_period():
     assert "FL.reports=FL.reports||{from:masterPeriod.from,to:masterPeriod.to" in reports
 
 
-def test_master_period_persistence_failure_is_visible_and_restores_the_previous_period():
+def test_master_period_persistence_failure_preserves_reconciled_server_period_or_last_confirmed_fallback():
     source = read(WRITE_BRIDGE)
     wrapper = source.split("function wrapStatementsPeriod()", 1)[1].split("function wrapBizSave()", 1)[0]
     assert "const previous = { ...(state.rep || {}) }" in wrapper
     assert "await persistReportingPeriod(period.from, period.to)" in wrapper
+    assert "if (writeQueue.needsReconciliation)" in wrapper
     assert "state.rep = previous" in wrapper
+    assert "A successful reconciliation already restored the authoritative server period." in wrapper
     assert "window.factoryResetAllPeriodOverrides()" in wrapper
     assert "writeQueue already reports the failed request" in wrapper
     assert "catch(() => {})" not in wrapper
