@@ -261,7 +261,10 @@ function auditActions(row) {
       else
         html+='<button type="button" class="g factory-icon-action" disabled title="'+text('القيد مرتبط بمصدر أو تم عكسه ولا يمكن تعديله مباشرة','Source-generated or reversed journal entries cannot be edited')+'">'+text('غير متاح','Unavailable')+'</button>';
     }else if(source==='vch'&&!record.manager_read_only){
-      html+='<button type="button" class="g factory-icon-action" data-audit-action="edit" data-source="vch" data-screen="'+esc(permissionScreen)+'" data-record-id="'+id+'" title="'+text('تعديل السند','Edit voucher')+'">'+text('تعديل','Edit')+'</button>';
+      if(!reversed)
+        html+='<button type="button" class="g factory-icon-action" data-audit-action="edit" data-source="vch" data-screen="'+esc(permissionScreen)+'" data-record-id="'+id+'" title="'+text('تعديل السند','Edit voucher')+'">'+text('تعديل','Edit')+'</button>';
+      else
+        html+='<button type="button" class="g factory-icon-action" disabled title="'+text('تم عكس السند ولا يمكن تعديله','A reversed voucher cannot be edited')+'">'+text('غير متاح','Unavailable')+'</button>';
     }
   }
   if(posted&&canDelete&&!record.manager_read_only&&!reversed&&['doc','vch','po','je','wo'].includes(source))
