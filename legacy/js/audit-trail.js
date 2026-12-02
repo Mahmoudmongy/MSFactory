@@ -235,7 +235,7 @@ function auditActions(row) {
   const returnInvoice=source==='doc'&&['sales_return','purchase_return','sret','pret'].includes(String(record.kind||record.t||''));
   const posted=source==='doc'?!draft&&!returnInvoice
     :source==='po'?Number(record.st)===1
-    :source==='je'?(['manual','cash_transfer'].includes(String(record.source_type||''))&&(state.L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='je'))
+    :source==='je'?(['manual','cash_transfer'].includes(String(record.source_type||''))&&(state.L||[]).some(line=>String(line.rid)===String(record.id)&&['je','cash_transfer'].includes(line.src)))
     :source==='wo'?(state.L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='wo')
     :true;
   const reversed=['void','reversed','cancelled'].includes(statusValue)||
