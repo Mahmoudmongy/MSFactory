@@ -47,16 +47,17 @@ function factoryRenderHomeScreen(){
  const payables=(S.partners||[]).filter(p=>p.s).reduce((n,p)=>n+Math.max(0,-pbal(p.id)),0);
  /* Purchases post to inventory, not to a "purchases" expense account, so the
     figure comes from the purchase documents themselves. */
- const inRange=dt=>!from||!dt||(String(dt)>=from&&String(dt)<=to);
- const purchases=(S.docs||[]).filter(d=>d.t==="pur").filter(d=>inRange(d.date||d.d))
+ const inRange=dt=>{const value=String(dt||"");return (!from||!value||value>=from)&&(!to||!value||value<=to)};
+ const isPostedInvoice=d=>["issued","partially_paid","paid"].includes(String(d.st||"").toLowerCase());
+ const docsInRange=(S.docs||[]).filter(d=>isPostedInvoice(d)&&inRange(d.date||d.d));
+ const purchases=docsInRange.filter(d=>d.t==="pur")
    .reduce((n,d)=>n+(Number(d.total)||0),0);
  const inventory=(S.items||[]).reduce((n,item)=>n+(Number(item.val)||0),0);
  const customers=(S.partners||[]).filter(p=>p.c).length;
  const itemsCount=(S.items||[]).length;
- const docsCount=(S.docs||[]).filter(d=>!from||String(d.date||d.d||"")>=from).filter(d=>!to||String(d.date||d.d||"")<=to).length;
+ const docsCount=docsInRange.length;
  /* Extra figures for the optional tiles. Each is derived from state the app
     already keeps, so a tile costs no new query. */
- const docsInRange=(S.docs||[]).filter(d=>inRange(d.date||d.d));
  const sumDocs=type=>docsInRange.filter(d=>d.t===type).reduce((n,d)=>n+(Number(d.total)||0),0);
  const returnsIn=sumDocs("sret"),returnsOut=sumDocs("pret");
  const suppliers=(S.partners||[]).filter(p=>p.s).length;
