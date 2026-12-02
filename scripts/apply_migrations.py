@@ -38,8 +38,8 @@ MIGRATIONS = [
     "supabase/migrations/20261202180000_allow_bank_only_cash_transfer_journal_wrappers.sql",
     "supabase/migrations/20261202210000_create_item_opening_balance_and_wholesale_price.sql",
     "supabase/migrations/20261202230000_revoke_private_cash_only_helper_execute.sql",
-    "supabase/migrations/20261202240000_bootstrap_manager_sales_editability.sql",
-    "supabase/migrations/20261202250000_support_explicit_payment_batch_allocations.sql",
+    "supabase/migrations/20261203000000_bootstrap_manager_sales_editability.sql",
+    "supabase/migrations/20261203010000_support_explicit_payment_batch_allocations.sql",
 ]
 
 
