@@ -51,7 +51,10 @@ test('legacy save handlers including company settings use the reconciled queue',
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
   assert.match(source, /writeQueue\.enqueue\(name, work, runWork\)/);
-  assert.match(source, /await writeQueue\.enqueue\('saveBiz', \[/);\n  assert.match(source, /beginWriteUiDeferral\(\)/);\n  assert.match(source, /serializeUiMutation\(async \(\) =>/);\n  assert.match(source, /ui\.commit\(\)/);
+  assert.match(source, /await writeQueue\.enqueue\('saveBiz', \[/);
+  assert.match(source, /beginWriteUiDeferral\(\)/);
+  assert.match(source, /serializeUiMutation\(async \(\) =>/);
+  assert.match(source, /ui\.commit\(\)/);
   assert.doesNotMatch(source, /pending\s*=\s*pending/);
 });
 
