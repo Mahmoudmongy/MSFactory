@@ -360,3 +360,30 @@ def test_stock_movement_audit_actions_remain_view_only():
 def test_audit_panel_can_load_its_lazy_overlay_stylesheet():
     assert "window.factoryEnsureOverlayStyles = factoryEnsureOverlayStyles;" in ENHANCEMENTS
     assert "window.factoryEnsureOverlayStyles?.();" in AUDIT
+
+def test_bank_and_journal_permissions_match_the_server_guards():
+    supabase = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")
+    assert "permissions.bank = bankWrite;" in supabase
+    assert "permissions['journal:manage'] = hasDirectPermission('journal:manage');" in supabase
+    assert "permissions.delete = hasDirectPermission('document:delete');" in supabase
+    assert "return allowed&&(p!==\"del\"||cloudCan(\"delete\")===true);" in APP
+
+
+def test_cash_only_journal_entries_keep_bank_context_and_are_not_edited_as_manual_journals():
+    bootstrap = (ROOT / "supabase/migrations/20261201220000_bootstrap_invoice_journal_links.sql").read_text(encoding="utf-8")
+    assert "'is_cash_only',private.journal_entry_is_cash_only(p_company_id,je.id)" in bootstrap
+    assert "is_cash_only: entry.is_cash_only === true" in READ_BRIDGE
+    assert 'row?.is_cash_only===true||row?.source_type==="cash_transfer"?"bank":"je"' in APP
+    assert "record.source_type==='manual'&&!record.is_cash_only" in AUDIT
+
+
+def test_cash_transfer_post_and_reverse_helpers_accept_bank_screen_write():
+    sql = (ROOT / "supabase/migrations/20261201200000_update_manual_journal_entries.sql").read_text(encoding="utf-8")
+    post = sql[sql.index("CREATE OR REPLACE FUNCTION private.post_journal_entry_screen_internal"):]
+    reverse = sql[sql.index("CREATE OR REPLACE FUNCTION private.reverse_journal_entry_screen_internal"):]
+    assert "COALESCE(p_idempotency_key,'') LIKE 'cash-transfer:%'" in post
+    assert "private.has_screen_access(p_company_id,'bank','write')" in post
+    assert "private.journal_entry_is_cash_only(p_company_id,p_entry_id)" in reverse
+    assert "private.has_screen_access(p_company_id,'bank','write')" in reverse
+    assert "REVOKE ALL ON FUNCTION private.post_journal_entry_screen_internal" in reverse
+    assert "REVOKE ALL ON FUNCTION private.reverse_journal_entry_screen_internal" in reverse
