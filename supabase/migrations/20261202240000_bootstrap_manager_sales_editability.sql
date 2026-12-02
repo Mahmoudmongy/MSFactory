@@ -45,6 +45,15 @@ AS $function$
   SELECT auth.uid() IS NOT NULL
     AND private.is_company_member(p_company_id)
     AND private.has_screen_access(p_company_id,'sale','write')
+    AND EXISTS(
+      SELECT 1 FROM public.invoices i
+      WHERE i.id=p_invoice_id
+        AND i.company_id=p_company_id
+        AND i.kind='sales'
+        AND i.status IN ('issued','partially_paid','paid')
+        AND i.journal_entry_id IS NOT NULL
+        AND i.reversal_journal_id IS NULL
+    )
     AND (
       SELECT count(*)=1
       FROM public.manager_import_postings invoice_map
