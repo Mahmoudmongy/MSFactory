@@ -3796,6 +3796,71 @@ def main() -> None:
                 "SELECT public.update_unit(%s,%s,%s::jsonb)",
                 (company_a,unit["id"],json.dumps({"name":"Test unit updated","name_ar":"وحدة اختبار معدلة"}))
             ).fetchone()[0])
+
+            # Creating an item with opening stock is one database transaction:
+            # item, receipt layer, movement and journal are committed together.
+            opening_payload = {
+                "code": "ITEM-OPENING-ATOMIC",
+                "name": "Opening balance item",
+                "name_ar": "صنف رصيد افتتاحي",
+                "item_type": "purchased",
+                "track_inventory": True,
+                "base_unit_id": unit["id"],
+                "default_warehouse_id": raw_wh,
+                "purchase_price": 7,
+                "sale_price": 12,
+                "wholesale_price": 9,
+                "opening_quantity": 5,
+                "opening_unit_cost": 7,
+                "opening_date": date.today().isoformat(),
+                "opening_reference": "OP-ITEM-OPENING-ATOMIC",
+                "opening_notes": "رصيد افتتاحي صنف",
+                "idempotency_key": "item-opening-create-0001",
+                "variants": [],
+            }
+            opening_item = unpack_json(conn.execute(
+                "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                (company_a,json.dumps(opening_payload))
+            ).fetchone()[0])
+            opening_replay = unpack_json(conn.execute(
+                "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                (company_a,json.dumps(opening_payload))
+            ).fetchone()[0])
+            opening_movement = opening_item["opening_balance"]
+            assert opening_item["id"] == opening_replay["id"]
+            assert opening_movement["id"] == opening_replay["opening_balance"]["id"]
+            assert opening_movement["journal_entry_id"] is not None
+            assert float(opening_item["wholesale_price"]) == 9
+            assert conn.execute(
+                "SELECT count(*) FROM public.items WHERE company_id=%s AND code='ITEM-OPENING-ATOMIC'",
+                (company_a,)
+            ).fetchone()[0] == 1, "Item-create replay duplicated the item"
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND item_id=%s",
+                (company_a,opening_item["id"])
+            ).fetchone()[0] == 1, "Opening-stock replay duplicated its receipt"
+            opening_stock = conn.execute(
+                "SELECT quantity,value FROM public.stock_on_hand WHERE company_id=%s AND item_id=%s AND warehouse_id=%s",
+                (company_a,opening_item["id"],raw_wh)
+            ).fetchone()
+            assert opening_stock and float(opening_stock[0]) == 5 and float(opening_stock[1]) == 35
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND id=%s",
+                (company_a,opening_movement["journal_entry_id"])
+            ).fetchone()[0] == 1
+
+            updated_opening_item = unpack_json(conn.execute(
+                "SELECT public.update_item(%s,%s,%s::jsonb)",
+                (company_a,opening_item["id"],json.dumps({
+                    "wholesale_price": 11,
+                    "description": "موديل اختبار",
+                    "image_url": "data:image/png;base64,AA==",
+                }))
+            ).fetchone()[0])
+            assert float(updated_opening_item["wholesale_price"]) == 11
+            assert updated_opening_item["description"] == "موديل اختبار"
+            assert updated_opening_item["image_url"] == "data:image/png;base64,AA=="
+
             manual_item = unpack_json(conn.execute(
                 "SELECT public.create_item_with_variants(%s,%s::jsonb)",
                 (company_a,json.dumps({
