@@ -2056,18 +2056,19 @@ function partnerStatementRows(pid){
 function partnerStatementActions(row){
  if(row.actionId==null)return "";
  const id=JSON.stringify(String(row.actionId)),src=row.actionSrc||row.src,record=row.record;
+ const permissionScreen=factoryPermissionScreenForSource(src,record?.id);
  const actions=[`<button type="button" class="g factory-icon-action" aria-label="عرض" title="عرض" onclick="openRef('${src}',${id})">عرض</button>`];
  if(src==="doc"&&record){
   const edit=invoiceEditAction(record);if(edit)actions.push(edit);
   const status=String(record.st??record.status??"").toLowerCase();
-  if(can("del")&&!record.manager_read_only&&["sale","pur"].includes(record.t)&&["draft","issued"].includes(status))
+  if(can("del",permissionScreen)&&!record.manager_read_only&&["sale","pur"].includes(record.t)&&["draft","issued"].includes(status))
    actions.push(`<button type="button" class="g factory-icon-action" aria-label="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" title="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" onclick="delRef('doc',${id})">${status==="draft"?"حذف":"تراجع"}</button>`);
  }else if(src==="vch"&&record&&!record.manager_read_only){
-  if(can("edit"))actions.push(`<button type="button" class="g factory-icon-action" aria-label="تعديل" title="تعديل" onclick="editRef('vch',${id})">تعديل</button>`);
-  if(can("del"))actions.push(`<button type="button" class="g factory-icon-action" aria-label="التراجع عن السند" title="التراجع عن السند" onclick="delRef('vch',${id})">تراجع</button>`);
+  if(can("edit",permissionScreen))actions.push(`<button type="button" class="g factory-icon-action" aria-label="تعديل" title="تعديل" onclick="editRef('vch',${id},${JSON.stringify(permissionScreen)})">تعديل</button>`);
+  if(can("del"))actions.push(`<button type="button" class="g factory-icon-action" aria-label="التراجع عن السند" title="التراجع عن السند" onclick="delRef('vch',${id},${JSON.stringify(permissionScreen)})">تراجع</button>`);
  }else if(src==="je"&&record&&record.source_type==="manual"&&!record.manager_read_only){
-  if(can("edit"))actions.push(`<button type="button" class="g factory-icon-action" aria-label="تعديل" title="تعديل" onclick="editRef('je',${id})">تعديل</button>`);
-  if(can("del")&&!record.reversed_by_entry_id)actions.push(`<button type="button" class="g factory-icon-action" aria-label="التراجع عن القيد" title="التراجع عن القيد" onclick="delRef('je',${id})">تراجع</button>`);
+  if(can("edit"))actions.push(`<button type="button" class="g factory-icon-action" aria-label="تعديل" title="تعديل" onclick="editRef('je',${id},${JSON.stringify(permissionScreen)})">تعديل</button>`);
+  if(can("del")&&!record.reversed_by_entry_id)actions.push(`<button type="button" class="g factory-icon-action" aria-label="التراجع عن القيد" title="التراجع عن القيد" onclick="delRef('je',${id},${JSON.stringify(permissionScreen)})">تراجع</button>`);
  }
  return '<div class="factory-row-actions">'+actions.join("")+'</div>';
 }
