@@ -37,6 +37,7 @@ MIGRATIONS = [
     "supabase/migrations/20261202172047_revoke_anon_manager_import_source_read.sql",
     "supabase/migrations/20261202180000_allow_bank_only_cash_transfer_journal_wrappers.sql",
     "supabase/migrations/20261202210000_create_item_opening_balance_and_wholesale_price.sql",
+    "supabase/migrations/20261202230000_revoke_private_cash_only_helper_execute.sql",
 ]
 
 
