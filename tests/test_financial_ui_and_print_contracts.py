@@ -56,3 +56,12 @@ def test_invoice_line_table_keeps_header_and_totals_for_one_or_two_items():
     assert ".factory-doc-lines>table.l{display:table!important" in css
     assert ".factory-doc-lines>table.l>thead{display:table-header-group!important}" in css
     assert ".factory-doc-lines>table.l>tfoot{display:table-footer-group!important}" in css
+
+
+def test_zero_balance_checkbox_hides_zero_net_accounts_even_when_they_have_activity():
+    app = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+    start = app.index("function factoryStatementAccountVisible(")
+    end = app.index("const it_=", start)
+    predicate = app[start:end]
+    assert "return factoryShowZeroAccounts()||Math.abs(Number(balance)||0)>1e-9;" in predicate
+    assert "factoryHasAccountMovement" not in predicate
