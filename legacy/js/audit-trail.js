@@ -241,8 +241,8 @@ function auditActions(row) {
     !!(record.reversed_by_entry_id||record.reversedByEntryId||record.reversed_by_payment_id||record.reversedByPaymentId)||
     (state.je||[]).some(entry=>String(entry.reverses_entry_id||entry.reversesEntryId||'')===String(record.cloudId||record.id))||
     (state.L||[]).some(line=>line.src==='undo'&&line.undoOf&&line.undoOf.src===source&&String(line.undoOf.id)===String(record.id));
-  const canEdit=typeof window.can==='function'&&window.can('edit');
-  const canDelete=typeof window.can==='function'&&window.can('del');
+  const canEdit=typeof window.factoryCan==='function'&&window.factoryCan('edit');
+  const canDelete=typeof window.factoryCan==='function'&&window.factoryCan('del');
   let html='<span class="factory-row-actions">';
   html+='<button type="button" class="g factory-icon-action" data-audit-action="view" data-source="'+source+'" data-record-id="'+id+'" title="'+text('عرض الحركة','View movement')+'">'+text('عرض','View')+'</button>';
   if(canEdit){
