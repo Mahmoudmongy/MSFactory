@@ -303,8 +303,9 @@ def test_stock_movement_audit_rows_open_a_read_only_movement_detail():
     assert "sourceType: m.source_type || ''" in read
     assert "sourceId: m.source_id ?? null" in read
     assert "stock_movement:{source:'mv',collection:'mv'}" in audit
-    assert "function viewStockMovement(id)" in audit
-    assert "if(source==='mv')viewStockMovement(Number(id))" in audit
+    assert "function viewStockMovement(id)" in APP
+    assert "window.viewStockMovement=viewStockMovement" in APP
+    assert "if(source==='mv')window.viewStockMovement?.(Number(id))" in audit
 
 
 def test_bootstrap_projects_stock_movement_id_and_source_for_audit_lookup():
