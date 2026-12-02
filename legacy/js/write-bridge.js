@@ -310,25 +310,34 @@ function wrapBizSave() {
   const original = window.saveBiz;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (...args) {
-    const result = original.apply(this, args);
-    const state = window.__factoryGetState?.() || {};
-    const biz = state.biz || {};
-    const settings = {
-      company_name: String(state.name || '').trim(),
-      logo: typeof state.logo === 'string' ? state.logo : '',
-      tax_number: String(biz.tax_no || '').trim(),
-      phone: String(biz.phone || '').trim(),
-      address: String(biz.address || '').trim(),
-    };
-    for (const key of Object.keys(settings)) {
-      if (!settings[key]) delete settings[key];
+  const wrapped = async function (...args) {
+    const ui = beginWriteUiDeferral();
+    let result, queueStarted = false;
+    try {
+      result = await original.apply(this, args);
+      const state = window.__factoryGetState?.() || {};
+      const biz = state.biz || {};
+      const settings = {
+        company_name: String(state.name || '').trim(),
+        logo: typeof state.logo === 'string' ? state.logo : '',
+        tax_number: String(biz.tax_no || '').trim(),
+        phone: String(biz.phone || '').trim(),
+        address: String(biz.address || '').trim(),
+      };
+      for (const key of Object.keys(settings)) {
+        if (!settings[key]) delete settings[key];
+      }
+      if (Object.keys(settings).length) {
+        queueStarted = true;
+        await writeQueue.enqueue('saveBiz', [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }], runWork);
+      }
+      ui.commit();
+      return result;
+    } catch (error) {
+      ui.discard();
+      if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ بيانات الشركة.');
+      return result;
     }
-    if (Object.keys(settings).length) {
-      const work = [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }];
-      void writeQueue.enqueue('saveBiz', work, runWork).catch(() => {});
-    }
-    return result;
   };
   wrapped.__factoryWrapped = true;
   window.saveBiz = wrapped;
@@ -343,17 +352,26 @@ function wrapProfitMarginSave() {
   const original = window.savePct;
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (...args) {
-    const result = original.apply(this, args);
-    const state = window.__factoryGetState?.() || {};
-    const pct = state.pct || {};
-    const settings = {
-      profit_margin_wholesale: Number(pct.w) || 0,
-      profit_margin_retail: Number(pct.r) || 0,
-    };
-    const work = [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }];
-    void writeQueue.enqueue('saveProfitMargins', work, runWork).catch(() => {});
-    return result;
+  const wrapped = async function (...args) {
+    const ui = beginWriteUiDeferral();
+    let result, queueStarted = false;
+    try {
+      result = await original.apply(this, args);
+      const state = window.__factoryGetState?.() || {};
+      const pct = state.pct || {};
+      const settings = {
+        profit_margin_wholesale: Number(pct.w) || 0,
+        profit_margin_retail: Number(pct.r) || 0,
+      };
+      queueStarted = true;
+      await writeQueue.enqueue('saveProfitMargins', [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }], runWork);
+      ui.commit();
+      return result;
+    } catch (error) {
+      ui.discard();
+      if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ نسب الربح.');
+      return result;
+    }
   };
   wrapped.__factoryWrapped = true;
   window.savePct = wrapped;
@@ -786,17 +804,27 @@ export function installWriteBridge() {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) return;
     const wrapped = async function (...args) {
-      const result = await original.apply(this, args);
-      const state = window.__factoryGetState?.() || {};
-      const order = (state.po || []).find((row) => String(row.id) === String(args[0]));
-      const work = order ? makeRequest(order, state) : null;
-      if (work) {
-        await writeQueue.enqueue(name, [{
-          entity: order,
-          request: () => work(serverRef(order), order, state),
-        }], runWork).catch(() => {});
+      const ui = beginWriteUiDeferral();
+      let result, queueStarted = false;
+      try {
+        result = await original.apply(this, args);
+        const state = window.__factoryGetState?.() || {};
+        const order = (state.po || []).find((row) => String(row.id) === String(args[0]));
+        const work = order ? makeRequest(order, state) : null;
+        if (work) {
+          queueStarted = true;
+          await writeQueue.enqueue(name, [{
+            entity: order,
+            request: () => work(serverRef(order), order, state),
+          }], runWork);
+        }
+        ui.commit();
+        return result;
+      } catch (error) {
+        ui.discard();
+        if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ أمر الإنتاج.');
+        return result;
       }
-      return result;
     };
     wrapped.__factoryWrapped = true;
     window[name] = wrapped;
@@ -806,27 +834,37 @@ export function installWriteBridge() {
     const original = window.saveX;
     if (typeof original !== 'function' || original.__factoryWrapped) return;
     const wrapped = async function (id, ...args) {
+      const ui = beginWriteUiDeferral();
       const beforeState = window.__factoryGetState?.() || {};
       const beforeOrder = (beforeState.po || []).find((row) => String(row.id) === String(id));
       const beforeCount = beforeOrder?.x?.length || 0;
-      const result = await original.apply(this, [id, ...args]);
-      const state = window.__factoryGetState?.() || {};
-      const order = (state.po || []).find((row) => String(row.id) === String(id));
-      const extra = order?.x?.[beforeCount];
-      if (order && extra) {
-        const accountId = serverIdOf(state.accts || [], extra.a);
-        const work = [{
-          entity: order,
-          request: () => json(`/production/work-orders/${serverRef(order)}/costs`, 'POST', {
-            account_id: accountId,
-            amount: Number(extra.amt) || 0,
-            notes: extra.note || '',
-            idempotency_key: 'work-order-cost:' + String(order.id) + ':' + String(beforeCount),
-          }),
-        }];
-        void writeQueue.enqueue('saveWorkOrderCost', work, runWork).catch(() => {});
+      let result, queueStarted = false;
+      try {
+        result = await original.apply(this, [id, ...args]);
+        const state = window.__factoryGetState?.() || {};
+        const order = (state.po || []).find((row) => String(row.id) === String(id));
+        const extra = order?.x?.[beforeCount];
+        if (order && extra) {
+          const accountId = serverIdOf(state.accts || [], extra.a);
+          const work = [{
+            entity: order,
+            request: () => json(`/production/work-orders/${serverRef(order)}/costs`, 'POST', {
+              account_id: accountId,
+              amount: Number(extra.amt) || 0,
+              notes: extra.note || '',
+              idempotency_key: 'work-order-cost:' + String(order.id) + ':' + String(beforeCount),
+            }),
+          }];
+          queueStarted = true;
+          await writeQueue.enqueue('saveWorkOrderCost', work, runWork);
+        }
+        ui.commit();
+        return result;
+      } catch (error) {
+        ui.discard();
+        if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ التكلفة الإضافية.');
+        return result;
       }
-      return result;
     };
     wrapped.__factoryWrapped = true;
     window.saveX = wrapped;
@@ -1155,14 +1193,30 @@ function wrapScreenVisibilitySave() {
   for (const name of ['screensApply', 'screensShowAll', 'saveCust']) {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) continue;
-    const wrapped = function (...args) {
+    const wrapped = async function (...args) {
+      const ui = beginWriteUiDeferral();
       const beforeState = window.__factoryGetState?.() || {};
-      const beforeHidden = JSON.stringify(Array.isArray(beforeState.hide) ? beforeState.hide : []);
-      const result = original.apply(this, args);
-      const afterState = window.__factoryGetState?.() || {};
-      const afterHidden = JSON.stringify(Array.isArray(afterState.hide) ? afterState.hide : []);
-      if (beforeHidden !== afterHidden) scheduleScreenVisibilitySave();
-      return result;
+      const beforeHidden = Array.isArray(beforeState.hide) ? [...beforeState.hide] : [];
+      let result, queueStarted = false;
+      try {
+        result = await original.apply(this, args);
+        const afterState = window.__factoryGetState?.() || {};
+        const afterHidden = JSON.stringify(Array.isArray(afterState.hide) ? afterState.hide : []);
+        if (JSON.stringify(beforeHidden) !== afterHidden) {
+          const hidden = [...new Set((afterState.hide || []).filter((id) => typeof id === 'string' && id.length <= 32))];
+          queueStarted = true;
+          await writeQueue.enqueue('saveScreenVisibility', [{
+            entity: null,
+            request: () => json('/settings', 'PATCH', { settings: { sidebar_hidden_screens: JSON.stringify(hidden) } }),
+          }], runWork);
+        }
+        ui.commit();
+        return result;
+      } catch (error) {
+        ui.discard();
+        if (!queueStarted && !ui.notified) notify(error?.message || 'تعذر حفظ الشاشات الظاهرة.');
+        return result;
+      }
     };
     wrapped.__factoryWrapped = true;
     window[name] = wrapped;
