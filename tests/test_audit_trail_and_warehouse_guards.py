@@ -346,3 +346,8 @@ def test_manual_journal_actions_require_the_same_permission_as_the_database():
     assert 'cloudCan(screen==="je"?"journal:manage":"bank")===true' in APP
     assert "journal:manage" in BRIDGE
     assert "permissionScreen === 'bank' ? 'bank' : 'journal:manage'" in BRIDGE
+
+
+def test_stock_movement_audit_actions_remain_view_only():
+    assert "['doc','vch','po','je','wo'].includes(source)" in AUDIT
+    assert "الحركة محفوظة كسجل مخزون غير قابل للحذف المباشر" in APP
