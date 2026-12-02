@@ -47,6 +47,8 @@ EDITABLE_SETTINGS = {
     "costing_method",  # fifo | weighted_average
     "app_name",
     "vat_enabled",
+    "report_period_from",  # company-wide accounting/reporting period; blank means open start
+    "report_period_to",
     "logo",  # base64 data URL; the UI downscales before sending
 }
 
