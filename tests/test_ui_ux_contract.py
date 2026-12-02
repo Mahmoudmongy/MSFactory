@@ -1166,3 +1166,10 @@ def test_rebuild_overlay_and_sidebar_styles_have_one_authoritative_owner():
     for selector in (".factory-zero-account-toggle{", ".fc-list[data-factory-dropdown-portal]{", "#app.sidebar-hidden #sb"):
         assert selector not in style
         assert selector in rebuild
+
+
+def test_dark_mode_uses_contrast_safe_filter_and_action_colours():
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert 'filter-quick-period.on{background:var(--pr-fill,var(--pr));color:var(--on-pr,#fff)' in css
+    for action in ("view", "edit", "delete", "undo", "print", "start", "deliver", "cost", "restore", "open"):
+        assert f':root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="{action}"]' in css
