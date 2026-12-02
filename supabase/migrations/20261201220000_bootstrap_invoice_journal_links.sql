@@ -154,10 +154,10 @@ BEGIN
 
     'movements', COALESCE((
       SELECT jsonb_agg(jsonb_build_object(
-        'movement_date',sm.movement_date,'item_id',sm.item_id,
+        'id',sm.id,'movement_date',sm.movement_date,'item_id',sm.item_id,
         'warehouse_id',sm.warehouse_id,'quantity',sm.quantity,
         'total_cost',sm.total_cost,'reference',sm.reference,
-        'kind',sm.kind,'source_type',sm.source_type
+        'kind',sm.kind,'source_type',sm.source_type,'source_id',sm.source_id
       ) ORDER BY sm.movement_date,sm.id)
       FROM public.stock_movements AS sm WHERE sm.company_id=p_company_id
     ),'[]'::jsonb),
