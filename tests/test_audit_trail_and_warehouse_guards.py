@@ -74,3 +74,15 @@ def test_draft_work_order_keeps_finished_goods_warehouse_separate_from_material_
     assert "warehouse_id=v_finished_wh" in sql
     assert "      v_finished_wh," in sql
     assert "warehouse_id=v_wh AND company_id=p_company_id" not in sql
+
+
+def test_issued_purchase_invoice_edit_is_idempotent_across_the_whole_transaction():
+    sql = (ROOT / "supabase/migrations/20261201210000_edit_issued_purchase_invoices.sql").read_text(encoding="utf-8")
+    branch = sql[sql.index("IF v_old_kind='purchase' AND v_new_kind='purchase' AND v_old_status='issued' THEN"):]
+    outer_key = branch.index("v_outer_key:=")
+    cached_return = branch.index("IF v_outer_status>0 THEN RETURN v_outer_body::jsonb; END IF;")
+    reversal = branch.index("v_reversal:=private.void_invoice_screen_internal(")
+    reissue = branch.index("v_issue:=private.issue_invoice_screen_internal(")
+    cache_response = branch.index("UPDATE public.idempotency_keys SET response_status=200,response_body=v_response::text")
+    assert outer_key < cached_return < reversal < reissue < cache_response
+    assert "endpoint<>'invoice.update'" in branch
