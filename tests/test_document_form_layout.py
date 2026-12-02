@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LEGACY_JS = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
 LEGACY_CSS = (ROOT / "legacy" / "css" / "style.css").read_text(encoding="utf-8")
+OVERLAYS_CSS = (ROOT / "legacy" / "css" / "overlays.css").read_text(encoding="utf-8")
 LEGACY_DOCUMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "documents.js").read_text(encoding="utf-8")
 
 
@@ -250,7 +251,7 @@ def test_the_searchable_picker_does_not_stretch_a_field_group() -> None:
     rule = REBUILD_CSS.split('#m .fpage .fc>.factory-search-select{')[1].split('}')[0]
     assert 'flex:0 0 auto' in rule
     # The width-oriented basis must still be there for horizontal rows.
-    assert '.factory-search-select{position:relative;display:block;min-width:0;flex:1 1 180px}' in STYLE_CSS
+    assert '.factory-search-select{position:relative;display:block;min-width:0;flex:1 1 180px}' in OVERLAYS_CSS
 
 
 def test_the_free_line_item_row_uses_the_same_template_as_the_item_row() -> None:
