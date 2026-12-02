@@ -44,7 +44,7 @@ def test_movement_detail_pages_offer_contextual_edit_actions():
 
 
 def test_audit_guidance_matches_the_available_safe_actions():
-    assert "الحذف الفعلي متاح للمسودات غير المرحلة فقط" in AUDIT
+    assert "الحذف يقتصر على المسودات غير المرحلة" in AUDIT
     assert "التراجع العام غير متاح حاليًا" not in AUDIT
 
 
