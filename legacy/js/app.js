@@ -173,13 +173,14 @@ const poCost=o=>{const purchases=S.docs.filter(d=>d.t=="pur"&&String(d.dest)===S
 const CLOUD_SCREEN_PERMISSIONS={statements:"reports",sale:"invoices",sret:"invoices",pur:"invoices",pret:"invoices",rc:"invoices",py:"invoices",bank:"settings",cust:"customers",supp:"suppliers",stock:"inventory",prod:"production",coa:"settings",je:"settings",tl:"reports",emp:"team",rep:"reports",ai:"reports",set:"settings"};
 const cloudProfile=()=>window.__factoryAuthProfile||null;
 const cloudCan=(key)=>{const p=cloudProfile();if(!p)return null;if(p.is_admin===true)return true;return p.permissions?.[key]===true;};
-const can=p=>{
+const can=(p,screenOverride)=>{
  const cp=cloudProfile(),employee=cp?null:S.emp.find(e=>e.id==who);
+ const screen=screenOverride||window.__factoryPermissionScreenOverride||tab;
  const screenAccess=cp?.permissions?.screen_access||employee?.screenAccess||null;
- const mode=screenAccess&&typeof screenAccess==="object"?screenAccess[tab]:null;
+ const mode=screenAccess&&typeof screenAccess==="object"?screenAccess[screen]:null;
  const readable=mode==="read"||mode==="write",writable=mode==="write";
  if(cp&&!cp.is_admin){
-  const key=CLOUD_SCREEN_PERMISSIONS[tab];
+  const key=CLOUD_SCREEN_PERMISSIONS[screen];
   if(!key||cloudCan(key)!==true)return false;
   if(screenAccess&&!readable)return false;
   if(p==="edit")return screenAccess?writable:cloudCan("edit")===true;
@@ -1456,9 +1457,9 @@ function netUp(){
 }
 addEventListener("online",netUp);addEventListener("offline",netUp);addEventListener("factory-database-ready",netUp);addEventListener("factory-db-startup-error",netUp);addEventListener("factory-db-connection-state",netUp);
 /* ---- tabbed workspace ---- */
-function newTab(kind,sid,title){const el=document.createElement("div");el.style.display="none";$g("#m").appendChild(el);const t={id:uid(),kind,sid,title,el,dirty:0,form:0,st:null};const mark=()=>{if(t.form&&!t.dirty){t.dirty=1;drawTabs()}};el.addEventListener("input",mark);el.addEventListener("change",mark);TB.push(t);return t}
+function newTab(kind,sid,title){const el=document.createElement("div");el.style.display="none";$g("#m").appendChild(el);const t={id:uid(),kind,sid,title,el,dirty:0,form:0,st:null,permissionScreen:window.__factoryPermissionScreenOverride||null};const mark=()=>{if(t.form&&!t.dirty){t.dirty=1;drawTabs()}};el.addEventListener("input",mark);el.addEventListener("change",mark);TB.push(t);return t}
 const gst=()=>({D,PS,V,J,IM,idImg,LB,WZ}),sst=o=>{({D,PS,V,J,IM,idImg,LB,WZ}=o)};
-function actTab(t,np){if(CUR&&CUR!==t)CUR.st=gst();if(t.kind==="screen")resetPeriodFiltersForScreen(t.sid);CUR=t;ACT=t.el;document.body.classList.toggle("factory-modal-active",t.kind==="page");TB.forEach(x=>x.el.style.display=x===t?"":"none");if(t.st)sst(t.st);if(t.kind=="screen")tab=t.sid;if(!np){hs=hs.slice(0,hi+1);if(hs[hs.length-1]!==t.id)hs.push(t.id);hi=hs.length-1}$g("#ttl").textContent=t.kind=="screen"?N[t.sid]:t.title;nav();drawTabs();if(t.kind=="screen")render()}
+function actTab(t,np){if(CUR&&CUR!==t)CUR.st=gst();if(t.kind==="screen")resetPeriodFiltersForScreen(t.sid);CUR=t;ACT=t.el;window.__factoryPermissionScreenOverride=t.permissionScreen||null;document.body.classList.toggle("factory-modal-active",t.kind==="page");TB.forEach(x=>x.el.style.display=x===t?"":"none");if(t.st)sst(t.st);if(t.kind=="screen")tab=t.sid;if(!np){hs=hs.slice(0,hi+1);if(hs[hs.length-1]!==t.id)hs.push(t.id);hi=hs.length-1}$g("#ttl").textContent=t.kind=="screen"?N[t.sid]:t.title;nav();drawTabs();if(t.kind=="screen")render()}
 function go(t,np,forceNew){
   // forceNew = true when middle-click
   if(!forceNew){
