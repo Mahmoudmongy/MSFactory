@@ -201,7 +201,11 @@ BEGIN
       0,
       COALESCE(v_material->>'notes',''),
       p_company_id,
-      NULLIF(v_material->>'warehouse_id','')::integer
+      COALESCE(
+        NULLIF(v_material->>'warehouse_id','')::integer,
+        (SELECT i.default_warehouse_id FROM public.items i
+          WHERE i.id=NULLIF(v_material->>'item_id','')::integer AND i.company_id=p_company_id)
+      )
     );
   END LOOP;
 
