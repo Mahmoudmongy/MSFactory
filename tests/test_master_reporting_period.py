@@ -163,3 +163,12 @@ def test_blank_master_start_date_is_persisted_instead_of_skipped():
     assert "if(!end||(start&&start>end))" in persist
     assert "report_period_from:start" in persist
     assert "if (!period.to) return result;" in wrapper
+
+
+def test_smart_assistant_sales_and_purchase_summaries_use_the_master_period():
+    source = read(APP)
+    assistant = body(source, "localAssistantAnswer")
+    assert "factoryReportingPeriod()" in assistant
+    assert "S.per" not in assistant
+    assert 'd.t==="sale"&&inPeriod(d)' in assistant
+    assert 'd.t==="pur"&&inPeriod(d)' in assistant
