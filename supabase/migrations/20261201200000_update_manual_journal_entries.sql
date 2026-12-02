@@ -82,11 +82,16 @@ BEGIN
   END IF;
   IF v_status>0 THEN RETURN v_body::jsonb; END IF;
 
+  INSERT INTO public.fiscal_periods(year,month,status,company_id,created_at,updated_at)
+  VALUES(extract(year FROM v_date)::integer,extract(month FROM v_date)::integer,'open',p_company_id,now(),now())
+  ON CONFLICT(company_id,year,month) DO NOTHING;
   SELECT id,status INTO v_period_id,v_period_status
   FROM public.fiscal_periods
-  WHERE company_id=p_company_id AND start_date<=v_date AND end_date>=v_date
-  ORDER BY start_date DESC LIMIT 1 FOR UPDATE;
-  IF v_period_status='closed' THEN
+  WHERE company_id=p_company_id
+    AND year=extract(year FROM v_date)::integer
+    AND month=extract(month FROM v_date)::integer
+  FOR UPDATE;
+  IF v_period_status IS DISTINCT FROM 'open' THEN
     RAISE EXCEPTION 'Cannot edit a journal entry in a closed fiscal period' USING ERRCODE='55000';
   END IF;
 
