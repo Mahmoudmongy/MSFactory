@@ -155,11 +155,19 @@ BEGIN
     'movements', COALESCE((
       SELECT jsonb_agg(jsonb_build_object(
         'id',sm.id,'movement_date',sm.movement_date,'item_id',sm.item_id,
+        'variant_id',sm.variant_id,
+        'variant',CASE WHEN iv.id IS NULL THEN NULL ELSE jsonb_build_object('colour',iv.colour,'size',iv.size) END,
         'warehouse_id',sm.warehouse_id,'quantity',sm.quantity,
-        'total_cost',sm.total_cost,'reference',sm.reference,
-        'kind',sm.kind,'source_type',sm.source_type,'source_id',sm.source_id
+        'unit_cost',sm.unit_cost,'total_cost',sm.total_cost,
+        'reference',sm.reference,'notes',sm.notes,
+        'kind',sm.kind,'source_type',sm.source_type,'source_id',sm.source_id,
+        'reverses_movement_id',sm.reverses_movement_id,
+        'reversed_by_movement_id',sm.reversed_by_movement_id
       ) ORDER BY sm.movement_date,sm.id)
-      FROM public.stock_movements AS sm WHERE sm.company_id=p_company_id
+      FROM public.stock_movements AS sm
+      LEFT JOIN public.item_variants AS iv
+        ON iv.id=sm.variant_id AND iv.company_id=sm.company_id
+      WHERE sm.company_id=p_company_id
     ),'[]'::jsonb),
 
     'warehouses', COALESCE((
