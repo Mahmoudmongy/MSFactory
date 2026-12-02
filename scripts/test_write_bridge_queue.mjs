@@ -476,7 +476,7 @@ test('posted split receipt/payment edits replace journals and allocations atomic
   assert.match(bridge, /updated\.filter\(\(c\) => c\.key === 'vch'\)/);
   assert.match(bridge, /json\('\/payments\/batch\/' \+ paymentId, 'PATCH', payload\)/);
   assert.match(bridge, /allocations: Object\.entries\(row\.alloc \|\| \{\}\)/);
-  assert.match(bridge, /reference: row\.desc \|\| row\.title \|\| ''/);
+  assert.match(bridge, /reference: \[row\.title, row\.desc\]\.filter\(Boolean\)\.join\(' — '\)/);
   assert.match(bridge, /ربط السند بأمر إنتاج غير مدعوم/);
   assert.match(client, /rpc\('update_payment_batch'/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION private\.update_payment_batch_screen_internal/);
