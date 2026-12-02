@@ -1,12 +1,19 @@
 # الحالة الحالية لمشروع MSFactory
 
-**آخر تحديث:** 2 ديسمبر 2026، مع استكمال PR #57 وتدقيق مسارات النشر.
+**آخر تحديث:** 2 ديسمبر 2026، أثناء مراجعة PR #57؛ لم يُدمج ولم يُنشر بعد.
 **المستودع:** Mahmoudmongy/MSFactory
 **الفرع المعتمد:** [main](https://github.com/Mahmoudmongy/MSFactory/tree/main) هو مصدر الحقيقة للكود المعتمد.
 **فرع المعاينة:** [preview](https://github.com/Mahmoudmongy/MSFactory/tree/preview) هو فرع التكامل الوحيد للمعاينة، ويُحدّث إلى Main بعملية fast-forward بعد الدمج؛ لا يُستخدم Force Push.
 **Workers المنشورة:** اثنان فقط — `msfactory` للإنتاج و`msfactory-static-preview` للمعاينة. لا تنشئ Workers مؤقتة أو مسارات نشر إضافية.
 **قاعدة البيانات:** كلا المسارين يستخدمان Supabase Production نفسه؛ المعاينة تقرأ وتكتب البيانات الحية عبر Publishable Key وتخضع لـAuth وRLS وقيود PostgreSQL.
 **التحقق من أحدث إصدار منشور:** راجع آخر تشغيل ناجح لـ`Deploy MSFactory Production` و`Deploy MSFactory Preview`، ثم أحدث Deployment في Cloudflare؛ لا تثبّت Version ID هنا لأن كل نشر ناجح ينشئ إصداراً جديداً.
+
+## حالة PR #57 — قيد المراجعة
+
+- PR #57 ما زال Draft / Open؛ لا يُعد جزءاً من Main ولم يُنشر إلى Preview أو Production.
+- فرع الميزة يحتوي حالياً 73 ملفاً متغيراً؛ راجع `docs/tasks/2026-12-01-full-user-requirements-checklist.md` و`docs/tasks/2026-12-01-audit-ui-overhaul.md` للحالة التفصيلية ومعايير القبول.
+- لا توجد نتيجة CI حديثة على رأس PR الحالي؛ لا تعتمد على نتائج SHA أقدم.
+- Preview يشترك مع Production في قاعدة البيانات، وWorkflow المعاينة يطبق Migrations على قاعدة Production قبل النشر؛ لذلك لا يُنشر PR للمعاينة قبل نجاح CI ومراجعة Migrations.
 
 ## 1. هوية المشروع ومصادر الحقيقة
 
