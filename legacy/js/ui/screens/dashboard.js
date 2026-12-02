@@ -69,6 +69,7 @@
   window.factoryResetDashboardPeriod = function () {
     DASH_PERIOD_RANGE = null;
     DASH_PERIOD_OPEN = false;
+    if (typeof window.factoryResetPeriodCycle === "function") window.factoryResetPeriodCycle("dashboard");
   };
   const periodEnd = () => activePeriod().to || today();
   const periodStart = () => activePeriod().from || '';
