@@ -966,6 +966,8 @@ def test_customer_supplier_statement_has_running_debit_credit_and_document_actio
     assert "<th>مدين</th><th>دائن</th><th>الرصيد</th>" in LEGACY_JS
     assert "إجراءات" in LEGACY_JS
     assert "invoiceEditAction(record)" in LEGACY_JS
+    assert "factoryPermissionScreenForSource(src,record?.id)" in LEGACY_JS
+    assert 'can("del",permissionScreen)' in LEGACY_JS
     assert "delRef('vch'," in LEGACY_JS and "delRef('je'," in LEGACY_JS
     assert "factory-party-statement-summary" in LEGACY_JS
     assert "function mapJournal(rows)" in (ROOT / "legacy/js/read-bridge.js").read_text(encoding="utf-8")
