@@ -305,3 +305,10 @@ def test_stock_movement_audit_rows_open_a_read_only_movement_detail():
     assert "stock_movement:{source:'mv',collection:'mv'}" in audit
     assert "function viewStockMovement(id)" in audit
     assert "if(source==='mv')viewStockMovement(Number(id))" in audit
+
+
+def test_bootstrap_projects_stock_movement_id_and_source_for_audit_lookup():
+    bootstrap = (ROOT / "supabase/migrations/20261201220000_bootstrap_invoice_journal_links.sql").read_text(encoding="utf-8")
+    assert "'id',sm.id" in bootstrap
+    assert "'source_id',sm.source_id" in bootstrap
+    assert "stock_movement:{source:'mv',collection:'mv'}" in AUDIT
