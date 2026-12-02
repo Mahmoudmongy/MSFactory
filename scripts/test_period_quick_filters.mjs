@@ -71,6 +71,7 @@ test("cycle advances only when the same preset is pressed again",()=>{
   assert.equal(helpers.factoryPeriodOffset("shared","m"),1);
   assert.deepEqual(helpers.factoryCyclePeriod("shared","w"),["2026-11-23","2026-11-29"]);
   assert.equal(helpers.factoryPeriodOffset("shared","w"),0);
-  assert.deepEqual(helpers.factoryCyclePeriod("reports","y"),["2026-01-01","2026-11-29"]);\n  assert.deepEqual(helpers.factoryCyclePeriod("reports","y"),["2025-01-01","2025-12-31"]);
+  assert.deepEqual(helpers.factoryCyclePeriod("reports","y"),["2026-01-01","2026-11-29"]);
+  assert.deepEqual(helpers.factoryCyclePeriod("reports","y"),["2025-01-01","2025-12-31"]);
   assert.equal(helpers.factoryPeriodOffset("reports","y"),1);
 });
