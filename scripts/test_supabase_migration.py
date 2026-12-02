@@ -2724,20 +2724,20 @@ def main() -> None:
                 "SELECT public.complete_work_order(%s,%s,'{}'::jsonb)",
                 (company_a,production_order["id"])
             ).fetchone()[0])
-            assert completed["status"]=="completed" and float(completed["unit_cost"])==5 and float(completed["total_cost"])==15
+            assert completed["status"]=="completed" and round(float(completed["unit_cost"]),6)==round(22/3,6) and float(completed["total_cost"])==22
             assert completed_replay["already_completed"] is True
             output_move = conn.execute(
                 "SELECT sum(quantity),sum(total_cost) FROM public.stock_movements WHERE source_type='production_receipt' AND source_id=%s",
                 (production_order["id"],)
             ).fetchone()
-            assert float(output_move[0])==3 and float(output_move[1])==15
+            assert float(output_move[0])==3 and float(output_move[1])==22
             work_journals = conn.execute(
                 "SELECT sum(jl.debit),sum(jl.credit) FROM public.journal_lines jl "
                 "JOIN public.journal_entries je ON je.id=jl.entry_id "
                 "WHERE je.source_type='production' AND je.source_id=%s",
                 (production_order["id"],)
             ).fetchone()
-            assert float(work_journals[0])==30 and float(work_journals[1])==30
+            assert float(work_journals[0])==44 and float(work_journals[1])==44
 
             cancel_payload = dict(production_payload)
             cancel_payload["idempotency_key"]="production-cancel-create-0001"
