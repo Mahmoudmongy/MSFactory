@@ -13,4 +13,4 @@ def test_audit_log_reads_only_the_active_company_and_is_role_gated():
 
 def test_audit_log_does_not_offer_unsupported_generic_undo():
     assert "undo_factory_record_change" not in AUDIT
-    assert "Generic undo is not currently available" in AUDIT
+    assert "Generic undo is unavailable in this schema" in AUDIT
