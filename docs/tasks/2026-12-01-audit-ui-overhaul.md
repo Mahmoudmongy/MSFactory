@@ -179,3 +179,13 @@
 - CI run `46900123681` وManager source decoder run `46900123357` نجحا على SHA `3af32b3aca68fca65354ad4f480a5d0d362898c2`.
 - لم تُنفذ migrations أو عمليات كتابة على قاعدة Supabase Production، ولم يحدث دمج أو نشر.
 
+
+
+## استكمال 2 ديسمبر 2026 — CI بعد إصلاح عقدة فترة المحاسبة
+
+- أحدث SHA للكود قبل تحديث هذا السجل: `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8`.
+- أصلحت عدم تطابق اختبار regression مع تعليق في `legacy/js/write-bridge.js`؛ لا تغيير في سلوك الحفظ أو الاسترجاع.
+- CI [46920792954](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920792954): SUCCESS، 851 اختبار Python ناجح، تغطية 88.39%، مع نجاح فحوص JS/ES modules وPostgreSQL/RLS/migrations وإعادة تشغيل تاريخ migrations على PostgreSQL مؤقت.
+- Manager source decoder [46920793000](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920793000): SUCCESS.
+- لم يتم الدمج أو النشر، ولم تُستخدم قاعدة Production في اختبارات الكتابة.
+- المتبقي قبل التسليم: مراجعة diff النهائي كاملاً، استكمال مصفوفة معايير القبول A–G وH3–H7، مراجعة بصرية وتشغيلية Desktop/Tablet/Mobile وLight/Dark، والطباعة والأداء. لا يُعد نجاح CI إثباتاً لهذه البنود.
