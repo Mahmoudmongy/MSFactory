@@ -1,0 +1,36 @@
+from pathlib import Path
+
+DASHBOARD = Path(__file__).resolve().parents[1] / "legacy/js/ui/screens/dashboard.js"
+
+
+def test_dashboard_kpis_use_accounting_scoped_sources():
+    source = DASHBOARD.read_text(encoding="utf-8")
+
+    # Cash flow must be derived from cash/bank accounts, not every ledger line.
+    assert "const cashAccountIds = new Set(accts()" in source
+    assert "cashAccountIds.has(String(line.a))" in source
+    assert "account.cash || hasCashAncestor(account)" in source
+
+    # Tax indicators are net of the corresponding returns.
+    assert "d.t === 'sret' ? -1 : 1" in source
+    assert "d.t === 'pret' ? -1 : 1" in source
+
+    # Counts and stock alerts use the actual legacy state shape and stock map.
+    assert "partners().filter((partner) => partner.c).length" in source
+    assert "partners().filter((partner) => partner.s).length" in source
+    assert "const lowStock = lowStockItems().length;" in source
+    assert "return min > 0 && qty <= min;" in source
+
+
+def test_dashboard_does_not_label_proxy_values_as_financial_totals():
+    source = DASHBOARD.read_text(encoding="utf-8")
+
+    # Sales less purchases is not gross profit/COGS.
+    assert "kGrossProfit" not in source
+    assert "grossProfit" not in source
+
+    # These tiles are explicitly named for the measures they actually compute.
+    assert "صافي أرصدة العملاء والموردين" in source
+    assert "حركات المخزون" in source
+    assert "إيصالات الإنتاج" in source
+    assert "عدد الحركات في الفترة المحددة" in source
