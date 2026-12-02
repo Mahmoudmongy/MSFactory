@@ -932,7 +932,7 @@
          button used to close the section and leave every figure filtered.
          The unfiltered state is the master reporting period, never a blank box. */
       if (e.target.closest('[data-period-reset]')) {
-        if(typeof window.factoryResetPeriodCycle==="function")window.factoryResetPeriodCycle("shared");
+        if(typeof window.factoryResetPeriodCycle==="function")window.factoryResetPeriodCycle("dashboard");
         DASH_PERIOD_OPEN=false;
         DASH_PERIOD_RANGE = null;
         if (typeof render === 'function') render();
