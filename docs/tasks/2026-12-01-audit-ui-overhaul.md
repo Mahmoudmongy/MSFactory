@@ -364,3 +364,13 @@
 - لا توجد حتى الآن Workflow Runs أو Status Checks على رأس PR الذي فُحص. لم يحدث دمج أو نشر أو تطبيق Migrations أو كتابة على Supabase Production.
 - لا يزال التحقق البصري الفعلي على Desktop/Tablet/Mobile وLight/Dark، ومعاينة الطباعة، وقياس الأداء غير منفذ. اتصال المتصفح المتاح لم يسمح بقراءة/التحكم في جلسة التطبيق.
 - مسار النشر المعتمد في `docs/PROJECT_GUIDE_AR.md`: دمج PR إلى `main` أولاً، ثم تحديث `preview` إليه بعملية fast-forward. نجاح CI على `main` يشغّل نشر Worker الإنتاج تلقائياً؛ ونشر Preview يطبق Migrations على قاعدة Production المشتركة. لم يتم تنفيذ أي من ذلك في هذه الجولة.
+
+
+### تحديث صلاحيات الحذف وحماية الفترات — 2 ديسمبر 2026
+- أثبت الفحص المباشر لتعريفات Production أن `public.cancel_work_order` كان يعتمد على صلاحية إدارة الإنتاج دون فرض `document:delete` داخل RPC؛ هذا كان يسمح بتجاوز شرط الواجهة.
+- أضيفت Migration جديدة مستقلة `20261202171653_enforce_work_order_cancel_and_closed_journal_period_guards.sql` بدلاً من الاعتماد على تعديل Migration سبق تطبيقها في بيئة الاختبار. وهي تفرض `document:delete` في `cancel_work_order`، وتضيف Trigger يمنع تعديل بيانات القيد اليدوي إذا كانت فترته الأصلية مغلقة، مع السماح بتحديث رابط العكس فقط.
+- أُضيفت Migration إلى `scripts/apply_migrations.py` و`scripts/verify_migrations.py`، وأضيفت اختبارات التحقق من النسخة والـRPC والـTrigger والصلاحيات. كما أضيف اختبار تكاملي لمستخدم لديه صلاحية كتابة الإنتاج دون صلاحية الحذف.
+- طُبقت Migration الجديدة على مشروع `MSFactory-Testing` فقط، ثم تم التحقق قراءةً من تعريف RPC، ووجود Trigger، ومنع `authenticated` و`anon` من تنفيذ دالة Trigger الخاصة مباشرة. لم تُجرَ كتابة على بيانات الأعمال.
+- راجعت سجل Migrations في Production: لم تُطبق Migration الجديدة ولا Migrations PR #57 بعد. لم يحدث أي تعديل على بيانات Production.
+- رأس PR بعد هذه الإضافات: `522c8a2581223ebe2393e1b363740c8559ff559f`، 74 ملفاً و763 commit، OPEN / Ready for review، والدمج ممكن بحسب لقطة GitHub الحالية.
+- ما زالت لا توجد Workflow Runs أو Status Checks على رأس PR الحالي؛ الاختبار المباشر على MSFactory-Testing لا يعوض CI الكامل.
