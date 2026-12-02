@@ -3,10 +3,10 @@
  *
  * The read half fills the legacy state from our REST API. This half is the
  * reverse: each mutating screen function is wrapped so the change is written to
- * the relational database immediately, as a plain API call. There is no local
- * queue, no version diffing and no document store — the database is the only
- * source of truth, and the local arrays are a cache we refresh from the server
- * once a write succeeds.
+ * the relational database immediately, as a plain API call. A short in-memory
+ * queue serializes concurrent writes; it is not durable and never stores work
+ * for offline replay. The database is the only source of truth, and the local
+ * arrays are a cache refreshed from the server when a write fails.
  *
  * Id handling: the legacy screens generate large local ids (`uid()`), while the
  * database issues small serial ones. Rows created here keep their local id for
