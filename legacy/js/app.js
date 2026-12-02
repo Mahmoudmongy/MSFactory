@@ -182,7 +182,8 @@ const can=(p,screenOverride)=>{
  if(cp&&!cp.is_admin){
   if((screen==="je"||screen==="bank")&&(p==="edit"||p==="del")){
    if(screenAccess&&!writable)return false;
-   return cloudCan(screen==="je"?"journal:manage":"bank")===true;
+   const allowed=cloudCan(screen==="je"?"journal:manage":"bank")===true;
+   return allowed&&(p!=="del"||cloudCan("delete")===true);
   }
   const key=CLOUD_SCREEN_PERMISSIONS[screen];
   if(!key||cloudCan(key)!==true)return false;
