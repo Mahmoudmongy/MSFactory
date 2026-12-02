@@ -6,6 +6,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 APPLY_PATH = ROOT / "scripts/apply_migrations.py"
 VERIFY_PATH = ROOT / "scripts/verify_migrations.py"
 WORKFLOW_PATH = ROOT / ".github/workflows/apply-pending-migrations.yml"
+PREVIEW_WORKFLOW_PATH = ROOT / ".github/workflows/deploy-preview.yml"
+PRODUCTION_WORKFLOW_PATH = ROOT / ".github/workflows/deploy-production.yml"
 
 EXPECTED_VERSIONS = (
     "20261129220000",
@@ -80,6 +82,8 @@ def assigned_literal(source, name):
 apply_source = APPLY_PATH.read_text(encoding="utf-8")
 verify_source = VERIFY_PATH.read_text(encoding="utf-8")
 workflow_source = WORKFLOW_PATH.read_text(encoding="utf-8")
+preview_workflow_source = PREVIEW_WORKFLOW_PATH.read_text(encoding="utf-8")
+production_workflow_source = PRODUCTION_WORKFLOW_PATH.read_text(encoding="utf-8")
 
 compile(apply_source, str(APPLY_PATH), "exec")
 compile(verify_source, str(VERIFY_PATH), "exec")
@@ -91,6 +95,10 @@ expected_versions = EXPECTED_VERSIONS
 
 assert apply_versions == expected_versions, (apply_versions, expected_versions)
 assert tuple(verify_versions) == expected_versions, (verify_versions, expected_versions)
+apply_aliases = assigned_literal(apply_source, "VERSION_ALIASES")
+verify_aliases = assigned_literal(verify_source, "MIGRATION_VERSION_ALIASES")
+assert apply_aliases == verify_aliases == {"20261201170000": ("20261201171729",)}
+assert "\\n" not in verify_source, "SQL strings must contain real newlines, not literal backslash-n sequences"
 
 expected_functions = assigned_literal(verify_source, "EXPECTED")
 assert set(expected_functions) == EXPECTED_FUNCTIONS, (
@@ -106,6 +114,14 @@ assert "on:\n  push:" not in workflow_source
 assert "on conflict do nothing" in apply_source.lower()
 assert "already_versions" in apply_source
 assert "has_function_privilege" in verify_source
+for deployment in (preview_workflow_source, production_workflow_source):
+    assert "group: msfactory-production-schema-and-deploy" in deployment
+    assert "SUPABASE_ACCESS_TOKEN" in deployment
+    assert "REF: wgdldjvmjrvpzqivauii" in deployment
+    assert "python3 scripts/apply_migrations.py" in deployment
+    assert "python3 scripts/verify_migrations.py" in deployment
+    assert deployment.index("python3 scripts/apply_migrations.py") < deployment.index("wrangler deploy")
+assert "group: msfactory-production-schema-and-deploy" in workflow_source
 assert "POLICIES_SQL" in verify_source
 assert "select_count" in verify_source and "restrictive_delete_count" in verify_source
 
