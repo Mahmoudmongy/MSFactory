@@ -1119,6 +1119,9 @@ def test_searchable_dropdowns_portal_above_modal_overflow_and_follow_mobile_view
     assert 'list.style.zIndex="100150"' in enhancer
     assert 'window.visualViewport?.addEventListener("resize",onViewportChange)' in enhancer
     assert 'window.visualViewport?.removeEventListener("resize",onViewportChange)' in enhancer
+    app = read("legacy/js/app.js")
+    assert 'node.querySelector?.("select")' in app
+    assert "records.some(r=>r.addedNodes.length)" not in app
     assert 'event.target?.closest?.("[data-factory-dropdown-portal]")' in dialogs
     assert "z-index:100000!important" in LEGACY_DIALOGS_CSS
     assert "z-index:100200" in rebuild_css
