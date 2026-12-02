@@ -499,7 +499,9 @@ function factoryBooksStart(){return factoryReportingPeriod().from||td().slice(0,
    updateStatements() and the settings bootstrap write it. */
 function factoryReportingPeriod(){
  const rep=(typeof S!=="undefined"&&S&&S.rep)||{};
- return {from:rep.from||td().slice(0,4)+"-01-01",to:rep.to||td()};
+ const from=Object.prototype.hasOwnProperty.call(rep,"from")?String(rep.from??""):td().slice(0,4)+"-01-01";
+ const to=Object.prototype.hasOwnProperty.call(rep,"to")?String(rep.to??""):td();
+ return {from,to};
 }
 function factoryResetAllPeriodOverrides(){
  for(const key of Object.keys(FL||{})){
