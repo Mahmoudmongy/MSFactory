@@ -60,6 +60,7 @@ function resetAuditPeriod() {
   const to=panel?.querySelector('#factory-audit-to');
   if(from)from.value=period.from||'';
   if(to)to.value=period.to||'';
+  renderRows();
 }
 window.factoryResetAuditPeriod=resetAuditPeriod;
 
@@ -132,7 +133,6 @@ function ensureUi() {
   panel.querySelector('#factory-audit-clear').addEventListener('click',()=>{
     ['search','entity','action','user'].forEach(key=>{const field=panel.querySelector('#factory-audit-'+key);if(field)field.value='';});
     resetAuditPeriod();
-    renderRows();
   });
   resetAuditPeriod();
   panel.querySelector('#factory-audit-content').addEventListener('click',event=>{
