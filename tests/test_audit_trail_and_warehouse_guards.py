@@ -163,3 +163,35 @@ def test_journal_reversal_is_limited_to_supported_manual_and_cash_transfer_sourc
     bridge = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
     assert "!['manual', 'cash_transfer'].includes(String(entry.source_type || 'manual'))" in bridge
     assert "['manual','cash_transfer'].includes(String(record.source_type||''))" in AUDIT
+
+
+def test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close():
+    app = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+    source = BRIDGE
+    assert "window.__factoryDeferredToasts" in app
+    assert "window.__factoryDeferredCloses" in app
+    assert "window.__factoryShowToastNow=showToastNow" in app
+    assert "window.__factoryShowToastNow === 'function'" not in source
+
+    start = source.index("function wrapSave(name,")
+    end = source.index("async function runWork", start)
+    wrapper = source[start:end]
+    assert "const wrapped = async function" in wrapper
+    assert "await original.apply(this, args)" in wrapper
+    assert "await writeQueue.enqueue(name, work, runWork)" in wrapper
+    assert wrapper.index("await writeQueue.enqueue(name, work, runWork)") < wrapper.index("ui.commit()")
+    assert "void writeQueue.enqueue" not in wrapper
+
+    for name in ("wrapBizSave", "wrapProfitMarginSave", "wrapProductionAction", "wrapProductionCost", "wrapScreenVisibilitySave"):
+        start = source.index("function " + name + "(")
+        end = source.find("\nfunction ", start + 10)
+        if end < 0:
+            end = len(source)
+        body = source[start:end]
+        assert "beginWriteUiDeferral()" in body, name
+        assert "await writeQueue.enqueue" in body, name
+        assert "ui.commit()" in body, name
+
+    assert "if (Array.isArray(deferred))" in app
+    assert "if (Array.isArray(deferred))" in app[app.index("const closePageNow="):]
+    assert "await writeQueue.enqueue(operation, work, runWork)" in source
