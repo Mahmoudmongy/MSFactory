@@ -17,22 +17,26 @@ def test_the_layout_screen_can_actually_move_and_place_blocks():
 
 
 def test_every_page_asset_is_in_the_offline_precache():
-    index = _src("index.html")
+    pages = [
+        _src("index.html"),
+        _src("auth.html"),
+        _src("change-password.html"),
+    ]
     sw = _src("sw.js")
-    page = set(re.findall(r'(?:src|href)="\./([^"]+\.(?:js|css))\?v=\d+"', index))
-    cached = set(re.findall(r"'\./([^']+\.(?:js|css))\?v=\d+'", sw))
+    page = set()
+    pending = []
+    for html in pages:
+        page.update(re.findall(r'(?:src|href)="\\./([^"]+\\.(?:js|css))\\?v=\\d+"', html))
+        for source in re.findall(r'<script\\b[^>]*\\bsrc=["\\']([^"\\']+)["\\']', html):
+            path = source.split("?", 1)[0]
+            if path.endswith((".js", ".mjs")):
+                pending.append(LEGACY / path.removeprefix("./"))
+    cached = set(re.findall(r"'\\./([^']+\\.(?:js|css))\\?v=\\d+'", sw))
 
     # CORE must also contain versioned static-module dependencies that are not
-    # referenced directly by index.html (for example, supabase.js). Walk the
-    # active page module graph and include only dependencies present in CORE;
-    # this avoids treating required offline dependencies as stale extras.
-    pending = []
-    for source in re.findall(r'<script\b[^>]*\bsrc=["\']([^"\']+)["\']', index):
-        path = source.split("?", 1)[0]
-        if path.endswith((".js", ".mjs")):
-            pending.append(LEGACY / path.removeprefix("./"))
+    # referenced directly by the HTML pages (for example, supabase.js).
     seen = set()
-    import_pattern = re.compile(r"""(?:from\s+|import\s*(?:\(\s*)?)["'](\.{1,2}/[^"']+)["']""")
+    import_pattern = re.compile(r"""(?:from\\s+|import\\s*(?:\\(\\s*)?)["'](\\.{1,2}/[^"']+)["']""")
     while pending:
         source_path = pending.pop()
         if source_path in seen or not source_path.is_file():
