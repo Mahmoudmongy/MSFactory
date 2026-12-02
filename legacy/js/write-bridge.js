@@ -1203,7 +1203,7 @@ export function installWriteBridge() {
  * and are consistent between Main and Preview.
  */
 function wrapScreenVisibilitySave() {
-  for (const name of ['screensApply', 'screensShowAll', 'saveCust']) {
+  for (const name of ['screensApply', 'screensShowAll', 'saveCust', 'saveSidebarAndScreens']) {
     const original = window[name];
     if (typeof original !== 'function' || original.__factoryWrapped) continue;
     const wrapped = function (...args) {
