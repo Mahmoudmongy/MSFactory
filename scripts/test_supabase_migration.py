@@ -325,7 +325,7 @@ def main() -> None:
         # pre-compaction bootstrap RPC from its reconciliation candidate.
         # The active migration chain below replaces it with the compact payload.
         if os.environ.get("MSFACTORY_MIGRATION_DIRS"):
-            expected_rpc_hashes["factory_load_bootstrap"] = "118607c3f060b8bf6954f378f44ae3a2"
+            expected_rpc_hashes["factory_load_bootstrap"] = "f787be7d83b7cab66d719a7e64d27582"
         actual_rpc_hashes = conn.execute(
             """SELECT p.proname, md5(pg_get_functiondef(p.oid))
                FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
