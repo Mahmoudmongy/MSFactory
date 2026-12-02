@@ -158,3 +158,14 @@
 - CI run `46898090634` وManager source decoder run `46898090641` نجحا على SHA `fb50f7b10e219b1e041df0061efd983f4f9ddda1`.
 - لا يوجد دمج أو نشر أو تعديل على قاعدة Production.
 
+
+
+## تحديث التحقق — 2 ديسمبر 2026 (SHA `fb50f7b10e219b1e041df0061efd983f4f9ddda1`)
+
+- CI run [46898090634](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46898090634): SUCCESS.
+- Manager source decoder run [46898090641](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46898090641): SUCCESS.
+- اكتملت اختبارات التغطية، وفحوص البناء وES modules وDeno وLint وPostgreSQL migrations وRLS على بيئة اختبار مؤقتة.
+- راجعت منطق الفترة المحاسبية في `app.js` وشاشات statements/home/dashboard/reports/timeline، وتأكدت من أن تاريخ البداية والنهاية الافتراضيين ومسح الفلاتر يعودان إلى `factoryReportingPeriod()`، وأن تغيير فترة القوائم يمسح التجاوزات المؤقتة.
+- تمت مراجعة فرق التغييرات الستة بين SHA السابق الموثق `fb693ffb0076e0d0958dc31aec6bc5b1fe9f7542` والنسخة الحالية؛ شملت توثيق الحالة، اختبارات الفترة، وحفظ/استرجاع قيمة تاريخ البداية الفارغة.
+- PR #57 لا يزال Draft ومفتوحاً؛ لم يحدث دمج أو نشر، ولم تُنفذ أي كتابة أو migrations على Supabase Production.
+- ما زالت المراجعة البصرية على Desktop/Tablet/Mobile وLight/Dark، واختبار النوافذ والطباعة والأداء، واستكمال بقية معايير A–H مطلوبة قبل اعتماد التسليم النهائي.
