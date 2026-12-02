@@ -1,3 +1,37 @@
+-- This predicate is consumed by the SECURITY INVOKER bootstrap reader.
+-- It returns no information to users outside the requested active company.
+CREATE OR REPLACE FUNCTION private.journal_entry_is_cash_only(
+  p_company_id integer,
+  p_entry_id integer
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path=''
+AS $function$
+  SELECT private.is_company_member(p_company_id)
+    AND EXISTS(
+      SELECT 1
+      FROM public.journal_entries je
+      WHERE je.id=p_entry_id
+        AND je.company_id=p_company_id
+        AND je.source_type='manual'
+        AND je.source_id IS NULL
+        AND je.reverses_entry_id IS NULL
+    )
+    AND count(*)>0
+    AND COALESCE(bool_and(private.is_cash_account(p_company_id,jl.account_id)),FALSE)
+  FROM public.journal_lines jl
+  WHERE jl.company_id=p_company_id
+    AND jl.entry_id=p_entry_id
+$function$;
+
+REVOKE ALL ON FUNCTION private.journal_entry_is_cash_only(integer,integer)
+  FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION private.journal_entry_is_cash_only(integer,integer)
+  TO authenticated;
+
 CREATE OR REPLACE FUNCTION private.manager_import_sales_invoice_editable(
   p_company_id integer,
   p_invoice_id integer
@@ -11,13 +45,21 @@ AS $function$
   SELECT auth.uid() IS NOT NULL
     AND private.is_company_member(p_company_id)
     AND private.has_screen_access(p_company_id,'sale','write')
-    AND EXISTS(
-      SELECT 1
-      FROM public.invoices i
-      JOIN public.manager_import_postings invoice_map
-        ON invoice_map.company_id=i.company_id
-       AND invoice_map.record_type='invoice'
-       AND invoice_map.record_id=i.id
+    AND (
+      SELECT count(*)=1
+      FROM public.manager_import_postings invoice_map
+      JOIN public.import_jobs job
+        ON job.id=invoice_map.job_id
+       AND job.company_id=invoice_map.company_id
+      WHERE invoice_map.company_id=p_company_id
+        AND invoice_map.record_type='invoice'
+        AND invoice_map.record_id=p_invoice_id
+        AND job.source='manager_local_file'
+        AND job.status='completed'
+    )
+    AND (
+      SELECT count(*)=1
+      FROM public.manager_import_postings invoice_map
       JOIN public.import_jobs job
         ON job.id=invoice_map.job_id
        AND job.company_id=invoice_map.company_id
@@ -29,10 +71,9 @@ AS $function$
       JOIN public.journal_entries source_journal
         ON source_journal.id=journal_map.record_id
        AND source_journal.company_id=journal_map.company_id
-      WHERE i.id=p_invoice_id
-        AND i.company_id=p_company_id
-        AND i.kind='sales'
-        AND i.status IN ('issued','partially_paid','paid')
+      WHERE invoice_map.company_id=p_company_id
+        AND invoice_map.record_type='invoice'
+        AND invoice_map.record_id=p_invoice_id
         AND job.source='manager_local_file'
         AND job.status='completed'
         AND source_journal.source_type='manager_import'
