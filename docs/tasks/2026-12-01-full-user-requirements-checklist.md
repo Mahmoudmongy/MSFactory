@@ -71,7 +71,7 @@
 
 ## H. التحقق والتسليم
 - [x] H1 تحديث اختبارات Python/JS/SQL وRLS والـRPC والـmigrations للتغييرات المنفذة في هذا الفرع.
-- [ ] H2 إعادة نجاح lint/typecheck/build والاختبارات وGitHub CI على أحدث SHA؛ آخر دليل CI ناجح سابق هو SHA `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8` ([CI run 46920792954](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920792954)، [Manager source decoder 46920793000](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920793000)). أحدث SHA الحالي `d5d2991b08ea046e2b30473fda9958a06e1e7ba0` لم يظهر له CI run أو status check حتى وقت التحديث؛ لا تُعتبر التغييرات اللاحقة متحققة آلياً.
+- [ ] H2 إعادة نجاح lint/typecheck/build والاختبارات وGitHub CI على أحدث SHA. آخر CI ناجح موثق: `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8` ([CI run 46920792954](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920792954)، [Manager source decoder 46920793000](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920793000)). أحدث SHA موثق في مراجعة 2 ديسمبر: `5f227b808f421d6c1e7229478720a21f499e9078`، ولا توجد له Status Checks أو Workflow Runs وقت التحديث؛ لا تُعتبر التغييرات اللاحقة VERIFIED.
 - [ ] H3 مراجعة diff كاملاً والتأكد من عدم وجود ملفات UI مكررة/متعارضة أو تغييرات خارج النطاق.
 - [ ] H4 اختبار Desktop وTablet وMobile مع حالات light/dark وRTL والنوافذ المتداخلة والطباعة.
 - [ ] H5 تحديث دليل المشروع وسجل المهمة بنتائج كل AC وروابط أدلة CI والـSHA.
