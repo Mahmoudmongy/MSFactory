@@ -355,8 +355,7 @@ def test_date_boxes_show_one_day_first_date_and_no_duplicate_text() -> None:
     layer = LEGACY_CSS.split(".factory-date-display{")[1].split("}")[0]
     assert "pointer-events:none" in layer
     # And it must be inserted around the input, never around the whole label.
-    sync = LEGACY_ENHANCEMENTS_JS.split("function factorySyncDateBoxes(")[1].split("
-}")[0]
+    sync = LEGACY_ENHANCEMENTS_JS.split("function factorySyncDateBoxes(")[1].split("\n}")[0]
     assert 'document.createElement("span")' in sync
     assert "box.appendChild(el)" in sync
 
@@ -430,8 +429,7 @@ def test_login_screen_has_compact_remember_and_password_recovery_actions() -> No
     assert "أدخل البريد الإلكتروني المسجل بالحساب عند طلب الاستعادة" not in LEGACY_AUTH_HTML
     assert "width: min(100%, 390px)" in LEGACY_AUTH_HTML
     assert "min-height: 46px" in LEGACY_AUTH_HTML
-    assert "width: 100%;
-    min-height: 44px;" not in LEGACY_AUTH_HTML
+    assert "width: 100%;\n    min-height: 44px;" not in LEGACY_AUTH_HTML
     assert "auth-options" in LEGACY_AUTH_HTML
 
 
@@ -918,8 +916,7 @@ def test_searchable_dropdowns_are_portalled_and_positioned_outside_modal_clippin
     end = LEGACY_ENHANCEMENTS_JS.index("const choose=index=>", start)
     assert "list.dataset.factoryDropdownPortal='1'" in LEGACY_ENHANCEMENTS_JS
     assert "requestAnimationFrame(positionList)" in LEGACY_ENHANCEMENTS_JS[start:end]
-    assert "list.appendChild(empty);active=-1;
-    if(open)requestAnimationFrame(positionList);" in LEGACY_ENHANCEMENTS_JS
+    assert "list.appendChild(empty);active=-1;\n    if(open)requestAnimationFrame(positionList);" in LEGACY_ENHANCEMENTS_JS
     assert "list.style.position='fixed'" in LEGACY_ENHANCEMENTS_JS
     assert 'event.target?.closest?.("[data-factory-dropdown-portal]")' in LEGACY_DIALOGS_JS
 
