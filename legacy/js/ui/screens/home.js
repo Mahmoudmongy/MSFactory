@@ -127,16 +127,19 @@ function factoryRenderHomeScreen(){
    The default order is the reading order the user asked for: export, period,
    clear, then month/week/today. */
 function homeActionButtons(from,to,open){
- const pressed=k=>{const range=rng(k,factoryPeriodOffset("shared",k));return range[0]===from&&range[1]===to?"true":"false"};
+ const pressed=k=>{const range=rng(k,factoryPeriodOffset("home",k));return range[0]===from&&range[1]===to?"true":"false"};
  const html={
   today:'<button type="button" class="g filter-quick-period" data-home-period="d" aria-pressed="'+pressed("d")+'" onclick="hpr(\'d\')">اليوم</button>',
   week:'<button type="button" class="g filter-quick-period" data-home-period="w" aria-pressed="'+pressed("w")+'" onclick="hpr(\'w\')">الأسبوع</button>',
   month:'<button type="button" class="g filter-quick-period" data-home-period="m" aria-pressed="'+pressed("m")+'" onclick="hpr(\'m\')">الشهر</button>',
+  year:'<button type="button" class="g filter-quick-period" data-home-period="y" aria-pressed="'+pressed("y")+'" onclick="hpr(\\'y\\')">السنة</button>',
   period:'<button type="button" class="g home-period-toggle filter-date-toggle" aria-expanded="'+(open?'true':'false')+'" onclick="toggleHomePeriod(this)">'+(open?'إخفاء الفترة':'تحديد الفترة')+'</button>',
   clear:'<button type="button" class="g filter-clear" onclick="clearHomeFilters()">مسح الفلاتر</button>',
   export:'<button type="button" class="g home-period-export" onclick="exportHomePeriod()">تصدير (Excel)</button>'
  };
- const prefs=readHomePrefs(),order=(prefs.actionOrder||[]).filter(k=>html[k]);
+ const prefs=readHomePrefs(),saved=(prefs.actionOrder||[]).filter(k=>html[k]);
+ const legacyReversed=["export","period","clear","month","week","today"];
+ const order=saved.length&&saved.join("|")!==legacyReversed.join("|")?saved:[];
  for(const k of HOME_ACTION_ORDER)if(!order.includes(k))order.push(k);
  const hidden=prefs.actionHidden||{};
  return order.filter(k=>!hidden[k]).map(k=>html[k]).join("");
@@ -184,7 +187,7 @@ const HOME_METRIC_ORDER=Object.keys(HOME_METRIC_TITLES);
 /* The six period/action buttons are configurable too, so the layout screen
    lists them beside the tiles. Keys match the DOM order the reader sees. */
 const HOME_ACTION_TITLES={
- today:"اليوم",week:"الأسبوع",month:"الشهر",
+ today:"اليوم",week:"الأسبوع",month:"الشهر",year:"السنة",
  period:"تحديد الفترة",clear:"مسح الفلاتر",export:"تصدير (Excel)"
 };
 const HOME_ACTION_ORDER=Object.keys(HOME_ACTION_TITLES);
