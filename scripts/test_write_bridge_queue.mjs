@@ -90,6 +90,17 @@ test('invoice issue and return paths preserve source line identity and use atomi
 });
 
 
+test('item writes persist the model description and image URL returned by bootstrap', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
+  assert.match(bridge, /wrapSave\('saveItem'/);
+  assert.match(bridge, /description:\s*row\.model\s*\|\|\s*''/);
+  assert.match(bridge, /image_url:\s*row\.img\s*\|\|\s*''/);
+  assert.match(reader, /img:\s*txt\(row\.image_url\)/);
+  assert.match(reader, /model:\s*txt\(row\.description\)/);
+});
+
 test('production work orders persist their multi-variant outputs and lifecycle through RPCs', async () => {
   const { readFile } = await import('node:fs/promises');
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
