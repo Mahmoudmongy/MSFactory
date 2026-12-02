@@ -54,48 +54,62 @@ function wrapSave(name, { watch, plan, detectUpdates = false }) {
   const original = window[name];
   if (typeof original !== 'function' || original.__factoryWrapped) return;
 
-  const wrapped = function (...args) {
+  const wrapped = async function (...args) {
     const state = window.__factoryGetState?.() || {};
     const before = Object.fromEntries(watch.map((key) => [key, [...(state[key] || [])]]));
-    const beforeValues = detectUpdates
-      ? Object.fromEntries(watch.map((key) => [
-          key,
-          new Map((state[key] || []).map((row) => [String(row.id), JSON.stringify(row)])),
-        ]))
-      : null;
+    const beforeValues = Object.fromEntries(watch.map((key) => [
+      key,
+      new Map((state[key] || []).map((row) => [String(row.id), JSON.stringify(row)])),
+    ]));
+    const ui = beginWriteUiDeferral();
+    let result;
+    let queueStarted = false;
 
-    const result = original.apply(this, args);
+    try {
+      result = await original.apply(this, args);
 
-    const created = [];
-    const updated = [];
-    for (const key of watch) {
-      if (detectUpdates) {
-        const previous = beforeValues[key];
+      const created = [];
+      const updated = [];
+      let changed = false;
+      for (const key of watch) {
+        const seen = new Set(before[key]);
+        const previousValues = beforeValues[key];
         for (const row of state[key] || []) {
           const id = String(row.id);
-          if (!previous.has(id)) created.push({ key, row });
-          else if (previous.get(id) !== JSON.stringify(row)) updated.push({ key, row });
+          if (!seen.has(row)) {
+            created.push({ key, row });
+            changed = true;
+          } else if (previousValues.get(id) !== JSON.stringify(row)) {
+            changed = true;
+            if (detectUpdates) updated.push({ key, row });
+          }
         }
-      } else {
-        const seen = new Set(before[key]);
-        for (const row of state[key] || []) {
-          if (!seen.has(row)) created.push({ key, row });
-        }
+        if ((before[key] || []).some((row) => !(state[key] || []).includes(row))) changed = true;
       }
-    }
 
-    const work = plan({ state, created, updated, args, before });
-    if (work && work.length) {
-      // Keep the legacy handler synchronous for its current callers, but
-      // serialize persistence and restore the last committed state on failure.
-      void writeQueue.enqueue(name, work, runWork).catch(() => {});
+      const work = plan({ state, created, updated, args, before });
+      if (work && work.length) {
+        queueStarted = true;
+        await writeQueue.enqueue(name, work, runWork);
+      } else if (changed) {
+        if (!ui.notified) notify('تعذر تحديد عملية الحفظ في قاعدة البيانات؛ لم يتم اعتماد التغيير.');
+        ui.discard();
+        return result;
+      }
+
+      ui.commit();
+      return result;
+    } catch (error) {
+      ui.discard();
+      if (!queueStarted && !ui.notified) {
+        notify(error?.message || 'تعذر إتمام الحفظ في قاعدة البيانات.');
+      }
+      return result;
     }
-    return result;
   };
   wrapped.__factoryWrapped = true;
   window[name] = wrapped;
 }
-
 async function runWork(name, work) {
   for (const { entity, request } of work) {
     const { data, error } = await request();
@@ -122,10 +136,49 @@ async function runWork(name, work) {
  * reachable by name from a module.
  */
 function notify(message) {
+  if (window.__factoryActiveWriteUi) window.__factoryActiveWriteUi.notified = true;
   try {
+    if (typeof window.__factoryShowToastNow === 'function') return window.__factoryShowToastNow(message);
     if (typeof toast === 'function') return toast(message);
   } catch (_) {}
   console.warn(message);
+}
+
+function beginWriteUiDeferral() {
+  const previousToasts = window.__factoryDeferredToasts;
+  const previousCloses = window.__factoryDeferredCloses;
+  const previousActive = window.__factoryActiveWriteUi;
+  const batch = { messages: [], closes: [], notified: false };
+  window.__factoryDeferredToasts = batch.messages;
+  window.__factoryDeferredCloses = batch.closes;
+  window.__factoryActiveWriteUi = batch;
+  let finished = false;
+  const restore = () => {
+    window.__factoryDeferredToasts = previousToasts;
+    window.__factoryDeferredCloses = previousCloses;
+    window.__factoryActiveWriteUi = previousActive;
+    finished = true;
+  };
+  return {
+    get notified() { return batch.notified; },
+    commit() {
+      if (finished) return;
+      restore();
+      if (Array.isArray(previousToasts)) previousToasts.push(...batch.messages);
+      else batch.messages.forEach((message) => {
+        if (typeof window.__factoryShowToastNow === 'function') window.__factoryShowToastNow(message);
+        else console.info(message);
+      });
+      if (Array.isArray(previousCloses)) previousCloses.push(...batch.closes);
+      else batch.closes.forEach((close) => {
+        try { close(); } catch (error) { console.error('Deferred close failed:', error); }
+      });
+    },
+    discard() {
+      if (finished) return;
+      restore();
+    },
+  };
 }
 
 const json = (path, method, body) => apiJson(path, { method, body: JSON.stringify(body) });
