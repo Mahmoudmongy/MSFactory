@@ -1096,3 +1096,13 @@ def test_date_and_searchable_select_wrappers_do_not_stretch_form_rows_on_desktop
         assert f"{root} .fpage .field-pair>.factory-search-select" in css
     assert "flex:0 0 auto!important" in css
     assert "margin-block:0" in css
+
+def test_reports_filter_offers_year_preset_without_changing_other_screens() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function factoryFbar(k,cfg)")
+    end = app.index("function filterAdvancedToggle", start)
+    renderer = app[start:end]
+    assert '...(k==="reports"?[["y","السنة"]]:[])' in renderer
+    assert 'k==="reports"' in renderer
+    assert 'const offset=(k==="w"||k==="m"||k==="y")' in app
+    assert 'if(k==="y")' in app
