@@ -345,7 +345,7 @@ async function unitIdFor(name) {
  * discounts each line by a rate. Distributing the document discount across the
  * lines in proportion to their value gives the same invoice total.
  */
-function invoiceLines(doc, items, codes) {
+function invoiceLines(doc, items, codes, accounts) {
   const gross = doc.lines.reduce((sum, l) => sum + (Number(l.qty) || 0) * (Number(l.price) || 0), 0);
   const docDiscount = Number(doc.disc) || 0;
   const docRate = gross > 0 ? (docDiscount / gross) * 100 : 0;
@@ -366,6 +366,7 @@ function invoiceLines(doc, items, codes) {
         discount_rate: (Number(line.disc) || 0) + docRate,
         tax_rate: Number(line.tax) || 0,
         item_id: itemId || null,
+        account_id: line.a ? serverIdOf(accounts || [], line.a) || null : null,
         variant_id: itemId
           ? (Number(line.variantId) || Number((codes || []).find((code) =>
               String(code.iid) === String(itemId) && String(code.v) === String(line.v || '-'))?.vid) || null)
@@ -731,8 +732,17 @@ export function installWriteBridge() {
       const partners = state.partners || [];
       const codes = state.codes || [];
       const existingIds = new Set((before.docs || []).map((d) => String(d.id)));
+      const hasNewItems = created.some((entry) => entry.key === 'items');
 
       const write = (doc) => {
+        if (hasNewItems) {
+          const message = 'لا يمكن إنشاء صنف جديد من داخل فاتورة المشتريات حالياً؛ احفظ الصنف أولاً من شاشة الأصناف ثم أعد الفاتورة. لم يتم حفظ الفاتورة.';
+          return { entity: doc, request: async () => ({ data: null, error: new Error(message) }) };
+        }
+        if (doc.t === 'pur' && Number(doc.dest) > 0) {
+          const message = 'توجيه فاتورة مشتريات مباشرة إلى أمر إنتاج غير مدعوم في مسار قاعدة البيانات الحالي؛ لم يتم حفظ الفاتورة. اختر المخزن ثم سجّل تكلفة أمر الإنتاج من شاشة تكاليف الأمر.';
+          return { entity: doc, request: async () => ({ data: null, error: new Error(message) }) };
+        }
         const contactId = serverIdOf(partners, doc.pid);
         const previousDoc = (before.docs || []).find((row) => String(row.id) === String(doc.id));
         const managerImportedEdit = previousDoc?.manager_read_only === true && previousDoc?.manager_editable === true;
@@ -781,7 +791,7 @@ export function installWriteBridge() {
           issue_date: day(doc.date),
           notes: doc.note || '',
           discount_total: Number(doc.disc) || 0,
-          lines: invoiceLines(doc, items, codes),
+          lines: invoiceLines(doc, items, codes, state.accts || []),
           idempotency_key: existingIds.has(String(doc.id))
             ? (managerImportedEdit ? 'manager-invoice-edit:' : 'invoice-edit:') +
               String(doc.id) + ':' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
