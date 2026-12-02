@@ -28,6 +28,10 @@ DECLARE
   v_total numeric(18,4):=0;
   v_before jsonb;
   v_after jsonb;
+  v_key text;
+  v_status integer;
+  v_body text;
+  v_response jsonb;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
@@ -47,6 +51,26 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Work order not found' USING ERRCODE='P0002';
   END IF;
+  v_key:=COALESCE(NULLIF(p_payload->>'idempotency_key',''),
+    'work-order-edit:'||p_work_order_id::text||':'||md5(COALESCE(p_payload::text,'')));
+  IF length(v_key)<8 OR length(v_key)>128 THEN
+    RAISE EXCEPTION 'A stable idempotency key is required' USING ERRCODE='22023';
+  END IF;
+  INSERT INTO public.idempotency_keys(key,endpoint,response_status,response_body,created_at,company_id)
+  VALUES(v_key,'work_order.update',0,'',now(),p_company_id)
+  ON CONFLICT(company_id,key) DO NOTHING;
+  SELECT response_status,response_body INTO v_status,v_body
+  FROM public.idempotency_keys
+  WHERE company_id=p_company_id AND key=v_key
+  FOR UPDATE;
+  IF EXISTS(
+    SELECT 1 FROM public.idempotency_keys
+    WHERE company_id=p_company_id AND key=v_key AND endpoint<>'work_order.update'
+  ) THEN
+    RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
+  END IF;
+  IF v_status>0 THEN RETURN v_body::jsonb; END IF;
+
   IF v_order.status<>'draft' THEN
     RAISE EXCEPTION 'Only draft production orders can be edited; cancel and replace an order after it starts'
       USING ERRCODE='55000';
@@ -247,7 +271,10 @@ BEGIN
     v_profile,p_company_id,now()
   );
 
-  RETURN jsonb_build_object('id',p_work_order_id,'number',v_order.number,'status','draft','quantity',v_total,'updated',true);
+  v_response:=jsonb_build_object('id',p_work_order_id,'number',v_order.number,'status','draft','quantity',v_total,'updated',true);
+  UPDATE public.idempotency_keys SET response_status=200,response_body=v_response::text
+  WHERE company_id=p_company_id AND key=v_key;
+  RETURN v_response;
 END
 $$;
 
