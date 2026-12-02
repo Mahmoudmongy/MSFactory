@@ -35,6 +35,7 @@ EXPECTED_VERSIONS = (
     "20261202210000",
     "20261202230000",
     "20261202240000",
+    "20261202250000",
 )
 
 EXPECTED_FUNCTIONS = {
@@ -51,6 +52,7 @@ EXPECTED_FUNCTIONS = {
     ("public", "update_item"),
     ("private", "journal_entry_is_cash_only"),
     ("private", "manager_import_sales_invoice_editable"),
+    ("private", "create_payment_batch_screen_internal"),
     ("public", "delete_invoice_draft"),
     ("public", "issue_invoice"),
     ("public", "void_invoice"),
