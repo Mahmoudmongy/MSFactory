@@ -95,6 +95,7 @@ def test_audit_log_has_permission_aware_edit_actions_and_uses_the_master_period(
     assert "window.factoryCan('edit')" in AUDIT
     assert "window.factoryCan('del')" in AUDIT
     assert "record.reversed_at||record.reversedAt" in AUDIT
+    assert ":source==='po'?Number(record.st)===1" in AUDIT
     assert "function resetAuditPeriod()" in AUDIT
     assert "window.factoryReportingPeriod()" in AUDIT
     assert "window.factoryResetAuditPeriod=resetAuditPeriod" in AUDIT
