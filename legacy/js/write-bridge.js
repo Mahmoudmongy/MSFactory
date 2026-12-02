@@ -723,8 +723,8 @@ export function installWriteBridge() {
   // The form removes the edited row and pushes a new one with the same id, so
   // an id that exists in the before-snapshot means this is an update.
   wrapSave('saveDoc', {
-    watch: ['docs', 'items', 'mv', 'je', 'accts'],
-    rollbackKeys: ['items', 'accts'],
+    watch: ['docs', 'items', 'mv', 'je', 'accts', 'L'],
+    rollbackKeys: ['items', 'accts', 'L'],
     plan: ({ state, created, before }) => {
       const items = state.items || [];
       const partners = state.partners || [];
@@ -958,7 +958,7 @@ export function installWriteBridge() {
       const context = captureUiContext();
       return serializeUiMutation(async () => {
         const state = window.__factoryGetState?.() || {};
-        const snapshot = captureMutationSnapshot(state, ['po', 'items', 'mv', 'accts', 'wo', 'je'], ['po', 'items', 'accts']);
+        const snapshot = captureMutationSnapshot(state, ['po', 'items', 'mv', 'accts', 'wo', 'je', 'L'], ['po', 'items', 'accts', 'L']);
         const ui = beginWriteUiDeferral(context);
         let result, queueStarted = false, queueSucceeded = false;
         try {
@@ -1001,7 +1001,7 @@ export function installWriteBridge() {
       const context = captureUiContext();
       return serializeUiMutation(async () => {
         const state = window.__factoryGetState?.() || {};
-        const snapshot = captureMutationSnapshot(state, ['po'], ['po']);
+        const snapshot = captureMutationSnapshot(state, ['po', 'L'], ['po', 'L']);
         const beforeOrder = (state.po || []).find((row) => String(row.id) === String(id));
         const beforeCount = beforeOrder?.x?.length || 0;
         const ui = beginWriteUiDeferral(context);
@@ -1074,8 +1074,8 @@ export function installWriteBridge() {
 
   // --- manual journal entries ----------------------------------------------
   wrapSave('saveJ', {
-    watch: ['je', 'accts'],
-    rollbackKeys: ['accts'],
+    watch: ['je', 'L', 'accts'],
+    rollbackKeys: ['L', 'accts'],
     plan: ({ state, created, before }) => {
       const previousEntries = new Map((before.je || []).map((entry) => [String(entry.id), entry]));
       return created
@@ -1110,7 +1110,7 @@ export function installWriteBridge() {
   // whole-state database write in this database-first application.
   wrapSave('saveCashTransfer', {
     watch: ['je', 'L', 'accts'],
-    rollbackKeys: ['accts'],
+    rollbackKeys: ['L', 'accts'],
     plan: ({ state, created }) => created
       .filter((row) => row.key === 'je')
       .map(({ row }) => {
@@ -1125,8 +1125,8 @@ export function installWriteBridge() {
 
   // --- items ----------------------------------------------------------------
   wrapSave('saveItem', {
-    watch: ['items'],
-    rollbackKeys: ['items'],
+    watch: ['items', 'mv', 'L'],
+    rollbackKeys: ['items', 'mv', 'L'],
     plan: ({ state, created, args }) => {
       const wh = state.wh || [];
       const existing = args[0]
@@ -1214,8 +1214,8 @@ export function installWriteBridge() {
   // The record the screen keeps has no item or quantity, so the wrapper reads
   // them from the still-open form.
   wrapSave('saveWo', {
-    watch: ['wo', 'items', 'mv'],
-    rollbackKeys: ['items'],
+    watch: ['wo', 'items', 'mv', 'po', 'L'],
+    rollbackKeys: ['items', 'po', 'L'],
     plan: ({ state, created }) => {
       const items = state.items || [];
       const warehouses = state.wh || [];
@@ -1270,9 +1270,9 @@ export function installWriteBridge() {
   // The database stores one payment per bank account; a batch RPC keeps a
   // split voucher atomic across all of those payment rows.
   wrapSave('saveV', {
-    watch: ['vch'],
+    watch: ['vch', 'L'],
     detectUpdates: true,
-    rollbackKeys: ['vch', 'accts', 'partners'],
+    rollbackKeys: ['vch', 'L', 'accts', 'partners'],
     plan: ({ state, created, updated }) => {
       const accts = state.accts || [];
       const partners = state.partners || [];
