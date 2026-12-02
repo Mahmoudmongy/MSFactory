@@ -151,7 +151,7 @@ function wrapSave(name, { watch, plan, detectUpdates = false, rollbackKeys = [] 
   window[name] = wrapped;
 }
 async function runWork(name, work) {
-  for (const { entity, request } of work) {
+  for (const { entity, request, onSuccess } of work) {
     const { data, error } = await request();
     if (error) {
       throw error instanceof Error ? error : new Error(error.message || 'تعذر حفظ التغييرات في قاعدة البيانات');
@@ -160,6 +160,7 @@ async function runWork(name, work) {
     const firstPayment = data?.payments?.[0];
     if (entity && firstPayment?.id != null) entity.cloudId = String(firstPayment.id);
     if (entity && data?.batch_key) entity.batchKey = String(data.batch_key);
+    if (typeof onSuccess === 'function') await onSuccess(data);
   }
   // The legacy handler has already updated the in-memory state, and the
   // server response above supplies the canonical id. Re-hydrating the entire
@@ -1136,26 +1137,56 @@ export function installWriteBridge() {
         ? [{ row: existing }]
         : created.filter((c) => c.key === 'items');
 
-      return rows.map(({ row }) => ({
-        entity: row,
-        request: async () => {
-          const payload = {
-            code: row.sku || '',
-            name: row.name,
-            name_ar: row.name,
-            purchase_price: Number(row.buy) || 0,
-            sale_price: Number(row.retail) || 0,
-            description: row.model || '',
-            image_url: row.img || '',
-            default_warehouse_id: serverIdOf(wh, row.wh) || null,
-            base_unit_id: await unitIdFor(row.unit),
-            item_group_id: Number(row.groupId) || null,
-          };
-          return existing
-            ? json(`/inventory/items/${serverRef(row)}`, 'PATCH', payload)
-            : json('/inventory/items', 'POST', payload);
-        },
-      }));
+      return rows.map(({ row }) => {
+        const openingMovement = existing ? null : created.find((entry) =>
+          entry.key === 'mv' &&
+          String(entry.row.iid) === String(row.id) &&
+          entry.row.ref === 'رصيد افتتاحي'
+        )?.row || null;
+        const openingQuantity = existing ? 0 : Object.values(row.st || {}).reduce(
+          (sum, quantity) => sum + (Number(quantity) || 0), 0
+        );
+        const openingUnitCost = openingQuantity > 0
+          ? (Number(row.val) || 0) / openingQuantity
+          : (Number(row.buy) || 0);
+        return {
+          entity: row,
+          request: async () => {
+            const payload = {
+              code: row.sku || '',
+              name: row.name,
+              name_ar: row.name,
+              purchase_price: Number(row.buy) || 0,
+              sale_price: Number(row.retail) || 0,
+              wholesale_price: Number(row.wholesale) || 0,
+              description: row.model || '',
+              image_url: row.img || '',
+              default_warehouse_id: serverIdOf(wh, row.wh) || null,
+              base_unit_id: await unitIdFor(row.unit),
+              item_group_id: Number(row.groupId) || null,
+            };
+            return existing
+              ? json(`/inventory/items/${serverRef(row)}`, 'PATCH', payload)
+              : json('/inventory/items', 'POST', {
+                  ...payload,
+                  idempotency_key: `item-create:${row.id}`,
+                  opening_quantity: openingQuantity,
+                  opening_unit_cost: openingUnitCost,
+                  opening_date: openingMovement?.d || td(),
+                  opening_reference: `OP-${row.id}`,
+                  opening_notes: openingMovement?.ref || 'رصيد افتتاحي صنف',
+                });
+          },
+          onSuccess: (data) => {
+            if (openingMovement && data?.opening_balance?.id != null) {
+              openingMovement.cloudId = String(data.opening_balance.id);
+              if (data.opening_balance.journal_entry_id != null) {
+                openingMovement.journalEntryCloudId = String(data.opening_balance.journal_entry_id);
+              }
+            }
+          },
+        };
+      });
     },
   });
 
