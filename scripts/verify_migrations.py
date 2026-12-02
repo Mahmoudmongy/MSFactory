@@ -27,6 +27,8 @@ EXPECTED = {
     ("public", "void_invoice"): "integer,integer,jsonb",
     ("public", "reverse_journal_entry"): "integer,integer,date,text",
     ("public", "update_journal_entry"): "integer,integer,jsonb",
+    ("private", "post_journal_entry_screen_internal"): "integer,date,text,jsonb,text,text",
+    ("private", "reverse_journal_entry_screen_internal"): "integer,integer,date,text",
     ("public", "update_work_order"): "integer,integer,jsonb",
     ("private", "assert_manager_work_order_mutable"): "integer,integer",
     ("private", "start_work_order_manager_atomic_internal"): "integer,integer",
@@ -70,6 +72,8 @@ where (n.nspname, p.proname) in (
   ('public','void_invoice'),
   ('public','reverse_journal_entry'),
   ('public','update_journal_entry'),
+  ('private','post_journal_entry_screen_internal'),
+  ('private','reverse_journal_entry_screen_internal'),
   ('public','update_work_order'),
   ('private','assert_manager_work_order_mutable'),
   ('private','start_work_order_manager_atomic_internal'),
@@ -103,6 +107,8 @@ select
   has_function_privilege('authenticated','public.update_invoice_draft(integer,integer,jsonb)','EXECUTE') as authenticated_update_invoice,
   has_function_privilege('anon','public.update_journal_entry(integer,integer,jsonb)','EXECUTE') as anon_update_journal,
   has_function_privilege('authenticated','public.update_journal_entry(integer,integer,jsonb)','EXECUTE') as authenticated_update_journal,
+  has_function_privilege('authenticated','private.post_journal_entry_screen_internal(integer,date,text,jsonb,text,text)','EXECUTE') as authenticated_private_post_journal,
+  has_function_privilege('authenticated','private.reverse_journal_entry_screen_internal(integer,integer,date,text)','EXECUTE') as authenticated_private_reverse_journal,
   has_function_privilege('anon','public.update_work_order(integer,integer,jsonb)','EXECUTE') as anon_update_work_order,
   has_function_privilege('authenticated','public.update_work_order(integer,integer,jsonb)','EXECUTE') as authenticated_update_work_order,
   has_function_privilege('authenticated','private.is_manager_imported_record(integer,text,integer)','EXECUTE') as authenticated_private_provenance,
@@ -219,7 +225,8 @@ else:
         if grants.get(key) is not False:
             problems.append(f"least-privilege grant check failed: {key}={grants.get(key)}")
     for key in ("authenticated_update_payment", "authenticated_update_invoice",
-                "authenticated_update_journal", "authenticated_update_work_order", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types", "authenticated_source_image_list", "authenticated_source_image_read", "authenticated_source_image_update", "service_source_image_upsert"):
+                "authenticated_update_journal", "authenticated_private_post_journal", "authenticated_private_reverse_journal",
+                "authenticated_update_work_order", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types", "authenticated_source_image_list", "authenticated_source_image_read", "authenticated_source_image_update", "service_source_image_upsert"):
         if grants.get(key) is not True:
             problems.append(f"authenticated RPC grant missing: {key}={grants.get(key)}")
 
@@ -227,6 +234,26 @@ if problems:
     for problem in problems:
         print("PROBLEM:", problem)
     sys.exit(1)
+
+FUNCTION_DEFS_SQL = """
+select p.proname, pg_get_functiondef(p.oid) as definition
+from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+where n.nspname='private'
+  and p.proname in ('post_journal_entry_screen_internal','reverse_journal_entry_screen_internal')
+order by p.proname;
+"""
+
+status, function_rows = run(FUNCTION_DEFS_SQL)
+if status not in (200, 201):
+    problems.append("could not verify private journal helper definitions")
+else:
+    definitions = {row["proname"]: row["definition"] for row in function_rows}
+    post_definition = definitions.get("post_journal_entry_screen_internal", "")
+    reverse_definition = definitions.get("reverse_journal_entry_screen_internal", "")
+    if "cash-transfer:%" not in post_definition or "has_screen_access(p_company_id, 'bank', 'write')" not in post_definition:
+        problems.append("cash-transfer posting does not honor bank-screen write access")
+    if "journal_entry_is_cash_only(p_company_id, p_entry_id)" not in reverse_definition or "has_screen_access(p_company_id, 'bank', 'write')" not in reverse_definition:
+        problems.append("cash-transfer reversal does not honor bank-screen write access")
 
 status, history_rows = run(HISTORY_SQL)
 if status not in (200, 201):
