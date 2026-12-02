@@ -1028,9 +1028,7 @@ table.l td {
   font-weight: 600;
 }
 
-/* The bar is LTR so the buttons line up left-to-right, which means
-   margin-inline-start resolved to margin-right and shoved this button — and the
-   preset chips after it — to the far right. Keep the whole row packed left. */
+
 .dash-period-reset {
   margin-inline-start: 0;
 }
@@ -1183,19 +1181,14 @@ table.l td {
     font-size: 13.5px !important;
   }
 
-  /* The period rows are dense filter chips, not primary actions: six of them
-     must share one line, and at 44px they wrapped to three rows and pushed the
-     KPIs off the first screen. They keep a 32px target, still comfortably above
-     the 24px minimum for a pointer. This wins over the rule above by coming
-     later with equal specificity plus its own !important. */
+  
   .dash-period-actions button,
   .dash-period-presets .dash-period-chip,
   .home-period-card .home-period-actions .g,
   .home-period-card .home-period-actions button {
     min-height: 40px !important;
     height: 40px !important;
-    /* One label size for both screens: the dashboard chips render at 12.5px,
-       so the home row matches instead of running 0.5px smaller. */
+    
     font-size: 12.5px !important;
     padding: 5px 10px !important;
     border-radius: 8px !important;
@@ -1480,9 +1473,7 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
 #cn main > .ph { align-items: center; gap: 8px 12px; margin: 0 0 8px; }
 #cn main > .tabs { gap: 6px; margin: 0 0 8px; }
 #cn main > .filter-card { padding: 10px 12px; margin: 0 0 8px; }
-/* Search and Excel must read as one control: same row, same height, same
-   corners. `align-items:center` with a taller input left the button floating
-   2px low and 4px short on wide screens. */
+
 #cn main .factory-table-tools { align-items: stretch; flex-wrap: nowrap; gap: 7px; margin: 4px 0 7px; }
 #cn main .factory-table-tools input[data-factory-global-search] {
   flex: 1 1 auto;
