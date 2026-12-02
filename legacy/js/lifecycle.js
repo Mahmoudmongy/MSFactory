@@ -11,7 +11,7 @@
  * cannot import modules.
  */
 import { apiJson } from './supabase.js?v=28';
-import { hydrateLegacyState } from './read-bridge.js?v=14';
+import { hydrateLegacyState } from './read-bridge.js?v=15';
 
 const ENDPOINTS = {
   account: { path: '/accounts', label: 'الحساب' },
