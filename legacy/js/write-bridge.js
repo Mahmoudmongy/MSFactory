@@ -333,9 +333,7 @@ function wrapBizSave() {
         phone: String(biz.phone || '').trim(),
         address: String(biz.address || '').trim(),
       };
-      for (const key of Object.keys(settings)) {
-        if (!settings[key]) delete settings[key];
-      }
+      if (!settings.company_name) delete settings.company_name;
       if (Object.keys(settings).length) {
         queueStarted = true;
         await writeQueue.enqueue('saveBiz', [{ entity: null, request: () => json('/settings', 'PATCH', { settings }) }], runWork);
