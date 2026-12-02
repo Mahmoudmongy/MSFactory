@@ -373,7 +373,11 @@ def test_bank_and_journal_permissions_match_the_server_guards():
 def test_cash_only_journal_entries_keep_bank_context_and_are_not_edited_as_manual_journals():
     bootstrap = (ROOT / "supabase/migrations/20261201220000_bootstrap_invoice_journal_links.sql").read_text(encoding="utf-8")
     assert "'is_cash_only',private.journal_entry_is_cash_only(p_company_id,je.id)" in bootstrap
+    assert "'reversed_by_entry_id',je.reversed_by_entry_id" in bootstrap
+    assert "'reverses_entry_id',je.reverses_entry_id" in bootstrap
     assert "is_cash_only: entry.is_cash_only === true" in READ_BRIDGE
+    assert "reversed_by_entry_id: entry.reversed_by_entry_id ?? null" in READ_BRIDGE
+    assert "reverses_entry_id: entry.reverses_entry_id ?? null" in READ_BRIDGE
     assert 'row?.is_cash_only===true||row?.source_type==="cash_transfer"?"bank":"je"' in APP
     assert "record.source_type==='manual'&&!record.is_cash_only" in AUDIT
 
