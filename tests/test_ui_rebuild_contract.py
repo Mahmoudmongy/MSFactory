@@ -479,7 +479,9 @@ def test_quick_period_controls_cycle_months_and_seven_day_weeks():
     assert '"الشهر": "Month"' in app
     assert ">الشهر</button>" in home
     assert "{ id: 'month', ar: 'الشهر', en: 'Month' }" in dashboard
-    assert "factoryPeriodRange(id === 'week' ? 'w' : 'm', offset)" in dashboard
+    assert "function presetRange(id,offset=0)" in dashboard
+    assert "window.factoryPeriodRange(key, offset)" in dashboard
+    assert 'window.factoryPeriodOffset("dashboard",key)' in dashboard
     assert 'fbar("reports",[["from","date"' in reports
     assert 'factoryCyclePeriod("filter:"+k,x)' in app
 
