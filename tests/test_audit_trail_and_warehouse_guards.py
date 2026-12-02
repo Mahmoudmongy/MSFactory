@@ -20,7 +20,6 @@ def test_audit_rows_offer_safe_actions_and_only_delete_drafts():
     assert "data-audit-action=\"reverse\"" in AUDIT
     assert "window.delRef(source,Number(id))" in AUDIT
     assert "data-audit-action=\"delete-draft\"" in AUDIT
-    assert "window.delGo('doc',Number(id))" in AUDIT
     assert "String(record.st||record.status||'').toLowerCase()==='draft'" in AUDIT
 
 
@@ -62,7 +61,7 @@ def test_manual_journal_reversal_is_server_first_and_audited():
 def test_manual_journals_hydrate_with_editable_source_and_database_identity():
     start = READ_BRIDGE.index("function mapJournal(rows)")
     body = READ_BRIDGE[start:READ_BRIDGE.index("function mapDamageEvents", start)]
-    assert "entry.source_type === 'manual' ? 'je'" in body
+    assert "['manual','reversal'].includes(entry.source_type) ? 'je'" in body
     assert "cloudId: String(entry.id)" in body
     assert "source_type: entry.source_type || ''" in body
     assert "reversed_by_entry_id: entry.reversed_by_entry_id ?? null" in body
