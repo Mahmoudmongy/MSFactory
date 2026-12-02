@@ -5112,8 +5112,9 @@ def main() -> None:
         # transfer without receiving manual journal-management permission.
         bank_permissions = {
             **read_only_permissions,
+            "edit": False,
             "delete": True,
-            "selected": ["bank", "edit", "del"],
+            "selected": ["bank", "del"],
             "screen_access": {"bank": "write"},
         }
         with conn.transaction():
@@ -5122,6 +5123,19 @@ def main() -> None:
             conn.execute(
                 "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
                 (company_a, user_c, json.dumps(bank_permissions)),
+            )
+        # The viewer role has no journal/account management fallback. Remove
+        # any explicit grants left by earlier permission scenarios so this
+        # fixture proves the bank-only path, not a hidden journal grant.
+        with conn.transaction():
+            conn.execute("RESET ROLE")
+            conn.execute(
+                """DELETE FROM public.membership_permissions mp
+                   USING public.memberships m
+                   WHERE mp.membership_id=m.id AND mp.company_id=m.company_id
+                     AND m.company_id=%s AND m.user_id=%s
+                     AND mp.permission IN ('account:manage','journal:manage')""",
+                (company_a, profile_c),
             )
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
