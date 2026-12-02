@@ -1107,3 +1107,19 @@ def test_shared_filter_renderer_offers_year_preset_for_every_screen() -> None:
     assert '[["d","اليوم"],["w","الأسبوع"],["m","الشهر"],["y","السنة"]]' in renderer
     assert 'const offset=(k==="d"||k==="w"||k==="m"||k==="y")' in app
     assert 'if(k==="y")' in app
+
+
+def test_searchable_dropdowns_portal_above_modal_overflow_and_follow_mobile_viewport():
+    enhancer = read("legacy/js/ui/enhancements.js")
+    dialogs = read("legacy/js/ui/dialogs.js")
+    rebuild_css = read("legacy/css/msfactory-rebuild.css")
+    assert 'list.dataset.factoryDropdownPortal="1"' in enhancer
+    assert 'document.body.appendChild(list)' in enhancer
+    assert 'list.style.position="fixed"' in enhancer
+    assert 'list.style.zIndex="100150"' in enhancer
+    assert 'window.visualViewport?.addEventListener("resize",onViewportChange)' in enhancer
+    assert 'window.visualViewport?.removeEventListener("resize",onViewportChange)' in enhancer
+    assert 'event.target?.closest?.("[data-factory-dropdown-portal]")' in dialogs
+    assert "z-index:100000!important" in LEGACY_DIALOGS_CSS
+    assert "z-index:100200" in rebuild_css
+    assert "z-index:100300!important" in rebuild_css
