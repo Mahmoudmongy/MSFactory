@@ -332,3 +332,32 @@ $$;
 
 REVOKE ALL ON FUNCTION public.create_work_order(integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_work_order(integer,jsonb) TO authenticated;
+
+
+-- Cancellation is a delete/reversal action, not an ordinary production write.
+-- Keep the separate delete permission enforced at the RPC boundary as well as
+-- in the client so callers cannot bypass it with a direct PostgREST request.
+CREATE OR REPLACE FUNCTION public.cancel_work_order(
+  p_company_id integer,
+  p_work_order_id integer,
+  p_reason text DEFAULT ''
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL
+     OR NOT private.has_permission(p_company_id,'document:delete') THEN
+    RAISE EXCEPTION 'Separate document delete permission is required to cancel a work order'
+      USING ERRCODE='42501';
+  END IF;
+
+  PERFORM private.assert_manager_work_order_mutable(p_company_id,p_work_order_id);
+  RETURN private.cancel_work_order_manager_atomic_internal(p_company_id,p_work_order_id,p_reason);
+END
+$function$;
+
+REVOKE ALL ON FUNCTION public.cancel_work_order(integer,integer,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.cancel_work_order(integer,integer,text) TO authenticated;
