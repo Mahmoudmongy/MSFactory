@@ -86,3 +86,15 @@ def test_issued_purchase_invoice_edit_is_idempotent_across_the_whole_transaction
     cache_response = branch.index("UPDATE public.idempotency_keys SET response_status=200,response_body=v_response::text")
     assert outer_key < cached_return < reversal < reissue < cache_response
     assert "endpoint<>'invoice.update'" in branch
+
+
+def test_audit_log_has_permission_aware_edit_actions_and_uses_the_master_period():
+    assert "data-audit-action=\"edit\"" in AUDIT
+    assert "window.editRef(source,Number(id))" in AUDIT
+    assert "window.can('edit')" in AUDIT
+    assert "window.can('del')" in AUDIT
+    assert "function resetAuditPeriod()" in AUDIT
+    assert "window.factoryReportingPeriod()" in AUDIT
+    assert "window.factoryResetAuditPeriod=resetAuditPeriod" in AUDIT
+    assert "resetAuditPeriod();" in AUDIT
+    assert "window.factoryResetAuditPeriod()" in APP
