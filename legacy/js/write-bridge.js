@@ -113,6 +113,7 @@ function wrapSave(name, { watch, plan, detectUpdates = false, rollbackKeys = [] 
           }
           if ((before[key] || []).some((row) => !(state[key] || []).includes(row))) changed = true;
         }
+        changed = changed || mutationSnapshotChanged(state, snapshot);
 
         const work = plan({ state, created, updated, args, before });
         if (work && work.length) {
@@ -625,7 +626,7 @@ function wrapDocumentDelete() {
 export function installWriteBridge() {
   // --- customers and suppliers ---------------------------------------------
   wrapSave('saveP', {
-    watch: ['partners'],
+    rollbackKeys: ['partners'],
     plan: ({ state, created, args }) => {
       const id = args[0];
       if (id) {
@@ -687,7 +688,7 @@ export function installWriteBridge() {
   // The form removes the edited row and pushes a new one with the same id, so
   // an id that exists in the before-snapshot means this is an update.
   wrapSave('saveDoc', {
-    watch: ['docs'],
+    rollbackKeys: ['items', 'accts'],
     plan: ({ state, created, before }) => {
       const items = state.items || [];
       const partners = state.partners || [];
@@ -777,7 +778,7 @@ export function installWriteBridge() {
 
   // --- production orders ----------------------------------------------------
   wrapSave('savePO', {
-    watch: ['po', 'items'],
+    rollbackKeys: ['po', 'items'],
     plan: ({ state, created, before }) => {
       const oldIds = new Set((before.po || []).map((order) => String(order.id)));
       const createdItems = new Set(created.filter((row) => row.key === 'items').map((row) => row.row));
@@ -1012,7 +1013,7 @@ export function installWriteBridge() {
 
   // --- manual journal entries ----------------------------------------------
   wrapSave('saveJ', {
-    watch: ['je'],
+    rollbackKeys: ['accts'],
     plan: ({ state, created, before }) => {
       const previousEntries = new Map((before.je || []).map((entry) => [String(entry.id), entry]));
       return created
@@ -1046,7 +1047,7 @@ export function installWriteBridge() {
   // Persist them through the same atomic journal RPC; state-level sv() is not a
   // whole-state database write in this database-first application.
   wrapSave('saveCashTransfer', {
-    watch: ['je', 'L'],
+    rollbackKeys: ['accts'],
     plan: ({ state, created }) => created
       .filter((row) => row.key === 'je')
       .map(({ row }) => {
@@ -1061,7 +1062,7 @@ export function installWriteBridge() {
 
   // --- items ----------------------------------------------------------------
   wrapSave('saveItem', {
-    watch: ['items'],
+    rollbackKeys: ['items'],
     plan: ({ state, created, args }) => {
       const wh = state.wh || [];
       const existing = args[0]
@@ -1121,7 +1122,7 @@ export function installWriteBridge() {
   });
 
   wrapSave('saveAccName', {
-    watch: ['accts'],
+    rollbackKeys: ['accts'],
     plan: ({ state, args }) => {
       const accts = state.accts || [];
       const row = accts.find((account) => String(account.id) === String(args[0]));
@@ -1148,7 +1149,7 @@ export function installWriteBridge() {
   // The record the screen keeps has no item or quantity, so the wrapper reads
   // them from the still-open form.
   wrapSave('saveWo', {
-    watch: ['wo'],
+    rollbackKeys: ['items'],
     plan: ({ state, created }) => {
       const items = state.items || [];
       const warehouses = state.wh || [];
@@ -1205,6 +1206,7 @@ export function installWriteBridge() {
   wrapSave('saveV', {
     watch: ['vch'],
     detectUpdates: true,
+    rollbackKeys: ['vch', 'accts'],
     plan: ({ state, created, updated }) => {
       const accts = state.accts || [];
       const partners = state.partners || [];
