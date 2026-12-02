@@ -227,3 +227,14 @@ def test_print_templates_persist_as_local_preferences_without_false_cloud_succes
     assert "sv()" not in save and "sv()" not in reset
     assert "على هذا الجهاز" in save and "على هذا الجهاز" in reset
     assert 'localStorage.getItem("factory-print-templates")' in APP
+
+
+def test_work_order_edit_idempotency_key_is_stable_across_write_queue_retries():
+    start = BRIDGE.index("wrapSave('savePO'")
+    end = BRIDGE.index("function wrapProductionAction", start)
+    planner = BRIDGE[start:end]
+    key = planner.index("const idempotencyKey =")
+    request = planner.index("request: async () =>")
+    payload = planner.index("idempotency_key: idempotencyKey")
+    assert key < request < payload
+    assert "Date.now().toString(36)" in planner[key:request]
