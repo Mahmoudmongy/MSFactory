@@ -334,8 +334,8 @@ function factoryEnhanceNameSelects(root){
   if(sel.dataset.factoryCombo==="1")return;
   factoryEnsureOverlayStyles();
   sel.dataset.factorySearchReady="1";
-  const wrapper=document.createElement("div");wrapper.className="factory-search-select";
-  const input=document.createElement("input");input.type="search";input.autocomplete="off";input.spellcheck=false;
+  const wrapper=document.createElement("div");wrapper.className="factory-search-select";wrapper.style.position="relative";wrapper.style.display="block";wrapper.style.minWidth="0";wrapper.style.flex="1 1 180px";
+  const input=document.createElement("input");input.type="search";input.autocomplete="off";input.spellcheck=false;input.style.width="100%";input.style.minWidth="0";
   input.placeholder=({pt:"ابحث باسم العميل أو المورد",vp:"ابحث باسم الطرف",wi:"ابحث باسم الصنف",it:"— اختر صنفًا —",materialItem:"ابحث باسم المادة",materialWarehouse:"ابحث باسم المخزن",a0:"ابحث باسم المخزن",pwh:"ابحث باسم المخزن",ty:"ابحث باسم المخزن",ww:"ابحث باسم المخزن",rw:"ابحث باسم المخزن"})[sel.id]||"اكتب الاسم للاختيار";
   input.setAttribute("aria-haspopup","listbox");input.setAttribute("aria-expanded","false");
   const list=document.createElement("div");list.className="factory-search-options";list.hidden=true;list.setAttribute("role","listbox");
