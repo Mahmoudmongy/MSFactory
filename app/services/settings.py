@@ -6,6 +6,7 @@ pairs the UI edits directly.
 """
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -82,6 +83,23 @@ class SettingsService:
                 raise ValidationError(
                     f"طريقة التكلفة يجب أن تكون إحدى: {', '.join(COSTING_METHODS)}"
                 )
+        if {"report_period_from", "report_period_to"} & set(values):
+            current = self.settings.all()
+            start = str(values.get("report_period_from", current.get("report_period_from", "")) or "").strip()
+            end = str(values.get("report_period_to", current.get("report_period_to", "")) or "").strip()
+            if not end:
+                raise ValidationError("تاريخ نهاية الفترة المالية مطلوب")
+            for label, raw, optional in (("بداية", start, True), ("نهاية", end, False)):
+                if not raw and optional:
+                    continue
+                try:
+                    parsed = date.fromisoformat(raw)
+                except ValueError as exc:
+                    raise ValidationError(f"تاريخ {label} الفترة يجب أن يكون بصيغة YYYY-MM-DD") from exc
+                if parsed.isoformat() != raw:
+                    raise ValidationError(f"تاريخ {label} الفترة يجب أن يكون بصيغة YYYY-MM-DD")
+            if start and start > end:
+                raise ValidationError("تاريخ بداية الفترة لا يجوز أن يتجاوز تاريخ نهايتها")
         for key, value in values.items():
             if key == "logo":
                 _check_logo(value)
