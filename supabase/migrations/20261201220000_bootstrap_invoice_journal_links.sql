@@ -93,6 +93,7 @@ BEGIN
         jsonb_build_object(
           'id',je.id,'entry_date',je.entry_date,'reference',je.reference,
           'memo',je.memo,'source_type',je.source_type,'source_id',je.source_id,
+          'is_cash_only',private.journal_entry_is_cash_only(p_company_id,je.id),
           'lines',COALESCE((
             SELECT jsonb_agg(jsonb_build_object(
               'id',jl.id,'description',jl.description,'account_id',jl.account_id,
