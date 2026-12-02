@@ -507,6 +507,9 @@ function factoryResetAllPeriodOverrides(){
   factoryResetPeriodCycle("filter:"+key);
  }
  if(typeof FILTER_DATE_PENDING!=="undefined")FILTER_DATE_PENDING=Object.create(null);
+ const period=factoryReportingPeriod();
+ TL={...TL,from:period.from,to:period.to};R={...R,from:period.from,to:period.to};
+ factoryResetPeriodCycle("timeline");factoryResetPeriodCycle("reports");
  HOME_PERIOD_OVERRIDE=null;HOME_PERIOD_PENDING=null;factoryResetPeriodCycle("home");
  if(typeof window.factoryResetDashboardPeriod==="function")window.factoryResetDashboardPeriod();
 }
