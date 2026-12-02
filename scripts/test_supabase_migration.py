@@ -2588,9 +2588,15 @@ def main() -> None:
             assert purchase_voided["status"]=="void"
             purchase_void_stock = conn.execute(
                 "SELECT quantity,total_cost,movement_date FROM public.stock_movements "
-                "WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s",
+                "WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s "
+                "ORDER BY id DESC LIMIT 1",
                 (company_a,purchase_draft["id"])
             ).fetchone()
+            assert conn.execute(
+                "SELECT count(*) FROM public.stock_movements "
+                "WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s",
+                (company_a,purchase_draft["id"])
+            ).fetchone()[0]==2, "Purchase edit reversal and final void must both remain in stock history"
             assert float(purchase_void_stock[0])==-2 and float(purchase_void_stock[1])==26
             assert str(purchase_void_stock[2])==purchase_date.isoformat()
             purchase_original_journal = conn.execute(
