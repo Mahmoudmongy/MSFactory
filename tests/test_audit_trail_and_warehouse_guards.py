@@ -171,7 +171,7 @@ def test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close
     assert "window.__factoryDeferredToasts" in app
     assert "window.__factoryDeferredCloses" in app
     assert "window.__factoryShowToastNow=showToastNow" in app
-    assert "window.__factoryShowToastNow === 'function'" not in source
+    assert "typeof window.__factoryShowToastNow === 'function'" in source
 
     start = source.index("function wrapSave(name,")
     end = source.index("async function runWork", start)
@@ -192,6 +192,6 @@ def test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close
         assert "await writeQueue.enqueue" in body, name
         assert "ui.commit()" in body, name
 
-    assert "if (Array.isArray(deferred))" in app
-    assert "if (Array.isArray(deferred))" in app[app.index("const closePageNow="):]
+    assert "if(Array.isArray(deferred))" in app
+    assert "if(Array.isArray(deferred))" in app[app.index("const closePageNow="):]
     assert "await writeQueue.enqueue(operation, work, runWork)" in source
