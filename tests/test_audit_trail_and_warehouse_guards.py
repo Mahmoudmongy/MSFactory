@@ -279,3 +279,11 @@ def test_audit_reversal_actions_include_cash_transfer_journal_lines():
 def test_active_stock_damage_events_are_reversible_without_ledger_line_projection():
     assert ":source==='wo'?true" in AUDIT
     assert "reverseInventoryDamage" in BRIDGE
+
+def test_reversed_vouchers_are_not_offered_for_editing_from_audit_log():
+    start = AUDIT.index("}else if(source==='vch'&&!record.manager_read_only){")
+    end = AUDIT.index("\n    }\n  }\n  if(posted", start)
+    branch = AUDIT[start:end]
+    assert "if(!reversed)" in branch
+    assert "A reversed voucher cannot be edited" in branch
+    assert "disabled title=" in branch
