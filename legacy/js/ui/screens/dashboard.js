@@ -1000,27 +1000,36 @@
     const saleRet = docTotal('sret', from, to);
     const purRet = docTotal('pret', from, to);
     const avgPur = purInv.length ? purchases / purInv.length : 0;
-    const grossProfit = sales - purchases;
-    const vatOut = salesInv.reduce((n, d) => n + (Number(d.tax) || 0), 0);
-    const vatIn = purInv.reduce((n, d) => n + (Number(d.tax) || 0), 0);
-    const cashIn = ledger()
-      .filter((l) => (!from || l.d >= from) && (!to || l.d <= to) && (Number(l.dr) || 0) > 0)
-      .reduce((n, l) => n + (Number(l.dr) || 0), 0);
-    const cashOut = ledger()
-      .filter((l) => (!from || l.d >= from) && (!to || l.d <= to) && (Number(l.cr) || 0) > 0)
-      .reduce((n, l) => n + (Number(l.cr) || 0), 0);
+    const periodDocs = postedDocs().filter((d) => (!from || d.date >= from) && (!to || d.date <= to));
+    const vatOut = periodDocs
+      .filter((d) => d.t === 'sale' || d.t === 'sret')
+      .reduce((n, d) => n + (d.t === 'sret' ? -1 : 1) * (Number(d.tax) || 0), 0);
+    const vatIn = periodDocs
+      .filter((d) => d.t === 'pur' || d.t === 'pret')
+      .reduce((n, d) => n + (d.t === 'pret' ? -1 : 1) * (Number(d.tax) || 0), 0);
+    // Include only cash/bank accounts and their descendants. Summing all
+    // journal debits/credits mislabeled non-cash movements as cash flow.
+    const cashAccountIds = new Set(accts()
+      .filter((account) => account.cash || hasCashAncestor(account))
+      .map((account) => String(account.id)));
+    const cashPeriodLines = ledger().filter((line) =>
+      cashAccountIds.has(String(line.a)) &&
+      (!from || line.d >= from) &&
+      (!to || line.d <= to));
+    const cashIn = cashPeriodLines.reduce((n, line) => n + (Number(line.dr) || 0), 0);
+    const cashOut = cashPeriodLines.reduce((n, line) => n + (Number(line.cr) || 0), 0);
     const netCash = cashIn - cashOut;
     const working = rec - pay;
     const margin = sales ? (netProfit / sales) * 100 : 0;
-    const stockUnits = movements()
-      .filter((m) => (!to || m.d <= to))
-      .reduce((n, m) => n + (Number(m.qty) || 0), 0);
+    const stockMovementCount = movements()
+      .filter((m) => (!from || m.d >= from) && (!to || m.d <= to))
+      .length;
     const produced = movements()
       .filter((m) => m.kind === 'production_receipt' && (!from || m.d >= from) && (!to || m.d <= to))
       .length;
-    const customersCount = (typeof S !== 'undefined' ? S.parties || [] : []).filter((x) => x.t === 'c' || x.type === 'customer').length;
-    const suppliersCount = (typeof S !== 'undefined' ? S.parties || [] : []).filter((x) => x.t === 's' || x.type === 'supplier').length;
-    const lowStock = items().filter((it) => Number(it.qty) > 0 && Number(it.min) > 0 && Number(it.qty) <= Number(it.min)).length;
+    const customersCount = partners().filter((partner) => partner.c).length;
+    const suppliersCount = partners().filter((partner) => partner.s).length;
+    const lowStock = lowStockItems().length;
 
     // Each tile carries a stable key so the display-order screen can toggle and
     // reorder them one by one instead of only the whole grid.
@@ -1035,20 +1044,19 @@
       kSalesCount: kpi(L('عدد فواتير البيع', 'Sales invoices'), nf(salesInv.length), L('في الفترة المحددة', 'In the selected period'), { screen: 'sale' }),
       kNetProfit: kpi(L('صافي الربح', 'Net profit'), fshort(netProfit), L('إيراد ناقص مصروف', 'Income less expense'), { suffix: 'ج.م', screen: 'rep' }),
       kStockValue: kpi(L('قيمة المخزون', 'Inventory value'), fshort(stockValue), L('بسعر التكلفة', 'At cost'), { suffix: 'ج.م', screen: 'stock' }),
-      kGrossProfit: kpi(L('الربح الإجمالي', 'Gross profit'), fshort(grossProfit), L('مبيعات ناقص مشتريات', 'Sales less purchases'), { suffix: 'ج.م' }),
       kMargin: kpi(L('هامش الربح', 'Profit margin'), margin.toFixed(1) + '%', L('نسبة صافي الربح للمبيعات', 'Net profit over sales')),
       kSaleReturns: kpi(L('مرتجعات البيع', 'Sales returns'), fshort(saleRet), L('قيمة المرتجع للعملاء', 'Returned to customers'), { suffix: 'ج.م', screen: 'sret' }),
       kPurReturns: kpi(L('مرتجعات الشراء', 'Purchase returns'), fshort(purRet), L('قيمة المرتجع للموردين', 'Returned to suppliers'), { suffix: 'ج.م', screen: 'pret' }),
       kAvgPur: kpi(L('متوسط المشتريات', 'Average purchase'), fshort(avgPur), L('لكل فاتورة شراء', 'Per purchase invoice'), { suffix: 'ج.م' }),
       kPurCount: kpi(L('عدد فواتير الشراء', 'Purchase invoices'), nf(purInv.length), L('في الفترة المحددة', 'In the selected period'), { screen: 'pur' }),
-      kVatOut: kpi(L('ضريبة المبيعات', 'Output VAT'), fshort(vatOut), L('المستحقة على الفواتير', 'Charged on invoices'), { suffix: 'ج.م' }),
-      kVatIn: kpi(L('ضريبة المشتريات', 'Input VAT'), fshort(vatIn), L('المدفوعة على الفواتير', 'Paid on invoices'), { suffix: 'ج.م' }),
-      kCashIn: kpi(L('إجمالي الداخل', 'Total inflow'), fshort(cashIn), L('مدين خلال الفترة', 'Debits in the period'), { suffix: 'ج.م' }),
-      kCashOut: kpi(L('إجمالي الخارج', 'Total outflow'), fshort(cashOut), L('دائن خلال الفترة', 'Credits in the period'), { suffix: 'ج.م' }),
-      kNetCash: kpi(L('صافي الحركة النقدية', 'Net cash flow'), fshort(netCash), L('داخل ناقص خارج', 'Inflow less outflow'), { suffix: 'ج.م', tone: netCash >= 0 ? 'good' : 'bad' }),
-      kWorking: kpi(L('رأس المال العامل', 'Working capital'), fshort(working), L('مستحق لنا ناقص مستحق علينا', 'Receivable less payable'), { suffix: 'ج.م', tone: working >= 0 ? 'good' : 'bad' }),
-      kProduced: kpi(L('أوامر الإنتاج', 'Production orders'), nf(produced), L('مستلمة في الفترة', 'Received in the period')),
-      kStockUnits: kpi(L('حركة الكميات', 'Quantity movement'), nf(Math.round(stockUnits)), L('صافي الحركة حتى تاريخ اليوم', 'Net movement to date')),
+      kVatOut: kpi(L('ضريبة المبيعات بعد المرتجعات', 'Output VAT net of returns'), fshort(vatOut), L('صافي ضريبة فواتير البيع والمرتجعات', 'Sales invoice tax less sales return tax'), { suffix: 'ج.م' }),
+      kVatIn: kpi(L('ضريبة المشتريات بعد المرتجعات', 'Input VAT net of returns'), fshort(vatIn), L('صافي ضريبة فواتير الشراء والمرتجعات', 'Purchase invoice tax less purchase return tax'), { suffix: 'ج.م' }),
+      kCashIn: kpi(L('داخل الخزائن والبنوك', 'Cash inflow'), fshort(cashIn), L('مدين حسابات النقدية في الفترة', 'Cash-account debits in the period'), { suffix: 'ج.م' }),
+      kCashOut: kpi(L('خارج الخزائن والبنوك', 'Cash outflow'), fshort(cashOut), L('دائن حسابات النقدية في الفترة', 'Cash-account credits in the period'), { suffix: 'ج.م' }),
+      kNetCash: kpi(L('صافي حركة النقدية', 'Net cash movement'), fshort(netCash), L('داخل ناقص خارج حسابات النقدية', 'Cash-account inflows less outflows'), { suffix: 'ج.م', tone: netCash >= 0 ? 'good' : 'bad' }),
+      kWorking: kpi(L('صافي أرصدة العملاء والموردين', 'Net customer/supplier balances'), fshort(working), L('مستحق لنا ناقص مستحق علينا', 'Receivables less payables'), { suffix: 'ج.م', tone: working >= 0 ? 'good' : 'bad' }),
+      kProduced: kpi(L('إيصالات الإنتاج', 'Production receipts'), nf(produced), L('في الفترة المحددة', 'In the selected period')),
+      kStockUnits: kpi(L('حركات المخزون', 'Stock movements'), nf(stockMovementCount), L('عدد الحركات في الفترة المحددة', 'Movement count in the selected period')),
       kLowStock: kpi(L('أصناف تحت الحد', 'Items below minimum'), nf(lowStock), L('تحتاج إعادة طلب', 'Need reordering'), { tone: lowStock > 0 ? 'warn' : 'good' }),
       kCustomersCount: kpi(L('عدد العملاء', 'Customers'), nf(customersCount), L('مسجلون في النظام', 'Registered'), { screen: 'cust' }),
       kSuppliersCount: kpi(L('عدد الموردين', 'Suppliers'), nf(suppliersCount), L('مسجلون في النظام', 'Registered'), { screen: 'supp' })
@@ -1070,20 +1078,19 @@
     kSalesCount: ['عدد فواتير البيع', 'Sales invoices'],
     kNetProfit: ['صافي الربح', 'Net profit'],
     kStockValue: ['قيمة المخزون', 'Inventory value'],
-    kGrossProfit: ['الربح الإجمالي', 'Gross profit'],
-    kMargin: ['هامش الربح', 'Profit margin'],
+        kMargin: ['هامش الربح', 'Profit margin'],
     kSaleReturns: ['مرتجعات البيع', 'Sales returns'],
     kPurReturns: ['مرتجعات الشراء', 'Purchase returns'],
     kAvgPur: ['متوسط المشتريات', 'Average purchase'],
     kPurCount: ['عدد فواتير الشراء', 'Purchase invoices'],
-    kVatOut: ['ضريبة المبيعات', 'Output VAT'],
-    kVatIn: ['ضريبة المشتريات', 'Input VAT'],
-    kCashIn: ['إجمالي الداخل', 'Total inflow'],
-    kCashOut: ['إجمالي الخارج', 'Total outflow'],
-    kNetCash: ['صافي الحركة النقدية', 'Net cash flow'],
-    kWorking: ['رأس المال العامل', 'Working capital'],
-    kProduced: ['أوامر الإنتاج', 'Production orders'],
-    kStockUnits: ['حركة الكميات', 'Quantity movement'],
+    kVatOut: ['ضريبة المبيعات بعد المرتجعات', 'Output VAT net of returns'],
+    kVatIn: ['ضريبة المشتريات بعد المرتجعات', 'Input VAT net of returns'],
+    kCashIn: ['داخل الخزائن والبنوك', 'Cash inflow'],
+    kCashOut: ['خارج الخزائن والبنوك', 'Cash outflow'],
+    kNetCash: ['صافي حركة النقدية', 'Net cash movement'],
+    kWorking: ['صافي أرصدة العملاء والموردين', 'Net customer/supplier balances'],
+    kProduced: ['إيصالات الإنتاج', 'Production receipts'],
+    kStockUnits: ['حركات المخزون', 'Stock movements'],
     kLowStock: ['أصناف تحت الحد', 'Items below minimum'],
     kCustomersCount: ['عدد العملاء', 'Customers'],
     kSuppliersCount: ['عدد الموردين', 'Suppliers']
