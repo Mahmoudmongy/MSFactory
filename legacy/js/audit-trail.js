@@ -306,11 +306,13 @@ function renderRows() {
   const action=panel.querySelector('#factory-audit-action')?.value||'';
   const user=(panel.querySelector('#factory-audit-user')?.value||'').trim().toLocaleLowerCase();
   const from=panel.querySelector('#factory-audit-from')?.value||'',to=panel.querySelector('#factory-audit-to')?.value||'';
+  const actionTerms={create:['create','add'],update:['update','edit'],issue:['issue','post'],reverse:['reverse','reversal','void','cancel'],delete:['delete','remove']};
   const visible = rows.filter(row => {
     const day=String(row.created_at||'').slice(0,10),actionName=String(row.action||'').toLowerCase();
+    const actionMatch=!action||(actionTerms[action]||[action]).some(term=>actionName.includes(term));
     return (!query || [row.action,row.entity_type,row.entity_id,row.summary,actionLabel(row.action),entityLabel(row.entity_type)].join(' ').toLocaleLowerCase().includes(query)) &&
       (!entity || (entity==='production_order'?['production_order','work_order'].includes(row.entity_type):row.entity_type===entity)) &&
-      (!action || actionName.includes(action)) &&
+      actionMatch &&
       (!user || [String(row.user_id||''),auditUserLabel(row.user_id)].join(' ').toLocaleLowerCase().includes(user)) &&
       (!from || day>=from) && (!to || day<=to);
   });
