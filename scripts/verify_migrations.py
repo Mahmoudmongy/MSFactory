@@ -27,6 +27,7 @@ EXPECTED = {
     ("private", "journal_entry_is_cash_only"): "integer,integer",
     ("private", "manager_import_sales_invoice_editable"): "integer,integer",
     ("private", "create_payment_batch_screen_internal"): "integer,jsonb",
+    ("public", "create_payment_batch"): "integer,jsonb",
     ("public", "delete_invoice_draft"): "integer,integer",
     ("public", "issue_invoice"): "integer,integer",
     ("public", "void_invoice"): "integer,integer,jsonb",
@@ -78,6 +79,7 @@ where (n.nspname, p.proname) in (
   ('private','journal_entry_is_cash_only'),
   ('private','manager_import_sales_invoice_editable'),
   ('private','create_payment_batch_screen_internal'),
+  ('public','create_payment_batch'),
   ('public','delete_invoice_draft'),
   ('public','issue_invoice'),
   ('public','void_invoice'),
@@ -190,7 +192,7 @@ MIGRATION_VERSIONS = (
     "20261130190000", "20261130200000", "20261130210000",
     "20261130220000", "20261201020000", "20261201030000", "20261201040000", "20261201050000", "20261201091254", "20261201110000", "20261201170000", "20261201190000",
     "20261201200000", "20261201210000", "20261201220000", "20261202171653",
-    "20261202172047", "20261202180000", "20261202210000", "20261202230000", "20261203000000", "20261203010000",
+    "20261202172047", "20261202180000", "20261202210000", "20261202230000", "20261203000000", "20261203010000", "20261203020000",
 )
 MIGRATION_VERSION_ALIASES = {
     "20261201170000": ("20261201171729",),
