@@ -128,8 +128,10 @@ function wrapSave(name, { watch, plan, detectUpdates = false }) {
         const isNewDocument = savedDocument && !(before.docs || []).some((row) => String(row.id) === String(savedDocument.id));
         if (isNewDocument && savedDocument.t === 'pur') labelDocumentId = savedDocument.id;
       }
+      const shouldOpenLabels = labelDocumentId != null
+        && window.__factoryGetCurrentTab?.() === ui.tab;
       ui.commit();
-      if (labelDocumentId != null && typeof window.docLb === 'function') window.docLb(labelDocumentId);
+      if (shouldOpenLabels && typeof window.docLb === 'function') window.docLb(labelDocumentId);
       return result;
     } catch (error) {
       ui.discard();
