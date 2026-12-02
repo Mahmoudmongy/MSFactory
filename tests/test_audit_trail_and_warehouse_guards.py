@@ -262,3 +262,10 @@ def test_audit_entity_filter_targets_stock_damage_and_keeps_legacy_work_orders()
     assert '<option value="stock_damage">الهالك</option>' in AUDIT
     assert "entity==='production_order'?['production_order','work_order'].includes(row.entity_type)" in AUDIT
     assert '<option value="work_order">الهالك</option>' not in AUDIT
+
+
+def test_audit_action_filter_normalizes_edit_post_and_reversal_action_names():
+    assert "update:['update','edit']" in AUDIT
+    assert "issue:['issue','post']" in AUDIT
+    assert "reverse:['reverse','reversal','void','cancel']" in AUDIT
+    assert "actionMatch=!action||(actionTerms[action]||[action]).some(term=>actionName.includes(term))" in AUDIT
