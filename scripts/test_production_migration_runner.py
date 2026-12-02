@@ -124,6 +124,7 @@ for deployment in (preview_workflow_source, production_workflow_source):
     assert "REF: wgdldjvmjrvpzqivauii" in deployment
     assert "python3 scripts/apply_migrations.py" in deployment
     assert "python3 scripts/verify_migrations.py" in deployment
+    assert deployment.index("wrangler whoami") < deployment.index("python3 scripts/apply_migrations.py")
     assert deployment.index("python3 scripts/apply_migrations.py") < deployment.index("wrangler deploy")
 assert "group: msfactory-production-schema-and-deploy" in workflow_source
 assert "'preview'," in ci_workflow_source
