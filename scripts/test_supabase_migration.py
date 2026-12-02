@@ -1385,7 +1385,8 @@ def main() -> None:
                 "accounts":[
                     {"bank_account_id":cash_account,"amount":4},
                     {"bank_account_id":bank_1020[0],"amount":6}
-                ]
+                ],
+                "allocations":[{"invoice_id":payment_invoice_edit,"amount":10}]
             }
             editable = unpack_json(conn.execute(
                 "SELECT public.create_payment_batch(%s,%s::jsonb)",
