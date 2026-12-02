@@ -132,38 +132,6 @@ body.factory-modal-active #tabs{display:none!important}
 @media print{.doc-settle table{page-break-inside:avoid}}
 
 
-/* Audit log: compact filters and structured, human-readable payload details. */
-#factory-audit-panel .factory-audit-filters{
- display:grid;grid-template-columns:minmax(180px,2fr) repeat(2,minmax(125px,1fr)) minmax(130px,1fr) repeat(2,minmax(135px,1fr)) auto;
- align-items:end;gap:8px;margin-block:10px;
-}
-#factory-audit-panel .factory-audit-filters>input,
-#factory-audit-panel .factory-audit-filters>select{min-width:0;width:100%;max-width:none}
-#factory-audit-panel .factory-audit-filters>label{display:grid;gap:4px;min-width:0;font-size:12px;color:var(--muted,var(--mu))}
-#factory-audit-panel .factory-audit-filters>label input{width:100%;min-width:0}
-#factory-audit-panel #factory-audit-status{grid-column:1/-1;font-size:12px}
-#factory-audit-panel .factory-audit-human-details{min-width:170px}
-#factory-audit-panel .factory-audit-payload{display:grid;gap:5px;margin:8px 0;min-width:220px}
-#factory-audit-panel .factory-audit-payload-row{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(130px,1.5fr);gap:8px;padding:6px 8px;border:1px solid var(--bd);border-radius:7px;background:var(--card)}
-#factory-audit-panel .factory-audit-payload-row dt{font-weight:700;color:var(--muted,var(--mu))}
-#factory-audit-panel .factory-audit-payload-row dd{margin:0;min-width:0;overflow-wrap:anywhere}
-#factory-audit-panel .factory-audit-payload-list{display:grid;gap:6px}
-#factory-audit-panel .factory-audit-payload-item{padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)}
-#factory-audit-panel .factory-audit-payload-item>b{display:block;margin-bottom:5px}
-#factory-audit-panel .factory-row-actions{display:flex;gap:5px;flex-wrap:wrap}
-#factory-audit-panel .factory-icon-action{min-height:30px;padding:3px 7px}
-@media(max-width:900px){
- #factory-audit-panel .factory-audit-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
- #factory-audit-panel #factory-audit-search{grid-column:1/-1}
- #factory-audit-panel #factory-audit-status{grid-column:1/-1}
-}
-@media(max-width:480px){
- #factory-audit-panel .factory-audit-filters{grid-template-columns:minmax(0,1fr)}
- #factory-audit-panel .factory-audit-filters>*{grid-column:1}
- #factory-audit-panel .factory-audit-payload-row{grid-template-columns:1fr;gap:3px}
-}
-
-
 .factory-modal-panel.factory-modal-invoice{
   width:min(880px,calc(100vw - 28px));
   max-width:880px;
