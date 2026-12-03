@@ -2210,3 +2210,18 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 @media(max-width:380px){
  .factory-voucher-form .doc-row-head,.factory-voucher-form .doc-row-party,.factory-voucher-form .doc-row-meta{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Invoice line editor: keep every item row visible and compact while allowing a contained horizontal scroll on narrow screens. */
+.factory-document-lines{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
+.factory-document-lines-table{width:100%;min-width:620px;table-layout:fixed;border-collapse:collapse;margin:0}
+.factory-document-lines-table th,.factory-document-lines-table td{padding:5px 6px;line-height:1.25;vertical-align:middle;white-space:normal;overflow-wrap:anywhere}
+.factory-document-lines-table th:nth-child(1){width:22%}
+.factory-document-lines-table th:nth-child(2){width:9%}
+.factory-document-lines-table th:nth-child(3){width:11%}
+.factory-document-lines-table th:nth-child(4),.factory-document-lines-table th:nth-child(5){width:12%}
+.factory-document-lines-table th:nth-child(6){width:24%}
+.factory-document-lines-table th:nth-child(7){width:10%}
+.factory-document-lines-table input[type=number]{width:64px!important;height:30px;min-height:30px;padding:3px 5px;margin:0;font-size:12px}
+.factory-document-lines-table button{width:30px;height:30px;min-width:30px;min-height:30px;padding:3px}
+.factory-document-lines-table tr:not(:first-child) td{font-size:12px}
+@media(max-width:640px){.factory-document-lines-table{min-width:580px}.factory-document-lines-table th,.factory-document-lines-table td{padding:4px 5px}.factory-document-lines-table input[type=number]{width:58px!important}}
