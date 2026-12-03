@@ -85,6 +85,15 @@ function resetAuditPeriod() {
   if(to)to.value=period.to||'';
   renderRows();
 }
+function setAuditPreset(kind){
+  const range=typeof window.factoryCyclePeriod==='function'?window.factoryCyclePeriod('audit',kind):null;
+  if(!Array.isArray(range)||range.length<2)return;
+  const from=panel?.querySelector('#factory-audit-from');
+  const to=panel?.querySelector('#factory-audit-to');
+  if(from)from.value=range[0]||'';
+  if(to)to.value=range[1]||'';
+  renderRows();
+}
 window.factoryResetAuditPeriod=resetAuditPeriod;
 
 function status(message, error = false) {
@@ -139,12 +148,22 @@ function ensureUi() {
         '<button type="button" class="rd" id="factory-audit-close">إغلاق ✕</button>' +
       '</div>' +
       '<div class="card factory-audit-filters">' +
-        '<input id="factory-audit-search" type="search" placeholder="بحث بالمرجع أو البيان أو العملية">' +
-        '<select id="factory-audit-entity"><option value="">كل الأقسام</option><option value="invoice">الفواتير</option><option value="journal_entry">القيود اليومية</option><option value="payment">السندات</option><option value="stock_movement">حركات المخزون</option><option value="production_order">أوامر الإنتاج</option><option value="stock_damage">الهالك</option><option value="contact">العملاء والموردون</option><option value="item">الأصناف</option></select>' +
-        '<select id="factory-audit-action"><option value="">كل الإجراءات</option><option value="create">إضافة</option><option value="update">تعديل</option><option value="issue">ترحيل</option><option value="reverse">عكس / تراجع</option><option value="delete">حذف</option></select>' +
-        '<input id="factory-audit-user" type="search" placeholder="اسم المستخدم أو معرّفه">' +
-        '<label>من <input id="factory-audit-from" type="date"></label><label>إلى <input id="factory-audit-to" type="date"></label>' +
-        '<button type="button" class="g" id="factory-audit-clear">مسح الفلاتر</button>' +
+        '<div class="factory-audit-filter-fields">' +
+          '<input id="factory-audit-search" type="search" placeholder="بحث بالمرجع أو البيان أو العملية">' +
+          '<select id="factory-audit-entity"><option value="">كل الأقسام</option><option value="invoice">الفواتير</option><option value="journal_entry">القيود اليومية</option><option value="payment">السندات</option><option value="stock_movement">حركات المخزون</option><option value="production_order">أوامر الإنتاج</option><option value="stock_damage">الهالك</option><option value="contact">العملاء والموردون</option><option value="item">الأصناف</option></select>' +
+          '<select id="factory-audit-action"><option value="">كل الإجراءات</option><option value="create">إضافة</option><option value="update">تعديل</option><option value="issue">ترحيل</option><option value="reverse">عكس / تراجع</option><option value="delete">حذف</option></select>' +
+          '<input id="factory-audit-user" type="search" placeholder="اسم المستخدم أو معرّفه">' +
+        '</div>' +
+        '<div class="factory-audit-filter-actions">' +
+          '<button type="button" class="g" id="factory-audit-export">تصدير (Excel)</button>' +
+          '<button type="button" class="g filter-clear" id="factory-audit-clear">مسح الفلاتر</button>' +
+          '<button type="button" class="g" id="factory-audit-period-toggle" aria-expanded="false">تحديد الفترة</button>' +
+          '<button type="button" class="g" data-audit-period="y">السنة</button><button type="button" class="g" data-audit-period="m">الشهر</button><button type="button" class="g" data-audit-period="w">الأسبوع</button><button type="button" class="g" data-audit-period="d">اليوم</button>' +
+        '</div>' +
+        '<div class="factory-audit-date-panel" id="factory-audit-date-panel" hidden>' +
+          '<label>من <input id="factory-audit-from" type="date"></label><label>إلى <input id="factory-audit-to" type="date"></label>' +
+          '<button type="button" class="g" id="factory-audit-period-apply">تطبيق</button>' +
+        '</div>' +
         '<span id="factory-audit-status"></span></div>' +
       '<div id="factory-audit-content"></div>' +
     '</div>';
@@ -155,7 +174,31 @@ function ensureUi() {
     .forEach(id => panel.querySelector('#'+id).addEventListener('input',renderRows));
   panel.querySelector('#factory-audit-clear').addEventListener('click',()=>{
     ['search','entity','action','user'].forEach(key=>{const field=panel.querySelector('#factory-audit-'+key);if(field)field.value='';});
+    const datePanel=panel.querySelector('#factory-audit-date-panel');
+    if(datePanel)datePanel.hidden=true;
+    const toggle=panel.querySelector('#factory-audit-period-toggle');
+    if(toggle)toggle.setAttribute('aria-expanded','false');
     resetAuditPeriod();
+  });
+  panel.querySelector('#factory-audit-period-toggle').addEventListener('click',()=>{
+    const datePanel=panel.querySelector('#factory-audit-date-panel');
+    if(!datePanel)return;
+    datePanel.hidden=!datePanel.hidden;
+    panel.querySelector('#factory-audit-period-toggle').setAttribute('aria-expanded',String(!datePanel.hidden));
+  });
+  panel.querySelector('#factory-audit-period-apply').addEventListener('click',()=>{
+    renderRows();
+    panel.querySelector('#factory-audit-date-panel').hidden=true;
+    panel.querySelector('#factory-audit-period-toggle').setAttribute('aria-expanded','false');
+  });
+  panel.querySelectorAll('[data-audit-period]').forEach(button=>button.addEventListener('click',()=>setAuditPreset(button.dataset.auditPeriod)));
+  panel.querySelector('#factory-audit-export').addEventListener('click',async()=>{
+    const table=panel.querySelector('#factory-audit-content table');
+    if(!table){status(text('لا يوجد جدول لتصديره','No table to export'));return;}
+    const rows=[...table.querySelectorAll('tr')].filter(row=>row.querySelector('td'));
+    if(!rows.length){status(text('لا توجد بيانات لتصديرها','No data to export'));return;}
+    if(typeof window.xl==='function')await window.xl(table,rows);
+    else status(text('وظيفة التصدير غير متاحة','Export is unavailable'),true);
   });
   resetAuditPeriod();
   panel.querySelector('#factory-audit-content').addEventListener('click',event=>{
