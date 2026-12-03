@@ -203,6 +203,7 @@ const can=(p,screenOverride)=>{
  return who=="0"||localPerm.includes(p);
 };
 window.factoryCan=can;
+window.factoryCanManageItemGroups=()=>can("edit")&&(!cloudProfile()||cloudCan("item:manage")===true);
 /* ===== user-facing error text =====
    Backend and browser failures arrive in English ("JWT expired",
    "Failed to fetch", "duplicate key value violates unique constraint").
