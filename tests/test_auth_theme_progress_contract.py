@@ -22,9 +22,10 @@ def test_auth_pages_use_the_same_current_stylesheet_as_the_app_shell():
     for page in ("auth.html", "change-password.html"):
         source = (LEGACY / page).read_text(encoding="utf-8")
         assert "./css/style.css?v=185" in source
+        assert "./css/fonts.css?v=2" in source
     worker = (LEGACY / "sw.js").read_text(encoding="utf-8")
     assert "'./css/style.css?v=185'" in worker
-    assert "factory-v509" in worker
+    assert "factory-v510" in worker
 
 
 def test_login_progress_is_plain_text_and_has_no_opening_program_message():
