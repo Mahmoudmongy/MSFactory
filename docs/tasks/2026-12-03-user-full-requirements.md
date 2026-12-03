@@ -210,3 +210,67 @@
 - **مراجعة الفروع القديمة:** لا يوجد PR مفتوح حالياً. الفروع feat/business-flows-filters-20261203 وfeat/full-user-requirements-20261203 وfeat/ui-ux-consistency-20261203 تغييراتها موجودة في تاريخ/محتوى فرع العمل ولا تحمل محتوى مستقلاً مطلوباً. feature/ci-validation-pr57-20261202 وfeature/ci-verification-pr57-20261202 تحتوي نسخاً قديمة متعارضة من ملفات الواجهة والنشر؛ لا تُدمج فوق العمل الحالي. docs/rls-select-consolidation-production-20261201 وfix/manager-source-list-rpc-ambiguity-20261201 لا تحتويان ملفات فريدة غير موجودة في فرع العمل؛ محتواهما إما مدمج أو مستبدل بنسخ أحدث.
 - **فرع لا يُدمج بسبب تعارض السياسة:** fix/branch-pr-cloudflare-previews-20261203 يضيف CI لكل الفروع وCloudflare branch previews (حتى لو كانت wrangler preview وليست Workers دائمة)، وهذا يخالف قاعدة المسارين فقط (preview/main)؛ لذلك لن أدمجه. الفروع القديمة المذكورة أعلاه مرشحة للحذف بعد تأكيدك، ولن أحذفها نيابةً عنك لأن طلبك السابق كان أن أرسل قائمة الفروع لتراجعها وتحذفها بنفسك.
 - **تحديث AC-51:** تم تحليل tree SHA لكل فرع مقابل merge-base وفرع العمل، وفصل التغييرات الفريدة عن المتعارضة؛ لا توجد تغييرات كود فريدة آمنة تحتاج دمجاً من الفروع القديمة، والاستثناء الوحيد هو branch-preview workflow المرفوض حسب سياسة النشر.
+## Crosswalk تفصيلي للقائمة القديمة A–H — مراجعة الكود والاختبارات
+
+الحالات أدناه تعني وجود تنفيذ/اختبار عقد في الفرع، لا تعني أن الاختبارات نُفذت أو أن السلوك اختُبر بصرياً. جميع حالات IMPLEMENTED أدناه تبقى UNVERIFIED حتى CI النهائي.
+
+| البند | الحالة الحالية | دليل الكود/الاختبار أو الفجوة |
+|---|---|---|
+| A1 | IMPLEMENTED / UNVERIFIED | test_audit_rows_offer_safe_actions_and_only_delete_drafts؛ test_movement_detail_pages_offer_contextual_edit_actions |
+| A2 | IMPLEMENTED / UNVERIFIED | test_invoice_void_blocks_active_payment_allocations_and_returns_before_rpc؛ test_reversed_vouchers_are_not_offered_for_editing_from_audit_log |
+| A3 | IMPLEMENTED / UNVERIFIED | test_manual_journal_reversal_is_server_first_and_audited؛ test_active_stock_damage_events_are_reversible_without_ledger_line_projection |
+| A4 | IMPLEMENTED / UNVERIFIED | test_audit_rows_offer_safe_actions_and_only_delete_drafts؛ delete actions محصورة بالمسودات المسموح بها |
+| A5 | IMPLEMENTED / UNVERIFIED | test_manual_journal_actions_require_the_same_permission_as_the_database؛ test_bank_and_journal_permissions_match_the_server_guards؛ SQL/RLS replay |
+| A6 | IMPLEMENTED / UNVERIFIED جزئياً | اختبارات audit/reversal/server-first موجودة؛ يلزم تأكيد جميع لقطات before/after والسبب لكل نوع حركة في الاختبار المتكامل |
+| A7 | IMPLEMENTED / UNVERIFIED | test_audit_details_are_structured_and_not_raw_json |
+| A8 | IMPLEMENTED / UNVERIFIED | test_audit_log_has_permission_aware_edit_actions_and_uses_the_master_period؛ اختبارات entity/action filters |
+| A9 | IMPLEMENTED / UNVERIFIED | test_movement_detail_pages_offer_contextual_edit_actions؛ test_journal_screen_and_edit_entry_flow_hide_source_linked_or_reversed_journals |
+| A10 | IN_PROGRESS / UNVERIFIED | تغطية واسعة موجودة، لكن لا يوجد بعد إثبات شامل لكل نوع حركة مع concurrency/failure partial/permissions بعد تشغيل suite |
+| B1 | IMPLEMENTED / UNVERIFIED | test_issued_purchase_invoice_edit_is_idempotent_across_the_whole_transaction؛ test_purchase_invoice_edit_blocks_live_payment_allocations_even_if_cached_paid_total_is_zero |
+| B2 | IMPLEMENTED / UNVERIFIED جزئياً | SQL integration covers FIFO, stock movements, journal, payments, and allocations; full run still pending |
+| B3 | IMPLEMENTED / UNVERIFIED | test_eligible_manager_sales_invoices_are_editable_but_still_server_guarded؛ migration guard الجديدة تمنع المصدر المرتبط بمرتجع/سطر تابع |
+| B4 | IMPLEMENTED / UNVERIFIED | test_production_order_edit_button_and_compact_subwarehouse_details؛ update_draft_work_orders migration |
+| B5 | IMPLEMENTED / UNVERIFIED جزئياً | test_draft_work_order_keeps_finished_goods_warehouse_separate_from_material_warehouses؛ test_work_order_edit_idempotency_key_is_stable_across_write_queue_retries؛ يلزم تشغيل SQL replay |
+| B6 | IN_PROGRESS / UNVERIFIED | سيناريوهات شراء/إنتاج كثيرة موجودة؛ لم تكتمل بعد تغطية كل حالات التزامن والشركة الأخرى والصلاحيات بعد تشغيل الاختبارات |
+| B7 | IMPLEMENTED / UNVERIFIED | test_invoice_line_table_keeps_header_and_totals_for_one_or_two_items؛ document form layout tests |
+| C1 | IMPLEMENTED / UNVERIFIED | test_warehouse_editor_is_null_safe_and_server_first |
+| C2 | IMPLEMENTED / UNVERIFIED | test_warehouse_add_waits_for_write_bridge_commit_before_success_feedback؛ test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close |
+| C3 | IMPLEMENTED / UNVERIFIED | test_reversals_and_draft_deletes_wait_for_server_success_before_refresh_or_success_notice؛ transaction/RPC tests |
+| D1 | IMPLEMENTED / UNVERIFIED بصرياً | test_all_screens_share_dashboard_and_summary_layout_primitives؛ test_remaining_screen_families_use_the_shared_tokenized_foundation |
+| D2 | IMPLEMENTED / UNVERIFIED بصرياً | test_filter_order_print_overflow_and_desktop_settings_compaction؛ test_remaining_screen_families_use_the_shared_tokenized_foundation |
+| D3 | IMPLEMENTED / UNVERIFIED بصرياً | test_row_action_glyphs_are_replaced_with_accessible_svg_icons؛ dark-theme and contrast contract tests |
+| D4 | IMPLEMENTED / UNVERIFIED بصرياً | test_portalled_dropdowns_track_and_cleanup_mobile_visual_viewport_events؛ test_searchable_dropdowns_measure_available_space_from_visual_viewport |
+| D5 | IMPLEMENTED / UNVERIFIED بصرياً | test_nested_modal_back_uses_the_existing_tab_history_to_restore_parent؛ modal close/listener cleanup contracts |
+| D6 | IMPLEMENTED / UNVERIFIED بصرياً | test_mobile_sidebar_expanded_state_matches_the_actual_drawer_state؛ sidebar responsive tests |
+| D7 | IMPLEMENTED / UNVERIFIED بصرياً | document form layout tests for row sizing, picker, save/back and phone stacking |
+| D8 | IMPLEMENTED / UNVERIFIED بصرياً | mobile layout contracts across home/dashboard/forms/sidebar/tables; actual authenticated screen sweep still pending |
+| D9 | IMPLEMENTED / UNVERIFIED بصرياً | test_settings_groups_use_one_grid_not_column_flow؛ test_settings_groups_use_a_shared_grid_not_a_column_flow |
+| D10 | IMPLEMENTED / UNVERIFIED جزئياً | audit export/filter tests and financial UI/print contracts; report-source parity/export sweep still pending |
+| D11 | IMPLEMENTED / UNVERIFIED جزئياً | assistant responsive layout and master-period summary tests exist; full assistant workflows need runtime verification |
+| D12 | IMPLEMENTED / UNVERIFIED جزئياً | account tree/trial balance mobile action contract exists; dynamic expand/collapse height needs visual confirmation |
+| D13 | IMPLEMENTED / UNVERIFIED | test_floating_dialog_preserves_the_scroll_position_behind_it؛ modal state restoration tests |
+| E1 | IMPLEMENTED / UNVERIFIED | test_financial_statements_zero_account_checkbox_and_rtl_order |
+| E2 | IMPLEMENTED / UNVERIFIED | test_financial_statement_detail_state_persists_per_user_and_company |
+| E3 | IMPLEMENTED / UNVERIFIED | test_financial_statements_zero_account_checkbox_and_rtl_order |
+| E4 | IMPLEMENTED / UNVERIFIED | partner statement debit/credit/running balance contract and statement screen source tests |
+| E5 | IMPLEMENTED / UNVERIFIED | partner statement UI debit/credit/document columns contract |
+| E6 | IMPLEMENTED / UNVERIFIED | partnerStatementActions permission/status guards; invoice reversal hidden with allocations/returns |
+| E7 | IN_PROGRESS / UNVERIFIED | opening balance, simultaneous movements, returns, and dual-role customer/supplier require final integrated SQL/runtime evidence |
+| F1 | IMPLEMENTED / UNVERIFIED جزئياً | dashboard chart range/month labels tests; actual chart values vs reports still need verification |
+| F2 | IMPLEMENTED / UNVERIFIED | test_dashboard_chart_range_and_month_labels_follow_filter؛ chart monthly axis uses selected date range |
+| F3 | IN_PROGRESS / UNVERIFIED | responsive chart label sizing exists; no completed visual proof of all donut labels/tooltip overlap cases |
+| F4 | IN_PROGRESS / UNVERIFIED | dashboard accounting contract exists; cross-check of every chart total against reports/source docs remains pending |
+| G1 | IMPLEMENTED / UNVERIFIED جزئياً | test_print_resets_all_ancestor_clipping_for_full_document؛ print template tests |
+| G2 | IN_PROGRESS / UNVERIFIED | CSS and print contracts exist; actual A4 multipage RTL Preview print has not been visually verified |
+| G3 | BLOCKED / PARTIAL | no authenticated browser performance trace; only public login shell is measurable from Browser Run |
+| G4 | IMPLEMENTED / UNVERIFIED جزئياً | duplicate CSS/JS scans and exact duplicate cleanup done; full cascade/asset payload review remains open |
+| G5 | BLOCKED / PARTIAL | no authenticated before/after production-representative bootstrap/network metrics yet |
+| H1 | IMPLEMENTED / UNVERIFIED | tests updated, including SQL editability probes and migration runner list; no suite run on final SHA yet |
+| H2 | NOT RUN on current SHA | previous CI run is stale; full CI is deferred until all implementation and diff review are complete |
+| H3 | IN_PROGRESS | branch/tree and major source paths reviewed; complete line-by-line diff review remains pending |
+| H4 | PARTIAL | public login page screenshot verified at 1280×800 and 390×844; internal authenticated screens, Dark, 320/430/768 and print remain unverified |
+| H5 | IMPLEMENTED / UNVERIFIED | task ledger, Arabic workflow guide, AGENTS v2.4 and branch audit updated; final evidence links pending |
+| H6 | PARTIAL | PR57 merged and Preview Worker deployed; Production Worker later deployed from main SHA f911... (separate event), so old no-Production condition was not maintained |
+| H7 | PARTIAL | Cloudflare Preview Worker deployment and login smoke screenshot observed; exact source SHA correlation and authenticated smoke tests still pending |
+
+لا تُحوّل هذه الحالات إلى [x] في المستند القديم قبل نجاح الاختبارات المطلوبة أو توثيق BLOCKED بأدلة. البنود G3/G5 وH4/H7 لا يمكن إعلانها مكتملة من فحص صفحة الدخول وحدها.
