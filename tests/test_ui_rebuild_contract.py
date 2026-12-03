@@ -636,3 +636,4 @@ def test_production_screen_applies_the_selected_warehouse_filter():
     production = (ROOT / "legacy" / "js" / "ui" / "screens" / "production.js").read_text(encoding="utf-8")
     assert '["wh","sel","المخزن"' in production
     assert '(!fv(key,"wh")||String(o.wh)===String(fv(key,"wh")))' in production
+    assert '...(S.wh||[]).filter(w=>w.active!==false&&!w.isGroup).map(w=>[String(w.id),whPath(w.id)])' in production
