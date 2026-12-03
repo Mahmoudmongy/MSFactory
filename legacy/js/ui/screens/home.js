@@ -126,7 +126,7 @@ function factoryRenderHomeScreen(){
 
 /* Built from the saved order so the display-order screen drives the bar.
    The default order is the reading order the user asked for: export, period,
-   clear, then month/week/today. */
+   clear, then year/month/week/today. */
 function homeActionButtons(from,to,open){
  const pressed=k=>{const range=rng(k,factoryPeriodOffset("home",k));return range[0]===from&&range[1]===to?"true":"false"};
  const html={
@@ -140,9 +140,10 @@ function homeActionButtons(from,to,open){
  };
  const prefs=readHomePrefs(),saved=(prefs.actionOrder||[]).filter(k=>html[k]);
  const legacyDefault=["today","week","month","period","clear","export"];
+ const legacyDefaultWithYear=["today","week","month","year","period","clear","export"];
  const legacyRequested=["export","period","clear","month","week","today"];
  let order=saved.length?saved.slice():[];
- if(saved.join("|")===legacyDefault.join("|"))order=[];
+ if(saved.join("|")===legacyDefault.join("|")||saved.join("|")===legacyDefaultWithYear.join("|"))order=[];
  else if(saved.join("|")===legacyRequested.join("|"))order=["export","period","clear","year","month","week","today"];
  for(const k of HOME_ACTION_ORDER)if(!order.includes(k))order.push(k);
  const hidden=prefs.actionHidden||{};
@@ -188,7 +189,7 @@ const HOME_METRIC_TITLES={
  avgInvoice:"متوسط الفاتورة",stockUnits:"وحدات المخزون"
 };
 const HOME_METRIC_ORDER=Object.keys(HOME_METRIC_TITLES);
-/* The six period/action buttons are configurable too, so the layout screen
+/* The seven period/action buttons are configurable too, so the layout screen
    lists them beside the tiles. Keys match the DOM order the reader sees. */
 const HOME_ACTION_TITLES={
  export:"تصدير (Excel)",period:"تحديد الفترة",clear:"مسح الفلاتر",
