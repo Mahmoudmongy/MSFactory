@@ -225,6 +225,9 @@
     line-height: 1.65;
     overflow-wrap: anywhere;
   }
+  .auth-status{margin:0 0 14px;padding:0;border:0;background:transparent;color:var(--mu);font-size:13.5px;line-height:1.65;text-align:center;overflow-wrap:anywhere}
+  .auth-status.is-error{color:var(--err);font-weight:700}
+  .auth-status[hidden]{display:none!important}
   .auth-note[hidden] { display: none !important; }
   .auth-note__title { display: block; font-weight: 700; }
   .auth-note__hint { display: block; margin-top: 3px; opacity: .88; }
@@ -268,9 +271,7 @@
       <p>سجّل الدخول للمتابعة إلى حسابك</p>
     </header>
 
-    <div id="auth-status" class="auth-note" role="status" aria-live="polite" hidden>
-      <span class="auth-note__title"></span>
-    </div>
+    <p id="auth-status" class="auth-status" role="status" aria-live="polite" hidden></p>
     <div id="auth-msg" class="auth-note is-error" role="alert" aria-live="assertive" hidden>
       <span class="auth-note__title"></span>
       <span class="auth-note__hint"></span>
