@@ -26,7 +26,11 @@
 المعاينة المنشورة هي Worker مستقل بواجهة منفصلة، لكنه متصل مباشرة بقاعدة Supabase Production نفسها مثل التطبيق الرئيسي:
 https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/
 
-يؤدي Push إلى الفرع `preview` إلى تشغيل CI في `.github/workflows/ci.yml`. لا يبدأ `.github/workflows/deploy-preview.yml` إلا بعد نجاح CI على نفس SHA؛ ويتحقق من أن `preview` ما زال عند SHA المختبَر وأنه يحتوي أحدث Main. ينفذ Workflow البناء والتحقق من إعداد Supabase وحساب Cloudflare أولاً، ثم يطبق Migrations على Production، وبعدها ينشر Worker المعاينة. لا تنشر فروع الميزات أو PRs إلى Workers منفصلة.
+يبدأ النشر بعد اكتمال Workflow `CI` بنجاح لحدث Push على الفرع `preview`، عبر `workflow_run` في `.github/workflows/deploy-preview.yml` الموجود على الفرع الافتراضي `main`. وجود ملف النشر على `preview` وحده لا يكفي لتفعيل `workflow_run`.
+
+قبل النشر يتحقق المسار من أن SHA الذي اجتاز CI ما زال رأس `preview`، وأنه يحتوي أحدث `main`، وأن إعدادات Supabase وCloudflare صحيحة. يبني نسخة Preview، ثم يطبق ويراجع الـMigrations المعلقة على قاعدة Production، وبعدها ينشر Worker المعاينة المستقل. يوجد قفل تزامن يمنع تشغيل ترحيلات قاعدة البيانات بالتوازي مع نشر Production. لا ينشر هذا المسار Worker الإنتاج.
+
+تحديث ملفات Workflow فقط على `main` بعلامة commit `[preview-only:PR-57]` يتخطى ترقية Production لهذا الإصدار وحده؛ أما دفعات `main` العادية فتظل خاضعة لمسار نشر Production المعتاد. لا تنشر فروع الميزات أو PRs إلى Workers منفصلة. المعاينة تقرأ وتكتب مباشرة على Production؛ أي تعديل أو حذف منها يؤثر على البيانات الحية.
 
 فرع `preview` هو فرع التكامل الوحيد للمعاينة: تُدمج إليه التغييرات المراد اختبارها، ويجب أن يحتوي أحدث `main` قبل النشر. بعد اكتمال الاختبار، تُرقّى النسخة المختبرة إلى `main` عبر Pull Request. لا تنشر فروع الميزات أو Pull Requests مباشرةً إلى Workers.
 

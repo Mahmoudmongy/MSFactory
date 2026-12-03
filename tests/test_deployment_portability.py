@@ -502,7 +502,6 @@ def test_preview_deploy_rejects_refs_that_do_not_contain_main():
     assert "d6d9e923e57e3b039156162fc231617e" not in source
     assert "b104119c82a95a362525a2c1467cf7e0" not in source
 
-
 def test_production_deploy_requires_current_main_and_live_supabase_target():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
@@ -636,5 +635,29 @@ def test_ci_checks_out_the_exact_event_commit_sha():
 def test_preview_only_pr57_promotion_never_deploys_production():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
-
     assert "!contains(github.event.workflow_run.head_commit.message, '[preview-only:PR-57]')" in source
+
+
+
+def test_preview_deploy_only_triggers_on_the_dedicated_preview_branch():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
+
+    assert "workflow_dispatch" not in source
+    assert "workflow_run:" in source
+    assert 'workflows: ["CI"]' in source
+    assert "branches: [preview]" in source
+    assert "github.event.workflow_run.conclusion == 'success'" in source
+    assert "github.event.workflow_run.event == 'push'" in source
+    assert "github.event.workflow_run.head_branch == 'preview'" in source
+    assert "ref: ${{ github.event.workflow_run.head_sha }}" in source
+    assert "preview/msfactory-mainline-2026-11-23" not in source
+    assert "feature/msfactory-ui-rebuild-20261126" not in source
+    assert "MSFACTORY_ENV: preview" in source
+
+
+def test_ci_push_trigger_includes_feat_branch_pattern():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "'feat/**'" in source
+
