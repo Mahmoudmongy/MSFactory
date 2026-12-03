@@ -12,8 +12,8 @@ button{border-radius:8px;transition:background-color .14s,border-color .14s,colo
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 32%,transparent);outline-offset:2px}
 #app{display:flex;min-height:100vh;min-height:100dvh;background:var(--bg)}
 #sb{width:256px;flex:0 0 256px;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 14px;background:var(--side);color:var(--tx);border-inline-end:1px solid var(--bd);box-shadow:none;z-index:30}
-#sb .br{display:flex;align-items:center;gap:12px;padding:20px 10px 16px;min-height:68px;color:var(--tx);font-size:17px;line-height:1.3;border-bottom:1px solid var(--bd);margin-bottom:10px}
-#sb .br img{width:38px;height:38px;max-width:38px;object-fit:contain;display:block;margin:0;background:var(--brand-soft);border-radius:10px;padding:4px;flex:none}
+#sb .br{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px 8px 14px;min-height:0;color:var(--tx);font-size:16px;line-height:1.4;text-align:center;border-bottom:1px solid var(--bd);margin-bottom:10px}
+#sb .br img{width:160px;height:76px;max-width:calc(100% - 12px);object-fit:contain;display:block;margin:0;background:transparent;border-radius:0;padding:0;flex:none}#sb.icons-only .br{padding:10px 4px;font-size:0}#sb.icons-only .br img{width:58px;height:46px}
 #sb a{display:flex;align-items:center;gap:10px;min-height:42px;margin:3px 0;padding:8px 11px;border:1px solid transparent;border-radius:8px;color:var(--side-tx);font-size:14px;line-height:1.35;text-decoration:none;transition:background .14s,color .14s,border-color .14s}
 #sb a:hover{background:var(--brand-soft);color:var(--brand-ink)}
 #sb a.on{background:var(--pr-fill);border-color:var(--pr-fill);color:var(--on-pr);font-weight:700;box-shadow:0 2px 5px color-mix(in srgb,var(--pr-fill) 18%,transparent)}
@@ -1416,7 +1416,7 @@ body.msfactory-production-readonly #cn::before{
 .factory-column-options label{display:flex;align-items:center;gap:7px;min-width:0}
 .factory-column-options input{width:auto;min-width:16px;height:16px;min-height:16px;margin:0}
 #sb a .nav-ico{color:inherit!important;stroke:currentColor!important}
-#sb a.on .nav-ico{color:var(--side-active)!important}
+#sb a.on .nav-ico{color:var(--icon-color,var(--nav-icon-color))!important}
 #cn main .fpage .row>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
 #cn main .fpage .row>select,
 #cn main .fpage .row>div>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
@@ -2067,11 +2067,11 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 
 /* Sidebar links now expose separate icon and label spans for consistent alignment. */
 #sb .sb-nav-scroll>a{display:flex;align-items:center;gap:10px;min-width:0}
-#sb .sb-nav-scroll>a .nav-icon-tile{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border:1px solid rgba(255,255,255,.12);border-radius:9px;background:rgba(255,255,255,.08);font-size:17px;line-height:1}
+#sb .sb-nav-scroll>a .nav-icon-tile{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border:1px solid color-mix(in srgb,var(--nav-icon-color) 32%,transparent);border-radius:9px;background:color-mix(in srgb,var(--nav-icon-color) 14%,var(--side));color:var(--nav-icon-color);font-size:17px;line-height:1}#sb .sb-nav-scroll>a .nav-icon-tile .nav-ico{color:var(--icon-color,var(--nav-icon-color))!important;stroke:currentColor!important}
 #sb .sb-nav-scroll>a .nav-icon-tile svg{display:block;width:20px;height:20px;max-width:20px;max-height:20px;stroke:currentColor;fill:none}
 #sb .sb-nav-scroll>a .nav-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#sb .sb-nav-scroll>a.on .nav-icon-tile{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.28);color:#fff}
-#sb .sb-nav-scroll>a:hover:not(.on) .nav-icon-tile{background:rgba(255,255,255,.14)}
+#sb .sb-nav-scroll>a.on .nav-icon-tile{background:color-mix(in srgb,var(--nav-icon-color) 24%,var(--side));border-color:color-mix(in srgb,var(--nav-icon-color) 54%,transparent);color:var(--nav-icon-color)}
+#sb .sb-nav-scroll>a:hover:not(.on) .nav-icon-tile{background:color-mix(in srgb,var(--nav-icon-color) 22%,var(--side));border-color:color-mix(in srgb,var(--nav-icon-color) 52%,transparent)}
 #sb.icons-only .sb-nav-scroll>a{justify-content:center;gap:0}
 #sb.icons-only .sb-nav-scroll>a .nav-label{display:none}
 #sb.icons-only .sb-nav-scroll>a .nav-icon-tile{flex:0 0 30px;width:30px;height:30px;font-size:18px}
