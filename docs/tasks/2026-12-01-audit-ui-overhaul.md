@@ -567,3 +567,11 @@ Verification snapshot before this log update: PR #57 was open and ready for revi
 2. دمج PR إلى `preview` بعد اكتمال المراجعة، وانتظار Workflow النشر ومطابقة SHA المنشور.
 3. إجراء Smoke Tests للقراءة فقط على Preview، ثم التحقق البصري على Desktop/Tablet/Mobile وLight/Dark ومعاينة الطباعة وقياس الأداء.
 4. لا يُنشأ PR ترقية إلى `main` ولا يُنشر Production Worker ضمن هذه المهمة.
+
+
+## تصحيح اتساق صلاحية سجل التدقيق — 3 ديسمبر 2026
+
+- أظهر فحص قاعدة `MSFactory-Testing` أن سياسة `audit_logs_owner_admin_only` سياسة RLS من نوع RESTRICTIVE وتسمح بالقراءة لدوري `owner` و`admin` فقط، حتى لو وُجدت صلاحية `audit:view` لمستخدم آخر.
+- كان الفرع يمنح `audit_view` للمحاسب في الواجهة، ما يسمح بفتح اللوحة ثم يفشل تحميل السجل بسبب RLS. لم أوسّع صلاحيات قاعدة البيانات؛ تم الإبقاء على حد الأمان الحالي ومحاذاة الواجهة معه: سجل التدقيق متاح للمالك والمدير فقط.
+- أزيل `audit:view` من الصلاحيات الافتراضية للمحاسب في `legacy/js/supabase.js`، وأضيف شرط الدور إلى `permissions.audit_view`، وتم تحديث `tests/test_audit_trail_company_scope.py` لمنع رجوع التعارض.
+- هذا تعديل واجهة وصلاحيات فقط؛ لا توجد Migration أو كتابة على قاعدة Production.
