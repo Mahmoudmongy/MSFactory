@@ -53,3 +53,6 @@ https://msfactory.mahmoud-mongi86.workers.dev/app/
 CI يشغّل بناء Workers، اختبارات JavaScript وDeno، فحوص SQL/RLS، واختبارات Python مع قاعدة PostgreSQL مؤقتة. لا تستخدم Production لتشغيل الاختبارات.
 
 للتفاصيل الدقيقة وأوامر التحقق، راجع [دليل الحالة الحالي](PROJECT_GUIDE_AR.md) و[دليل Cloudflare](../cloudflare/README.md).
+
+
+عند فتح PR هدفه `preview`، يختبر CI نتيجة الدمج بين الفرعين (merge commit) حتى تشمل الاختبارات migrations وملفات التكامل الموجودة على Preview. أما PRs المتجهة إلى `main` فتختبر رأس فرع PR نفسه.
