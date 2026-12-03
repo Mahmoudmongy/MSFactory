@@ -3790,6 +3790,7 @@ def main() -> None:
                         "idempotency_key":"manager-editability-dependent-line-probe",
                         "lines":[{
                             "description":"Dependent line probe","quantity":1,"unit_price":1,
+                            "discount_rate":0,"tax_rate":0,
                             "item_id":imported_item_id,"variant_id":None,"warehouse_id":import_wh,
                         }],
                     }
