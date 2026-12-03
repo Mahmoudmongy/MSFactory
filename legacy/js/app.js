@@ -3468,7 +3468,25 @@ saveAcc=factorySaveAcc;
 async function factorySaveAccName(id){if(!can("edit"))return;const a=ac_(id),n=$("#an2").value.trim(),parent=$("#ap2").value||null;if(!a.id||!n)return;if(S.accts.some(x=>String(x.id)!==String(id)&&x.name===n)){toast("يوجد حساب بنفس الاسم");return}if(parent){const p=ac_(parent);if(!p.id||p.t!==a.t||cur_(p)!==cur_(a)||accountDescendants(id).some(x=>String(x.id)===String(parent))){toast("الحساب الرئيسي غير صالح أو يسبب دورة");return}}if(!guard())return;const previous={name:a.name,parentId:a.parentId};a.name=n;a.parentId=parent;const saved=await sv();if(!saved){a.name=previous.name;a.parentId=previous.parentId;toast("لم يتم حفظ تعديل الحساب؛ تم الاحتفاظ بالبيانات الأصلية ويمكنك إعادة المحاولة");return}toast("تم تعديل الحساب");cl();}
 saveAccName=factorySaveAccName;
 
-async function factoryAddWh(){const n=$("#wn").value.trim(),parent=$("#wnparent")?.value||null;if(!n)return;if(S.wh.some(w=>w.name===n&&String(w.parentId||"")===String(parent||""))){toast("المخزن موجود بالفعل تحت نفس المستوى");return}if(!guard())return;S.wh.push({id:uid(),name:n,parentId:parent});sv();cl();}
+async function factoryAddWh(){
+ const n=$("#wn").value.trim(),parent=$("#wnparent")?.value||null;
+ if(!n)return;
+ if(S.wh.some(w=>w.name===n&&String(w.parentId||"")===String(parent||""))){
+  toast("المخزن موجود بالفعل تحت نفس المستوى");return;
+ }
+ if(!guard())return;
+ const warehouse={id:uid(),name:n,parentId:parent};
+ S.wh.push(warehouse);
+ const saved=await persistFactoryMutation(()=>{
+  S.wh=S.wh.filter(w=>String(w.id)!==String(warehouse.id));
+ });
+ if(!saved){
+  toast("لم يتم حفظ إضافة المخزن. تم الاحتفاظ بالبيانات الأصلية ويمكنك إعادة المحاولة");
+  return;
+ }
+ toast("تمت إضافة المخزن");
+ cl();
+}
 addWh=factoryAddWh;
 
 /* Reversal is append-only: original ledger and stock movements remain, and compensating rows are posted. */
