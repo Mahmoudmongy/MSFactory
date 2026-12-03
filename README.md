@@ -31,14 +31,15 @@ CI يشغّل أيضاً اختبارات JavaScript وDeno، وفحوص Postgre
 
 ## البيئات
 
-يوجد مساران فقط للنشر:
+يوجد مساران دائمَان للنشر، بالإضافة إلى معاينات مؤقتة معزولة للفروع وPull Requests:
 
-1. **Preview:** Push إلى `preview` ← CI ناجح على SHA نفسه ← GitHub Actions `deploy-preview.yml` ← Migrations ثم Worker `msfactory-static-preview` ← Supabase Production (`wgdldjvmjrvpzqivauii`).
-2. **Production:** فرع `main` بعد نجاح CI ← GitHub Actions `deploy-production.yml` ← Worker `msfactory` ← Supabase Production نفسها (`wgdldjvmjrvpzqivauii`).
+1. **Preview الرئيسي:** Push إلى `preview` ← CI ناجح على SHA نفسه ← GitHub Actions `deploy-preview.yml` ← Migrations المعتمدة ثم Worker `msfactory-static-preview` ← Supabase Production (`wgdldjvmjrvpzqivauii`).
+2. **Branch / PR Preview:** نجاح اختبارات CI لفرع أو Pull Request داخلي ← `wrangler preview` ← بيئة Preview مستقلة تحت Worker `msfactory-static-preview`. لا تشغّل هذه المعاينات Migrations ولا تستبدل Preview الرئيسي.
+3. **Production:** فرع `main` فقط بعد نجاح CI ← GitHub Actions `deploy-production.yml` ← Worker `msfactory` ← Supabase Production نفسها (`wgdldjvmjrvpzqivauii`).
 
 المعاينة والإنتاج واجهتان منفصلتان لكنهما تقرآن وتكتبان في قاعدة البيانات الحية نفسها؛ جميع الكتابات والحذوفات من المعاينة تؤثر على Production وتخضع إلى RLS وصلاحيات المستخدم.
 
-لا يوجد نشر يدوي أو نشر من فروع أخرى إلى Production، ولا توجد بيئة نشر ثالثة. لا ترفع إعداد Preview إلى Production.
+لا يوجد نشر يدوي أو نشر من فروع أخرى إلى Production، ولا توجد Workers دائمة إضافية. معاينات الفروع وPull Requests تستخدم Worker Preview نفسه مع بيئة مستقلة لكل فرع/PR. رغم عزل بيئة Worker، تظل واجهة التطبيق متصلة بقاعدة Supabase Production المشتركة؛ لذلك قد تؤثر الكتابات المصرح بها عبر RLS على بيانات Production. لا تُنفذ كتابات استكشافية أو حذفاً تجريبياً، ولا تُطبق Migrations من معاينات الفروع.
 
 ## ملاحظة حول المكونات القديمة
 
