@@ -1263,6 +1263,7 @@ def test_summary_period_actions_follow_requested_rtl_order_and_migrate_legacy_pr
     assert 'export:"تصدير (Excel)",period:"تحديد الفترة",clear:"مسح الفلاتر",' in titles
     assert 'year:"السنة",month:"الشهر",week:"الأسبوع",today:"اليوم"' in titles
     assert 'const legacyDefault=["today","week","month","period","clear","export"];' in home
+    assert 'const legacyDefaultWithYear=["today","week","month","year","period","clear","export"];' in home
     assert 'const legacyRequested=["export","period","clear","month","week","today"];' in home
     assert 'order=["export","period","clear","year","month","week","today"]' in home
 
