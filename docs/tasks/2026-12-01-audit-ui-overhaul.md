@@ -505,14 +505,14 @@ Verification snapshot before this log update: PR #57 was open and ready for revi
 - أضيف اختبار PostgreSQL تكاملي لإنشاء الصنف والرصيد الافتتاحي، وإعادة الطلب بنفس idempotency key، وتحقق stock_on_hand والـjournal، ثم تعديل wholesale/model/image. كما أضيفت اختبارات عقد JS للمسار.
 - Migration طُبقت على `MSFactory-Testing` فقط. اختبار SQL حي داخل كتلة ذات rollback تحقق من: item واحد، movement واحد، journal entry واحد، كمية 5 وقيمة 35، replay يعيد نفس IDs، تحديث metadata، ورفض wholesale السالب. كل كتابة الاختبار تراجعت؛ استعلام لاحق أكد عدم بقاء item/movement/idempotency rows.
 - Production `wgdldjvmjrvpzqivauii` تم فحصه قراءة فقط: `wholesale_price` غير موجود، Migration `20261202210000` غير مطبقة، وعدد الأصناف 71. لم تُجر أي كتابة أو Migration على Production.
-- أضيفت بوابة إصدار في `.github/workflows/deploy-production.yml`: عند وجود `[preview-only:PR-57]` في عنوان commit الدمج، يتخطى Production workflow كاملاً لهذا commit. يجب استخدام marker في Squash merge. أضيف Regression assertion في `scripts/test_production_migration_runner.py`.
+- أُلغي اقتراح بوابة marker الخاصة بـPR #57 بعد تصحيح وجهة PR إلى `preview`: دمج PR إلى Preview لا يشغّل Production workflow أصلاً، ولا حاجة إلى استثناء خاص في مسار الإنتاج.
 - مسار هالك المخزون المرتبط بأمر إنتاج لا يملك حالياً ربطاً ذرياً بين RPC وتكلفة الأمر. بدلاً من تركه يحفظ هالكاً دون تكلفة الأمر، يمنع Write Bridge هذا الاختيار برسالة واضحة ولا يرسل أي كتابة. هذه وظيفة متابعة؛ الهالك غير المرتبط بأمر إنتاج يبقى متاحاً.
 - لا توجد Workflow Runs أو Commit Status على الرأس الحالي `96f1bdee...`; الاختبارات الجديدة لم تُشغّل عبر CI. لا دمج أو نشر حتى الآن.
 - الفحص البصري الحقيقي، الطباعة A4 من المتصفح، وقياس الأداء ما زالت غير مكتملة. امتداد المتصفح لا يملك صلاحية host للمواقع المطلوبة، وDesktop Commander غير متصل.
 - تصحيح مسار التسليم بعد مراجعة ملفات النشر الفعلية: PR #57 يستهدف `preview` أولاً وفق `docs/BUILD_AND_PREVIEW_AR.md` و`cloudflare/README.md`. التفسير السابق بأن AGENTS.md يفرض أن يكون أساس PR هو `main` غير دقيق؛ AGENTS يحدد Main كمرجع الكود المعتمد وترقية النسخة المختبرة إليه بعد معاينة Preview.
 - بعد نجاح CI، يُدمج PR إلى `preview` فقط؛ ينشر Preview Worker ويطبق Migrations المراجعة على قاعدة Supabase Production المشتركة. لا يُنشر Production Worker ولا تُجرى اختبارات كتابة على قاعدة Production.
 - بعد إكمال الفحص البصري والتشغيلي واعتماد النسخة، يُنشأ PR ترقية من `preview` إلى `main`؛ عند نجاح CI على Main يُنشر Production Worker عبر المسار المعتاد. لا يلزم marker خاص بـPR #57 لأن PR الحالي لا يستهدف Main.
-- ينشر Preview Worker؛ Production workflow يتخطى هذا الإصدار فلا ينشر Production Worker.
+- لأن PR #57 يستهدف `preview`، فإن دمجه لا يشغّل `deploy-production.yml` ولا يغيّر Production Worker.
 - لم يحدث دمج أو نشر. لم تُطبق Migration على Production ولم تُكتب بيانات اختبارية عليها.
 
 
@@ -533,3 +533,13 @@ Verification snapshot before this log update: PR #57 was open and ready for revi
 2. التحقق البصري الفعلي على Desktop/Tablet/Mobile وفي Light/Dark، وفحص الطباعة والأداء. لا توجد جلسة Browser متصلة حالياً تسمح بهذا الفحص.
 3. بعد CI على الرأس النهائي: دمج PR إلى Preview، انتظار نجاح Workflow وWorker، ثم إجراء Smoke Tests للقراءة فقط.
 4. بعد اعتماد Preview فقط: إنشاء PR ترقية Preview إلى Main؛ لا يتم نشر Production Worker قبل هذه الخطوة.
+
+
+## الحالة النهائية للمراجعة الآلية — 3 ديسمبر 2026
+
+- PR #57 يستهدف `preview`، ورأسه `318961f8dd81dcf09c4d1509a7e732209aab61fb`؛ GitHub أظهر `mergeable=true` و`mergeable_state=clean`.
+- نجح CI على الرأس الحالي في التشغيلين [47054963259](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47054963259) و[47054957601](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47054957601).
+- نتائج الاختبارات: 887 passed، 0 failed، Coverage 88.39%. فحوص PostgreSQL/RLS وReplay نجحت، وفحص CSS الأولي 299,782/300,000 بايت.
+- أُزيل استثناء marker من Production workflow؛ Preview PR لا يفعّل مسار Production لأنه يستهدف فرعاً مختلفاً.
+- لم يُدمج PR بعد ولم تُطبق Migrations على Production ولم يحدث أي نشر.
+- المتبقي قبل إغلاق المهمة: مراجعة diff النهائي لكل الملفات، دمج Preview ونشره، فحص الشاشات والطباعة والأداء، ثم اعتماد المستخدم للنسخة.

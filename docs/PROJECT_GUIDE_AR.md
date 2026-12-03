@@ -10,8 +10,8 @@
 ## حالة PR #57 — موجّه إلى Preview
 
 - PR #57 مفتوح وجاهز للمراجعة، والفرع الأساسي الحالي هو `preview`، وليس `main`.
-- رأس الكود الذي اجتاز CI: `fa900edb05a16f73be68849de9d3a33eba9f30cf`؛ المقارنة مع Preview شملت 76 ملفاً. [CI run 47053901340](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47053901340) و[CI run 47053895785](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47053895785) نجحا على هذا SHA.
-- أي متابعة تغيّر الملفات بعد هذا SHA تتطلب CI ناجحاً على الرأس الجديد قبل الدمج.
+- رأس الكود والـWorkflow الذي اجتاز CI: `318961f8dd81dcf09c4d1509a7e732209aab61fb`؛ المقارنة مع Preview شملت 76 ملفاً. [CI run 47054963259](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47054963259) و[CI run 47054957601](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47054957601) نجحا على هذا SHA.
+- نتائج التغطية: 887 اختباراً ناجحاً، دون إخفاقات، وتغطية 88.39%. أي تعديل لاحق للملفات يتطلب CI ناجحاً على الرأس الجديد قبل الدمج.
 - لم يُدمج PR ولم تُطبق Migrations على Production ولم يُنشر أي Worker في هذه الجولة.
 - Preview Workflow يطبق Migrations على قاعدة Production المشتركة قبل نشر Worker المعاينة؛ لذلك لا تُجرى اختبارات CRUD أو إدخال بيانات تجريبية على Preview.
 
