@@ -67,6 +67,15 @@ def test_applying_the_statements_period_resets_all_temporary_screen_periods():
     assert "window.factoryResetDashboardPeriod()" in reset
 
 
+def test_applying_screen_date_filters_rejects_a_reversed_period():
+    source = read(APP)
+    commit = body(source, "commitFilterDateGroup")
+    assert "const pending=FILTER_DATE_PENDING[key]||{},current=FL[key],period=factoryReportingPeriod()" in commit
+    assert "if(from&&to&&from>to)" in commit
+    assert "تاريخ البداية يجب ألا يتجاوز تاريخ النهاية" in commit
+    assert "Object.assign(current,pending)" in commit
+
+
 def test_home_summary_uses_and_clears_back_to_the_master_period():
     app = read(APP)
     home = read(HOME)
