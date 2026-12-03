@@ -124,9 +124,7 @@ function factoryRenderHomeScreen(){
   homeSectionBlocks(alerts,metrics,recentRows)
 }
 
-/* Built from the saved order so the display-order screen drives the bar.
-   The default order is the reading order the user asked for: export, period,
-   clear, then year/month/week/today. */
+/* Fixed shared reading order: export, clear, set period, year, month, week, today. */
 function homeActionButtons(from,to,open){
  const pressed=k=>{const range=rng(k,factoryPeriodOffset("home",k));return range[0]===from&&range[1]===to?"true":"false"};
  const html={
