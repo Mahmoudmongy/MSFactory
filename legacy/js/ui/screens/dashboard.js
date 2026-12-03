@@ -611,12 +611,16 @@
 
     const body = kind === 'manufacturing'
       ? mvRows.length
-        ? '<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>الصنف</th><th>الكمية</th><th>القيمة</th></tr>' +
+        ? '<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>الصنف</th><th>الكمية</th><th>القيمة</th><th></th></tr>' +
           mvRows.map((m) => {
             const item = typeof it_ === 'function' ? safeCall(() => it_(m.iid), null) : null;
+            const movementId = m.id ?? m.cloudId ?? '';
+            const action = movementId
+              ? `<button class="g" type="button" data-dash-open="mv" data-dash-open-id="${esc(movementId)}">${esc(L('عرض', 'Open'))}</button>`
+              : '—';
             return `<tr><td>${esc(m.d || '')}</td><td>${esc(m.ref || '')}</td>` +
               `<td>${esc((item && item.name) || '')}</td>` +
-              `<td>${esc(nf(m.q))}</td><td>${esc(mf(Math.abs(Number(m.val) || 0)))}</td></tr>`;
+              `<td>${esc(nf(m.q))}</td><td>${esc(mf(Math.abs(Number(m.val) || 0)))}</td><td>${action}</td></tr>`;
           }).join('') +
           '</table>'
         : `<p class="dash-empty">${esc(L('لا توجد حركات تصنيع في هذا الشهر.', 'No manufacturing movements in this month.'))}</p>`
@@ -1778,7 +1782,10 @@
       const opener = e.target.closest?.('[data-dash-open]');
       if (opener) {
         e.preventDefault();
-        if (typeof openRef === 'function') openRef(opener.dataset.dashOpen, coerceRowId(opener.dataset.dashOpenId));
+        const source = opener.dataset.dashOpen;
+        const id = coerceRowId(opener.dataset.dashOpenId);
+        if (source === 'mv' && typeof viewStockMovement === 'function') viewStockMovement(id);
+        else if (typeof openRef === 'function') openRef(source, id);
         return;
       }
       if (e.target.closest?.('[data-dash-back]')) {
