@@ -1,4 +1,4 @@
-"""Apply the forward Manager.io protection migrations to the selected Supabase project.
+"""Apply the ordered forward MSFactory migrations to the selected Supabase project.
 
 Each migration is sent as one statement batch. Its exact repository version is
 recorded only after the SQL succeeds; already-recorded versions are skipped.
@@ -44,6 +44,7 @@ MIGRATIONS = [
     "supabase/migrations/20261203030000_restore_manager_journal_reversal_guard.sql",
     "supabase/migrations/20261203040000_classify_cash_transfer_reversal.sql",
     "supabase/migrations/20261203050000_restore_item_master_fields_in_bootstrap.sql",
+    "supabase/migrations/20261203060000_restrict_generic_journal_reversal_to_manual_entries.sql",
 ]
 
 
