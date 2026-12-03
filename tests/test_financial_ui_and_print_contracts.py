@@ -15,6 +15,7 @@ def test_financial_statements_zero_account_checkbox_and_rtl_order():
     assert "factoryShowZeroAccounts()" in screen
     assert screen.index("قائمة المركز المالي") < screen.index("قائمة الدخل")
     assert "factoryShowZeroAccounts()||Math.abs(Number(balance)||0)>1e-9" in app
+    assert "||factoryHasAccountMovement(account.id,from,to)" not in app
     assert "factorySetShowZeroAccounts(this.checked)" in screen
 
 
