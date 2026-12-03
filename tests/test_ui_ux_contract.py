@@ -1649,3 +1649,11 @@ def test_partner_statement_includes_payment_allocation_invoice_references() -> N
     assert "const allocationDetail=voucher?Object.entries(voucher.alloc||{})" in rows
     assert "const linked=(S.docs||[]).find(item=>String(item.id)===String(invoiceId))" in rows
     assert 'allocationDetail?"تخصيصات: "+allocationDetail:""' in rows
+
+
+def test_partner_statement_long_details_do_not_force_tall_rows() -> None:
+    ui = read("legacy/js/ui/enhancements.js")
+    assert 'class="factory-partner-statement-description" title="'+ ' in ui
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-partner-statement-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;" in css
+    assert "max-height:2.7em" in css
