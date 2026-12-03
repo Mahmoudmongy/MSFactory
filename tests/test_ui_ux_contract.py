@@ -1577,6 +1577,9 @@ def test_production_editing_is_limited_to_unstarted_orders_and_start_checks_stoc
     edit = app[edit_start:edit_end]
     assert "if(o.manager_read_only)" in edit
     assert "if(Number(o.st)!==0)" in edit
+    form_start = app.index("function poForm(pre)")
+    form_end = app.index("const sp_=", form_start)
+    assert "الأمر مبدوء/مسلّم" not in app[form_start:form_end]
     start = app.index("async function adv(id)")
     end = app.index("function xForm(id)", start)
     advance = app[start:end]
