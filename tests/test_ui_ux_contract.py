@@ -1349,3 +1349,27 @@ def test_audit_filter_toolbar_keeps_the_required_left_to_right_order() -> None:
     assert "direction:ltr" in css[action_start:action_end]
     assert ".factory-audit-filter-actions>.filter-clear{" in css
     assert "var(--filter-clear-bg" in css
+
+
+def test_shared_filter_bars_keep_ltr_order_and_clear_to_the_accounting_period() -> None:
+    app = read("legacy/js/app.js")
+    home = read("legacy/js/ui/screens/home.js")
+    css = read("legacy/css/msfactory-rebuild.css")
+
+    start = app.index("function factoryFbar(k,cfg)")
+    end = app.index("function filterAdvancedToggle", start)
+    builder = app[start:end]
+    assert "const actions=exportButton+clearButton+dateToggle+periods;" in builder
+
+    assert 'return [html.export,html.clear,html.period,html.year,html.month,html.week,html.today].join("");' in home
+    assert ".filter-card .filter-actions{display:flex" in css
+    assert "direction:ltr" in css
+    assert ".home-period-card .home-period-actions{display:flex" in css
+    assert "--filter-clear-bg:#fce7f3" in css
+    assert "--filter-clear-bg:#4a2036" in css
+
+    clear_start = app.index("function clearFactoryFilters(k)")
+    clear_end = app.index("function factoryFbar(k,cfg)", clear_start)
+    clear_logic = app[clear_start:clear_end]
+    assert "const period=factoryReportingPeriod()" in clear_logic
+    assert "FL[k]={from:period.from,to:period.to" in clear_logic
