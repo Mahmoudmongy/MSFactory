@@ -19,7 +19,7 @@ def test_audit_details_are_structured_and_not_raw_json():
 
 
 def test_invoice_void_blocks_active_payment_allocations_and_returns_before_rpc():
-    source = read(WRITE_BRIDGE)
+    source = BRIDGE
     start = source.index("} else if (source === 'doc') {")
     end = source.index("\n    } else {", start)
     body = source[start:end]
