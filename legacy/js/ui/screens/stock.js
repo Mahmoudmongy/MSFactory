@@ -27,14 +27,20 @@ async function editStockItemGroup(id){
 async function deleteStockItemGroup(id){
  if(!(window.factoryCanManageItemGroups?.()??can("edit")))return;
  const group=(S.itemGroups||[]).find(g=>Number(g.id)===Number(id));if(!group)return;
- if(!confirm("حذف مجموعة الأصناف «"+(group.name_ar||group.name||"")+"»؟ لا يمكن حذف مجموعة مرتبطة بأصناف أو مجموعات فرعية."))return;
+ const hasItems=(S.items||[]).some(item=>Number(item.groupId||item.group_id)===Number(id));
+ const hasChildren=(S.itemGroups||[]).some(child=>Number(child.parent_id)===Number(id));
+ if(hasItems||hasChildren){toast("لا يمكن حذف مجموعة مرتبطة بأصناف أو مجموعات فرعية");return;}
+ if(!confirm("حذف مجموعة الأصناف «"+(group.name_ar||group.name||"")+"»؟"))return;
  try{
   if(typeof window.__factoryDeleteItemGroup!=="function")throw new Error("خدمة حذف المجموعات غير جاهزة");
   const result=await window.__factoryDeleteItemGroup(id);
   if(result===false)return;
   toast("تم حذف المجموعة");
   cl();itemGroupForm();
- }catch(error){toast(error?.message||"تعذر حذف المجموعة");}
+ }catch(error){
+  const message=String(error?.message||"");
+  toast(/Cannot delete a group|23503/i.test(message)?"لا يمكن حذف مجموعة مرتبطة بأصناف أو مجموعات فرعية":message||"تعذر حذف المجموعة");
+ }
 }
 window.editStockItemGroup=editStockItemGroup;
 window.deleteStockItemGroup=deleteStockItemGroup;
