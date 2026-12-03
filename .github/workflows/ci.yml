@@ -247,7 +247,7 @@ jobs:
       cancel-in-progress: true
     permissions:
       contents: read
-      pull-requests: write
+      issues: write
     steps:
       - name: Checkout the exact commit validated by CI
         uses: actions/checkout@v4
