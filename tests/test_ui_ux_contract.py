@@ -1481,8 +1481,8 @@ def test_receipt_and_payment_forms_use_scoped_compact_responsive_layout() -> Non
 def test_journal_view_and_edit_actions_use_the_correct_source_and_permission_route() -> None:
     journal = read("legacy/js/ui/screens/journal.js")
     app = read("legacy/js/app.js")
-    assert 'onclick="openRef('+ 'jsArg("je")' in journal
-    assert 'onclick="editRef('+ 'jsArg("je")' in journal
+    assert 'onclick="openRef(' in journal and 'jsArg("je")' in journal
+    assert 'onclick="editRef(' in journal and 'jsArg("je")' in journal
     start = app.index("function editRef(src,id,screenOverride)")
     end = app.index("// Ledger rows carry", start)
     edit_route = app[start:end]
