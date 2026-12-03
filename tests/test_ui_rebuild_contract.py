@@ -63,7 +63,7 @@ def test_all_screens_share_dashboard_and_summary_layout_primitives():
     assert ".tabs button.on" in CSS
     assert "var(--card-radius,12px)" in CSS
     assert re.search(
-        r"@media\(max-width:760px\)[\s\S]*?\.filter-controls\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)",
+        r"@media\(max-width:760px\)[\s\S]*?\.filter-controls>:not\(\.filter-actions\)\{flex:1 1 calc\(50% - 8px\)\}",
         CSS,
     )
 
