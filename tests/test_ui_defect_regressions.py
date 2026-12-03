@@ -249,3 +249,12 @@ def test_runtime_error_tracker_uses_bootstrapped_company_context_before_rpc():
     assert "window.__factoryCompany = ctx.company" in bootstrap
     assert "supabase.rpc('log_runtime_error', payload)" in tracker
     assert "from('runtime_errors').select('*')" in panel
+
+
+def test_invoice_selectors_show_names_without_technical_or_parent_warehouse_labels():
+    documents = _read(LEGACY / "js" / "ui" / "screens" / "documents.js")
+    app = _read(APP_JS)
+    assert '...(S.wh||[]).filter(w=>!w.isGroup).map(w=>[String(w.id),whName(w.id)])' in documents
+    assert '${x.name}</option>' in app
+    assert 'x.type=="w"?" — جملة":""' not in app
+    assert "whPath(w.id)" not in documents
