@@ -1325,3 +1325,27 @@ def test_dark_theme_surfaces_and_primary_buttons_have_clear_contrast():
     assert "--brand-soft:#2a4052" in tokens
     assert ":root:not([data-theme=\"light\"]) button:not(.g):not(.factory-icon-action)" in rebuild
     assert "box-shadow:0 2px 6px rgba(0,0,0,.28)" in rebuild
+
+
+def test_audit_filter_toolbar_keeps_the_required_left_to_right_order() -> None:
+    audit = read("legacy/js/audit-trail.js")
+    css = read("legacy/css/msfactory-rebuild.css")
+    start = audit.index("'<div class=\"factory-audit-filter-actions\">")
+    end = audit.index("'<div class=\"factory-audit-date-panel\"", start)
+    toolbar = audit[start:end]
+    controls = [
+        'id="factory-audit-export"',
+        'id="factory-audit-clear"',
+        'id="factory-audit-period-toggle"',
+        'data-audit-period="y"',
+        'data-audit-period="m"',
+        'data-audit-period="w"',
+        'data-audit-period="d"',
+    ]
+    positions = [toolbar.index(control) for control in controls]
+    assert positions == sorted(positions)
+    assert ".factory-audit-filter-actions{ " not in css
+    assert ".factory-audit-filter-actions" in css
+    assert "direction:ltr" in css
+    assert ".factory-audit-filter-actions>.filter-clear" in css
+    assert "var(--filter-clear-bg" in css
