@@ -1407,3 +1407,13 @@ def test_production_order_details_show_the_warehouse_name_not_its_path() -> None
     css = read("legacy/css/msfactory-rebuild.css")
     assert ".factory-production-detail .factory-table-scroll{display:block;width:max-content;max-width:100%;overflow:auto}" in css
     assert ".factory-production-detail .factory-table-scroll table{width:max-content!important;min-width:0!important;table-layout:auto}" in css
+
+
+def test_mobile_sidebar_expanded_state_matches_the_actual_drawer_state() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function applySidebarVisibility()")
+    end = app.index("function toggleSidebarVisibility()", start)
+    visibility = app[start:end]
+    assert 'const expanded=mobile?Boolean($g("#sb")?.classList.contains("open")):!hidden;' in visibility
+    assert 'button.setAttribute("aria-expanded",String(expanded))' in visibility
+    assert 'button.setAttribute("aria-expanded",String(!hidden))' not in visibility
