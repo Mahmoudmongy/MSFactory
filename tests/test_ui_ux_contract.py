@@ -1417,3 +1417,11 @@ def test_mobile_sidebar_expanded_state_matches_the_actual_drawer_state() -> None
     assert 'const expanded=mobile?Boolean($g("#sb")?.classList.contains("open")):!hidden;' in visibility
     assert 'button.setAttribute("aria-expanded",String(expanded))' in visibility
     assert 'button.setAttribute("aria-expanded",String(!hidden))' not in visibility
+
+
+def test_mobile_settings_sidebar_icon_has_no_dark_tile_background() -> None:
+    css = read("legacy/css/msfactory-rebuild.css")
+    mobile_start = css.index("@media(max-width:760px){\n #app")
+    mobile_end = css.index("\n}", mobile_start)
+    mobile_rules = css[mobile_start:mobile_end]
+    assert '#sb .sb-nav-scroll>a[data-nav-id="set"] .nav-icon-tile{background:transparent;border-color:transparent;box-shadow:none}' in mobile_rules
