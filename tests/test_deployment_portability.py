@@ -628,9 +628,9 @@ def test_preview_deploy_only_triggers_after_green_ci_on_the_dedicated_preview_br
 def test_ci_checks_out_the_exact_event_commit_sha():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "ref: ${{ github.event.pull_request.head.sha || github.sha }}" in source
+    expected = "ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'preview' && github.sha || github.event.pull_request.head.sha || github.sha }}"
+    assert source.count(expected) == 2
     assert "github.head_ref || github.ref" not in source
-
 
 def test_preview_only_pr57_promotion_never_deploys_production():
     root = Path(__file__).resolve().parents[1]
