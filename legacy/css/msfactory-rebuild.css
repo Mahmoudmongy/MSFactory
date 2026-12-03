@@ -68,7 +68,7 @@ table.l tr:last-child td{border-bottom:0}
 .lk{color:var(--brand-ink);font-weight:700;text-decoration:none}.lk:hover{text-decoration:underline}
 .filter-card{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:var(--sp-4,10px)}
 .filter-card .filter-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3,8px);min-width:0}
-.filter-card .filter-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-start;flex-direction:row;gap:var(--sp-2,6px);flex-wrap:wrap;min-height:38px;min-width:0;direction:ltr}
+.filter-card .filter-actions{display:flex;align-items:center;justify-content:flex-start;flex-direction:row;gap:var(--sp-2,6px);flex-wrap:wrap;min-height:38px;min-width:0;direction:ltr}
 .filter-card .filter-controls>*,.filter-card .filter-actions>*{min-width:0}.filter-card .filter-controls>:not(.filter-actions){flex:1 1 155px}.filter-card .filter-controls>.filter-actions{flex:0 1 auto;max-width:100%;margin-inline-start:auto}
 .filter-card input,.filter-card select{width:100%;min-width:0;max-width:100%;margin:0}
 .filter-card .factory-date-box>input{width:100%;min-width:0;flex:0 1 auto;margin:0}
@@ -137,7 +137,7 @@ table.l tr:last-child td{border-bottom:0}
  .g2{grid-template-columns:minmax(0,1fr)}
  .card{padding:var(--card-pad);border-radius:var(--card-radius)}
  .filter-card{grid-template-columns:minmax(0,1fr);align-items:stretch}
- .filter-card .filter-controls{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .filter-card .filter-controls{gap:8px;width:100%}
  .filter-card .filter-actions{width:100%;justify-content:flex-start}
  .filter-card input,.filter-card select{width:100%;min-width:0;flex:0 1 auto}
  .factory-settings-groups{grid-template-columns:minmax(0,1fr)}
@@ -955,7 +955,7 @@ button.factory-icon-action{
 .filter-card .filter-value-field,.filter-card .filter-date-field{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;min-width:0}
 .filter-card .filter-value-field>label,.filter-card .filter-date-field>label{margin:0;color:var(--mu);font-size:12px;font-weight:700;line-height:1.35}
 .filter-card .filter-value-field.factory-global-search::before{content:"";display:block;flex:0 0 18px;height:18px;visibility:hidden}
-.filter-card .filter-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px;min-height:38px}
+.filter-card .filter-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px;min-height:38px}
 .filter-card .filter-actions .g,.filter-card .filter-actions button{box-sizing:border-box;min-height:38px;height:38px;padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:600;line-height:1.4;white-space:nowrap;margin:0}
 .filter-card .filter-actions .filter-quick-period{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
 .filter-card .filter-actions .filter-quick-period[aria-pressed="true"],.filter-card .filter-actions .filter-quick-period.on{background:var(--pr-fill,var(--pr));color:var(--on-pr,#fff);border-color:var(--pr-fill,var(--pr))}
@@ -992,8 +992,8 @@ button.factory-icon-action{
 :root:not([data-theme="light"])[data-accent="teal"]{--brand:#67e8f9;--brand-ink:#67e8f9;--brand-soft:#1c3c49;--accent:#67e8f9;--pr:#67e8f9;--pr2:#1c3c49;--info:#67e8f9;--info-bg:#1c3c49;--info-bd:#24515e}
 :root:not([data-theme="light"])[data-accent="orange"]{--brand:#fdba74;--brand-ink:#fdba74;--brand-soft:#4a3020;--accent:#fdba74;--pr:#fdba74;--pr2:#4a3020;--info:#fdba74;--info-bg:#4a3020;--info-bd:#674222}
 :root:not([data-theme="light"])[data-accent="rose"]{--brand:#fda4af;--brand-ink:#fda4af;--brand-soft:#4b2432;--accent:#fda4af;--pr:#fda4af;--pr2:#4b2432;--info:#fda4af;--info-bg:#4b2432;--info-bd:#652b3a}}
-@media(max-width:760px){.filter-card{padding:10px}.filter-card .filter-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.filter-card .filter-actions{grid-column:1/-1;min-height:38px;align-items:center;justify-content:flex-start}.filter-card .filter-actions>*{flex:0 0 auto}.filter-card .filter-date-panel{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.fpage{padding:12px}}
-@media(max-width:420px){.filter-card .filter-controls{grid-template-columns:minmax(0,1fr)}.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.filter-card{padding:10px}.filter-card .filter-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.filter-card .filter-actions{min-height:38px;align-items:center;justify-content:flex-start}.filter-card .filter-actions>*{flex:0 0 auto}.filter-card .filter-date-panel{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.fpage{padding:12px}}
+@media(max-width:420px){.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Keep workspace tabs at their content width; active state must not stretch the tab. */
 #tabs .tb{flex:0 0 auto;width:auto;max-width:min(220px,28vw)}
@@ -1037,7 +1037,6 @@ button.factory-icon-action{
 #m .filter-card .filter-controls>*{min-width:0!important;width:auto;max-width:100%}
 #m .filter-card .filter-controls>.filter-actions,
 #m .filter-card .filter-actions{
-  grid-column:1/-1;
   display:flex!important;
   align-items:center!important;
   justify-content:flex-start!important;
@@ -1127,7 +1126,6 @@ button.factory-icon-action{
   #m .mf-home-recent .factory-table-scroll>table.l>tbody>tr>td[colspan]::before{content:none}
 }
 @media(max-width:480px){
-  #m .filter-card .filter-controls,
   #m .filter-card .filter-date-panel,
   #m .filter-card .filter-advanced-fields{
     grid-template-columns:minmax(0,1fr)!important;
@@ -2038,8 +2036,8 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 #cn main .filter-card .filter-controls>.filter-actions>.filter-clear,#m .filter-card .filter-controls>.filter-actions>.filter-clear{align-self:center;min-height:38px;height:38px;padding:7px 12px;border-radius:8px;background:var(--filter-clear-bg);color:var(--filter-clear-text);border:1px solid var(--filter-clear-border);font-weight:700;white-space:nowrap}
 #cn main .filter-card .filter-date-actions,#m .filter-card .filter-date-actions{display:flex;align-items:center;justify-content:flex-start;grid-column:1/-1}
 #cn main .filter-card .filter-date-actions button,#m .filter-card .filter-date-actions button{min-height:36px;padding:7px 14px;border-radius:8px}
-@media(max-width:760px){#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important}#cn main .filter-card .filter-controls>.filter-actions,#m .filter-card .filter-controls>.filter-actions{grid-column:1/-1!important;min-height:38px;align-items:center!important}}
-@media(max-width:420px){#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:760px){#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{gap:8px!important}#cn main .filter-card .filter-controls>:not(.filter-actions),#m .filter-card .filter-controls>:not(.filter-actions){flex:1 1 calc(50% - 8px)}#cn main .filter-card .filter-controls>.filter-actions,#m .filter-card .filter-controls>.filter-actions{flex:1 1 100%!important;width:100%!important;margin-inline-start:0!important;min-height:38px;align-items:center!important}}
+@media(max-width:420px){#cn main .filter-card .filter-controls>:not(.filter-actions),#m .filter-card .filter-controls>:not(.filter-actions){flex-basis:100%}}
 
 
 /* Keep semantic action glyphs legible when accent tokens become bright in dark mode. */
@@ -2143,3 +2141,14 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-audit-date-panel label{display:flex;flex-direction:column;gap:5px;min-width:150px;font-size:12px;font-weight:800;color:var(--tx)}
 .factory-audit-date-panel input{height:38px;min-height:38px;padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx)}
 @media(max-width:680px){.factory-audit-filter-fields{flex-basis:100%}.factory-audit-filter-actions{width:100%;margin-inline-start:0}.factory-audit-filter-actions>button{flex:1 1 auto}.factory-audit-date-panel label{flex:1 1 120px}}
+
+/* Keep filter inputs and actions on one aligned row where space permits; wrap only on narrow screens. */
+.filter-card .filter-controls{align-items:flex-end}
+.filter-card .filter-controls>.filter-actions{align-self:flex-end}
+@media(max-width:760px){
+ .filter-card .filter-controls>:not(.filter-actions){flex:1 1 calc(50% - 8px)}
+ .filter-card .filter-controls>.filter-actions{flex:1 1 100%;width:100%;margin-inline-start:0!important}
+}
+@media(max-width:420px){
+ .filter-card .filter-controls>:not(.filter-actions){flex-basis:100%}
+}
