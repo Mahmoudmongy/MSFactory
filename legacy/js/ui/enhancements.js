@@ -248,7 +248,7 @@ function factoryDrillPartner(id,from,to){
  const sign=partnerStatementSign(id);
  const body=[...statement.rows].reverse().map(row=>{
   const delta=row.statementDelta,debit=sign===-1?Math.max(0,delta):Math.max(0,-delta),credit=sign===-1?Math.max(0,-delta):Math.max(0,delta);
-  return '<tr><td>'+dfm(row.d||(row.ts?lday(new Date(row.ts)):""))+'</td><td>'+factoryEsc(row.ref)+'</td><td>'+factoryEsc(row.type)+'</td><td>'+factoryEsc(row.detail)+'</td><td>'+(debit>.005?f(debit):"—")+'</td><td>'+(credit>.005?f(credit):"—")+'</td><td style="'+(row.runningBalance<-.005?"color:#c0392b;":"")+'">'+f(row.runningBalance)+'</td><td>'+rb(row)+'</td></tr>';
+  return '<tr><td>'+dfm(row.d||(row.ts?lday(new Date(row.ts)):""))+'</td><td>'+factoryEsc(row.ref)+'</td><td>'+factoryEsc(row.type)+'</td><td><div class="factory-partner-statement-description" title="'+factoryEsc(row.detail)+'">'+factoryEsc(row.detail)+'</div></td><td>'+(debit>.005?f(debit):"—")+'</td><td>'+(credit>.005?f(credit):"—")+'</td><td style="'+(row.runningBalance<-.005?"color:#c0392b;":"")+'">'+f(row.runningBalance)+'</td><td>'+rb(row)+'</td></tr>';
  }).join("");
  const periodText=from||to?"الفترة المحددة: "+(from?dfm(from):"البداية")+" إلى "+(to?dfm(to):"آخر حركة"):"كامل الفترة";
  const header='<div class="ph"><h3>كشف حساب '+factoryEsc(pn(id))+'</h3><div class="row"><button type="button" class="g" onclick="stPrint('+Number(id)+','+jsArg(from)+','+jsArg(to)+')">🖨️ طباعة / PDF</button><button type="button" class="g" onclick="stShare('+Number(id)+','+jsArg(from)+','+jsArg(to)+')">مشاركة PDF</button>'+bk+'</div></div>';
