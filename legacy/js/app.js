@@ -2217,7 +2217,8 @@ function partnerStatementRows(pid){
   const voucher=(sourceType==="payment"||sourceType==="manager_import"||row.src==="vch")
    ?(S.vch.find(x=>String(x.jeId)===String(journal?.id||""))||S.vch.find(x=>String(x.id)===String(sourceId))||S.vch.find(x=>x.no==row.ref&&String(x.pid)===String(pid))):null;
   const type=doc?(TN[doc.t]||"فاتورة"):voucher?(voucher.dir==="in"?"سند قبض":"سند دفع"):sourceType==="manual"||row.src==="je"?"قيد يومية":sourceType==="reversal"?"قيد عكسي":sourceType==="opening"?"رصيد افتتاحي":sourceType==="manager_import"?"حركة مستوردة":"حركة حساب";
-  const detail=row.desc||(doc&&Array.isArray(doc.lines)?doc.lines.map(x=>(x.name||"بند")+(x.qty?" × "+qf(x.qty):"")).join("، "):"")||(voucher&&voucher.desc)||(journal&&journal.desc)||"";
+  const allocationDetail=voucher?Object.entries(voucher.alloc||{}).filter(([,amount])=>Number(amount)>0).map(([invoiceId,amount])=>{const linked=(S.docs||[]).find(item=>String(item.id)===String(invoiceId));return (linked?.no||invoiceId)+": "+f(Number(amount));}).join("، "):"";
+  const detail=[row.desc,doc&&Array.isArray(doc.lines)?doc.lines.map(x=>(x.name||"بند")+(x.qty?" × "+qf(x.qty):"")).join("، "):"",voucher&&voucher.desc,allocationDetail?"تخصيصات: "+allocationDetail:"",journal&&journal.desc].filter(Boolean).join(" — ");
   const record=doc||voucher||journal||null;
   const actionSrc=doc?"doc":voucher?"vch":journal?(sourceType==="manager_import"?"manager_import":"je"):row.src;
   const actionId=doc?.id??voucher?.id??journal?.id??row.rid;
