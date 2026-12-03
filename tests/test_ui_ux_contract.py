@@ -1174,6 +1174,14 @@ def test_searchable_dropdowns_portal_above_modal_overflow_and_follow_mobile_view
     assert '[dir="ltr"] .factory-search-options button{text-align:left}' in overlays_css
 
 
+def test_new_item_form_requires_an_explicit_active_leaf_warehouse():
+    form = LEGACY_JS[LEGACY_JS.index("function itemForm("):LEGACY_JS.index("function saveItem(")]
+    assert '<option value="" ${!i||!i.wh?"selected":""}>اختر المخزن الافتراضي</option>' in form
+    assert "S.wh.filter(w=>!w.isGroup&&(w.active||(i&&i.wh==w.id)))" in form
+    save = LEGACY_JS[LEGACY_JS.index("function saveItem("):LEGACY_JS.index("function wForm(")]
+    assert 'if(!o.wh){toast("اختر المخزن الافتراضي");return}' in save
+
+
 def test_journal_reversal_uses_only_the_exact_screen_and_delete_permissions():
     start = LEGACY_JS.index("function delGo(")
     body = LEGACY_JS[start:LEGACY_JS.index("function tpr(", start)]
