@@ -961,9 +961,9 @@ function vStock(){return factoryRenderStockScreen();}
 
 function manualStockMoveForm(){
  if(!can("edit"))return;
- const itemOptions=U(S.items.filter(i=>i.active!==false),i=>'<option value="'+i.id+'">'+factoryEsc(i.name+' — '+(i.sku||''))+'</option>');
+ const itemOptions=U(S.items.filter(i=>i.active!==false),i=>'<option value="'+i.id+'">'+factoryEsc(i.name)+'</option>');
  const warehouseOptions=U(S.wh.filter(w=>w.active!==false&&!w.isGroup),w=>'<option value="'+w.id+'">'+factoryEsc(whName(w.id))+'</option>');
- const accountOptions=U(S.accts.filter(a=>a.active!==false&&!a.isGroup),a=>'<option value="'+a.id+'">'+factoryEsc(a.code+' — '+a.name)+'</option>');
+ const accountOptions=U(S.accts.filter(a=>a.active!==false&&!a.isGroup),a=>'<option value="'+a.id+'">'+factoryEsc(a.name)+'</option>');
  sh('<h3>حركة مخزون يدوية</h3><p class="mu">تُرحّل الحركة إلى قاعدة البيانات وتُحدّث تكلفة المخزون والقيود المحاسبية في معاملة واحدة.</p>'+
  '<label>نوع الحركة</label><select id="sm-kind" onchange="stockMoveKindChanged()"><option value="receipt">إضافة رصيد / وارد</option><option value="issue">صرف مخزون</option><option value="transfer">تحويل بين مخزنين</option><option value="count">تسوية جرد فعلي</option></select>'+
  '<label>الصنف</label><select id="sm-item" onchange="stockMoveFillVariants()">'+itemOptions+'</select>'+
@@ -3513,7 +3513,7 @@ async function stockScanCamera(){
  catch(error){stockScanStop();const status=$("#stock-scan-status");if(status)status.textContent="تعذر فتح الكاميرا. راجع إذن الكاميرا أو أدخل الكود يدويًا.";}
 }
 
-function stockMovementChooser(){sh('<h3>عرض حركة صنف</h3><label>اختر الصنف</label><select id="stock-movement-item">'+U(S.items||[],item=>'<option value="'+factoryEsc(item.id)+'">'+factoryEsc(item.name+' — '+(item.sku||''))+'</option>')+'</select><div class="row"><button type="button" onclick="openStockMovement()">عرض الحركة</button>'+bk+'</div>');}
+function stockMovementChooser(){sh('<h3>عرض حركة صنف</h3><label>اختر الصنف</label><select id="stock-movement-item">'+U(S.items||[],item=>'<option value="'+factoryEsc(item.id)+'">'+factoryEsc(item.name)+'</option>')+'</select><div class="row"><button type="button" onclick="openStockMovement()">عرض الحركة</button>'+bk+'</div>');}
 
 function openStockMovement(){const id=Number($("#stock-movement-item")?.value);if(!id){toast("اختر صنفًا أولًا");return;}drillItem(id);}
 
