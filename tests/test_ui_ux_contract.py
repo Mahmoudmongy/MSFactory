@@ -1437,3 +1437,21 @@ def test_item_group_management_exposes_create_edit_delete_through_the_write_brid
     assert "window.__factoryDeleteItemGroup = (groupId) => serializeUiMutation" in bridge
     assert "json('/inventory/groups/' + id, 'PATCH'" in bridge
     assert "json('/inventory/groups/' + id, 'DELETE'" in bridge
+
+
+def test_partner_statement_screen_shows_newest_movements_first_and_closing_total_last() -> None:
+    ui = read("legacy/js/ui/enhancements.js")
+    start = ui.index("function factoryDrillPartner(id,from,to)")
+    end = ui.index("\\ndrillPartner=factoryDrillPartner;", start)
+    screen = ui[start:end]
+    assert "const body=[...statement.rows].reverse().map(row=>" in screen
+    assert screen.index("const body=") < screen.index("const closingRow=") < screen.index("const table=")
+    assert "+openingRow+closingRow+'</tbody></table></div>' in screen
+
+
+def test_financial_zero_balance_toggle_is_compact_on_mobile_and_hides_zero_accounts() -> None:
+    app = read("legacy/js/app.js")
+    assert "function factoryStatementAccountVisible(account,balance,from,to)" in app
+    assert "return factoryShowZeroAccounts()||Math.abs(Number(balance)||0)>1e-9;" in app
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert "@media(max-width:700px){.factory-zero-account-toggle{width:max-content;max-width:100%;margin:4px 0 0;padding:5px 8px;gap:6px;font-size:11.5px;justify-self:start}" in css
