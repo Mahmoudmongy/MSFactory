@@ -2273,13 +2273,16 @@ function invoiceEditAction(d,screenOverride){
  const screen=screenOverride||factoryPermissionScreenForSource("doc",d?.id);
  if(!d||!can("edit",screen)||!["sale","pur"].includes(d.t))return"";
  const status=String(d.status??d.st??"").toLowerCase();
- const managerSalesEditable=d.t==="sale"&&d.manager_read_only===true&&d.manager_editable===true&&["issued","partially_paid","paid"].includes(status);
+ const hasActiveReturn=(S.docs||[]).some(item=>String(item.originalId||0)===String(d.id)&&String(item.st||item.status||"").toLowerCase()==="issued");
+ const hasActivePayment=(S.vch||[]).some(v=>Number((v.alloc||{})[String(d.id)]||0)>0);
+ const managerSalesEditable=d.t==="sale"&&d.manager_read_only===true&&d.manager_editable===true&&["issued","partially_paid","paid"].includes(status)&&!hasActiveReturn;
  const eligible=status==="draft"||status==="0"||managerSalesEditable||
-  (d.t==="pur"&&status==="issued"&&!d.manager_read_only&&Number(d.paid||0)===0);
+  (d.t==="pur"&&status==="issued"&&!d.manager_read_only&&Number(d.paid||0)===0&&!hasActivePayment&&!hasActiveReturn);
  const arg=JSON.stringify(String(d.id));
  if(!eligible){
   const reason=d.manager_read_only?"لا يمكن تعديل فاتورة Manager.io بأمان دون استيراد مكتمل وربط القيد الأصلي.":
-   d.t==="pur"&&status==="issued"&&Number(d.paid||0)>0?"فاتورة الشراء مرتبطة بسداد؛ سوِّ السداد أولاً قبل التعديل":
+   hasActiveReturn?"لا يمكن تعديل الفاتورة قبل عكس أو تصحيح المرتجع النشط.":
+   d.t==="pur"&&status==="issued"&&(Number(d.paid||0)>0||hasActivePayment)?"فاتورة الشراء مرتبطة بسداد؛ سوِّ السداد أولاً قبل التعديل":
    "لا يمكن تعديل الفاتورة في حالتها الحالية";
   return `<button type="button" class="g factory-icon-action" disabled aria-label="التعديل غير متاح" title="${esc(reason)}">${ico("edit")}<span>غير متاح</span></button>`;
  }
