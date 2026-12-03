@@ -195,10 +195,11 @@ def test_invoice_discount_is_right_of_model_image_and_item_rows_are_compact():
     start = app.index('<div class="row doc-row doc-row-media')
     end = app.index('<div id="ls"></div>', start)
     media = app[start:end]
-    assert media.index('خصم مبيعات') < media.index('class="doc-media-field"')
+    discount_layout = media[media.index(":\`"):]
+    assert discount_layout.index("خصم مبيعات") < discount_layout.index('class="doc-media-field"')
     assert 'doc-row-media-return' in media
     assert 'D={t,lines:p.lines||[]' in app
     assert 'U(D.lines' in app
     assert '.fpage .row.doc-row-media{grid-template-columns:minmax(124px,180px) minmax(0,1fr)}' in style
-    assert '#m .fpage #ls td{padding:6px 8px;line-height:1.35;vertical-align:middle}' in rebuild
+    assert '#m .fpage #ls th,#m .fpage #ls td{padding:6px 8px;line-height:1.35;vertical-align:middle}' in rebuild
     assert '#m .fpage #ls td input[type=number]{height:32px;min-height:32px' in rebuild
