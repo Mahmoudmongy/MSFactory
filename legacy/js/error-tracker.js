@@ -28,9 +28,29 @@ function currentScreen() {
 function companyId() {
   try {
     const profile = window.__factoryAuthProfile;
-    const id = Number(profile?.company_id ?? profile?.companyId);
-    return Number.isFinite(id) && id > 0 ? id : null;
+    const company = window.__factoryCompany;
+    const membership = window.__factoryMembership;
+    const id = Number(
+      profile?.company_id ?? profile?.companyId ??
+      company?.id ?? company?.company_id ??
+      membership?.company_id ?? membership?.companyId
+    );
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
   } catch { return null; }
+}
+
+async function waitForCompanyId() {
+  let id = companyId();
+  for (let attempt = 0; !id && attempt < 20; attempt += 1) {
+    const ready = window.__factoryAuthPromise;
+    if (ready && typeof ready.then === 'function') {
+      await Promise.race([ready.catch(() => {}), new Promise(resolve => setTimeout(resolve, 250))]);
+    } else {
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    id = companyId();
+  }
+  return id;
 }
 
 function translate(error, fallback) {
@@ -75,6 +95,12 @@ export function trackError(error, options = {}) {
 
     // Serialise writes so a burst of failures cannot open many connections.
     queue = queue.then(async () => {
+      const id = await waitForCompanyId();
+      if (!id) {
+        console.warn('[error-tracker] company context is unavailable; failure was not stored.');
+        return;
+      }
+      payload.p_company_id = id;
       const supabase = await getClient();
       if (!supabase) return;
       const { error: rpcError } = await supabase.rpc('log_runtime_error', payload);
