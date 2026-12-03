@@ -2192,6 +2192,7 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 }
 
 /* Invoice line editor: keep every item row visible and compact while allowing a contained horizontal scroll on narrow screens. */
+.factory-document-lines-host{width:100%;max-width:100%;min-width:0}
 .factory-document-lines{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
 .factory-document-lines-table{width:100%;min-width:620px;table-layout:fixed;border-collapse:collapse;margin:0}
 .factory-document-lines-table th,.factory-document-lines-table td{padding:5px 6px;line-height:1.25;vertical-align:middle;white-space:normal;overflow-wrap:anywhere}
