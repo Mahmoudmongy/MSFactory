@@ -71,7 +71,7 @@
 
 ## H. التحقق والتسليم
 - [x] H1 تحديث اختبارات Python/JS/SQL وRLS والـRPC والـmigrations للتغييرات المنفذة في هذا الفرع.
-- [ ] H2 إعادة نجاح lint/typecheck/build والاختبارات وGitHub CI على أحدث SHA للكود. آخر CI ناجح موثق: `9ba4b9b5c79f61fa41ce2214ca5ddbc0b20f36a8` ([CI run 46920792954](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920792954)، [Manager source decoder 46920793000](https://github.com/Mahmoudmongy/MSFactory/actions/runs/46920793000)). آخر SHA للكود بعد الإصلاحات الحالية: `96f1bdee3ee0aa85fd977d469f9a2e3a95cc8111`؛ لا توجد له Status Checks أو Workflow Runs.
+- [x] H2 إعادة نجاح lint/typecheck/build والاختبارات وGitHub CI على أحدث SHA للكود. آخر CI ناجح على الرأس الحالي `5aa570234de301fa6a434a05844e930006d53021` ([CI run 47057201175](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47057201175)).
 - [ ] H3 مراجعة diff كاملاً والتأكد من عدم وجود ملفات UI مكررة/متعارضة أو تغييرات خارج النطاق.
 - [ ] H4 اختبار Desktop وTablet وMobile مع حالات light/dark وRTL والنوافذ المتداخلة والطباعة.
 - [ ] H5 تحديث دليل المشروع وسجل المهمة بنتائج كل AC وروابط أدلة CI والـSHA.
@@ -239,3 +239,15 @@
 - PR #57 يستهدف `preview`؛ لم يحدث دمج أو نشر حتى الآن.
 - ما زال H3/H4/H6/H7 مفتوحاً: المراجعة النهائية لكل الملفات، الفحص البصري والطباعة والأداء، الدمج إلى Preview، ثم Smoke Tests بعد النشر.
 - التغيير الحالي توثيقي فقط؛ سيُعاد تشغيل CI على الرأس الجديد قبل الدمج.
+
+
+### تحديث تنفيذ واختبار — 3 ديسمبر 2026، 09:xx القاهرة
+- الرأس الذي اجتاز CI قبل هذا التحديث: `5aa570234de301fa6a434a05844e930006d53021`.
+- نجح CI بالكامل على هذا الرأس: Build، JavaScript/ES modules، Deno typecheck/tests، Lint، اختبارات Python/JS، PostgreSQL، RLS، replay لتاريخ Production المستعاد مع migrations اللاحقة، واختبار Coverage. لم توجد خطوات فاشلة.
+- تم التحقق أن فرع `preview` يحتوي أحدث `main`: المقارنة أظهرت 317 commit للأمام و0 للخلف عند SHA المقارنة المسجل.
+- تم فحص جميع أسماء الملفات الـ76 والتغييرات الحرجة في SQL الخاصة بالفواتير وأوامر الإنتاج والدفعات والتحويلات البنكية والأصناف وسجل التدقيق، لكن مراجعة كل hunk في كل الملفات لم تُغلق بعد.
+- تم تطبيق Migration `20261203040000_classify_cash_transfer_reversal.sql` على `MSFactory-Testing` فقط بعد التأكد أنها غير موجودة هناك. نجح التطبيق، ثم تحقق استعلام قراءة فقط من تعريف الدالة ومنح EXECUTE لـauthenticated ومنعه عن anon. لم تُنشأ بيانات اختبار دائمة.
+- فحص صلاحيات QA أظهر أن دوال RPC العامة الجديدة لا تمنح anon صلاحية التنفيذ، وأن الدوال الداخلية الحساسة مثل `create_payment_batch_screen_internal` و`prevent_closed_manual_journal_entry_edit` لا تمنح authenticated صلاحية التنفيذ. تحذيرات Supabase من نوع SECURITY DEFINER على RPC العامة متوقعة لأن هذه الدوال واجهات مصرح بها وتتحقق داخلياً من هوية المستخدم والشركة والصلاحيات.
+- لم تُطبق أي Migration على Production، ولم تُكتب أي بيانات اختبار على Production، ولم يتغير Production Worker.
+- الحالة الحالية: H1 وH2 وE8 مثبتة؛ H3 وH4 وH5 وH6 وH7 ما زالت مفتوحة. الفحص البصري الفعلي، الطباعة متعددة الصفحات، وقياسات الأداء لم تُنفذ بعد. لم يحدث دمج أو نشر.
+- الخطوة التالية: استكمال المراجعة التفصيلية للملفات المتبقية، ثم توفير وصول متصفح يسمح بفحص Preview فعلياً بعد نشر نسخة Preview فقط؛ بعدها اختبار Desktop/Tablet/Mobile وLight/Dark والطباعة وقياس الأداء، مع عدم تشغيل أي اختبار كتابة على قاعدة Production.
