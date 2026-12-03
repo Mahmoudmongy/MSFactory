@@ -91,3 +91,12 @@ def test_dialog_styles_are_loaded_and_responsive():
     assert ".factory-modal-close" in DIALOG_CSS
     assert "left:10px" in DIALOG_CSS
     assert "@media(max-width:760px)" in DIALOG_CSS
+
+
+def test_unchanged_dialog_close_does_not_rebuild_the_underlying_screen():
+    app = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+    dialogs = (ROOT / "legacy/js/ui/dialogs.js").read_text(encoding="utf-8")
+    assert 'window.__factoryNeedsRenderOnModalClose=true' in app
+    assert 'skipReset:true,skipRender:!needsRender' in app
+    assert 'if(t.kind==="screen"&&!options.skipRender)render()' in app
+    assert 'window.__factoryNeedsRenderOnModalClose=false' in dialogs
