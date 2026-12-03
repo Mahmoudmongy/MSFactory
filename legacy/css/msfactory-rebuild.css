@@ -1,8 +1,8 @@
 /* MSFactory interface rebuild — visual system v1.
    Reference direction: MSFactory's established blue brand, RTL layout, and compact business interface.
    Compatibility layer for existing screen renderers during staged migration. */
-:root{--brand:#1877f2;--brand-ink:#1565c0;--brand-dark:#0f4d94;--brand-soft:#e7f0fe;--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mu:#5c6b7a;--accent:#1565c0;--pr:#1565c0;--pr2:#e7f0fe;--bd:#dde3e9;--rd:#b42318;--ok:#1f7a3d;--ok-bg:#e6f4ea;--ok-bd:#b9dfc4;--warn:#b45309;--warn-bg:#fef3e2;--warn-bd:#f3d9a8;--err:#b42318;--err-bg:#fdecea;--err-bd:#f5c2c0;--info:#1565c0;--info-bg:#e7f0fe;--info-bd:#b8d4cd;--side:#fff;--side-base:#fff;--side-tx:#44515f;--side-bd:#cdd7e0;--side-btn:#eef2f6;--side-active:#fff;--shadow-sm:0 1px 2px rgba(28,36,48,.06);--shadow-md:0 8px 24px rgba(28,36,48,.08);--shadow-lg:0 24px 60px -30px rgba(28,36,48,.35);--overlay:rgba(28,36,48,.45);--font:"Noto Naskh Arabic","Times New Roman",Times,serif;--logout-bg:#fdecea;--logout-bd:#e8a9a3;--logout-tx:#b42318;--logout-bg-h:#fbdcd9;--logout-bd-h:#c0392b;--logout-tx-h:#8d1a11;--logout-bg-a:#f7c9c5;}
-:root[data-theme="dark"]{--bg:#10171d;--card:#18222b;--tx:#e8eef3;--mu:#8fa1af;--accent:#7db4ff;--pr:#7db4ff;--pr2:#12263f;--bd:#27343f;--brand:#7db4ff;--brand-ink:#7db4ff;--brand-soft:#12263f;--side:color-mix(in srgb,var(--brand) 14%,var(--card));--side-base:color-mix(in srgb,var(--brand) 14%,var(--card));--side-tx:var(--tx);--side-active:var(--on-pr,#fff);--info:#7db4ff;--info-bg:#12263f;--ok:#6ee7a8;--ok-bg:#12301f;--ok-bd:#1e4a31;--warn:#fcd34d;--warn-bg:#33290f;--warn-bd:#5e4a20;--err:#ffb4aa;--err-bg:#3a1d1b;--err-bd:#5e2b27;--overlay:rgba(0,0,0,.62);--logout-bg:rgba(198,40,40,.26);--logout-bd:rgba(255,150,140,.55);--logout-tx:#fff;--logout-bg-h:rgba(198,40,40,.44);--logout-bd-h:rgba(255,170,160,.85);--logout-tx-h:#fff;--logout-bg-a:rgba(198,40,40,.55);}
+:root{--filter-clear-bg:#fce7f3;--filter-clear-border:#f9a8d4;--filter-clear-text:#9d174d;--brand:#1877f2;--brand-ink:#1565c0;--brand-dark:#0f4d94;--brand-soft:#e7f0fe;--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mu:#5c6b7a;--accent:#1565c0;--pr:#1565c0;--pr2:#e7f0fe;--bd:#dde3e9;--rd:#b42318;--ok:#1f7a3d;--ok-bg:#e6f4ea;--ok-bd:#b9dfc4;--warn:#b45309;--warn-bg:#fef3e2;--warn-bd:#f3d9a8;--err:#b42318;--err-bg:#fdecea;--err-bd:#f5c2c0;--info:#1565c0;--info-bg:#e7f0fe;--info-bd:#b8d4cd;--side:#fff;--side-base:#fff;--side-tx:#44515f;--side-bd:#cdd7e0;--side-btn:#eef2f6;--side-active:#fff;--shadow-sm:0 1px 2px rgba(28,36,48,.06);--shadow-md:0 8px 24px rgba(28,36,48,.08);--shadow-lg:0 24px 60px -30px rgba(28,36,48,.35);--overlay:rgba(28,36,48,.45);--font:"Noto Naskh Arabic","Times New Roman",Times,serif;--logout-bg:#fdecea;--logout-bd:#e8a9a3;--logout-tx:#b42318;--logout-bg-h:#fbdcd9;--logout-bd-h:#c0392b;--logout-tx-h:#8d1a11;--logout-bg-a:#f7c9c5;}
+:root[data-theme="dark"]{--filter-clear-bg:#4a2036;--filter-clear-border:#9d4c73;--filter-clear-text:#fbcfe8;--bg:#10171d;--card:#18222b;--tx:#e8eef3;--mu:#8fa1af;--accent:#7db4ff;--pr:#7db4ff;--pr2:#12263f;--bd:#27343f;--brand:#7db4ff;--brand-ink:#7db4ff;--brand-soft:#12263f;--side:color-mix(in srgb,var(--brand) 14%,var(--card));--side-base:color-mix(in srgb,var(--brand) 14%,var(--card));--side-tx:var(--tx);--side-active:var(--on-pr,#fff);--info:#7db4ff;--info-bg:#12263f;--ok:#6ee7a8;--ok-bg:#12301f;--ok-bd:#1e4a31;--warn:#fcd34d;--warn-bg:#33290f;--warn-bd:#5e4a20;--err:#ffb4aa;--err-bg:#3a1d1b;--err-bd:#5e2b27;--overlay:rgba(0,0,0,.62);--logout-bg:rgba(198,40,40,.26);--logout-bd:rgba(255,150,140,.55);--logout-tx:#fff;--logout-bg-h:rgba(198,40,40,.44);--logout-bd-h:rgba(255,170,160,.85);--logout-tx-h:#fff;--logout-bg-a:rgba(198,40,40,.55);}
 *{box-sizing:border-box}
 html,body{min-height:100%;background:var(--bg);color:var(--tx);font-family:var(--font);-webkit-font-smoothing:antialiased}
 body{font-size:var(--fs-md);line-height:var(--lh-base)}
@@ -68,7 +68,7 @@ table.l tr:last-child td{border-bottom:0}
 .lk{color:var(--brand-ink);font-weight:700;text-decoration:none}.lk:hover{text-decoration:underline}
 .filter-card{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:var(--sp-4,10px)}
 .filter-card .filter-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));align-items:stretch;gap:var(--sp-3,8px);min-width:0}
-.filter-card .filter-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-start;gap:var(--sp-2,6px);flex-wrap:wrap;min-height:38px;min-width:0;direction:rtl}
+.filter-card .filter-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-start;flex-direction:row;gap:var(--sp-2,6px);flex-wrap:wrap;min-height:38px;min-width:0;direction:ltr}
 .filter-card .filter-controls>*,.filter-card .filter-actions>*{min-width:0}
 .filter-card input,.filter-card select{width:100%;min-width:0;max-width:100%;margin:0}
 .filter-card .factory-date-box>input{width:100%;min-width:0;flex:0 1 auto;margin:0}
@@ -287,7 +287,7 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 .home-period-card{display:block}
 .home-period-card .home-period-heading{width:100%}
 .home-period-card .home-period-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center;
-  justify-content:flex-end;direction:ltr;flex-direction:row-reverse;width:100%;flex:1 1 auto;min-width:0}
+  justify-content:flex-start;direction:ltr;flex-direction:row;width:100%;flex:1 1 auto;min-width:0}
 .home-period-card .home-period-actions>*{direction:rtl}
 /* These are the same controls the dashboard renders, so they take the
    dashboard's geometry verbatim: 32px tall, 5px/10px padding, 12.5px label,
@@ -969,7 +969,7 @@ button.factory-icon-action{
 .filter-card .filter-actions .g,.filter-card .filter-actions button{box-sizing:border-box;min-height:38px;height:38px;padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:600;line-height:1.4;white-space:nowrap;margin:0}
 .filter-card .filter-actions .filter-quick-period{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
 .filter-card .filter-actions .filter-quick-period[aria-pressed="true"],.filter-card .filter-actions .filter-quick-period.on{background:var(--pr-fill,var(--pr));color:var(--on-pr,#fff);border-color:var(--pr-fill,var(--pr))}
-.filter-card .filter-actions .filter-clear,.home-period-card .home-period-actions .filter-clear{background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
+.filter-card .filter-actions .filter-clear,.home-period-card .home-period-actions .filter-clear{background:var(--filter-clear-bg);color:var(--filter-clear-text);border:1px solid var(--filter-clear-border)}
 .filter-card .filter-actions .filter-date-toggle,.filter-card .filter-actions .filter-export{background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
 .filter-card .filter-date-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));align-items:end;gap:9px 10px;padding-top:10px;margin-top:10px;border-top:1px solid var(--bd)}
 .filter-card .filter-date-panel[hidden]{display:none}
@@ -1897,7 +1897,7 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 
 /* Filter toolbars use the same physical alignment and visual flow as the
    summary-period actions: one compact group anchored to the left edge. */
-.filter-card .filter-actions{direction:ltr;flex-direction:row-reverse;justify-content:flex-end}
+.filter-card .filter-actions{direction:ltr;flex-direction:row;justify-content:flex-start}
 
 /* Use desktop width for settings content instead of leaving unused columns. */
 @media(min-width:1200px){
@@ -2081,10 +2081,10 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 /* Shared filter toolbar: search, fields, clear and period actions stay grouped. */
 #cn main .filter-card,#m .filter-card{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important;gap:8px!important}
 #cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important;align-items:stretch!important;gap:8px 10px!important;width:100%!important;min-width:0}
-#cn main .filter-card .filter-controls>.filter-actions,#m .filter-card .filter-controls>.filter-actions{display:flex!important;grid-column:1/-1!important;align-items:center!important;justify-content:flex-end!important;flex-direction:row-reverse!important;gap:6px!important;flex-wrap:wrap!important;min-height:38px;width:100%!important;margin:0!important;padding:0!important;border:0!important;direction:ltr}
+#cn main .filter-card .filter-controls>.filter-actions,#m .filter-card .filter-controls>.filter-actions{display:flex!important;grid-column:1/-1!important;align-items:center!important;justify-content:flex-start!important;flex-direction:row!important;gap:6px!important;flex-wrap:wrap!important;min-height:38px;width:100%!important;margin:0!important;padding:0!important;border:0!important;direction:ltr}
 #cn main .filter-card .filter-controls>.filter-actions button,#m .filter-card .filter-controls>.filter-actions button{height:38px!important;min-height:38px!important;margin:0!important}
 #cn main .filter-card>.filter-date-panel,#m .filter-card>.filter-date-panel,#cn main .filter-card>.filter-advanced,#m .filter-card>.filter-advanced{grid-column:1/-1!important;width:100%;min-width:0}
-#cn main .filter-card .filter-controls>.filter-actions>.filter-clear,#m .filter-card .filter-controls>.filter-actions>.filter-clear{align-self:center;min-height:38px;height:38px;padding:7px 12px;border-radius:8px;background:var(--pr2);color:var(--pr);border:1px solid var(--bd);font-weight:700;white-space:nowrap}
+#cn main .filter-card .filter-controls>.filter-actions>.filter-clear,#m .filter-card .filter-controls>.filter-actions>.filter-clear{align-self:center;min-height:38px;height:38px;padding:7px 12px;border-radius:8px;background:var(--filter-clear-bg);color:var(--filter-clear-text);border:1px solid var(--filter-clear-border);font-weight:700;white-space:nowrap}
 #cn main .filter-card .filter-date-actions,#m .filter-card .filter-date-actions{display:flex;align-items:center;justify-content:flex-start;grid-column:1/-1}
 #cn main .filter-card .filter-date-actions button,#m .filter-card .filter-date-actions button{min-height:36px;padding:7px 14px;border-radius:8px}
 @media(max-width:760px){#cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important}#cn main .filter-card .filter-controls>.filter-actions,#m .filter-card .filter-controls>.filter-actions{grid-column:1/-1!important;min-height:38px;align-items:center!important}}
