@@ -22,11 +22,16 @@ DECLARE
   v_amount numeric(18,4);
   v_item_id integer;
   v_wh integer;
+  v_finished_wh integer;
   v_variant integer;
   v_qty numeric(18,4);
   v_total numeric(18,4):=0;
   v_before jsonb;
   v_after jsonb;
+  v_key text;
+  v_status integer;
+  v_body text;
+  v_response jsonb;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
@@ -46,6 +51,27 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Work order not found' USING ERRCODE='P0002';
   END IF;
+  v_key:=COALESCE(NULLIF(p_payload->>'idempotency_key',''),
+    'work-order-edit:'||p_work_order_id::text||':'||md5(COALESCE(p_payload::text,'')));
+  IF length(v_key)<8 OR length(v_key)>128 THEN
+    RAISE EXCEPTION 'A stable idempotency key is required' USING ERRCODE='22023';
+  END IF;
+  INSERT INTO public.idempotency_keys(key,endpoint,response_status,response_body,created_at,company_id)
+  VALUES(v_key,'work_order.update',0,'',now(),p_company_id)
+  ON CONFLICT(company_id,key) DO NOTHING;
+  SELECT response_status,response_body INTO v_status,v_body
+  FROM public.idempotency_keys
+  WHERE company_id=p_company_id AND key=v_key
+  FOR UPDATE;
+  IF EXISTS(
+    SELECT 1 FROM public.idempotency_keys
+    WHERE company_id=p_company_id AND key=v_key AND endpoint<>'work_order.update'
+  ) THEN
+    RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
+  END IF;
+
+  -- Current lifecycle state takes precedence over a cached response. A retry
+  -- must never report a successful draft edit after the order has started.
   IF v_order.status<>'draft' THEN
     RAISE EXCEPTION 'Only draft production orders can be edited; cancel and replace an order after it starts'
       USING ERRCODE='55000';
@@ -62,6 +88,7 @@ BEGIN
     RAISE EXCEPTION 'The order has posted stock, journal or cost effects and cannot be edited as a draft'
       USING ERRCODE='55000';
   END IF;
+  IF v_status>0 THEN RETURN v_body::jsonb; END IF;
 
   v_item_id:=NULLIF(p_payload->>'item_id','')::integer;
   SELECT * INTO v_item
@@ -78,8 +105,11 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'A valid finished-goods warehouse is required' USING ERRCODE='22023';
   END IF;
-  IF jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array'
-     OR jsonb_array_length(p_payload->'outputs')=0 THEN
+  v_finished_wh:=v_wh;
+  IF jsonb_typeof(p_payload->'outputs') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Production outputs must be an array' USING ERRCODE='22023';
+  END IF;
+  IF jsonb_array_length(p_payload->'outputs')=0 THEN
     RAISE EXCEPTION 'Production order requires at least one output variant' USING ERRCODE='22023';
   END IF;
   IF p_payload ? 'materials' AND jsonb_typeof(p_payload->'materials') IS DISTINCT FROM 'array' THEN
@@ -153,7 +183,7 @@ BEGIN
   UPDATE public.work_orders
   SET item_id=NULLIF(p_payload->>'item_id','')::integer,
       variant_id=NULL,
-      warehouse_id=v_wh,
+      warehouse_id=v_finished_wh,
       quantity=v_total,
       produced_quantity=0,
       start_date=COALESCE(NULLIF(p_payload->>'start_date','')::date,start_date),
@@ -179,7 +209,7 @@ BEGIN
       p_work_order_id,
       NULLIF(p_payload->>'item_id','')::integer,
       NULLIF(v_output->>'variant_id','')::integer,
-      v_wh,
+      v_finished_wh,
       NULLIF(v_output->>'quantity','')::numeric,
       0,
       p_company_id
@@ -197,7 +227,11 @@ BEGIN
       0,
       COALESCE(v_material->>'notes',''),
       p_company_id,
-      NULLIF(v_material->>'warehouse_id','')::integer
+      COALESCE(
+        NULLIF(v_material->>'warehouse_id','')::integer,
+        (SELECT i.default_warehouse_id FROM public.items i
+          WHERE i.id=NULLIF(v_material->>'item_id','')::integer AND i.company_id=p_company_id)
+      )
     );
   END LOOP;
 
@@ -239,7 +273,10 @@ BEGIN
     v_profile,p_company_id,now()
   );
 
-  RETURN jsonb_build_object('id',p_work_order_id,'number',v_order.number,'status','draft','quantity',v_total,'updated',true);
+  v_response:=jsonb_build_object('id',p_work_order_id,'number',v_order.number,'status','draft','quantity',v_total,'updated',true);
+  UPDATE public.idempotency_keys SET response_status=200,response_body=v_response::text
+  WHERE company_id=p_company_id AND key=v_key;
+  RETURN v_response;
 END
 $$;
 

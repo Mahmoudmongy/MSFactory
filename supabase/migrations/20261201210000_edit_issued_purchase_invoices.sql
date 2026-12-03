@@ -78,7 +78,14 @@ BEGIN
   IF v_invoice.status<>'issued' OR v_invoice.kind NOT IN ('sales','purchase') THEN
     RAISE EXCEPTION 'Only issued sales or purchase invoices can be voided; issued returns require a correcting return' USING ERRCODE='55000';
   END IF;
-  IF COALESCE(v_invoice.amount_paid,0)>0 THEN
+  IF COALESCE(v_invoice.amount_paid,0)>0 OR EXISTS(
+    SELECT 1
+    FROM public.payment_allocations pa
+    JOIN public.payments payment
+      ON payment.id=pa.payment_id AND payment.company_id=pa.company_id
+    WHERE pa.company_id=p_company_id AND pa.invoice_id=p_invoice_id
+      AND pa.reversed_at IS NULL AND payment.reversed_at IS NULL
+  ) THEN
     RAISE EXCEPTION 'Reverse allocated receipts/payments before voiding this invoice' USING ERRCODE='55000';
   END IF;
   IF EXISTS(
@@ -299,6 +306,9 @@ DECLARE
   v_can_edit_imported boolean := false;
   v_old_status text;
   v_operation_key text;
+  v_outer_key text;
+  v_outer_status integer;
+  v_outer_body text;
   v_reversal jsonb;
   v_draft jsonb;
   v_issue jsonb;
@@ -384,6 +394,23 @@ BEGIN
   IF v_old_kind='purchase' AND v_new_kind='purchase' AND v_old_status='issued' THEN
     v_operation_key:=COALESCE(NULLIF(p_payload->>'idempotency_key',''),
       'purchase-invoice-edit:'||p_invoice_id::text||':'||md5(COALESCE(p_payload::text,'')));
+    -- Idempotency must cover the entire reversal -> draft update -> re-issue
+    -- transaction. Returning only the cached reversal and continuing would
+    -- issue the same invoice twice when the client retries after a lost reply.
+    v_outer_key:='purchase-invoice-update:'||p_invoice_id::text||':'||md5(v_operation_key);
+    INSERT INTO public.idempotency_keys(key,endpoint,response_status,response_body,created_at,company_id)
+    VALUES(v_outer_key,'invoice.update',0,'',now(),p_company_id)
+    ON CONFLICT(company_id,key) DO NOTHING;
+    SELECT response_status,response_body INTO v_outer_status,v_outer_body
+    FROM public.idempotency_keys
+    WHERE company_id=p_company_id AND key=v_outer_key
+    FOR UPDATE;
+    IF EXISTS(SELECT 1 FROM public.idempotency_keys
+      WHERE company_id=p_company_id AND key=v_outer_key AND endpoint<>'invoice.update') THEN
+      RAISE EXCEPTION 'Purchase invoice update idempotency key is already reserved' USING ERRCODE='23505';
+    END IF;
+    IF v_outer_status>0 THEN RETURN v_outer_body::jsonb; END IF;
+
     v_reversal:=private.void_invoice_screen_internal(
       p_company_id,p_invoice_id,
       jsonb_build_object('operation','edit','reason','تعديل فاتورة شراء','idempotency_key',v_operation_key)
@@ -412,6 +439,8 @@ BEGIN
     ) INTO v_response
     FROM public.invoices i
     WHERE i.id=p_invoice_id AND i.company_id=p_company_id;
+    UPDATE public.idempotency_keys SET response_status=200,response_body=v_response::text
+    WHERE company_id=p_company_id AND key=v_outer_key;
     RETURN v_response;
   END IF;
 

@@ -54,6 +54,39 @@ class TestAuth:
         assert client.get("/api/v1/accounts").status_code in (401, 403)
 
 
+class TestCompanySettings:
+    def test_master_reporting_period_settings_can_be_saved_and_reloaded(self, client, token):
+        response = client.patch(
+            "/api/v1/settings",
+            headers=auth(token),
+            json={"settings": {"report_period_from": "", "report_period_to": "2026-12-02"}},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["settings"]["report_period_from"] == ""
+        assert response.json()["settings"]["report_period_to"] == "2026-12-02"
+
+        refreshed = client.get("/api/v1/settings", headers=auth(token))
+        assert refreshed.status_code == 200, refreshed.text
+        assert refreshed.json()["settings"]["report_period_from"] == ""
+        assert refreshed.json()["settings"]["report_period_to"] == "2026-12-02"
+
+
+    def test_invalid_master_reporting_period_dates_are_rejected(self, client, token):
+        invalid_date = client.patch(
+            "/api/v1/settings",
+            headers=auth(token),
+            json={"settings": {"report_period_from": "2026-02-30", "report_period_to": "2026-12-02"}},
+        )
+        assert invalid_date.status_code == 422
+
+        reversed_range = client.patch(
+            "/api/v1/settings",
+            headers=auth(token),
+            json={"settings": {"report_period_from": "2026-12-03", "report_period_to": "2026-12-02"}},
+        )
+        assert reversed_range.status_code == 422
+
+
 class TestTenantIsolation:
     def test_companies_cannot_see_each_others_data(self, client):
         token_a = register(client, email="a@one.eg", company="Company A")

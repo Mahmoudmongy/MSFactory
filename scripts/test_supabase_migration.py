@@ -44,7 +44,7 @@ def main() -> None:
     migration_sqls = [path.read_text(encoding="utf-8") for path in MIGRATIONS]
     assert migration_sqls, "No Supabase migrations were generated"
     legacy_item_id = None
-    print(f"Supabase migration directories: {[str(path.relative_to(ROOT)) for path in MIGRATION_DIRS]}")
+    print(f"Supabase migration directories: {[str(path) for path in MIGRATION_DIRS]}")
     print(f"Supabase migration count: {len(MIGRATIONS)}; first={MIGRATIONS[0].name}; last={MIGRATIONS[-1].name}")
 
     with psycopg.connect(test_url) as conn:
@@ -148,7 +148,7 @@ def main() -> None:
                 )
         conn.commit()
 
-        if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+        if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
             # Consolidated SELECT policies must preserve the original read OR
             # semantics while preventing read grants from leaking into writes.
             read_policy_tables = (
@@ -313,8 +313,8 @@ def main() -> None:
         if set(reconciled_by_name) != set(reconciled_rpc_specs):
             raise RuntimeError("Live RPC reconciliation migration did not install all nine canonical functions")
         expected_rpc_hashes = {
-            "update_item": "a27bf2742e2655456bdb44473210245e",
-            "factory_load_bootstrap": "16f629b4d120cad152676f43c0322835",
+            "update_item": "cb767b822057f31c93f40f0be4e442a6",
+            "factory_load_bootstrap": "c07ebcb40e158c3c29c94a416182ce57",
             "archive_manager_import_copy": "d803923786a78dc75c76ed582eb52038",
             "import_manager_transactions": "1fe5501c71a40c82bdd01373d02e88dd",
             "value_manager_import_stock": "ccef9b93bd3bd4ba7655c1b8934f1831",
@@ -324,7 +324,10 @@ def main() -> None:
         # The recovered production history intentionally replays the
         # pre-compaction bootstrap RPC from its reconciliation candidate.
         # The active migration chain below replaces it with the compact payload.
-        if os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+        if os.environ.get("MSFACTORY_RECOVERY_ONLY"):
+            # The recovered production replay intentionally uses the historic
+            # item RPC definition; the active migration chain below upgrades it.
+            expected_rpc_hashes["update_item"] = "a27bf2742e2655456bdb44473210245e"
             expected_rpc_hashes["factory_load_bootstrap"] = "118607c3f060b8bf6954f378f44ae3a2"
         actual_rpc_hashes = conn.execute(
             """SELECT p.proname, md5(pg_get_functiondef(p.oid))
@@ -337,7 +340,7 @@ def main() -> None:
             raise RuntimeError(
                 f"Canonical RPC definition hashes differ from the verified replay: {actual_rpc_hashes}"
             )
-        if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
+        if not os.environ.get("MSFACTORY_RECOVERY_ONLY") and any(
             path.name == "20261201030000_optimize_rls_screen_access_checks.sql" for path in MIGRATIONS
         ):
             optimized_screen_access = conn.execute(
@@ -367,7 +370,7 @@ def main() -> None:
                 raise RuntimeError(
                     f"Optimized screen-access helper has unexpected security/execute grants: {screen_access_privileges}"
                 )
-        if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
+        if not os.environ.get("MSFACTORY_RECOVERY_ONLY") and any(
             path.name == "20261201050000_fix_manager_source_object_list_rpc.sql" for path in MIGRATIONS
         ):
             source_list_definition = conn.execute(
@@ -423,7 +426,7 @@ def main() -> None:
                 raise RuntimeError(
                     f"Manager source type RPC has unexpected execute grants: {source_types_privileges}"
                 )
-        if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
+        if not os.environ.get("MSFACTORY_RECOVERY_ONLY") and any(
             path.name == "20261201040000_fix_manager_source_account_link_normalization.sql" for path in MIGRATIONS
         ):
             source_link_definition = conn.execute(
@@ -513,6 +516,18 @@ def main() -> None:
                 raise RuntimeError(f"Reconciled RPC {rpc_name} has unexpected service_role execute grant")
             if security_definer != (rpc_name != "factory_load_bootstrap"):
                 raise RuntimeError(f"Reconciled RPC {rpc_name} has unexpected SECURITY DEFINER mode")
+        if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
+            bootstrap_base_grants = conn.execute(
+                """SELECT p.prosecdef,
+                          has_function_privilege('authenticated',p.oid,'EXECUTE'),
+                          has_function_privilege('anon',p.oid,'EXECUTE'),
+                          has_function_privilege('service_role',p.oid,'EXECUTE')
+                   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   WHERE n.nspname='private' AND p.proname='factory_load_bootstrap_base'
+                     AND pg_get_function_identity_arguments(p.oid)='p_company_id integer'"""
+            ).fetchone()
+            if bootstrap_base_grants != (False, True, False, False):
+                raise RuntimeError("Private bootstrap base must remain invoker-only and authenticated-only")
         damage_variant_nullable = conn.execute(
             """SELECT is_nullable FROM information_schema.columns
                WHERE table_schema='public' AND table_name='stock_damage_events'
@@ -597,6 +612,8 @@ def main() -> None:
             )
 
         private_guard_signatures = [
+            "private.post_journal_entry_screen_internal(integer,date,text,jsonb,text,text)",
+            "private.reverse_journal_entry_screen_internal(integer,integer,date,text)",
             "private.is_manager_imported_record(integer,text,integer)",
             "private.update_payment_batch_screen_internal(integer,integer,jsonb)",
             "private.assert_manager_work_order_mutable(integer,integer)",
@@ -827,7 +844,7 @@ def main() -> None:
                 "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)", journal_args
             ).fetchone()[0])
             assert first_entry["id"] == repeated_entry["id"], "Idempotency key created a duplicate journal entry"
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 journal_edit_payload = {
                     "entry_date":date.today().isoformat(),"memo":"قيد اختبار بعد التعديل",
                     "reference":first_entry.get("reference") or "",
@@ -874,11 +891,38 @@ def main() -> None:
                 "SELECT count(*) FROM public.journal_entries WHERE company_id=%s", (company_a,)
             ).fetchone()[0] == 1
 
+
+            closed_period_entry = None
+            closed_period_edit_payload = None
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
+                closed_period_entry = unpack_json(conn.execute(
+                    "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)",
+                    (company_a,date.today(),"قيد اختبار حماية الفترة المغلقة",json.dumps(journal_lines),"journal-closed-edit-source"),
+                ).fetchone()[0])
+                closed_period_edit_payload = {
+                    "entry_date":date.today().isoformat(),"memo":"تعديل قبل إغلاق الفترة",
+                    "reference":"CLOSED-PERIOD-REPLAY",
+                    "idempotency_key":"journal-closed-period-replay-0001",
+                    "lines":[
+                        {"account_id":cash_account,"debit":125,"credit":0},
+                        {"account_id":capital_account,"debit":0,"credit":125}
+                    ]
+                }
+                pre_close_edit = unpack_json(conn.execute(
+                    "SELECT public.update_journal_entry(%s,%s,%s::jsonb)",
+                    (company_a,closed_period_entry["id"],json.dumps(closed_period_edit_payload)),
+                ).fetchone()[0])
+                assert pre_close_edit["updated"] is True and float(pre_close_edit["debit"])==125
             reversal = unpack_json(conn.execute(
                 "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
                 (company_a, first_entry["id"], date.today(), "journal-reversal-0001"),
             ).fetchone()[0])
             assert reversal["id"] != first_entry["id"]
+            reversal_replay = unpack_json(conn.execute(
+                "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
+                (company_a, first_entry["id"], date.today(), "journal-reversal-0001"),
+            ).fetchone()[0])
+            assert reversal_replay["id"] == reversal["id"], "Manual journal reversal replay created a second entry"
             assert conn.execute(
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
                 (first_entry["id"],),
@@ -906,6 +950,37 @@ def main() -> None:
                 (company_a,date.today().year,date.today().month),
             ).fetchone()[0])
             assert period_result["status"]=="closed" and period_result["closed_at"]
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
+                try:
+                    with conn.transaction():
+                        conn.execute(
+                            "SELECT public.update_journal_entry(%s,%s,%s::jsonb)",
+                            (company_a,closed_period_entry["id"],json.dumps(closed_period_edit_payload)),
+                        )
+                except psycopg.Error as exc:
+                    assert exc.sqlstate=="55000"
+                else:
+                    raise AssertionError("An idempotent journal edit replay succeeded after its source period closed")
+                try:
+                    with conn.transaction():
+                        moved_period_payload = {
+                            "entry_date":date(next_year,next_month,1).isoformat(),
+                            "memo":"محاولة نقل قيد من فترة مغلقة",
+                            "reference":"CLOSED-PERIOD-EDIT",
+                            "idempotency_key":"journal-closed-period-edit-0001",
+                            "lines":[
+                                {"account_id":cash_account,"debit":100,"credit":0},
+                                {"account_id":capital_account,"debit":0,"credit":100}
+                            ]
+                        }
+                        conn.execute(
+                            "SELECT public.update_journal_entry(%s,%s,%s::jsonb)",
+                            (company_a,closed_period_entry["id"],json.dumps(moved_period_payload)),
+                        )
+                except psycopg.Error as exc:
+                    assert exc.sqlstate=="55000"
+                else:
+                    raise AssertionError("A journal entry was moved out of a closed fiscal period")
             period_audit_count = conn.execute(
                 "SELECT count(*) FROM public.audit_logs WHERE company_id=%s AND action='fiscal_period.close'",
                 (company_a,),
@@ -1058,7 +1133,86 @@ def main() -> None:
                 "SELECT count(*) FROM public.payments WHERE company_id=%s AND id=ANY(%s) AND batch_key=%s",
                 (company_a,batch_ids,batch_payload["idempotency_key"])
             ).fetchone()[0] == 2, "Split voucher rows were not linked to one logical batch"
-            # A single Manager.io mapping protects the entire split voucher,
+
+            # Explicit allocation behavior is introduced by the active 20261203010000
+            # migration; the recovered-production replay intentionally stops before it.
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
+                # Explicit allocations on a newly created split voucher must replace
+                # the child's default FIFO allocation atomically.
+                conn.execute("RESET ROLE")
+                payment_invoice_batch_explicit = conn.execute("""
+                    INSERT INTO public.invoices
+                      (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
+                       discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
+                       issued_at,company_id,created_at,updated_at)
+                    VALUES ('sales','PAYMENT-BATCH-EXPLICIT',%s,CURRENT_DATE-1,'issued','',
+                            'EGP',10,0,0,10,0,NULL,%s,now(),%s,now(),now())
+                    RETURNING id
+                """, (contact_id, profile_a, company_a)).fetchone()[0]
+                payment_invoice_batch_on_account = conn.execute("""
+                    INSERT INTO public.invoices
+                      (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
+                       discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
+                       issued_at,company_id,created_at,updated_at)
+                    VALUES ('sales','PAYMENT-BATCH-ON-ACCOUNT',%s,CURRENT_DATE-1,'issued','',
+                            'EGP',20,0,0,20,0,NULL,%s,now(),%s,now(),now())
+                    RETURNING id
+                """, (contact_id, profile_a, company_a)).fetchone()[0]
+                conn.execute("SET LOCAL ROLE authenticated")
+    
+                explicit_batch_payload = {
+                    "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                    "reference":"SPLIT-EXPLICIT","idempotency_key":"payment-batch-explicit-0001",
+                    "accounts":[
+                        {"bank_account_id":cash_account,"amount":4},
+                        {"bank_account_id":bank_1020[0],"amount":6}
+                    ],
+                    "allocations":[{"invoice_id":payment_invoice_batch_explicit,"amount":10}]
+                }
+                explicit_batch = unpack_json(conn.execute(
+                    "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                    (company_a,json.dumps(explicit_batch_payload))
+                ).fetchone()[0])
+                explicit_ids = [row["id"] for row in explicit_batch["payments"]]
+                assert explicit_batch["batch_key"] == explicit_batch_payload["idempotency_key"]
+                explicit_allocations = conn.execute("""
+                    SELECT invoice_id,sum(amount) FROM public.payment_allocations
+                    WHERE company_id=%s AND payment_id=ANY(%s) AND reversed_at IS NULL
+                    GROUP BY invoice_id
+                """, (company_a,explicit_ids)).fetchall()
+                assert explicit_allocations == [(payment_invoice_batch_explicit,10)], explicit_allocations
+                explicit_invoice_state = conn.execute(
+                    "SELECT status,amount_paid FROM public.invoices WHERE id=%s AND company_id=%s",
+                    (payment_invoice_batch_explicit,company_a)
+                ).fetchone()
+                assert explicit_invoice_state[0] == "paid" and float(explicit_invoice_state[1]) == 10
+    
+                on_account_payload = {
+                    "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                    "reference":"SPLIT-ON-ACCOUNT","idempotency_key":"payment-batch-on-account-0001",
+                    "accounts":[
+                        {"bank_account_id":cash_account,"amount":2},
+                        {"bank_account_id":bank_1020[0],"amount":3}
+                    ],
+                    "allocations":[]
+                }
+                on_account_batch = unpack_json(conn.execute(
+                    "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                    (company_a,json.dumps(on_account_payload))
+                ).fetchone()[0])
+                on_account_ids = [row["id"] for row in on_account_batch["payments"]]
+                assert all(float(row["allocated"]) == 0 and float(row["unallocated"]) == float(row["amount"])
+                           for row in on_account_batch["payments"]), on_account_batch
+                assert conn.execute(
+                    "SELECT count(*) FROM public.payment_allocations WHERE company_id=%s AND payment_id=ANY(%s) AND reversed_at IS NULL",
+                    (company_a,on_account_ids)
+                ).fetchone()[0] == 0, "On-account split voucher retained default FIFO allocations"
+                on_account_invoice_state = conn.execute(
+                    "SELECT status,amount_paid FROM public.invoices WHERE id=%s AND company_id=%s",
+                    (payment_invoice_batch_on_account,company_a)
+                ).fetchone()
+                assert on_account_invoice_state[0] == "issued" and float(on_account_invoice_state[1]) == 0
+                # A single Manager.io mapping protects the entire split voucher,
             # not just the mapped cash-account leg.
             conn.execute("RESET ROLE")
             conn.execute(
@@ -1135,7 +1289,7 @@ def main() -> None:
             # These Manager archive RPCs belong to the active Supabase migration
             # chain. The recovered-history replay intentionally stops at its
             # historical reconciliation candidate, which predates this archive.
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 assert conn.execute(
                     "SELECT count(*) FROM public.get_manager_import_source_objects(%s::integer,%s::integer,NULL,'',50,0)",
                     (company_a,999997),
@@ -1216,6 +1370,9 @@ def main() -> None:
                 (batch_payload["idempotency_key"],company_a,batch_ids),
             )
             conn.execute("SET LOCAL ROLE authenticated")
+            payments_before_batch_reversal = conn.execute(
+                "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
+            ).fetchone()[0]
 
             batch_reversed = unpack_json(conn.execute(
                 "SELECT public.reverse_payment(%s,%s,%s::jsonb)",
@@ -1241,7 +1398,7 @@ def main() -> None:
             ).fetchone()[0] == 2, "Original split-voucher journals were not linked to their reversals"
             assert conn.execute(
                 "SELECT count(*) FROM public.payments WHERE company_id=%s", (company_a,)
-            ).fetchone()[0] == 3, "Split voucher idempotency created duplicate payment rows"
+            ).fetchone()[0] == payments_before_batch_reversal, "Split voucher reversal replay created duplicate payment rows"
 
             # Editing a posted split voucher replaces all legs and their own
             # journal/allocation effects atomically, then replays by the same key.
@@ -1251,7 +1408,8 @@ def main() -> None:
                 "accounts":[
                     {"bank_account_id":cash_account,"amount":4},
                     {"bank_account_id":bank_1020[0],"amount":6}
-                ]
+                ],
+                "allocations":[{"invoice_id":payment_invoice_edit,"amount":10}]
             }
             editable = unpack_json(conn.execute(
                 "SELECT public.create_payment_batch(%s,%s::jsonb)",
@@ -2207,11 +2365,33 @@ def main() -> None:
             ).fetchone()
             assert float(journal_total[0])==60 and float(journal_total[1])==60, journal_total
 
+            # Source-generated invoice journals must be reversed only through
+            # the invoice void/edit RPC, never through the generic journal RPC.
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
+                        (company_a, issued["journal_entry_id"], date.today(), "journal-reverse-issued-invoice-0001"),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate == "55000", exc
+            else:
+                raise AssertionError("A source-generated invoice journal was reversed through the generic journal RPC")
+            assert conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (issued["journal_entry_id"],),
+            ).fetchone()[0] is None
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND reverses_entry_id=%s",
+                (company_a, issued["journal_entry_id"]),
+            ).fetchone()[0] == 0
+
             # Payment reversal restores invoice allocation and paid status,
             # while retaining the original and reversing journal entries.
             allocation_payment_payload = {
                 "kind":"receive","contact_id":contact_id,
                 "date":date.today().isoformat(),"amount":20,
+                "invoice_id":issue_draft["id"],
                 "bank_account_id":cash_account,"reference":"PAY-ALLOC-REV",
                 "idempotency_key":"payment-allocation-reversal-0001"
             }
@@ -2485,7 +2665,7 @@ def main() -> None:
                     "variant_id":purchase_variant_id,"warehouse_id":raw_wh
                 }]
             }
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 purchase_edited=unpack_json(conn.execute(
                     "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
                     (company_a,purchase_draft["id"],json.dumps(purchase_edit_payload))
@@ -2544,7 +2724,7 @@ def main() -> None:
                 raise AssertionError("Issued purchase invoice edit ignored stock transferred from its source warehouse")
             assert float(conn.execute(
                 "SELECT total FROM public.invoices WHERE id=%s",(purchase_draft["id"],)
-            ).fetchone()[0])==(24 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 26)
+            ).fetchone()[0])==(24 if os.environ.get("MSFACTORY_RECOVERY_ONLY") else 26)
             assert conn.execute(
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
                 (purchase_issued["journal_entry_id"],)
@@ -2598,8 +2778,8 @@ def main() -> None:
                 "SELECT count(*) FROM public.stock_movements "
                 "WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s",
                 (company_a,purchase_draft["id"])
-            ).fetchone()[0]==(1 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 2), "Purchase edit reversal and final void must both remain in stock history"
-            assert float(purchase_void_stock[0])==-2 and float(purchase_void_stock[1])==(24 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 26)
+            ).fetchone()[0]==(1 if os.environ.get("MSFACTORY_RECOVERY_ONLY") else 2), "Purchase edit reversal and final void must both remain in stock history"
+            assert float(purchase_void_stock[0])==-2 and float(purchase_void_stock[1])==(24 if os.environ.get("MSFACTORY_RECOVERY_ONLY") else 26)
             assert str(purchase_void_stock[2])==purchase_date.isoformat()
             purchase_original_journal = conn.execute(
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
@@ -2642,11 +2822,12 @@ def main() -> None:
                 "SELECT id FROM public.accounts WHERE company_id=%s AND code='5100'",
                 (company_a,)
             ).fetchone()[0]
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 work_order_edit_payload = {
                     "item_id":item_id,"warehouse_id":fg_wh,
                     "start_date":date.today().isoformat(),"due_date":date.today().isoformat(),
                     "notes":"أمر إنتاج بعد التعديل",
+                    "idempotency_key":"work-order-edit-test-0001",
                     "outputs":[
                         {"variant_id":variant_id,"quantity":3},
                         {"variant_id":alt_variant_id,"quantity":1}
@@ -2661,6 +2842,11 @@ def main() -> None:
                     "SELECT public.update_work_order(%s,%s,%s::jsonb)",
                     (company_a,production_order["id"],json.dumps(work_order_edit_payload))
                 ).fetchone()[0])
+                work_order_replay = unpack_json(conn.execute(
+                    "SELECT public.update_work_order(%s,%s,%s::jsonb)",
+                    (company_a,production_order["id"],json.dumps(work_order_edit_payload))
+                ).fetchone()[0])
+                assert work_order_updated == work_order_replay, "A retried work-order edit must return its cached response"
                 assert work_order_updated["updated"] is True
                 assert work_order_updated["status"] == "draft" and work_order_updated["quantity"] == 4
                 assert conn.execute(
@@ -2700,14 +2886,15 @@ def main() -> None:
                 "SELECT public.start_work_order(%s,%s)",
                 (company_a,production_order["id"])
             ).fetchone()[0])
-            assert started["status"]=="in_progress" and started["material_cost"]==10 and started["extra_cost"]==(5 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 12)
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            assert started["status"]=="in_progress" and started["material_cost"]==10 and started["extra_cost"]==(5 if os.environ.get("MSFACTORY_RECOVERY_ONLY") else 12)
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 conn.execute("SAVEPOINT reject_started_work_order_edit")
                 rejected_started_edit=False
+                started_edit_payload={**work_order_edit_payload,"idempotency_key":"work-order-edit-started-reject-0001"}
                 try:
                     conn.execute(
                         "SELECT public.update_work_order(%s,%s,%s::jsonb)",
-                        (company_a,production_order["id"],json.dumps(work_order_edit_payload))
+                        (company_a,production_order["id"],json.dumps(started_edit_payload))
                     )
                 except Exception:
                     rejected_started_edit=True
@@ -2728,7 +2915,7 @@ def main() -> None:
                 "SELECT public.complete_work_order(%s,%s,'{}'::jsonb)",
                 (company_a,production_order["id"])
             ).fetchone()[0])
-            expected_production_cost = 15 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 22
+            expected_production_cost = 15 if os.environ.get("MSFACTORY_RECOVERY_ONLY") else 22
             assert completed["status"]=="completed" and round(float(completed["unit_cost"]),6)==round(expected_production_cost/3,6) and float(completed["total_cost"])==expected_production_cost
             assert completed_replay["already_completed"] is True
             output_move = conn.execute(
@@ -2991,6 +3178,10 @@ def main() -> None:
                         (company_a,manager_cancel_order["id"],"Manager provenance test"),
                     ),
                 ]
+                if os.environ.get("MSFACTORY_RECOVERY_ONLY"):
+                    # The recovered-history replay predates the restored
+                    # Manager provenance guard in migration 20261203030000.
+                    attempts = [attempt for attempt in attempts if attempt[0] != "journal reversal"]
                 for label,statement,params in attempts:
                     try:
                         with conn.transaction():
@@ -3002,7 +3193,7 @@ def main() -> None:
                             "invoice draft delete": "Manager.io-imported invoices",
                             "invoice re-issue": "Manager.io-imported invoices",
                             "invoice void": "Manager.io-imported invoices",
-                            "journal reversal": "Manager.io-imported journal entries",
+                            "journal reversal": "Only manual journal entries",
                             "work-order start": "Manager.io-imported work orders",
                             "work-order completion": "Manager.io-imported work orders",
                             "work-order extra cost": "Manager.io-imported work orders",
@@ -3359,6 +3550,18 @@ def main() -> None:
                 company_a,manager_edit_invoice_id,
             )).fetchone()
             assert manager_edit_eligibility==("sales","manager_local_file","completed","manager_import",1,1,True), manager_edit_eligibility
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                manager_bootstrap=unpack_json(conn.execute(
+                    "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                ).fetchone()[0])
+                manager_bootstrap_invoice=next(
+                    invoice for invoice in manager_bootstrap["invoices"]
+                    if int(invoice["id"])==int(manager_edit_invoice_id)
+                )
+                assert manager_bootstrap_invoice["manager_editable"] is True
+            conn.execute("RESET ROLE")
             with conn.transaction():
                 conn.execute("SET LOCAL ROLE authenticated")
                 conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
@@ -3734,6 +3937,87 @@ def main() -> None:
                 "SELECT public.update_unit(%s,%s,%s::jsonb)",
                 (company_a,unit["id"],json.dumps({"name":"Test unit updated","name_ar":"وحدة اختبار معدلة"}))
             ).fetchone()[0])
+
+            # Opening stock, wholesale price and their idempotency contract are
+            # introduced by 20261202210000; they are tested on the active chain only.
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
+                # Creating an item with opening stock is one database transaction:
+                # item, receipt layer, movement and journal are committed together.
+                opening_payload = {
+                    "code": "ITEM-OPENING-ATOMIC",
+                    "name": "Opening balance item",
+                    "name_ar": "صنف رصيد افتتاحي",
+                    "item_type": "purchased",
+                    "track_inventory": True,
+                    "base_unit_id": unit["id"],
+                    "default_warehouse_id": raw_wh,
+                    "purchase_price": 7,
+                    "sale_price": 12,
+                    "wholesale_price": 9,
+                    "opening_quantity": 5,
+                    "opening_unit_cost": 7,
+                    "opening_date": date.today().isoformat(),
+                    "opening_reference": "OP-ITEM-OPENING-ATOMIC",
+                    "opening_notes": "رصيد افتتاحي صنف",
+                    "idempotency_key": "item-opening-create-0001",
+                    "variants": [],
+                }
+                opening_item = unpack_json(conn.execute(
+                    "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                    (company_a,json.dumps(opening_payload))
+                ).fetchone()[0])
+                opening_replay = unpack_json(conn.execute(
+                    "SELECT public.create_item_with_variants(%s,%s::jsonb)",
+                    (company_a,json.dumps(opening_payload))
+                ).fetchone()[0])
+                opening_movement = opening_item["opening_balance"]
+                assert opening_item["id"] == opening_replay["id"]
+                assert opening_movement["id"] == opening_replay["opening_balance"]["id"]
+                assert opening_movement["journal_entry_id"] is not None
+                assert float(opening_item["wholesale_price"]) == 9
+                assert conn.execute(
+                    "SELECT count(*) FROM public.items WHERE company_id=%s AND code='ITEM-OPENING-ATOMIC'",
+                    (company_a,)
+                ).fetchone()[0] == 1, "Item-create replay duplicated the item"
+                assert conn.execute(
+                    "SELECT count(*) FROM public.stock_movements WHERE company_id=%s AND item_id=%s",
+                    (company_a,opening_item["id"])
+                ).fetchone()[0] == 1, "Opening-stock replay duplicated its receipt"
+                opening_stock = conn.execute(
+                    "SELECT quantity,value FROM public.stock_on_hand WHERE company_id=%s AND item_id=%s AND warehouse_id=%s",
+                    (company_a,opening_item["id"],raw_wh)
+                ).fetchone()
+                assert opening_stock and float(opening_stock[0]) == 5 and float(opening_stock[1]) == 35
+                assert conn.execute(
+                    "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND id=%s",
+                    (company_a,opening_movement["journal_entry_id"])
+                ).fetchone()[0] == 1
+    
+                updated_opening_item = unpack_json(conn.execute(
+                    "SELECT public.update_item(%s,%s,%s::jsonb)",
+                    (company_a,opening_item["id"],json.dumps({
+                        "wholesale_price": 11,
+                        "description": "موديل اختبار",
+                        "image_url": "data:image/png;base64,AA==",
+                    }))
+                ).fetchone()[0])
+                assert float(updated_opening_item["wholesale_price"]) == 11
+                assert updated_opening_item["description"] == "موديل اختبار"
+                assert updated_opening_item["image_url"] == "data:image/png;base64,AA=="
+
+                bootstrap_payload = unpack_json(conn.execute(
+                    "SELECT public.factory_load_bootstrap(%s)",
+                    (company_a,)
+                ).fetchone()[0])
+                bootstrap_item = next(
+                    item for item in bootstrap_payload["items"]
+                    if int(item["id"]) == int(opening_item["id"])
+                )
+                assert float(bootstrap_item["wholesale_price"]) == 11
+                assert bootstrap_item["description"] == "موديل اختبار"
+                assert int(bootstrap_item["default_warehouse_id"]) == int(raw_wh)
+                assert bootstrap_item["image_url"] == "data:image/png;base64,AA=="
+    
             manual_item = unpack_json(conn.execute(
                 "SELECT public.create_item_with_variants(%s,%s::jsonb)",
                 (company_a,json.dumps({
@@ -4850,6 +5134,67 @@ def main() -> None:
                     "SELECT count(*) FROM public.contacts WHERE company_id=%s AND kind='supplier'",(company_a,)
                 ).fetchone()[0] == 0, "Customer-only reader saw supplier contacts"
 
+            # A user with production write access but without the separate
+            # delete permission must not cancel a started work order by calling
+            # the RPC directly.
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
+                cancel_permission_payload = dict(cancel_payload)
+                cancel_permission_payload["idempotency_key"] = "work-order-cancel-delete-permission-0001"
+                production_write_without_delete = {
+                    **read_only_permissions,
+                    "production": True,
+                    "selected": ["prod"],
+                    "screen_access": {"prod": "write"},
+                    "edit": False,
+                    "delete": False,
+                }
+                with conn.transaction():
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                    cancel_permission_order = unpack_json(conn.execute(
+                        "SELECT public.create_work_order(%s,%s::jsonb)",
+                        (company_a,json.dumps(cancel_permission_payload)),
+                    ).fetchone()[0])
+                    conn.execute(
+                        "SELECT public.start_work_order(%s,%s)",
+                        (company_a,cancel_permission_order["id"]),
+                    )
+                    conn.execute(
+                        "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                        (company_a,user_c,json.dumps(production_write_without_delete)),
+                    )
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+                    assert conn.execute(
+                        "SELECT private.has_permission(%s,'production:manage')", (company_a,)
+                    ).fetchone()[0]
+                    assert conn.execute(
+                        "SELECT private.has_screen_access(%s,'prod','write')", (company_a,)
+                    ).fetchone()[0]
+                    assert not conn.execute(
+                        "SELECT private.has_permission(%s,'document:delete')", (company_a,)
+                    ).fetchone()[0]
+                    try:
+                        with conn.transaction():
+                            conn.execute(
+                                "SELECT public.cancel_work_order(%s,%s,'رفض بسبب غياب صلاحية الحذف')",
+                                (company_a,cancel_permission_order["id"]),
+                            )
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate == "42501"
+                    else:
+                        raise AssertionError(
+                            "Production writer without document:delete cancelled a work order"
+                        )
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+                    conn.execute(
+                        "SELECT public.cancel_work_order(%s,%s,'تنظيف اختبار الصلاحيات')",
+                        (company_a,cancel_permission_order["id"]),
+                    )
+                    conn.execute(
+                        "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                        (company_a,user_c,json.dumps(read_only_permissions)),
+                    )
+
             # A report reader must never receive audit-log access. The audit
             # table is restricted to owner/admin even if a legacy permission row
             # explicitly contains audit:view.
@@ -5010,6 +5355,122 @@ def main() -> None:
                     (company_a,created_screen_invoice["id"]),
                 ).fetchone()[0])
                 assert deleted_screen_invoice["id"] == created_screen_invoice["id"]
+
+        # A bank-only custom screen writer can create and reverse a cash
+        # transfer without receiving manual journal-management permission.
+        bank_permissions = {
+            **read_only_permissions,
+            "edit": False,
+            "delete": True,
+            "selected": ["bank", "del"],
+            "screen_access": {"bank": "write"},
+        }
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            conn.execute(
+                "SELECT public.update_employee_permissions(%s,%s,%s::jsonb)",
+                (company_a, user_c, json.dumps(bank_permissions)),
+            )
+        # The viewer role has no journal/account management fallback. Remove
+        # any explicit grants left by earlier permission scenarios so this
+        # fixture proves the bank-only path, not a hidden journal grant.
+        with conn.transaction():
+            conn.execute("RESET ROLE")
+            conn.execute(
+                """DELETE FROM public.membership_permissions mp
+                   USING public.memberships m
+                   WHERE mp.membership_id=m.id AND mp.company_id=m.company_id
+                     AND m.company_id=%s AND m.user_id=%s
+                     AND mp.permission IN ('account:manage','journal:manage')""",
+                (company_a, profile_c),
+            )
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_c),))
+            assert not conn.execute(
+                "SELECT private.has_permission(%s,'journal:manage')", (company_a,)
+            ).fetchone()[0], "The bank-only test user must not receive journal management"
+            assert conn.execute(
+                "SELECT private.has_screen_access(%s,'bank','write')", (company_a,)
+            ).fetchone()[0], "The test user must have bank-screen write access"
+            assert conn.execute(
+                "SELECT private.has_permission(%s,'document:delete')", (company_a,)
+            ).fetchone()[0], "Cash-transfer reversal must retain the separate delete permission"
+            cash_accounts = [
+                row[0] for row in conn.execute(
+                    """SELECT id FROM public.accounts
+                       WHERE company_id=%s AND is_active AND NOT is_group
+                         AND private.is_cash_account(%s,id)
+                       ORDER BY id LIMIT 2""",
+                    (company_a, company_a),
+                ).fetchall()
+            ]
+            assert len(cash_accounts) >= 2, "The test chart must contain two cash/bank accounts"
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s,%s)",
+                        (
+                            company_a,date.today(),"محاولة تحويل بنكي إلى حساب غير نقدي",
+                            json.dumps([
+                                {"account_id":cash_accounts[0],"debit":25,"credit":0},
+                                {"account_id":capital_account,"debit":0,"credit":25},
+                            ]),
+                            "cash-transfer:reject-noncash-" + uuid.uuid4().hex,"BT-BANK-INVALID",
+                        ),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate=="42501"
+            else:
+                raise AssertionError("Bank-only cash transfer accepted a non-cash account")
+            cash_transfer_key = "cash-transfer:bank-only-" + uuid.uuid4().hex
+            cash_transfer = unpack_json(conn.execute(
+                "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s,%s)",
+                (
+                    company_a, date.today(), "تحويل بنكي بصلاحية شاشة البنك",
+                    json.dumps([
+                        {"account_id": cash_accounts[0], "debit": 25, "credit": 0, "description": "تحويل"},
+                        {"account_id": cash_accounts[1], "debit": 0, "credit": 25, "description": "تحويل"},
+                    ]),
+                    cash_transfer_key, "BT-BANK-ONLY",
+                ),
+            ).fetchone()[0])
+            assert cash_transfer["id"] > 0
+            assert conn.execute(
+                "SELECT private.journal_entry_is_cash_only(%s,%s)",
+                (company_a, cash_transfer["id"]),
+            ).fetchone()[0]
+            reversed_transfer = unpack_json(conn.execute(
+                "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
+                (
+                    company_a, cash_transfer["id"], date.today(),
+                    "cash-transfer-reverse:bank-only-" + uuid.uuid4().hex,
+                ),
+            ).fetchone()[0])
+            assert reversed_transfer["id"] > 0
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
+                assert conn.execute(
+                    "SELECT private.journal_entry_is_cash_only(%s,%s)",
+                    (company_a, reversed_transfer["id"]),
+                ).fetchone()[0], "Cash-transfer reversal lost its cash-only classification"
+            assert conn.execute(
+                "SELECT reversed_by_entry_id IS NOT NULL FROM public.journal_entries WHERE id=%s AND company_id=%s",
+                (cash_transfer["id"], company_a),
+            ).fetchone()[0], "Bank-only reversal did not mark the original journal entry"
+            bootstrap_payload = unpack_json(conn.execute(
+                "SELECT public.factory_load_bootstrap(%s)", (company_a,)
+            ).fetchone()[0])
+            bootstrap_journal = {
+                int(entry["id"]): entry for entry in bootstrap_payload.get("journal", [])
+            }
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
+                # These compact-bootstrap fields are added by the active
+                # migration chain, not by the historical replay candidate.
+                assert bootstrap_journal[cash_transfer["id"]]["is_cash_only"] is True
+                assert bootstrap_journal[cash_transfer["id"]]["reversed_by_entry_id"] == reversed_transfer["id"]
+                assert bootstrap_journal[reversed_transfer["id"]]["is_cash_only"] is True
+                assert bootstrap_journal[reversed_transfer["id"]]["reverses_entry_id"] == cash_transfer["id"]
 
         print(f"Supabase migration/RLS/journal checks passed: {len(rls_rows)} RLS-protected tables")
 

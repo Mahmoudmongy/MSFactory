@@ -105,12 +105,12 @@ function mapItems(rows, stock, units) {
       sku: row.code,
       groupId: row.item_group_id ?? null,
       unit: unitName.get(row.base_unit_id) || 'قطعة',
-      wh: 0,
+      wh: row.default_warehouse_id ?? 0,
       buy: num(row.purchase_price),
       retail: num(row.sale_price),
-      wholesale: 0,
-      img: '',
-      model: '',
+      wholesale: Number(row.wholesale_price) || 0,
+      img: txt(row.image_url),
+      model: txt(row.description),
       st: {},
       val: 0,
       warehouses: {},
@@ -223,7 +223,7 @@ function mapInvoices(rows, items, codes, defaultCurrency = 'EGP') {
       note: inv.notes || '',
       st: inv.status,
       manager_read_only: inv.source_type === 'manager_import' || String(inv.notes || '').startsWith('مستورد من Manager.io'),
-      manager_editable: (inv.source_type === 'manager_import' || String(inv.notes || '').startsWith('مستورد من Manager.io')) && inv.kind === 'sales' && ['issued','partially_paid','paid'].includes(inv.status),
+      manager_editable: inv.manager_editable === true,
       originalId: inv.return_of_id ?? 0,
       lines: (inv.lines || []).map((l) => {
         const item = l.item_id ? itemById.get(String(l.item_id)) : null;
@@ -318,6 +318,7 @@ function mapJournal(rows) {
       desc: entry.memo || '',
       src: legacySource,
       source_type: entry.source_type || '',
+      is_cash_only: entry.is_cash_only === true,
       sourceId: entry.source_id ?? 0,
       reversed_by_entry_id: entry.reversed_by_entry_id ?? null,
       reverses_entry_id: entry.reverses_entry_id ?? null,
@@ -356,19 +357,32 @@ function mapDamageEvents(rows) {
 }
 
 function mapMovements(rows) {
-  return rows.map((m) => ({
-    d: day(m.movement_date),
-    ts: m.movement_date ? new Date(m.movement_date).getTime() : Date.now(),
-    iid: m.item_id,
-    wh: m.warehouse_id,
-    v: '-',
-    q: num(m.quantity),
-    val: num(m.total_cost),
-    ref: m.reference || '',
-    pid: 0,
-    kind: m.kind,
-    manager_read_only: m.source_type === 'manager_import',
-  }));
+  return rows.map((m) => {
+    const variant = m.variant && typeof m.variant === 'object' ? m.variant : {};
+    const variantLabel = [variant.colour, variant.size].filter(Boolean).join(' / ') || '-';
+    return {
+      id: m.id,
+      cloudId: String(m.id),
+      sourceType: m.source_type || '',
+      sourceId: m.source_id ?? null,
+      d: day(m.movement_date),
+      ts: m.movement_date ? new Date(m.movement_date).getTime() : Date.now(),
+      iid: m.item_id,
+      wh: m.warehouse_id,
+      v: variantLabel,
+      variantId: m.variant_id ?? null,
+      q: num(m.quantity),
+      val: num(m.total_cost),
+      unitCost: num(m.unit_cost),
+      ref: m.reference || '',
+      notes: m.notes || '',
+      reversesMovementId: m.reverses_movement_id ?? null,
+      reversedByMovementId: m.reversed_by_movement_id ?? null,
+      pid: 0,
+      kind: m.kind,
+      manager_read_only: m.source_type === 'manager_import',
+    };
+  });
 }
 
 /** Build ``S.po`` from ``/production/work-orders``. */
@@ -470,19 +484,19 @@ function mapSettings(settings) {
     // ``per`` is the working window those filters move.
     // First-run default is 2025-01-01 through the user's local current date.
     rep: {
-      from: settings.report_period_from
-        ? String(settings.report_period_from).slice(0, 10)
+      from: Object.prototype.hasOwnProperty.call(settings, 'report_period_from')
+        ? String(settings.report_period_from ?? '').slice(0, 10)
         : '2025-01-01',
-      to: settings.report_period_to
-        ? String(settings.report_period_to).slice(0, 10)
+      to: Object.prototype.hasOwnProperty.call(settings, 'report_period_to')
+        ? String(settings.report_period_to ?? '').slice(0, 10)
         : (() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); })(),
     },
     per: {
-      from: settings.report_period_from
-        ? String(settings.report_period_from).slice(0, 10)
+      from: Object.prototype.hasOwnProperty.call(settings, 'report_period_from')
+        ? String(settings.report_period_from ?? '').slice(0, 10)
         : '2025-01-01',
-      to: settings.report_period_to
-        ? String(settings.report_period_to).slice(0, 10)
+      to: Object.prototype.hasOwnProperty.call(settings, 'report_period_to')
+        ? String(settings.report_period_to ?? '').slice(0, 10)
         : (() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); })(),
     },
   };

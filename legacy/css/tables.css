@@ -95,7 +95,7 @@ table.l th {
   letter-spacing: 0.1px;
   white-space: nowrap;
   border-bottom: 1px solid var(--tbl-bd);
-  
+
   line-height: 1.35;
   height: 38px;
   padding-top: 9px;
@@ -256,7 +256,7 @@ table.l th {
     text-align: end;
     font-size: 12.5px;
     max-width: none;
-    
+
     width: auto !important;
     min-width: 0 !important;
     table-layout: auto;
@@ -267,7 +267,7 @@ table.l th {
     border-bottom: 0;
   }
 
-  
+
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td::before,
   .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td::before {
     content: attr(data-label);
@@ -280,7 +280,7 @@ table.l th {
     overflow-wrap: anywhere;
   }
 
-  
+
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-icon-action):not(:has(*:not(.factory-icon-action))),
   .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-icon-action):not(:has(*:not(.factory-icon-action))),
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td:has(> .factory-row-actions),
@@ -296,7 +296,7 @@ table.l th {
     display: none;
   }
 
-  
+
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td[colspan],
   .factory-universal-table-scroll > table.l:has(> thead) > tbody > tr > td[colspan] {
     grid-template-columns: minmax(0, 1fr);
@@ -316,7 +316,7 @@ table.l th {
     justify-self: end;
   }
 
-  
+
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td > input,
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td > select,
   .factory-table-scroll > table.l:has(> thead) > tbody > tr > td > textarea,
@@ -328,7 +328,7 @@ table.l th {
     margin: 0;
   }
 
-  
+
   .factory-table-scroll > table.l:not(:has(> thead)),
   .factory-universal-table-scroll > table.l:not(:has(> thead)) {
     display: block;
@@ -336,7 +336,7 @@ table.l th {
     min-width: 0;
   }
 
-  
+
   .factory-table-scroll > table.l[data-table-mode="grid"],
   .factory-universal-table-scroll > table.l[data-table-mode="grid"] {
     display: table !important;
@@ -375,7 +375,7 @@ table.l th {
     display: none;
   }
 
-  
+
   .factory-table-tools {
     gap: 6px;
     margin: 4px 0 8px;
@@ -574,7 +574,7 @@ table.l th {
 
 @media (max-width: 860px) {
   .factory-reference-filter-row {
-    
+
     position: static;
   }
 }
@@ -669,7 +669,7 @@ main table.l td .factory-row-actions {
 
 @media (max-width: 860px) {
   :root {
-    
+
     --btn-h: 44px;
     --btn-fs: 13.5px;
     --btn-pad-x: 14px;
@@ -1107,7 +1107,7 @@ table.l td {
 
 
 @media (min-width: 861px) {
-  
+
   .factory-table-scroll table.l > thead > tr > th,
   .factory-universal-table-scroll table.l > thead > tr > th,
   .factory-table-scroll table.l > tbody > tr > td,
@@ -1122,7 +1122,7 @@ table.l td {
     border-inline-end: 0;
   }
 
-  
+
   .factory-table-scroll table.l > thead > tr > th,
   .factory-universal-table-scroll table.l > thead > tr > th {
     background: color-mix(in srgb, var(--tbl-head) 88%, var(--tx, var(--tx)) 5%);
@@ -1135,13 +1135,13 @@ table.l td {
   }
 
 
-  
+
   .factory-table-scroll table.l > tbody > tr > td,
   .factory-universal-table-scroll table.l > tbody > tr > td {
     padding-inline: 10px;
   }
 
-  
+
   .factory-table-scroll table.l > tbody > tr:nth-child(even),
   .factory-universal-table-scroll table.l > tbody > tr:nth-child(even) {
     background: color-mix(in srgb, var(--pr, var(--pr)) 5%, transparent);
@@ -1181,14 +1181,14 @@ table.l td {
     font-size: 13.5px !important;
   }
 
-  
+
   .dash-period-actions button,
   .dash-period-presets .dash-period-chip,
   .home-period-card .home-period-actions .g,
   .home-period-card .home-period-actions button {
     min-height: 40px !important;
     height: 40px !important;
-    
+
     font-size: 12.5px !important;
     padding: 5px 10px !important;
     border-radius: 8px !important;
@@ -1196,7 +1196,7 @@ table.l td {
     line-height: 1.5 !important;
   }
 
-  
+
   main .factory-row-action,
   main .factory-icon-action,
   main .factory-bank-edit,
@@ -1209,8 +1209,8 @@ table.l td {
     min-height: 44px !important;
   }
 
-  
-  
+
+
   .factory-fin-tabs button,
   .factory-fin-filters button,
   .preview-report-intro button,
@@ -1220,7 +1220,7 @@ table.l td {
     min-height: 44px !important;
     font-size: 13px !important;
   }
-  
+
   main .factory-icon-action,
   main .factory-bank-edit,
   main .factory-bank-tree-toggle {
@@ -1240,7 +1240,7 @@ table.l td {
     inset: -7px;
   }
 
-  
+
   .factory-table-scroll table.l td.factory-action-column button,
   .factory-table-scroll table.l td.factory-row-actions button,
   .factory-universal-table-scroll table.l td.factory-action-column button,
@@ -1282,7 +1282,7 @@ table.l td {
   table.l tbody tr {
     min-height: var(--tbl-row-min);
   }
-  
+
   table.l td button,
   table.l td .g,
   table.l td .d,
@@ -1306,7 +1306,7 @@ table.l td {
     width: 1%;
     white-space: nowrap;
   }
-  
+
   table.l td.factory-ledger-number,
   table.l td[dir="ltr"] {
     white-space: nowrap;
@@ -1383,7 +1383,7 @@ main input[type="date"]:focus,
 main input[type="date"]:focus-visible{
  outline:none!important;box-shadow:none!important;
 }
- 
+
 
 .factory-table-scroll table.l > thead > tr > th:first-child,
 .factory-universal-table-scroll table.l > thead > tr > th:first-child,
@@ -1436,7 +1436,7 @@ html[dir="ltr"] .factory-universal-table-scroll table.l > tbody > tr:first-child
   .factory-table-scroll.factory-doc-lines > table.l > tfoot > tr > th + th{
     border-inline-start:1px solid var(--tbl-bd);
   }
-  
+
   .factory-table-scroll.factory-doc-lines > table.l,
   .factory-table-scroll.factory-doc-lines > table.l > tbody,
   .factory-table-scroll.factory-doc-lines > table.l > tbody > tr,

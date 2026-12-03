@@ -16,9 +16,10 @@ def test_screen_visibility_is_write_gated_by_the_settings_screen():
 
 
 def test_visibility_save_runs_only_when_the_hidden_screen_list_changes():
-    assert "const beforeHidden = JSON.stringify(Array.isArray(beforeState.hide) ? beforeState.hide : []);" in WRITE_BRIDGE
-    assert "const afterHidden = JSON.stringify(Array.isArray(afterState.hide) ? afterState.hide : []);" in WRITE_BRIDGE
-    assert "if (beforeHidden !== afterHidden) scheduleScreenVisibilitySave();" in WRITE_BRIDGE
+    assert "const beforeHidden = Array.isArray(state.hide) ? [...state.hide] : [];" in WRITE_BRIDGE
+    assert "JSON.stringify(beforeHidden) !== JSON.stringify(Array.isArray(state.hide) ? state.hide : [])" in WRITE_BRIDGE
+    assert "if (!queueSucceeded && (queueStarted ? writeQueue.needsReconciliation : changed())) restore();" in WRITE_BRIDGE
+    assert "await writeQueue.enqueue('saveScreenVisibility'" in WRITE_BRIDGE
 
 
 def test_legacy_settings_editors_can_manage_sidebar_visibility():

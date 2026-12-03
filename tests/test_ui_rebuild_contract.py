@@ -281,7 +281,7 @@ def test_filter_clear_buttons_share_period_button_contract_and_all_screens_use_s
     assert "function clearFactoryFilters(k)" in app
     assert ".filter-card .filter-actions .filter-clear" in CSS
     assert ".home-period-card .home-period-actions .filter-clear" in CSS
-    assert "min-height:32px;height:32px" in CSS
+    assert "min-height:38px;height:38px" in CSS
 
 
 def test_brand_palette_choices_are_persisted_and_accessible_in_light_and_dark_modes():
@@ -470,7 +470,8 @@ def test_quick_period_controls_cycle_months_and_seven_day_weeks():
     assert "const rng=(k,offset=0)=>calculateFactoryPeriodRange(k,offset);" in app
     assert "window.factoryPeriodRange=(k,offset=0)=>rng(k,offset);" in app
     assert "function factoryCyclePeriod(scope,k)" in app
-    assert 'factoryCyclePeriod("shared",k)' in app
+    assert 'factoryCyclePeriod("home",k)' in app
+    assert 'factoryCyclePeriod("shared",k)' not in app
     assert 'factoryCyclePeriod("filter:"+k,x)' in app
     assert 'factoryCyclePeriod("timeline",k)' in app
     assert 'factoryCyclePeriod("reports",k)' in app
@@ -478,7 +479,9 @@ def test_quick_period_controls_cycle_months_and_seven_day_weeks():
     assert '"الشهر": "Month"' in app
     assert ">الشهر</button>" in home
     assert "{ id: 'month', ar: 'الشهر', en: 'Month' }" in dashboard
-    assert "factoryPeriodRange(id === 'week' ? 'w' : 'm', offset)" in dashboard
+    assert "function presetRange(id,offset=0)" in dashboard
+    assert "window.factoryPeriodRange(key, offset)" in dashboard
+    assert 'window.factoryPeriodOffset("dashboard",key)' in dashboard
     assert 'fbar("reports",[["from","date"' in reports
     assert 'factoryCyclePeriod("filter:"+k,x)' in app
 
@@ -628,3 +631,13 @@ def test_every_entry_page_can_be_installed_as_an_app():
     # start_url must not point at a document that redirects to a directory.
     assert '"start_url": "./"' in MANIFEST
     assert '"start_url": "./index.html"' not in MANIFEST
+
+def test_production_screen_applies_the_selected_warehouse_filter():
+    production = (ROOT / "legacy" / "js" / "ui" / "screens" / "production.js").read_text(encoding="utf-8")
+    assert '["wh","sel","المخزن"' in production
+    assert '(!fv(key,"wh")||String(o.wh)===String(fv(key,"wh")))' in production
+    assert '...(S.wh||[]).filter(w=>!w.isGroup).map(w=>[String(w.id),whPath(w.id)+(w.active===false?" (غير نشط)":"")])' in production
+
+def test_item_catalog_restores_the_saved_default_warehouse():
+    read_bridge = (ROOT / "legacy" / "js" / "read-bridge.js").read_text(encoding="utf-8")
+    assert "wh: row.default_warehouse_id ?? 0" in read_bridge

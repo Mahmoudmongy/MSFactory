@@ -38,7 +38,7 @@ function factoryRecentActivityTable(rows,emptyText,labels){
 window.factoryRecentActivityTable=factoryRecentActivityTable;
 
 function factoryRenderHomeScreen(){
- const p=HOME_PERIOD_OVERRIDE||S.per||{},from=p.from||"",to=p.to||td(),open=!!HOME_PERIOD_OPEN;
+ const p=HOME_PERIOD_OVERRIDE||factoryReportingPeriod(),from=p.from||"",to=p.to||td(),open=!!HOME_PERIOD_OPEN;
  const sumType=(type)=> (S.accts||[]).filter(a=>a.t===type).reduce((n,a)=>n+bal(a.id,from,to),0);
  const sales=(S.accts||[]).filter(a=>a.k==="sales").reduce((n,a)=>n+bal(a.id,from,to),0);
  const income=sumType("I"),expenses=sumType("X"),profit=income-expenses;
@@ -47,16 +47,17 @@ function factoryRenderHomeScreen(){
  const payables=(S.partners||[]).filter(p=>p.s).reduce((n,p)=>n+Math.max(0,-pbal(p.id)),0);
  /* Purchases post to inventory, not to a "purchases" expense account, so the
     figure comes from the purchase documents themselves. */
- const inRange=dt=>!from||!dt||(String(dt)>=from&&String(dt)<=to);
- const purchases=(S.docs||[]).filter(d=>d.t==="pur").filter(d=>inRange(d.date||d.d))
+ const inRange=dt=>{const value=String(dt||"");return (!from||!value||value>=from)&&(!to||!value||value<=to)};
+ const isPostedInvoice=d=>["issued","partially_paid","paid"].includes(String(d.st||"").toLowerCase());
+ const docsInRange=(S.docs||[]).filter(d=>isPostedInvoice(d)&&inRange(d.date||d.d));
+ const purchases=docsInRange.filter(d=>d.t==="pur")
    .reduce((n,d)=>n+(Number(d.total)||0),0);
  const inventory=(S.items||[]).reduce((n,item)=>n+(Number(item.val)||0),0);
  const customers=(S.partners||[]).filter(p=>p.c).length;
  const itemsCount=(S.items||[]).length;
- const docsCount=(S.docs||[]).filter(d=>!from||String(d.date||d.d||"")>=from).filter(d=>!to||String(d.date||d.d||"")<=to).length;
+ const docsCount=docsInRange.length;
  /* Extra figures for the optional tiles. Each is derived from state the app
     already keeps, so a tile costs no new query. */
- const docsInRange=(S.docs||[]).filter(d=>inRange(d.date||d.d));
  const sumDocs=type=>docsInRange.filter(d=>d.t===type).reduce((n,d)=>n+(Number(d.total)||0),0);
  const returnsIn=sumDocs("sret"),returnsOut=sumDocs("pret");
  const suppliers=(S.partners||[]).filter(p=>p.s).length;
@@ -125,18 +126,25 @@ function factoryRenderHomeScreen(){
 
 /* Built from the saved order so the display-order screen drives the bar.
    The default order is the reading order the user asked for: export, period,
-   clear, then month/week/today. */
+   clear, then year/month/week/today. */
 function homeActionButtons(from,to,open){
- const pressed=k=>{const range=rng(k,factoryPeriodOffset("shared",k));return range[0]===from&&range[1]===to?"true":"false"};
+ const pressed=k=>{const range=rng(k,factoryPeriodOffset("home",k));return range[0]===from&&range[1]===to?"true":"false"};
  const html={
   today:'<button type="button" class="g filter-quick-period" data-home-period="d" aria-pressed="'+pressed("d")+'" onclick="hpr(\'d\')">اليوم</button>',
   week:'<button type="button" class="g filter-quick-period" data-home-period="w" aria-pressed="'+pressed("w")+'" onclick="hpr(\'w\')">الأسبوع</button>',
   month:'<button type="button" class="g filter-quick-period" data-home-period="m" aria-pressed="'+pressed("m")+'" onclick="hpr(\'m\')">الشهر</button>',
+  year:'<button type="button" class="g filter-quick-period" data-home-period="y" aria-pressed="'+pressed("y")+'" onclick="hpr(\'y\')">السنة</button>',
   period:'<button type="button" class="g home-period-toggle filter-date-toggle" aria-expanded="'+(open?'true':'false')+'" onclick="toggleHomePeriod(this)">'+(open?'إخفاء الفترة':'تحديد الفترة')+'</button>',
   clear:'<button type="button" class="g filter-clear" onclick="clearHomeFilters()">مسح الفلاتر</button>',
   export:'<button type="button" class="g home-period-export" onclick="exportHomePeriod()">تصدير (Excel)</button>'
  };
- const prefs=readHomePrefs(),order=(prefs.actionOrder||[]).filter(k=>html[k]);
+ const prefs=readHomePrefs(),saved=(prefs.actionOrder||[]).filter(k=>html[k]);
+ const legacyDefault=["today","week","month","period","clear","export"];
+ const legacyDefaultWithYear=["today","week","month","year","period","clear","export"];
+ const legacyRequested=["export","period","clear","month","week","today"];
+ let order=saved.length?saved.slice():[];
+ if(saved.join("|")===legacyDefault.join("|")||saved.join("|")===legacyDefaultWithYear.join("|"))order=[];
+ else if(saved.join("|")===legacyRequested.join("|"))order=["export","period","clear","year","month","week","today"];
  for(const k of HOME_ACTION_ORDER)if(!order.includes(k))order.push(k);
  const hidden=prefs.actionHidden||{};
  return order.filter(k=>!hidden[k]).map(k=>html[k]).join("");
@@ -181,11 +189,11 @@ const HOME_METRIC_TITLES={
  avgInvoice:"متوسط الفاتورة",stockUnits:"وحدات المخزون"
 };
 const HOME_METRIC_ORDER=Object.keys(HOME_METRIC_TITLES);
-/* The six period/action buttons are configurable too, so the layout screen
+/* The seven period/action buttons are configurable too, so the layout screen
    lists them beside the tiles. Keys match the DOM order the reader sees. */
 const HOME_ACTION_TITLES={
- today:"اليوم",week:"الأسبوع",month:"الشهر",
- period:"تحديد الفترة",clear:"مسح الفلاتر",export:"تصدير (Excel)"
+ export:"تصدير (Excel)",period:"تحديد الفترة",clear:"مسح الفلاتر",
+ year:"السنة",month:"الشهر",week:"الأسبوع",today:"اليوم"
 };
 const HOME_ACTION_ORDER=Object.keys(HOME_ACTION_TITLES);
 const HOME_PREFS_KEY="factory-summary-layout";

@@ -1,4 +1,4 @@
-"""Apply the forward Manager.io protection migrations to the selected Supabase project.
+"""Apply the ordered forward MSFactory migrations to the selected Supabase project.
 
 Each migration is sent as one statement batch. Its exact repository version is
 recorded only after the SQL succeeds; already-recorded versions are skipped.
@@ -33,6 +33,18 @@ MIGRATIONS = [
     "supabase/migrations/20261201200000_update_manual_journal_entries.sql",
     "supabase/migrations/20261201210000_edit_issued_purchase_invoices.sql",
     "supabase/migrations/20261201220000_bootstrap_invoice_journal_links.sql",
+    "supabase/migrations/20261202171653_enforce_work_order_cancel_and_closed_journal_period_guards.sql",
+    "supabase/migrations/20261202172047_revoke_anon_manager_import_source_read.sql",
+    "supabase/migrations/20261202180000_allow_bank_only_cash_transfer_journal_wrappers.sql",
+    "supabase/migrations/20261202210000_create_item_opening_balance_and_wholesale_price.sql",
+    "supabase/migrations/20261202230000_revoke_private_cash_only_helper_execute.sql",
+    "supabase/migrations/20261203000000_bootstrap_manager_sales_editability.sql",
+    "supabase/migrations/20261203010000_support_explicit_payment_batch_allocations.sql",
+    "supabase/migrations/20261203020000_route_payment_batch_through_allocation_helper.sql",
+    "supabase/migrations/20261203030000_restore_manager_journal_reversal_guard.sql",
+    "supabase/migrations/20261203040000_classify_cash_transfer_reversal.sql",
+    "supabase/migrations/20261203050000_restore_item_master_fields_in_bootstrap.sql",
+    "supabase/migrations/20261203060000_restrict_generic_journal_reversal_to_manual_entries.sql",
 ]
 
 
@@ -51,11 +63,20 @@ def run(sql):
         return e.code, e.read().decode("utf-8", "ignore")
 
 
+# Supabase previously recorded this same idempotent source-image migration
+# under an auto-generated timestamp before the repository version was normalized.
+VERSION_ALIASES = {
+    "20261201170000": ("20261201171729",),
+}
+
 versions = [pathlib.Path(path).name.split("_")[0] for path in MIGRATIONS]
 if len(set(versions)) != len(versions):
     raise SystemExit("Duplicate migration version in MIGRATIONS")
 
-version_list = ",".join(f"'{version}'" for version in versions)
+history_versions = list(dict.fromkeys(
+    versions + [alias for aliases in VERSION_ALIASES.values() for alias in aliases]
+))
+version_list = ",".join(f"'{version}'" for version in history_versions)
 status, already_body = run(
     "select version from supabase_migrations.schema_migrations "
     f"where version in ({version_list});"
@@ -65,6 +86,9 @@ if status not in (200, 201):
     sys.exit(1)
 
 already_versions = {version for version in versions if version in already_body}
+for version, aliases in VERSION_ALIASES.items():
+    if version in versions and any(alias in already_body for alias in aliases):
+        already_versions.add(version)
 print("already applied:", ", ".join(sorted(already_versions)) or "none")
 
 for path in MIGRATIONS:

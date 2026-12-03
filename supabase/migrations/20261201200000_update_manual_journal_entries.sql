@@ -57,9 +57,11 @@ BEGIN
   v_date:=COALESCE(NULLIF(p_payload->>'entry_date','')::date,v_entry.entry_date);
   v_memo:=COALESCE(p_payload->>'memo',v_entry.memo);
   v_reference:=COALESCE(NULLIF(p_payload->>'reference',''),v_entry.reference);
-  IF v_date IS NULL OR jsonb_typeof(p_payload->'lines') IS DISTINCT FROM 'array'
-     OR jsonb_array_length(p_payload->'lines')<2 THEN
-    RAISE EXCEPTION 'A journal entry requires a date and at least two lines' USING ERRCODE='22023';
+  IF v_date IS NULL OR jsonb_typeof(p_payload->'lines') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'A journal entry requires a date and a lines array' USING ERRCODE='22023';
+  END IF;
+  IF jsonb_array_length(p_payload->'lines')<2 THEN
+    RAISE EXCEPTION 'A journal entry requires at least two lines' USING ERRCODE='22023';
   END IF;
 
   v_key:=COALESCE(NULLIF(p_payload->>'idempotency_key',''),
@@ -80,7 +82,18 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Idempotency key is already reserved by another operation' USING ERRCODE='23505';
   END IF;
-  IF v_status>0 THEN RETURN v_body::jsonb; END IF;
+  -- Check both the entry's original period and the destination period before
+  -- replaying a cached response; a retry must not report a successful edit
+  -- after the source period has been closed.
+  IF EXISTS(
+    SELECT 1 FROM public.fiscal_periods
+    WHERE company_id=p_company_id
+      AND year=extract(year FROM v_entry.entry_date)::integer
+      AND month=extract(month FROM v_entry.entry_date)::integer
+      AND status<>'open'
+  ) THEN
+    RAISE EXCEPTION 'Cannot edit a journal entry originating in a closed fiscal period' USING ERRCODE='55000';
+  END IF;
 
   INSERT INTO public.fiscal_periods(year,month,status,company_id,created_at,updated_at)
   VALUES(extract(year FROM v_date)::integer,extract(month FROM v_date)::integer,'open',p_company_id,now(),now())
@@ -94,6 +107,7 @@ BEGIN
   IF v_period_status IS DISTINCT FROM 'open' THEN
     RAISE EXCEPTION 'Cannot edit a journal entry in a closed fiscal period' USING ERRCODE='55000';
   END IF;
+  IF v_status>0 THEN RETURN v_body::jsonb; END IF;
 
   IF EXISTS(SELECT 1 FROM public.journal_lines WHERE entry_id=p_entry_id AND company_id=p_company_id) THEN
     SELECT to_jsonb(e)||jsonb_build_object(
@@ -169,3 +183,82 @@ $$;
 
 REVOKE ALL ON FUNCTION public.update_journal_entry(integer,integer,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.update_journal_entry(integer,integer,jsonb) TO authenticated;
+
+-- Cash transfers use the bank screen and a dedicated idempotency-key prefix.
+-- Keep the private journal helpers aligned with the public screen guards so a
+-- bank-only writer does not need unrelated journal-management permission.
+CREATE OR REPLACE FUNCTION private.post_journal_entry_screen_internal(
+  p_company_id integer,
+  p_entry_date date,
+  p_memo text,
+  p_lines jsonb,
+  p_idempotency_key text,
+  p_reference text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NOT private.has_permission(p_company_id,'journal:manage')
+     AND NOT (
+       COALESCE(p_idempotency_key,'') LIKE 'cash-transfer:%'
+       AND private.has_screen_access(p_company_id,'bank','write')
+     ) THEN
+    RAISE EXCEPTION 'Journal or bank screen write permission is required' USING ERRCODE='42501';
+  END IF;
+  RETURN private.post_journal_entry_core(
+    p_company_id,p_entry_date,p_memo,p_lines,p_idempotency_key,'manual',NULL,NULL,p_reference
+  );
+END
+$$;
+
+CREATE OR REPLACE FUNCTION private.reverse_journal_entry_screen_internal(
+  p_company_id integer,
+  p_entry_id integer,
+  p_entry_date date,
+  p_idempotency_key text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_original public.journal_entries;
+  v_lines jsonb;
+  v_cash_only boolean;
+BEGIN
+  v_cash_only:=private.journal_entry_is_cash_only(p_company_id,p_entry_id);
+  IF NOT private.has_permission(p_company_id,'journal:manage')
+     AND NOT (
+       v_cash_only
+       AND private.has_screen_access(p_company_id,'bank','write')
+     ) THEN
+    RAISE EXCEPTION 'Journal or bank screen write permission is required' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_original
+  FROM public.journal_entries
+  WHERE id=p_entry_id AND company_id=p_company_id
+  FOR UPDATE;
+  IF NOT FOUND OR v_original.reversed_by_entry_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Journal entry is unavailable or already reversed' USING ERRCODE='55000';
+  END IF;
+  SELECT jsonb_agg(jsonb_build_object(
+    'account_id',l.account_id,'debit',l.credit,'credit',l.debit,
+    'contact_id',l.contact_id,'description','عكس: ' || l.description
+  ) ORDER BY l.id)
+  INTO v_lines
+  FROM public.journal_lines l
+  WHERE l.entry_id=v_original.id AND l.company_id=p_company_id;
+  RETURN private.post_journal_entry_core(
+    p_company_id,COALESCE(p_entry_date,CURRENT_DATE),
+    'عكس القيد ' || v_original.reference,v_lines,p_idempotency_key,
+    'reversal',v_original.id,v_original.id,NULL
+  );
+END
+$$;
+
+REVOKE ALL ON FUNCTION private.post_journal_entry_screen_internal(integer,date,text,jsonb,text,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.reverse_journal_entry_screen_internal(integer,integer,date,text) FROM PUBLIC,anon,authenticated;

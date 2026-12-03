@@ -189,7 +189,8 @@ test("financial date panels stay collapsed when hidden and stay open after apply
   // Applying the selected period updates the data and re-renders without changing the user's open/closed panel state.
   const quickPeriodHandler = source.split(/\r?\n/).find(line => line.startsWith("function hpr(k){"));
   assert.ok(quickPeriodHandler, "quick period handler must remain available");
-  assert.match(quickPeriodHandler, /HOME_PERIOD_OVERRIDE=null;render\(\);?\}$/);
+  assert.match(quickPeriodHandler, /factoryCyclePeriod\("home",k\);HOME_PERIOD_OVERRIDE=\{from,to\};render\(\)\}$/);
+  assert.doesNotMatch(quickPeriodHandler, /S\.rep=/);
   assert.doesNotMatch(source, /HOME_PERIOD_OPEN=false;\s*closeHomePeriod\(card\)/);
   assert.match(homeScreen, /class="home-period-fields"[^>]*hidden/);
   assert.match(homeScreen, /class="home-period-actions"/);

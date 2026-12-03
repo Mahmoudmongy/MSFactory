@@ -26,7 +26,7 @@ The build chooses the correct Supabase configuration through `MSFACTORY_ENV`; bo
 
 | Path | Git ref / trigger | Workflow | Target |
 |---|---|---|---|
-| Preview | Push to `preview` only | `.github/workflows/deploy-preview.yml` | `msfactory-static-preview` + Production Supabase |
+| Preview | Successful CI on the current `preview` SHA after a push | `.github/workflows/ci.yml` then `.github/workflows/deploy-preview.yml` (`workflow_run`) | Production migrations then `msfactory-static-preview` + Production Supabase |
 | Production | Successful CI workflow run caused by a push to `main` only | `.github/workflows/deploy-production.yml` | `msfactory` + Production Supabase |
 
 There is no manual production deployment. Promote a tested Preview change by merging it to `main`; successful Main CI then triggers Production. Feature branches and pull requests do not deploy directly. The Preview workflow rejects a branch that does not contain current Main and verifies the Production project URL and publishable key before deployment.

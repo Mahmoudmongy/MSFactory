@@ -33,7 +33,7 @@ CI يشغّل أيضاً اختبارات JavaScript وDeno، وفحوص Postgre
 
 يوجد مساران فقط للنشر:
 
-1. **Preview:** فرع `preview` ← GitHub Actions `deploy-preview.yml` ← Worker `msfactory-static-preview` ← Supabase Production (`wgdldjvmjrvpzqivauii`).
+1. **Preview:** Push إلى `preview` ← CI ناجح على SHA نفسه ← GitHub Actions `deploy-preview.yml` ← Migrations ثم Worker `msfactory-static-preview` ← Supabase Production (`wgdldjvmjrvpzqivauii`).
 2. **Production:** فرع `main` بعد نجاح CI ← GitHub Actions `deploy-production.yml` ← Worker `msfactory` ← Supabase Production نفسها (`wgdldjvmjrvpzqivauii`).
 
 المعاينة والإنتاج واجهتان منفصلتان لكنهما تقرآن وتكتبان في قاعدة البيانات الحية نفسها؛ جميع الكتابات والحذوفات من المعاينة تؤثر على Production وتخضع إلى RLS وصلاحيات المستخدم.

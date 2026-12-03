@@ -43,7 +43,7 @@ test('failed refresh blocks later writes until a successful reconciliation', asy
   await assert.rejects(first, /offline/);
   await assert.rejects(second, /إيقاف الحفظ/);
   await third;
-  assert.deepEqual(events, ['first', 'refresh', 'notify', 'refresh', 'refresh', 'third']);
+  assert.deepEqual(events, ['first', 'refresh', 'notify', 'refresh', 'notify', 'refresh', 'third']);
   assert.equal(queue.needsReconciliation, false);
 });
 
@@ -51,7 +51,10 @@ test('legacy save handlers including company settings use the reconciled queue',
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
   assert.match(source, /writeQueue\.enqueue\(name, work, runWork\)/);
-  assert.match(source, /writeQueue\.enqueue\('saveBiz', work, runWork\)/);
+  assert.match(source, /await writeQueue\.enqueue\('saveBiz', \[/);
+  assert.match(source, /beginWriteUiDeferral\(context\)/);
+  assert.match(source, /serializeUiMutation\(async \(\) =>/);
+  assert.match(source, /ui\.commit\(\)/);
   assert.doesNotMatch(source, /pending\s*=\s*pending/);
 });
 
@@ -60,10 +63,12 @@ test('invoice draft deletion uses the protected RPC and issued invoices are not 
   const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   assert.match(bridge, /function wrapDocumentDelete\(\)/);
-  assert.match(bridge, /const status = String\(invoice\.st \|\| invoice\.status \|\| ''\)\.toLowerCase\(\)/);
-  assert.match(bridge, /if \(status === 'draft'\)/);
+  assert.match(bridge, /const status = String\(invoice\.status \?\? invoice\.st \?\? ''\)\.toLowerCase\(\)/);
+  assert.match(bridge, /if \(status === 'draft' \|\| status === '0'\)/);
   assert.match(bridge, /\/invoices\/\$\{serverRef\(invoice\)\}\/void/);
   assert.match(bridge, /amount_paid \|\| invoice\.paid_amount/);
+  assert.match(bridge, /await writeQueue\.enqueue\(operation, work, runWork\)/);
+  assert.match(bridge, /const refreshed = await refreshFromServer\(\)/);
   assert.match(client, /rpc\('delete_invoice_draft'/);
   assert.match(client, /method === 'DELETE'/);
 });
@@ -84,6 +89,28 @@ test('invoice issue and return paths preserve source line identity and use atomi
   assert.match(reader, /sourceLineId:\s*l\.source_line_id/);
 });
 
+
+test('item writes persist the model description and image URL returned by bootstrap', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
+  assert.match(bridge, /wrapSave\('saveItem'/);
+  assert.match(bridge, /description:\s*row\.model\s*\|\|\s*''/);
+  assert.match(bridge, /image_url:\s*row\.img\s*\|\|\s*''/);
+  assert.match(bridge, /wholesale_price:\s*Number\(row\.wholesale\)/);
+  assert.match(bridge, /opening_quantity:\s*openingQuantity/);
+  assert.match(bridge, /opening_unit_cost:\s*openingUnitCost/);
+  assert.match(bridge, /idempotency_key:\s*`item-create:\$\{row\.id\}`/);
+  assert.match(bridge, /openingMovement\.cloudId = String\(data\.opening_balance\.id\)/);
+  assert.match(reader, /img:\s*txt\(row\.image_url\)/);
+  assert.match(reader, /model:\s*txt\(row\.description\)/);
+  assert.match(reader, /manager_editable:\s*inv\.manager_editable === true/);
+  assert.match(reader, /wholesale:\s*Number\(row\.wholesale_price\)/);
+  const migration = await readFile(new URL('../supabase/migrations/20261202210000_create_item_opening_balance_and_wholesale_price.sql', import.meta.url), 'utf8');
+  assert.match(migration, /public\.record_manual_stock_movement/);
+  assert.match(migration, /inventory\.item\.create/);
+  assert.match(migration, /wholesale_price/);
+});
 
 test('production work orders persist their multi-variant outputs and lifecycle through RPCs', async () => {
   const { readFile } = await import('node:fs/promises');
@@ -174,7 +201,6 @@ test('split receipts remain one voucher and reverse atomically through the payme
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../supabase/migrations/20261122134930_202611220013_atomic_payment_reversal.sql', import.meta.url), 'utf8');
-  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   assert.match(migration, /UPDATE public\.payments SET batch_key=v_key/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.reverse_payment/);
   assert.match(migration, /reversal_journal_id/);
@@ -185,7 +211,6 @@ test('split receipts remain one voucher and reverse atomically through the payme
   assert.match(migration, /payment_allocations[\s\S]*?ADD COLUMN reversed_at timestamptz/);
   assert.match(bridge, /if \(source === 'vch'\)/);
   assert.match(bridge, /payments\/\$\{serverRef\(voucher\)\}\/reverse/);
-  assert.match(app, /src!=="vch"&&cp\.permissions\?\.inventory!==true/);
 });
 
 test('issued invoice deletion is routed to atomic stock and journal reversal', async () => {
@@ -444,10 +469,14 @@ test('posted split receipt/payment edits replace journals and allocations atomic
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../supabase/migrations/20261129230000_atomic_payment_batch_edit.sql', import.meta.url), 'utf8');
+  const createMigration = await readFile(new URL('../supabase/migrations/20261203010000_support_explicit_payment_batch_allocations.sql', import.meta.url), 'utf8');
   assert.match(bridge, /detectUpdates:\s*true/);
   assert.match(bridge, /updated\.filter\(\(c\) => c\.key === 'vch'\)/);
   assert.match(bridge, /json\('\/payments\/batch\/' \+ paymentId, 'PATCH', payload\)/);
-  assert.match(bridge, /allocations = rawAllocations\.map/);
+  assert.match(bridge, /const allocations = Object\.entries\(row\.alloc \|\| \{\}\)/);
+  assert.match(bridge, /allocations,/);
+  assert.match(bridge, /reference: \[row\.title, row\.desc\]\.filter\(Boolean\)\.join\(' — '\)/);
+  assert.match(bridge, /ربط السند بأمر إنتاج غير مدعوم/);
   assert.match(client, /rpc\('update_payment_batch'/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION private\.update_payment_batch_screen_internal/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.update_payment_batch/);
@@ -461,5 +490,87 @@ test('posted split receipt/payment edits replace journals and allocations atomic
   assert.match(migration, /Manager\.io-imported payments are protected from editing/);
   assert.match(migration, /closed accounting period cannot be edited/);
   assert.match(migration, /payment\.update/);
+  assert.match(createMigration, /CREATE OR REPLACE FUNCTION private\.create_payment_batch_screen_internal/);
+  assert.match(createMigration, /IF p_payload \? 'allocations' THEN/);
+  assert.match(createMigration, /Selected invoice allocations exceed the voucher total/);
+  assert.match(createMigration, /'batch_key',v_key/);
   assert.match(app, /cloudId:old\?\.cloudId/);
+});
+
+
+test('failed optimistic accounting and production writes snapshot the ledger before reconciliation', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const section = (start, end) => {
+    const from = source.indexOf(start);
+    assert.notEqual(from, -1, `missing write adapter: ${start}`);
+    const to = end ? source.indexOf(end, from + start.length) : source.length;
+    assert.notEqual(to, -1, `missing next adapter: ${end}`);
+    return source.slice(from, to);
+  };
+  for (const [start, end] of [
+    ["wrapSave('saveDoc'", "wrapSave('savePO'"],
+    ["wrapSave('saveJ'", "wrapSave('saveCashTransfer'"],
+    ["wrapSave('saveCashTransfer'", "wrapSave('saveItem'"],
+    ["wrapSave('saveItem'", "wrapSave('saveAcc'"],
+    ["wrapSave('saveWo'", "wrapSave('saveV'"],
+    ["wrapSave('saveV'", null],
+  ]) {
+    const adapter = section(start, end);
+    assert.match(adapter, /watch:\s*\[[^\]]*'L'/, `${start} must snapshot ledger membership`);
+    assert.match(adapter, /rollbackKeys:\s*\[[^\]]*'L'/, `${start} must restore ledger row values`);
+  }
+  assert.match(source, /captureMutationSnapshot\(state,\s*\['po',\s*'items',\s*'mv',\s*'accts',\s*'wo',\s*'je',\s*'L'\],\s*\['po',\s*'items',\s*'accts',\s*'L'\]\)/);
+  assert.match(source, /captureMutationSnapshot\(state,\s*\['po',\s*'L'\],\s*\['po',\s*'L'\]\)/);
+});
+
+
+test('item edits route to the tenant-checked RPC and preserve model and image fields', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
+  assert.ok(client.includes("path.match(/^\\/inventory\\/items\\/(\\d+)$/)"), 'item PATCH route must match a numeric item id');
+  assert.match(client, /method === 'PATCH'[\s\S]*?rpc\('update_item'/);
+  assert.match(client, /p_item_id:Number\(match\[1\]\)/);
+  assert.match(bridge, /description:\s*row\.model\s*\|\|\s*''/);
+  assert.match(bridge, /image_url:\s*row\.img\s*\|\|\s*''/);
+  assert.match(reader, /img:\s*txt\(row\.image_url\)/);
+  assert.match(reader, /model:\s*txt\(row\.description\)/);
+});
+
+
+test('damage linked to a work order is rejected rather than silently misposted', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const start = bridge.indexOf("wrapSave('saveWo'");
+  const end = bridge.indexOf("wrapSave('saveV'", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const adapter = bridge.slice(start, end);
+  assert.match(adapter, /if \(Number\(row\?\.po\) > 0\)/);
+  assert.match(adapter, /لم يتم حفظ الحركة/);
+  assert.match(adapter, /data: null, error: new Error\(message\)/);
+});
+
+
+test('invoice bridge preserves free-line accounts and blocks unsupported invoice paths', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bridge = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
+  const bootstrap = await readFile(new URL('../supabase/migrations/20261203000000_bootstrap_manager_sales_editability.sql', import.meta.url), 'utf8');
+  assert.match(bridge, /account_id:\s*line\.a\s*\?\s*serverIdOf\(accounts\s*\|\|\s*\[\],\s*line\.a\)/);
+  assert.match(bridge, /لا يمكن إنشاء صنف جديد من داخل فاتورة المشتريات/);
+  assert.match(bridge, /توجيه فاتورة مشتريات مباشرة إلى أمر إنتاج غير مدعوم/);
+  assert.match(bridge, /due_date: doc\.due \? day\(doc\.due\) : null/);
+  assert.doesNotMatch(bridge, /reference: doc\.ref \|\| ''/);
+  assert.doesNotMatch(reader, /ref: inv\.reference \|\| ''/);
+  assert.doesNotMatch(bootstrap, /'reference',i\.reference/);
+  assert.match(bridge, /إرفاق صورة بالفاتورة غير مدعوم/);
+  assert.match(bridge, /إرفاق صورة بالسند غير مدعوم/);
+  assert.match(bridge, /work-order-output-item:/);
+  assert.match(bridge, /const allocations = Object\.entries\(row\.alloc \|\| \{\}\)/);
+  assert.match(bridge, /allocations,/);
+  assert.doesNotMatch(app, /i=\{id:itemId,cloudId:String\(itemId\)/);
 });

@@ -18,11 +18,14 @@ def test_all_legacy_modules_share_one_supabase_client_module():
 
 
 def test_all_data_readers_share_one_read_bridge_module():
-    assert versions(r"read-bridge\.js\?v=(\d+)") == {"15"}
+    assert versions(r"read-bridge\.js\?v=(\d+)") == {"16"}
 
 
 def test_all_data_writers_share_one_write_bridge_module():
-    assert versions(r"write-bridge\.js\?v=(\d+)") == {"17"}
+    assert versions(r"write-bridge\.js\?v=(\d+)") == {"18"}
     index = (ROOT / "legacy/index.html").read_text(encoding="utf-8")
-    assert "installWriteBridge } from './js/write-bridge.js?v=17'" in index
-    assert "database-first.js?v=15" in index
+    database_first = (ROOT / "legacy/js/database-first.js").read_text(encoding="utf-8")
+    assert "modulepreload" in index and "./js/write-bridge.js?v=18" in index
+    assert "database-first.js?v=16" in index
+    assert "installWriteBridge();" in database_first
+    assert "installWriteBridge();" not in index

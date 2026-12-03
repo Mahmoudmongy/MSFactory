@@ -31,7 +31,8 @@ function factoryRenderReportsScreen(){
    '<div class="factory-report-grid">'+groups.map(group=>'<article class="factory-report-group"><h3>'+group.title+'<span>'+group.ids.length+(LANGEN?' reports':' تقارير')+'</span></h3><ul>'+group.ids.map(id=>{const item=RL.find(row=>row[0]===id);return item?'<li data-report-title="'+item[1]+'"><button type="button" data-report-open="'+id+'" onclick="R.rep=\''+id+'\';render()">'+item[1]+'</button></li>':''}).join('')+'</ul></article>').join('')+'</div><p id="factory-report-empty" class="mu" hidden>لا توجد تقارير مطابقة لبحثك.</p>';
  }
  const sqlButton=["tb","is","bs","sv"].includes(R.rep)?'<button type="button" class="g" data-sql-report="'+R.rep+'" onclick="loadSqlReport(this.dataset.sqlReport)">عرض التقرير من قاعدة البيانات</button>':"";
- FL.reports=FL.reports||{from:R.from||"",to:R.to||td(),cat:R.cat||"all"};
+ const masterPeriod=factoryReportingPeriod();
+ FL.reports=FL.reports||{from:masterPeriod.from,to:masterPeriod.to,cat:R.cat||"all"};
  R.from=fv("reports","from");R.to=fv("reports","to")||td();R.cat=fv("reports","cat")||"all";
  const filters=fbar("reports",[["from","date","من تاريخ"],["to","date","إلى تاريخ"],["cat","sel","نوع المنتجات",[["all","الكل"],["mfg","تصنيع"],["sup","مشتريات (بضاعة من بره)"]]]]);
  return ph((RL.find(r=>r[0]==R.rep)||[])[1],sqlButton+`<button class="g" onclick="repPrint()">🖨️ طباعة</button><button class="g" onclick="R.rep='';render()">كل التقارير</button>`)+filters+REP[R.rep]();

@@ -31,8 +31,6 @@ LEGACY_JOURNAL_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "journal.js").r
 LEGACY_TIMELINE_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "timeline.js").read_text(encoding="utf-8")
 LEGACY_DOCUMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "documents.js").read_text(encoding="utf-8")
 LEGACY_VOUCHERS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "vouchers.js").read_text(encoding="utf-8")
-LEGACY_SIDEBAR_JS = (ROOT / "legacy" / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
-LEGACY_SETTINGS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "settings.js").read_text(encoding="utf-8")
 LEGACY_STATEMENTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "statements.js").read_text(encoding="utf-8")
 LEGACY_REPORTS_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "reports.js").read_text(encoding="utf-8")
 LEGACY_SCREEN_MANAGEMENT_JS = (ROOT / "legacy" / "js" / "ui" / "screens" / "screen-management.js").read_text(encoding="utf-8")
@@ -374,7 +372,8 @@ def test_selects_are_typed_into_in_place_not_a_second_box_above_them() -> None:
     assert "اكتب هنا لتصفية القائمة" not in LEGACY_JS
     assert "factory-select-search-control" not in LEGACY_JS
     assert ".factory-select-search-control" not in LEGACY_CSS
-    assert ".filter-card>.filter-controls>.filter-actions{grid-column:1/-1}" in LEGACY_CSS
+    filter_css = read("legacy/css/msfactory-rebuild.css")
+    assert ".filter-card .filter-actions" in filter_css
 
 
 def test_combobox_keeps_the_native_select_for_existing_callers() -> None:
@@ -578,7 +577,8 @@ def test_filter_controls_share_available_horizontal_space_before_wrapping() -> N
     assert "grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important" in LEGACY_CSS
     assert ".filter-card>.filter-controls>.factory-global-search" in LEGACY_CSS
     assert "grid-column:auto!important" in LEGACY_CSS
-    assert ".filter-card>.filter-controls>.filter-actions" in LEGACY_CSS
+    filter_css = read("legacy/css/msfactory-rebuild.css")
+    assert ".filter-card .filter-actions" in filter_css
     assert "@media(max-width:420px)" in LEGACY_CSS
 
 def test_boot_branding_cache_waits_for_database_hydration() -> None:
@@ -796,13 +796,43 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 def test_preview_deploy_rejects_refs_that_do_not_contain_main():
     source = (WORKFLOWS / "deploy-preview.yml").read_text(encoding="utf-8")
 
-    assert "git fetch origin main --no-tags" in source
-    assert "git merge-base --is-ancestor origin/main HEAD" in source
+    assert "git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main +refs/heads/preview:refs/remotes/origin/preview" in source
+    assert "git merge-base --is-ancestor origin/main \"$TESTED_SHA\"" in source
+    assert "current_preview=\"$(git rev-parse origin/preview)\"" in source
     assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
     assert 'grep -Fq "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt' in source
     assert "Set the repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
     assert "d6d9e923e57e3b039156162fc231617e" not in source
     assert "b104119c82a95a362525a2c1467cf7e0" not in source
+
+
+
+def test_preview_deploy_rechecks_main_before_applying_production_migrations():
+    workflow = read(".github/workflows/deploy-preview.yml")
+    step = workflow.split("Reconfirm Preview head immediately before applying Production migrations", 1)[1].split(
+        "Apply and verify pending Production database migrations", 1
+    )[0]
+    assert "+refs/heads/main:refs/remotes/origin/main" in step
+    assert 'git merge-base --is-ancestor origin/main "$TESTED_SHA"' in step
+
+
+def test_preview_deploy_runs_only_after_successful_ci_for_current_preview_head():
+    source = (WORKFLOWS / "deploy-preview.yml").read_text(encoding="utf-8")
+    ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+
+    assert "workflow_run:" in source
+    assert 'workflows: ["CI"]' in source
+    assert "branches: [preview]" in source
+    assert "github.event.workflow_run.conclusion == 'success'" in source
+    assert "github.event.workflow_run.event == 'push'" in source
+    assert "github.event.workflow_run.head_branch == 'preview'" in source
+    assert "ref: ${{ github.event.workflow_run.head_sha }}" in source
+    assert 'if [ "$current_preview" != "$TESTED_SHA" ]' in source
+    assert "This stale deployment is blocked" in source
+    assert "Reconfirm Preview head immediately before applying Production migrations" in source
+    assert "Preview changed during the build" in source
+    assert "'preview'," in ci
+    assert "on:\n  push:" not in source
 
 
 def test_production_deploy_requires_current_main_and_live_supabase_target():
@@ -812,6 +842,7 @@ def test_production_deploy_requires_current_main_and_live_supabase_target():
     assert "github.event.workflow_run.event == 'push'" in source
     assert "github.event.workflow_run.head_branch == 'main'" in source
     assert "git merge-base --is-ancestor origin/main HEAD" in source
+    assert "git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main" in source
     assert "lwdoxnetioqtgmkloygp.supabase.co" in source
     assert "wgdldjvmjrvpzqivauii.supabase.co" in source
     assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
@@ -892,7 +923,7 @@ def test_extracted_screens_keep_required_runtime_dependencies() -> None:
 
 
 def test_business_mutations_stay_out_of_ui_enhancements() -> None:
-    for name in ("factorySaveAcc", "factorySaveAccName", "factoryAddWh", "undoRef"):
+    for name in ("factorySaveAcc", "factorySaveAccName", "factoryAddWh"):
         assert f"function {name}(" in LEGACY_JS or f"async function {name}(" in LEGACY_JS
         assert f"function {name}(" not in LEGACY_ENHANCEMENTS_JS
         assert f"async function {name}(" not in LEGACY_ENHANCEMENTS_JS
@@ -907,6 +938,11 @@ def test_business_mutations_stay_out_of_ui_enhancements() -> None:
     assert "function factoryDelRef(" not in LEGACY_JS
     assert "delRef=factoryDelRef;" in LEGACY_JS
     assert "delRef=factoryDelRef;" not in LEGACY_ENHANCEMENTS_JS
+    assert "undoRef(" not in LEGACY_JS
+    bridge = read("legacy/js/write-bridge.js")
+    assert "function wrapDocumentDelete()" in bridge
+    assert "window.delGo = wrapped" in bridge
+    assert "await writeQueue.enqueue(operation, work, runWork)" in bridge
 
 
 
@@ -922,14 +958,18 @@ def test_document_review_helpers_have_one_owner_before_app_runtime() -> None:
 
 
 def test_searchable_dropdowns_are_portalled_and_positioned_outside_modal_clipping():
-    start = LEGACY_ENHANCEMENTS_JS.index("const render=query=>")
-    end = LEGACY_ENHANCEMENTS_JS.index("const choose=index=>", start)
-    assert "list.dataset.factoryDropdownPortal='1'" in LEGACY_ENHANCEMENTS_JS
-    assert "requestAnimationFrame(positionList)" in LEGACY_ENHANCEMENTS_JS[start:end]
-    assert "list.appendChild(empty);active=-1;\n    if(open)requestAnimationFrame(positionList);" in LEGACY_ENHANCEMENTS_JS
-    assert "list.style.position='fixed'" in LEGACY_ENHANCEMENTS_JS
+    start = LEGACY_ENHANCEMENTS_JS.index("function factoryEnhanceNameSelects(root)")
+    end = LEGACY_ENHANCEMENTS_JS.index("const DATE_BOX_DISPLAY", start)
+    enhancer = LEGACY_ENHANCEMENTS_JS[start:end]
+    overlays = read("legacy/css/overlays.css")
+    assert 'list.dataset.factoryDropdownPortal="1"' in enhancer
+    assert 'list.style.position="fixed"' in enhancer
+    assert 'list.style.zIndex="100150"' in enhancer
+    assert 'list.style.top=showAbove?"auto"' in enhancer
+    assert 'window.visualViewport?.addEventListener("resize",onViewportChange)' in enhancer
+    assert "factoryEnsureOverlayStyles();" in enhancer
+    assert ".factory-search-options{" in overlays
     assert 'event.target?.closest?.("[data-factory-dropdown-portal]")' in LEGACY_DIALOGS_JS
-
 
 def test_invoice_editor_uses_a_compact_responsive_dialog():
     assert "factory-modal-invoice" in LEGACY_DIALOGS_JS
@@ -960,6 +1000,8 @@ def test_customer_supplier_statement_has_running_debit_credit_and_document_actio
     assert "<th>مدين</th><th>دائن</th><th>الرصيد</th>" in LEGACY_JS
     assert "إجراءات" in LEGACY_JS
     assert "invoiceEditAction(record)" in LEGACY_JS
+    assert "factoryPermissionScreenForSource(src,record?.id)" in LEGACY_JS
+    assert 'can("del",permissionScreen)' in LEGACY_JS
     assert "delRef('vch'," in LEGACY_JS and "delRef('je'," in LEGACY_JS
     assert "factory-party-statement-summary" in LEGACY_JS
     assert "function mapJournal(rows)" in (ROOT / "legacy/js/read-bridge.js").read_text(encoding="utf-8")
@@ -1068,7 +1110,8 @@ def test_filter_row_order_actions_and_session_period_visibility():
     assert 'if(typeof FL[k]._dateOpen!=="boolean")FL[k]._dateOpen=false;' in fbar
     assert "dateOpen=!!FL[k]._dateOpen" in fbar
     assert 'mainCfg.filter(c=>c[1]!=="date"' in fbar
-    assert "search+fields+clearButton" in fbar
+    assert 'search+fields+\'<div class="filter-actions">\'+actions+clearButton' in fbar
+    assert 'class="row filter-controls">' in fbar
     assert "filter-actions" in fbar and "periods+dateToggle" in fbar
     assert 'class="g filter-clear"' in fbar
     assert "clearFactoryFilters" in fbar
@@ -1076,10 +1119,183 @@ def test_filter_row_order_actions_and_session_period_visibility():
     assert "function persistFilterDateUi(key,open)" in app
     assert "persistFilterDateUi(key,open);" in app
     assert "FILTER_DATE_UI_KEY" not in app
-    assert "#cn main .filter-card>.filter-actions" in css
-    assert "filter-date-toggle{margin-inline-start:auto" in css
+    assert ".filter-card .filter-actions" in css
+    assert "grid-column:1/-1!important;align-items:center!important" in css
+    assert "grid-column:span 2!important;align-items:flex-end!important" not in css
+    assert ".filter-value-field.factory-global-search::before" in css
+    assert "height:38px!important" in css
 
 def test_shared_filter_renderer_has_no_legacy_duplicate():
     app = read("legacy/js/app.js")
     assert "function fbar(k,cfg)" not in app
     assert "var fbar=factoryFbar;" in app
+
+
+def test_date_and_searchable_select_wrappers_do_not_stretch_form_rows_on_desktop() -> None:
+    css = read("legacy/css/msfactory-rebuild.css")
+    for root in ("#cn main", "#m"):
+        assert f"{root} .fpage .factory-date-box" in css
+        assert f"{root} .fpage .factory-date-box>input" in css
+        assert f"{root} .fpage .row>div>.factory-search-select" in css
+        assert f"{root} .fpage .field-pair>.factory-search-select" in css
+    assert "flex:0 0 auto!important" in css
+    assert "margin-block:0" in css
+
+def test_shared_filter_renderer_offers_year_preset_for_every_screen() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function factoryFbar(k,cfg)")
+    end = app.index("function filterAdvancedToggle", start)
+    renderer = app[start:end]
+    assert '[["d","اليوم"],["w","الأسبوع"],["m","الشهر"],["y","السنة"]]' in renderer
+    assert 'const offset=(k==="d"||k==="w"||k==="m"||k==="y")' in app
+    assert 'if(k==="y")' in app
+
+
+def test_searchable_dropdowns_portal_above_modal_overflow_and_follow_mobile_viewport():
+    enhancer = read("legacy/js/ui/enhancements.js")
+    dialogs = read("legacy/js/ui/dialogs.js")
+    rebuild_css = read("legacy/css/msfactory-rebuild.css")
+    assert 'list.dataset.factoryDropdownPortal="1"' in enhancer
+    assert 'document.body.appendChild(list)' in enhancer
+    assert 'list.style.position="fixed"' in enhancer
+    assert 'list.style.zIndex="100150"' in enhancer
+    assert 'window.visualViewport?.addEventListener("resize",onViewportChange)' in enhancer
+    assert 'window.visualViewport?.removeEventListener("resize",onViewportChange)' in enhancer
+    app = read("legacy/js/app.js")
+    assert 'node.querySelector?.("select")' in app
+    assert "records.some(r=>r.addedNodes.length)" not in app
+    assert 'event.target?.closest?.("[data-factory-dropdown-portal]")' in dialogs
+    assert "z-index:100000!important" in LEGACY_DIALOGS_CSS
+    assert "z-index:100200" in rebuild_css
+    assert "z-index:100300!important" in rebuild_css
+    overlays_css = read("legacy/css/overlays.css")
+    assert '[dir="ltr"] .factory-search-options button{text-align:left}' in overlays_css
+
+
+def test_new_item_form_requires_an_explicit_active_leaf_warehouse():
+    form = LEGACY_JS[LEGACY_JS.index("function itemForm("):LEGACY_JS.index("function saveItem(")]
+    assert '<option value="" ${!i||!i.wh?"selected":""}>اختر المخزن الافتراضي</option>' in form
+    assert "S.wh.filter(w=>!w.isGroup&&(w.active||(i&&i.wh==w.id)))" in form
+    save = LEGACY_JS[LEGACY_JS.index("function saveItem("):LEGACY_JS.index("function wForm(")]
+    assert 'if(!o.wh){toast("اختر المخزن الافتراضي");return}' in save
+
+
+def test_journal_reversal_uses_only_the_exact_screen_and_delete_permissions():
+    start = LEGACY_JS.index("function delGo(")
+    body = LEGACY_JS[start:LEGACY_JS.index("function tpr(", start)]
+    assert 'if(!can("del"))return;' in body
+    assert "effectPermission" not in body
+    assert "cp.permissions" not in body
+
+    ref_start = LEGACY_JS.index("function delRef(")
+    ref_body = LEGACY_JS[ref_start:LEGACY_JS.index("function delGo(", ref_start)]
+    assert 'if(!can("del",targetScreen))return;' in ref_body
+    assert "window.__factoryPermissionScreenOverride=targetScreen" in ref_body
+
+def test_permission_context_follows_nested_modal_pages_and_returns_to_parent():
+    app = read("legacy/js/app.js")
+    assert "const can=(p,screenOverride)=>" in app
+    assert "screenOverride||window.__factoryPermissionScreenOverride||tab" in app
+    assert "if(cp?.is_admin)return true;" in app
+    assert "permissionScreen:window.__factoryPermissionScreenOverride||null" in app
+    assert "window.__factoryPermissionScreenOverride=t.permissionScreen||null" in app
+    assert "function editRef(src,id,screenOverride)" in app
+    assert "window.factoryPermissionScreenForSource=factoryPermissionScreenForSource" in app
+    assert "function delRef(src,id,screenOverride)" in app
+    assert 'window.__factoryPermissionScreenOverride=null;render()' in app
+
+
+def test_assistant_requires_partner_choice_and_includes_completed_production_orders():
+    assistant = read("legacy/js/ui/screens/assistant.js")
+    app = read("legacy/js/app.js")
+    assert '<option value="">— اختر عميلًا —</option>' in assistant
+    assert 'const orders=(S.po||[]).slice().sort(' in assistant
+    assert 'filter(o=>Number(o.st)<2)' not in assistant
+    assert 'kind==="supplier"?"— اختر موردًا —":"— اختر عميلًا —"' in app
+
+
+def test_searchable_combo_cleanup_uses_one_shared_detach_observer():
+    js = read("legacy/js/ui/enhancements.js")
+    start = js.index("function factoryEnhanceCombos(")
+    end = js.index("\nfunction ", start + 10)
+    combo = js[start:end]
+    assert "const factoryComboCleanupRegistry = new Set();" in js
+    assert "factoryComboCleanupObserver=new MutationObserver" in js
+    assert "const selectObserver=new MutationObserver" in combo
+    assert "selectObserver.disconnect();" in combo
+    assert "factoryRegisterComboCleanup(cleanupIfDetached);" in combo
+    assert "factoryUnregisterComboCleanup(cleanupIfDetached);" in combo
+    assert "detachedObserver" not in combo
+
+
+def test_rebuild_overlay_and_sidebar_styles_have_one_authoritative_owner():
+    style = read("legacy/css/style.css")
+    rebuild = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-zero-account-toggle{" not in style
+    assert ".factory-zero-account-toggle{" in rebuild
+    assert ".fc-list[data-factory-dropdown-portal]" in style
+    assert ".fc-list[data-factory-dropdown-portal]" not in rebuild
+    assert "#app.sidebar-hidden #sb" not in style
+    assert "#app.sidebar-hidden #sb" not in rebuild
+    assert "#sb.icons-only{" in style
+    assert "#sb.icons-only .sb-nav-scroll>a" in rebuild
+
+
+def test_dark_mode_uses_contrast_safe_filter_and_action_colours():
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert 'filter-quick-period.on{background:var(--pr-fill,var(--pr));color:var(--on-pr,#fff)' in css
+    for action in ("view", "edit", "delete", "undo", "print", "start", "deliver", "cost", "restore", "open"):
+        assert f':root:not([data-theme="light"]) .factory-icon-action[data-factory-action-icon="{action}"]' in css
+
+def test_named_search_dropdown_shows_all_choices_when_opened():
+    start = LEGACY_ENHANCEMENTS_JS.index("function factoryEnhanceNameSelects(root)")
+    end = LEGACY_ENHANCEMENTS_JS.index("const DATE_BOX_DISPLAY", start)
+    body = LEGACY_ENHANCEMENTS_JS[start:end]
+    open_start = body.index("const openList=()=>")
+    open_end = body.index('input.addEventListener("focus",openList)', open_start)
+    assert 'draw("");' in body[open_start:open_end]
+    assert "draw(input.value)" not in body[open_start:open_end]
+
+
+def test_summary_period_actions_follow_requested_rtl_order_and_migrate_legacy_preferences():
+    home = read("legacy/js/ui/screens/home.js")
+    titles = home.split("const HOME_ACTION_TITLES={", 1)[1].split("};", 1)[0]
+    assert 'export:"تصدير (Excel)",period:"تحديد الفترة",clear:"مسح الفلاتر",' in titles
+    assert 'year:"السنة",month:"الشهر",week:"الأسبوع",today:"اليوم"' in titles
+    assert 'const legacyDefault=["today","week","month","period","clear","export"];' in home
+    assert 'const legacyDefaultWithYear=["today","week","month","year","period","clear","export"];' in home
+    assert 'const legacyRequested=["export","period","clear","month","week","today"];' in home
+    assert 'order=["export","period","clear","year","month","week","today"]' in home
+
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert "direction:ltr;flex-direction:row-reverse" in css
+
+
+def test_dashboard_period_actions_match_the_summary_rtl_reading_order():
+    dashboard = read("legacy/js/ui/screens/dashboard.js")
+    start = dashboard.index("function periodBar()")
+    end = dashboard.index("function wirePeriodBar()", start)
+    period = dashboard[start:end]
+    positions = [
+        period.index("data-period-export"),
+        period.index("data-period-toggle"),
+        period.index("data-period-reset"),
+        period.index("dash-period-presets"),
+    ]
+    assert positions == sorted(positions)
+    assert '["today","week","month","year"]' in period
+
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".home-period-card .home-period-actions" in css
+    assert "flex-direction:row-reverse" in css
+
+
+def test_named_search_selects_share_the_detach_cleanup_observer():
+    js = read("legacy/js/ui/enhancements.js")
+    start = js.index("function factoryEnhanceNameSelects(root)")
+    end = js.index("const DATE_BOX_DISPLAY", start)
+    enhancer = js[start:end]
+    assert "factoryRegisterComboCleanup(cleanupIfDetached);" in enhancer
+    assert "factoryUnregisterComboCleanup(cleanupIfDetached);" in enhancer
+    assert "new MutationObserver" not in enhancer
+    assert "cleanupObserver" not in enhancer

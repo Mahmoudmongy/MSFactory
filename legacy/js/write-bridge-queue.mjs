@@ -25,7 +25,9 @@ export function createWriteQueue({ refresh, notify = () => {}, onError = () => {
   function enqueue(name, work, execute) {
     const operation = pending.then(async () => {
       if (needsReconciliation && !(await reconcile())) {
-        throw new Error('تعذر تحديث البيانات من قاعدة البيانات؛ تم إيقاف الحفظ مؤقتاً لحماية البيانات.');
+        const error = new Error('تعذر تحديث البيانات من قاعدة البيانات؛ تم إيقاف الحفظ مؤقتاً لحماية البيانات.');
+        notify(error.message);
+        throw error;
       }
 
       try {

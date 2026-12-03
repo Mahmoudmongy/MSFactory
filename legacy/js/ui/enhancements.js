@@ -1,4 +1,22 @@
 /* MSFactory UI — shared DOM enhancements for tables, filters and forms. */
+const factoryComboCleanupRegistry = new Set();
+let factoryComboCleanupObserver = null;
+function factoryRegisterComboCleanup(cleanup){
+ factoryComboCleanupRegistry.add(cleanup);
+ if(!factoryComboCleanupObserver&&document.body){
+  factoryComboCleanupObserver=new MutationObserver(()=>{
+   for(const check of [...factoryComboCleanupRegistry])check();
+  });
+  factoryComboCleanupObserver.observe(document.body,{childList:true,subtree:true});
+ }
+}
+function factoryUnregisterComboCleanup(cleanup){
+ factoryComboCleanupRegistry.delete(cleanup);
+ if(!factoryComboCleanupRegistry.size&&factoryComboCleanupObserver){
+  factoryComboCleanupObserver.disconnect();
+  factoryComboCleanupObserver=null;
+ }
+}
 function factoryEnhanceCombos(root){
  if(!root?.querySelectorAll)return;
  root.querySelectorAll("select:not(#who):not([multiple])").forEach(select=>{
@@ -40,7 +58,7 @@ function factoryEnhanceCombos(root){
   const options=()=>[...select.options];
   const positionList=()=>{
    if(!open||list.hidden||!input.isConnected)return;
-   const rect=input.getBoundingClientRect(),vw=window.innerWidth,vh=window.innerHeight;
+   const rect=input.getBoundingClientRect(),viewport=window.visualViewport,vw=viewport?.width||window.innerWidth,vh=viewport?.height||window.innerHeight;
    const width=Math.min(rect.width,Math.max(160,vw-16));
    const left=Math.max(8,Math.min(rect.left,vw-width-8));
    const below=Math.max(0,vh-rect.bottom-8),above=Math.max(0,rect.top-8);
@@ -125,19 +143,25 @@ function factoryEnhanceCombos(root){
   input.addEventListener("blur",()=>{setTimeout(()=>{if(!picked)close()},120)});
 
   // Callers rebuild `select.innerHTML` in place; keep the visible field in step.
-  new MutationObserver(()=>{if(!open)syncInput();else render(input.value)})
-   .observe(select,{childList:true,subtree:true});
+  const selectObserver=new MutationObserver(()=>{if(!open)syncInput();else render(input.value)});
+  selectObserver.observe(select,{childList:true,subtree:true});
   select.addEventListener("change",()=>{if(!open)syncInput()});
-  document.addEventListener('scroll',positionList,true);
-  window.addEventListener('resize',positionList);
-  const detachedObserver=new MutationObserver(()=>{
-   if(input.isConnected)return;
+  const onViewportChange=()=>requestAnimationFrame(positionList);
+  document.addEventListener('scroll',onViewportChange,true);
+  window.addEventListener('resize',onViewportChange);
+  window.visualViewport?.addEventListener('resize',onViewportChange);
+  window.visualViewport?.addEventListener('scroll',onViewportChange);
+  const cleanupIfDetached=()=>{
+   if(input.isConnected&&select.isConnected)return;
    list.remove();
-   document.removeEventListener('scroll',positionList,true);
-   window.removeEventListener('resize',positionList);
-   detachedObserver.disconnect();
-  });
-  detachedObserver.observe(document.body,{childList:true,subtree:true});
+   selectObserver.disconnect();
+   document.removeEventListener('scroll',onViewportChange,true);
+   window.removeEventListener('resize',onViewportChange);
+   window.visualViewport?.removeEventListener('resize',onViewportChange);
+   window.visualViewport?.removeEventListener('scroll',onViewportChange);
+   factoryUnregisterComboCleanup(cleanupIfDetached);
+  };
+  factoryRegisterComboCleanup(cleanupIfDetached);
 
   syncInput();
  });
@@ -322,22 +346,86 @@ function factoryEnh(){const root=ACT||document;factoryNormalizeFormActions(root)
   try{d.open=localStorage.getItem(k)==="1"}catch(_){}
  });root.querySelectorAll("[data-factory-global-search]").forEach(factorySearchApply);if(typeof compactFormFields==="function")compactFormFields(root);factorySyncDateBoxes(root);factoryRefreshEndDates();factoryStartDayRollover();}
 
+function factoryEnsureOverlayStyles(){
+ if(document.getElementById("factory-overlays-css"))return;
+ const link=document.createElement("link");link.id="factory-overlays-css";link.rel="stylesheet";link.href="./css/overlays.css?v=1";
+ document.head.appendChild(link);
+}
+window.factoryEnsureOverlayStyles = factoryEnsureOverlayStyles;
 function factoryEnhanceNameSelects(root){
  const ids=["pt","vp","wi","it","materialItem","materialWarehouse","a0","pwh","ty","ww","rw"];
  root.querySelectorAll("select").forEach(sel=>{
   if(!ids.includes(sel.id)||sel.multiple||sel.dataset.factorySearchReady==="1")return;
-  // This enhancer owns the field once it runs, so the generic combo wrapper must
-  // not add a second box for the same select.
   if(sel.dataset.factoryCombo==="1")return;
+  factoryEnsureOverlayStyles();
   sel.dataset.factorySearchReady="1";
-  const wrapper=document.createElement("div");wrapper.className="factory-search-select";
-  const input=document.createElement("input");input.type="search";input.autocomplete="off";input.spellcheck=false;
+  const wrapper=document.createElement("div");wrapper.className="factory-search-select";wrapper.style.position="relative";wrapper.style.display="block";wrapper.style.minWidth="0";wrapper.style.flex="1 1 180px";
+  const input=document.createElement("input");input.type="search";input.autocomplete="off";input.spellcheck=false;input.style.width="100%";input.style.minWidth="0";
   input.placeholder=({pt:"ابحث باسم العميل أو المورد",vp:"ابحث باسم الطرف",wi:"ابحث باسم الصنف",it:"— اختر صنفًا —",materialItem:"ابحث باسم المادة",materialWarehouse:"ابحث باسم المخزن",a0:"ابحث باسم المخزن",pwh:"ابحث باسم المخزن",ty:"ابحث باسم المخزن",ww:"ابحث باسم المخزن",rw:"ابحث باسم المخزن"})[sel.id]||"اكتب الاسم للاختيار";
+  input.setAttribute("aria-haspopup","listbox");input.setAttribute("aria-expanded","false");
   const list=document.createElement("div");list.className="factory-search-options";list.hidden=true;list.setAttribute("role","listbox");
+  list.dataset.factoryDropdownPortal="1";list.style.position="fixed";list.style.zIndex="100150";list.style.maxWidth="calc(100vw - 16px)";
   const selected=()=>sel.options[sel.selectedIndex]?.textContent?.trim()||"";
-  const draw=filter=>{const q=String(filter||"").trim().toLocaleLowerCase("ar");list.replaceChildren();[...sel.options].filter(o=>!q||o.textContent.toLocaleLowerCase("ar").includes(q)).slice(0,80).forEach(o=>{const b=document.createElement("button");b.type="button";b.textContent=o.textContent.trim();b.setAttribute("role","option");b.addEventListener("pointerdown",e=>e.preventDefault());b.addEventListener("click",()=>{sel.value=o.value;input.value=o.textContent.trim();list.hidden=true;sel.dispatchEvent(new Event("change",{bubbles:true}))});list.appendChild(b)});if(!list.childElementCount){const empty=document.createElement("div");empty.className="factory-search-empty";empty.textContent="لا توجد أسماء مطابقة";list.appendChild(empty)}};
-  input.value=selected();input.dataset.lastValue=sel.value;input.addEventListener("focus",()=>{if(input.dataset.lastValue!==sel.value){input.value=selected();input.dataset.lastValue=sel.value}draw(input.value);list.hidden=false});input.addEventListener("input",()=>{draw(input.value);list.hidden=false});input.addEventListener("keydown",e=>{if(e.key==="Escape"){list.hidden=true;input.blur()}if(e.key==="Enter"){const first=list.querySelector("button");if(first){e.preventDefault();first.click()}}});
-  sel.addEventListener("change",()=>{input.value=selected();input.dataset.lastValue=sel.value});sel.insertAdjacentElement("beforebegin",wrapper);wrapper.append(input,list);wrapper.append(sel);sel.style.display="none";
+  const closeList=()=>{list.hidden=true;input.setAttribute("aria-expanded","false");};
+  const positionList=()=>{
+   if(list.hidden||!wrapper.isConnected||!input.isConnected){closeList();return;}
+   const rect=input.getBoundingClientRect(),viewport=window.visualViewport;
+   const vw=viewport?.width||window.innerWidth,vh=viewport?.height||window.innerHeight;
+   if(!rect.width||rect.bottom<0||rect.top>vh){closeList();return;}
+   const below=Math.max(0,vh-rect.bottom-8),above=Math.max(0,rect.top-8);
+   const showAbove=below<150&&above>below;
+   list.style.left=Math.max(8,Math.min(rect.left,vw-rect.width-8))+"px";
+   list.style.width=Math.min(rect.width,vw-16)+"px";
+   list.style.right="auto";
+   list.style.top=showAbove?"auto":(rect.bottom+3)+"px";
+   list.style.bottom=showAbove?(vh-rect.top+3)+"px":"auto";
+   list.style.maxHeight=Math.max(80,Math.min(260,showAbove?above:below))+"px";
+   list.dir=input.closest("[dir]")?.getAttribute("dir")||document.documentElement.dir||"rtl";
+  };
+  const draw=filter=>{
+   const q=String(filter||"").trim().toLocaleLowerCase("ar");list.replaceChildren();
+   [...sel.options].filter(o=>!q||o.textContent.toLocaleLowerCase("ar").includes(q)).slice(0,80).forEach(o=>{
+    const b=document.createElement("button");b.type="button";b.textContent=o.textContent.trim();b.setAttribute("role","option");
+    b.addEventListener("pointerdown",e=>e.preventDefault());
+    b.addEventListener("click",()=>{sel.value=o.value;input.value=o.textContent.trim();input.dataset.lastValue=sel.value;closeList();sel.dispatchEvent(new Event("change",{bubbles:true}))});
+    list.appendChild(b);
+   });
+   if(!list.childElementCount){const empty=document.createElement("div");empty.className="factory-search-empty";empty.textContent="لا توجد أسماء مطابقة";list.appendChild(empty);}
+  };
+  const openList=()=>{
+   if(input.dataset.lastValue!==sel.value){input.value=selected();input.dataset.lastValue=sel.value;}
+   // Opening the picker should expose the full choice set; typing then filters it.
+   draw("");list.hidden=false;input.setAttribute("aria-expanded","true");positionList();
+  };
+  input.value=selected();input.dataset.lastValue=sel.value;
+  input.addEventListener("focus",openList);
+  input.addEventListener("input",()=>{draw(input.value);list.hidden=false;input.setAttribute("aria-expanded","true");positionList();});
+  input.addEventListener("keydown",e=>{
+   if(e.key==="Escape"){closeList();input.blur();}
+   if(e.key==="Enter"){const first=list.querySelector("button");if(first){e.preventDefault();first.click();}}
+  });
+  input.addEventListener("blur",()=>{if(!list.contains(document.activeElement))closeList();});
+  sel.addEventListener("change",()=>{input.value=selected();input.dataset.lastValue=sel.value;closeList();});
+  sel.insertAdjacentElement("beforebegin",wrapper);wrapper.append(input,sel);sel.style.display="none";
+  document.body.appendChild(list);
+  const onOutsidePointerDown=event=>{if(!wrapper.contains(event.target)&&!list.contains(event.target))closeList();};
+  const onViewportChange=()=>positionList();
+  document.addEventListener("pointerdown",onOutsidePointerDown,true);
+  document.addEventListener("scroll",onViewportChange,true);
+  window.addEventListener("resize",onViewportChange);
+  window.visualViewport?.addEventListener("resize",onViewportChange);
+  window.visualViewport?.addEventListener("scroll",onViewportChange);
+  const cleanupIfDetached=()=>{
+   if(wrapper.isConnected)return;
+   closeList();list.remove();
+   document.removeEventListener("pointerdown",onOutsidePointerDown,true);
+   document.removeEventListener("scroll",onViewportChange,true);
+   window.removeEventListener("resize",onViewportChange);
+   window.visualViewport?.removeEventListener("resize",onViewportChange);
+   window.visualViewport?.removeEventListener("scroll",onViewportChange);
+   factoryUnregisterComboCleanup(cleanupIfDetached);
+  };
+  factoryRegisterComboCleanup(cleanupIfDetached);
  });
 }
 
@@ -477,15 +565,22 @@ function markGridTables(scope){
 }
 
 
-/* UI confirmation for safe reversal; mutation is implemented in app.js. */
-function factoryDelRef(src,id){
- if(!can("del"))return;
+/* Confirmation UI only. The write bridge performs the server-side delete/reversal. */
+function factoryDelRef(src,id,screenOverride){
+ const targetScreen=screenOverride||window.factoryPermissionScreenForSource?.(src,id)||null;
+ if(!can("del",targetScreen))return;
  if(!["doc","vch","po","je","wo"].includes(src)){toast("لا يمكن حذف هذا النوع من السجلات من هنا");return}
  const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>String(x.id)===String(id));
  if(!row)return;
  if(row.manager_read_only){toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن تعديلها أو عكسها");return}
- const cp=cloudProfile(),perm=({doc:"invoices",po:"production",vch:"invoices",je:"settings",wo:"inventory"})[src];
- if(cp&&!cp.is_admin&&(cp.permissions?.inventory!==true||cp.permissions?.[perm]!==true)){toast("التراجع يتطلب صلاحية المخزون وصلاحية القسم المرتبط بالحركة");return}
- const html='<h3>تراجع آمن عن الحركة</h3><div class="card"><b>'+factoryEsc(row.no||row.ref||"الحركة")+'</b><p>سيتم إنشاء قيود عكسية للمحاسبة والمخزون مع الاحتفاظ بالحركة الأصلية وسجلها التدقيقي. لن يتم مسح القيود التاريخية.</p></div><div class="row"><button class="rd" onclick="undoRef('+jsArg(src)+','+jsArg(String(id))+')">تأكيد التراجع الآمن</button>'+bk+'</div>';
+ const status=String(row.status??row.st??"").toLowerCase();
+ const draft=(src==="doc"&&(status==="draft"||status==="0"))||(src==="po"&&Number(row.st)===0);
+ const heading=draft?(src==="doc"?"حذف مسودة الفاتورة":"إلغاء مسودة أمر الإنتاج"):"تراجع آمن عن الحركة";
+ const message=draft
+  ?"سيتم تنفيذ حذف المسودة أو إلغاؤها مباشرة في قاعدة البيانات. لن يتم حذف أي مستند مُرحّل."
+  :"سيتم تنفيذ التراجع من قاعدة البيانات وتحديث الأرصدة والمخزون وسجل التدقيق، مع الاحتفاظ بالحركة الأصلية.";
+ const confirmLabel=draft?(src==="doc"?"تأكيد حذف المسودة":"تأكيد إلغاء المسودة"):"تأكيد التراجع الآمن";
+ window.__factoryPermissionScreenOverride=targetScreen;
+ const html='<h3>'+heading+'</h3><div class="card"><b>'+factoryEsc(row.no||row.ref||"الحركة")+'</b><p>'+message+'</p></div><div class="row"><button class="rd" onclick="delGo('+jsArg(src)+','+jsArg(String(id))+')">'+confirmLabel+'</button>'+bk+'</div>';
  sh(html);
 }

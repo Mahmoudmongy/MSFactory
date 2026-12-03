@@ -239,3 +239,15 @@ def test_legacy_seed_data_and_offline_write_queue_are_removed():
     assert "الحساب المرتبط بالعملية غير موجود في قاعدة البيانات" in app
     assert "'MGR5-E96D642908': 'sdisc'" in reader
     assert "'MGR5-A895DB6D14': 'pdisc'" in reader
+
+
+def test_overlay_styles_are_lazy_loaded_but_available_offline():
+    html = INDEX.read_text(encoding="utf-8")
+    service_worker = SW.read_text(encoding="utf-8")
+    audit = (ROOT / "legacy" / "js" / "audit-trail.js").read_text(encoding="utf-8")
+    ensure = audit.split("function ensureUi()", 1)[1].split("\n}", 1)[0]
+    opener = audit.split("function openPanel()", 1)[1].split("\n}", 1)[0]
+    assert "overlays.css" not in html
+    assert "factoryEnsureOverlayStyles" not in ensure
+    assert "factoryEnsureOverlayStyles" in opener
+    assert "'./css/overlays.css?v=1'" in service_worker
