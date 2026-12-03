@@ -13,7 +13,37 @@ function factoryRenderPartyScreen(isCustomer){
 }
 
 /* Party detail and editor views; mutations remain in app.js. */
-function pForm(c,id){if(id&&!can("edit"))return;const p=id?S.partners.find(x=>x.id==id):null;if(id&&!p)return;sh(`<h3>${p?"تعديل بيانات":c?"عميل جديد":"مورد جديد"}</h3><input id="b1" placeholder="الاسم: محلات الأمل" value="${p?p.name:""}"><input id="b2" type="tel" dir="ltr" placeholder="الموبايل: 01012345678" value="${p?p.phone||"":""}">${addrF(p||{})}<div class="row"><label><input type="checkbox" id="b3" ${p?(p.c?"checked":""):c?"checked":""}> عميل</label><label><input type="checkbox" id="b4" ${p?(p.s?"checked":""):c?"":"checked"}> مورد</label></div><select id="b5"><option value="r" ${p&&p.type=="r"?"selected":""}>قطاعي</option><option value="w" ${p&&p.type=="w"?"selected":""}>جملة</option></select>${p?`<label class="factory-partner-status-field"><span>حالة الطرف</span><select id="b6"><option value="active"${partyIsActive(p)?" selected":""}>نشط</option><option value="inactive"${partyIsActive(p)?"":" selected"}>موقوف</option></select></label>`:""}<div class="row fpage-actions"><button onclick="saveP(${id||0})">حفظ</button>${bk}</div>`);if(p)gvChg(p.city||"")}
+function pForm(c,id){
+ if(id&&!can("edit"))return;
+ const p=id?S.partners.find(x=>x.id==id):null;
+ if(id&&!p)return;
+ const govOptions=U(Object.keys(S.geo||{}),g=>'<option value="'+factoryEsc(g)+'"></option>').join("");
+ const cityOptions=U(S.geo?.[p?.gov||""]||[],city=>'<option value="'+factoryEsc(city)+'"></option>').join("");
+ sh('<h3>'+(p?"تعديل بيانات":c?"عميل جديد":"مورد جديد")+'</h3>'+
+  '<div class="factory-party-form">'+
+   '<div class="factory-party-row factory-party-primary">'+
+    '<label class="factory-party-field factory-party-name"><span>الاسم</span><input id="b1" placeholder="محلات الأمل" value="'+factoryEsc(p?.name||"")+'"></label>'+
+    '<label class="factory-party-field factory-party-phone"><span>رقم التليفون</span><input id="b2" type="tel" dir="ltr" placeholder="01012345678" value="'+factoryEsc(p?.phone||"")+'"></label>'+
+    '<label class="factory-party-field factory-party-governorate"><span>المحافظة</span><input id="gv" list="factory-governorates" autocomplete="off" placeholder="اختر أو اكتب المحافظة" value="'+factoryEsc(p?.gov||"")+'" oninput="updateGeoAddButton()" onchange="gvChg()"></label>'+
+   '</div>'+
+   '<datalist id="factory-governorates">'+govOptions+'</datalist>'+
+   '<div class="factory-party-row factory-party-address">'+
+    '<label class="factory-party-field factory-party-city"><span>المدينة</span><input id="ct2" list="factory-cities" autocomplete="off" placeholder="اختر أو اكتب المدينة" value="'+factoryEsc(p?.city||"")+'" oninput="updateGeoAddButton()"></label>'+
+    '<datalist id="factory-cities">'+cityOptions+'</datalist>'+
+    '<label class="factory-party-field factory-party-address-detail"><span>العنوان بالتفصيل</span><input id="adr" placeholder="الشارع / العمارة / الدور" value="'+factoryEsc(p?.adr||"")+'"></label>'+
+    '<button type="button" class="g factory-geo-add" id="geoAddBtn" disabled onclick="geoAdd()">+ إضافة مدينة أو محافظة</button>'+
+   '</div>'+
+   '<div class="factory-party-row factory-party-flags">'+
+    '<label class="factory-party-field factory-party-type"><span>نوع التعامل</span><select id="b5"><option value="r" '+(p&&p.type==="r"?"selected":"")+'>قطاعي</option><option value="w" '+(p&&p.type==="w"?"selected":"")+'>جملة</option></select></label>'+
+    '<label class="factory-party-field factory-party-status-field"><span>الحالة</span>'+(p?'<select id="b6"><option value="active"'+(partyIsActive(p)?" selected":"")+'>نشط</option><option value="inactive"'+(partyIsActive(p)?"":" selected")+'>موقوف</option></select>':'<span class="factory-partner-status active">نشط</span>')+'</label>'+
+    '<label class="factory-party-check"><input type="checkbox" id="b3" '+(p?(p.c?"checked":""):c?"checked":"")+'> عميل</label>'+
+    '<label class="factory-party-check"><input type="checkbox" id="b4" '+(p?(p.s?"checked":""):c?"":"checked")+'> مورد</label>'+
+   '</div>'+
+   '<div class="row fpage-actions"><button type="button" onclick="saveP('+(id||0)+')">حفظ</button>'+bk+'</div>'+
+  '</div>');
+ gvChg(p?.city||"");
+ updateGeoAddButton();
+}
 
 function partyView(id,isCustomer){
  const p=S.partners.find(x=>String(x.id)===String(id));if(!p)return;
