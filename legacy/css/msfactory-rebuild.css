@@ -1416,7 +1416,7 @@ body.msfactory-production-readonly #cn::before{
 .factory-column-options label{display:flex;align-items:center;gap:7px;min-width:0}
 .factory-column-options input{width:auto;min-width:16px;height:16px;min-height:16px;margin:0}
 #sb a .nav-ico{color:inherit!important;stroke:currentColor!important}
-#sb a.on .nav-ico{color:var(--icon-color,var(--nav-icon-color))!important}
+#sb a.on .nav-ico{color:var(--icon-color,var(--brand-ink))!important}
 #cn main .fpage .row>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
 #cn main .fpage .row>select,
 #cn main .fpage .row>div>input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
