@@ -1380,3 +1380,12 @@ def test_dashboard_month_axis_uses_compact_mmm_yy_labels_in_ltr() -> None:
     assert "const monthsShortAr = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس']" in dashboard
     assert "monthShortName(first.getMonth())+'-'+String(first.getFullYear()).slice(-2)" in dashboard
     assert dashboard.count('class="dash-tick" direction="ltr"') >= 5
+
+
+def test_audit_filter_css_has_one_authoritative_toolbar_definition() -> None:
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert css.count(".factory-audit-filter-actions{display:flex") == 1
+    assert css.count(".factory-audit-filters{display:flex") == 1
+    assert ".factory-audit-filter-fields>input[type=search]" in css
+    assert ".factory-audit-filter-fields>select" in css
+    assert "@media(max-width:680px){.factory-audit-filter-fields" not in css
