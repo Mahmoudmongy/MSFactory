@@ -537,9 +537,10 @@ Verification snapshot before this log update: PR #57 was open and ready for revi
 
 ## الحالة النهائية للمراجعة الآلية — 3 ديسمبر 2026
 
-- PR #57 يستهدف `preview`، ورأسه `318961f8dd81dcf09c4d1509a7e732209aab61fb`؛ GitHub أظهر `mergeable=true` و`mergeable_state=clean`.
-- نجح CI على الرأس الحالي في التشغيلين [47054963259](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47054963259) و[47054957601](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47054957601).
+- PR #57 يستهدف `preview`، ورأس الكود والـWorkflow الذي اجتاز CI هو `84995f56e806efb5ddaf9a5835d7898678019236`؛ GitHub أكد قابلية الدمج.
+- نجح [CI run 47055747686](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47055747686) على هذا الرأس.
 - نتائج الاختبارات: 887 passed، 0 failed، Coverage 88.39%. فحوص PostgreSQL/RLS وReplay نجحت، وفحص CSS الأولي 299,782/300,000 بايت.
-- أُزيل استثناء marker من Production workflow؛ Preview PR لا يفعّل مسار Production لأنه يستهدف فرعاً مختلفاً.
+- أُزيل استثناء marker من Production workflow؛ Preview PR لا يشغّل مسار Production.
 - لم يُدمج PR بعد ولم تُطبق Migrations على Production ولم يحدث أي نشر.
-- المتبقي قبل إغلاق المهمة: مراجعة diff النهائي لكل الملفات، دمج Preview ونشره، فحص الشاشات والطباعة والأداء، ثم اعتماد المستخدم للنسخة.
+- التغيير الحالي تحديث توثيق فقط؛ CI سيُعاد على الرأس الجديد قبل الدمج.
+- المتبقي: مراجعة diff النهائي لكل الملفات، دمج Preview ونشره، فحص الشاشات والطباعة والأداء، ثم اعتماد المستخدم للنسخة.
