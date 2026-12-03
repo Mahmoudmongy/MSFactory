@@ -3112,13 +3112,14 @@ nav=function(){renderNavBase();const sb=$g("#sb");if(sb&&!sb.querySelector(".sb-
 function applySidebarMode(){const stored=localStorage.getItem("factory-sidebar-mode")||"list";const mode=stored==="icons"?"icons":"list";const sb=$g("#sb");if(sb)sb.classList.toggle("icons-only",mode==="icons");const b=sb?.querySelector(".sb-mode");if(b){b.title=LANGEN?"Toggle sidebar display":"تبديل عرض القائمة";b.setAttribute("aria-label",b.title);b.setAttribute("aria-expanded",String(mode==="list"));}sb?.querySelectorAll(".sb-nav-scroll a").forEach(a=>{const label=a.textContent.trim();a.title=label;a.setAttribute("aria-label",label);});const sideLogout=sb?.querySelector(".sb-logout");if(sideLogout){sideLogout.title=LANGEN?"Sign out":"خروج";sideLogout.setAttribute("aria-label",sideLogout.title);const label=sideLogout.querySelector("span");if(label)label.textContent=LANGEN?"Sign out":"خروج";}const logout=$g("#logout-btn");if(logout){logout.title=LANGEN?"Exit":"خروج";logout.setAttribute("aria-label",logout.title);}}
 function toggleSidebarMode(){const next=(localStorage.getItem("factory-sidebar-mode")||"list")==="list"?"icons":"list";localStorage.setItem("factory-sidebar-mode",next);applySidebarMode();}
 function applySidebarVisibility(){
- const hidden=!isMobile()&&localStorage.getItem("factory-sidebar-hidden")==="1";
+ const mobile=isMobile(),hidden=!mobile&&localStorage.getItem("factory-sidebar-hidden")==="1";
  $g("#app")?.classList.toggle("sidebar-hidden",hidden);
  const button=$g("#bg");
  if(button){
-  const label=isMobile()?(($g("#sb")?.classList.contains("open"))?"إغلاق القائمة":"فتح القائمة"):(hidden?"إظهار القائمة":"إخفاء القائمة");
+  const expanded=mobile?Boolean($g("#sb")?.classList.contains("open")):!hidden;
+  const label=mobile?(expanded?"إغلاق القائمة":"فتح القائمة"):(hidden?"إظهار القائمة":"إخفاء القائمة");
   button.title=label;button.setAttribute("aria-label",label);
-  button.setAttribute("aria-expanded",String(!hidden));
+  button.setAttribute("aria-expanded",String(expanded));
  }
 }
 function toggleSidebarVisibility(){
