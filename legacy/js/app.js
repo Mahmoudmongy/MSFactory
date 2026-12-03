@@ -3476,7 +3476,7 @@ function factoryAddWh(){
  }
  if(!guard())return;
  S.wh.push({id:uid(),name:n,parentId:parent});
- // wrapSave('addWh') defers both this toast and cl() until the server write commits.
+
  toast("تمت إضافة المخزن");
  cl();
 }

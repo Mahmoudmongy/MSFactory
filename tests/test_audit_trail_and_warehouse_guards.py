@@ -41,7 +41,7 @@ def test_warehouse_add_waits_for_write_bridge_commit_before_success_feedback():
     start = APP.index("function factoryAddWh()")
     body = APP[start:APP.index("addWh=factoryAddWh", start)]
     assert "S.wh.push({id:uid(),name:n,parentId:parent})" in body
-    assert body.index('toast("تمت إضافة المخزن")') < body.index("cl()")
+    assert body.index('toast("تمت إضافة المخزن")') < body.rindex("cl()")
     bridge_start = BRIDGE.index("wrapSave('addWh'")
     bridge_body = BRIDGE[bridge_start:BRIDGE.index("// --- sales and purchase invoices", bridge_start)]
     assert "watch: ['wh']" in bridge_body

@@ -1190,9 +1190,12 @@ def test_assistant_requires_partner_choice_and_includes_completed_production_ord
 def test_rebuild_overlay_and_sidebar_styles_have_one_authoritative_owner():
     style = read("legacy/css/style.css")
     rebuild = read("legacy/css/msfactory-rebuild.css")
-    for selector in (".factory-zero-account-toggle{", ".fc-list[data-factory-dropdown-portal]{", "#app.sidebar-hidden #sb"):
-        assert selector not in style
-        assert selector in rebuild
+    assert ".factory-zero-account-toggle{" not in style
+    assert ".factory-zero-account-toggle{" in rebuild
+    assert ".fc-list[data-factory-dropdown-portal]" in style
+    assert ".fc-list[data-factory-dropdown-portal]" not in rebuild
+    assert "#app.sidebar-hidden #sb" not in style
+    assert "#app.sidebar-hidden #sb" in rebuild
 
 
 def test_dark_mode_uses_contrast_safe_filter_and_action_colours():

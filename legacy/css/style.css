@@ -1026,26 +1026,29 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
  padding:0!important;margin:0!important;border:0!important;opacity:0!important;
  pointer-events:none!important;
 }
-.fc>.fc-list{
- position:absolute;z-index:1000;top:calc(100% + 2px);right:0;left:0;
+.fc>.fc-list,.fc-list[data-factory-dropdown-portal]{
  max-height:min(46vh,280px);overflow-y:auto;overscroll-behavior:contain;
  margin:0;padding:4px;list-style:none;
  background:var(--card,#fff);color:var(--tx,#17212b);
  border:1px solid var(--bd,#cbd5e1);border-radius:9px;
  box-shadow:0 10px 28px #0f172a2e;
 }
-.fc>.fc-list[hidden]{display:none!important}
-.fc>.fc-list>.fc-option{
+.fc>.fc-list{position:absolute;z-index:1000;top:calc(100% + 2px);right:0;left:0}
+.fc-list[data-factory-dropdown-portal]{max-width:calc(100vw - 16px);box-sizing:border-box}
+.fc>.fc-list[hidden],.fc-list[data-factory-dropdown-portal][hidden]{display:none!important}
+.fc>.fc-list>.fc-option,.fc-list[data-factory-dropdown-portal]>.fc-option{
  padding:9px 10px;border-radius:6px;cursor:pointer;font-size:14px;
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.fc>.fc-list>.fc-option.is-active,
-.fc>.fc-list>.fc-option:hover{background:var(--pr2,#ccfbf1)}
-.fc>.fc-list>.fc-option.is-selected{font-weight:700;color:var(--pr,#0f766e)}
-.fc>.fc-list>.fc-empty{padding:9px 10px;color:var(--mu,#64748b);font-size:13px}
+.fc>.fc-list>.fc-option.is-active,.fc>.fc-list>.fc-option:hover,
+.fc-list[data-factory-dropdown-portal]>.fc-option.is-active,
+.fc-list[data-factory-dropdown-portal]>.fc-option:hover{background:var(--pr2,#ccfbf1)}
+.fc>.fc-list>.fc-option.is-selected,
+.fc-list[data-factory-dropdown-portal]>.fc-option.is-selected{font-weight:700;color:var(--pr,#0f766e)}
+.fc>.fc-list>.fc-empty,.fc-list[data-factory-dropdown-portal]>.fc-empty{padding:9px 10px;color:var(--mu,#64748b);font-size:13px}
 @media(max-width:860px){
  .fc>.fc-list{max-height:min(52vh,320px)}
- .fc>.fc-list>.fc-option{padding:11px 10px;font-size:15px}
+ .fc>.fc-list>.fc-option,.fc-list[data-factory-dropdown-portal]>.fc-option{padding:11px 10px;font-size:15px}
  .fc>.fc-input{min-height:38px;font-size:14px}
 }
 
