@@ -314,7 +314,7 @@ def main() -> None:
             raise RuntimeError("Live RPC reconciliation migration did not install all nine canonical functions")
         expected_rpc_hashes = {
             "update_item": "cb767b822057f31c93f40f0be4e442a6",
-            "factory_load_bootstrap": "5cc473ec98eff873239d86c90cde6bdd",
+            "factory_load_bootstrap": "aab3a63ff26c136bf981f1c4e63bf2c9",
             "archive_manager_import_copy": "d803923786a78dc75c76ed582eb52038",
             "import_manager_transactions": "1fe5501c71a40c82bdd01373d02e88dd",
             "value_manager_import_stock": "ccef9b93bd3bd4ba7655c1b8934f1831",
@@ -3966,6 +3966,18 @@ def main() -> None:
                 assert float(updated_opening_item["wholesale_price"]) == 11
                 assert updated_opening_item["description"] == "موديل اختبار"
                 assert updated_opening_item["image_url"] == "data:image/png;base64,AA=="
+
+                bootstrap_payload = unpack_json(conn.execute(
+                    "SELECT public.factory_load_bootstrap(%s)",
+                    (company_a,)
+                ).fetchone()[0])
+                bootstrap_item = next(
+                    item for item in bootstrap_payload["items"]
+                    if int(item["id"]) == int(opening_item["id"])
+                )
+                assert float(bootstrap_item["wholesale_price"]) == 11
+                assert bootstrap_item["description"] == "موديل اختبار"
+                assert bootstrap_item["image_url"] == "data:image/png;base64,AA=="
     
             manual_item = unpack_json(conn.execute(
                 "SELECT public.create_item_with_variants(%s,%s::jsonb)",
