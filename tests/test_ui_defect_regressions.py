@@ -214,3 +214,25 @@ def test_production_order_edit_button_and_compact_subwarehouse_details():
     assert 'whName(warehouseId)' in app
     assert '.factory-production-detail .factory-table-scroll{display:block;width:max-content;max-width:100%' in css
     assert '.factory-production-detail th.factory-warehouse-column,.factory-production-detail td.factory-warehouse-column{width:130px' in css
+
+
+def test_audit_log_uses_summary_style_period_filters_and_excel_export():
+    audit = _read(LEGACY / "js" / "audit-trail.js")
+    css = _read(LEGACY / "css" / "msfactory-rebuild.css")
+    assert 'id="factory-audit-export"' in audit
+    assert 'id="factory-audit-clear"' in audit and 'class="g filter-clear"' in audit
+    assert 'id="factory-audit-period-toggle"' in audit
+    for preset in ("y", "m", "w", "d"):
+        assert f'data-audit-period="{preset}"' in audit
+    assert "window.factoryCyclePeriod('audit',kind)" in audit
+    assert "resetAuditPeriod();" in audit
+    assert ".factory-audit-filter-actions{display:flex;flex:0 1 auto" in css
+    assert ".factory-audit-filter-actions .filter-clear{background:var(--filter-clear-bg)" in css
+
+
+def test_manager_history_shortcut_is_moved_from_top_toolbar_to_settings():
+    history = _read(LEGACY / "js" / "manager-history.js")
+    settings = _read(LEGACY / "js" / "ui" / "screens" / "settings.js")
+    assert "window.openManagerHistory=openPanel" in history
+    assert "insertAdjacentElement" not in history
+    assert 'groups[3].items.push(["history","السجل التاريخي","openManagerHistory()"])' in settings
