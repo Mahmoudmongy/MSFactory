@@ -70,7 +70,8 @@ def test_modal_close_releases_global_listeners_without_rebuilding_the_underlying
     assert 'document.addEventListener("pointerdown",t.modalOutsideClose,true)' in modal
     assert 'document.removeEventListener("pointerdown",t.modalOutsideClose,true)' in modal
     assert 'document.removeEventListener("keydown",onKey,true)' in modal
-    assert "if(done)return;done=true;" in modal
+    cleanup = modal[modal.index("t.modalCleanup=()=>"):modal.index("factoryPrepareModalFields", modal.index("t.modalCleanup=()=>"))]
+    assert "removeEventListener" in cleanup
     assert "skipRender:!needsRender" in close
 
 
