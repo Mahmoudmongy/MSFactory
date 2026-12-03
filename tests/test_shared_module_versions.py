@@ -18,7 +18,7 @@ def test_all_legacy_modules_share_one_supabase_client_module():
 
 
 def test_all_data_readers_share_one_read_bridge_module():
-    assert versions(r"read-bridge\.js\?v=(\d+)") == {"16"}
+    assert versions(r"read-bridge\.js\?v=(\d+)") == {"17"}
 
 
 def test_all_data_writers_share_one_write_bridge_module():
