@@ -2,7 +2,7 @@
 
 The rules in AGENTS.md are binding for every task on this repository. This test
 fails when the file disappears, its version marker is lost, or any of its
-numbered sections (1-17) is removed or renumbered.
+numbered sections (1-18) is removed or renumbered.
 
 The PR template is also guarded: the restored rule checkboxes (rules 5, 6, 8, 13
 and 14) and the task-ledger marker must stay, so a template rewrite cannot
@@ -16,8 +16,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 RULES = REPO_ROOT / "AGENTS.md"
 PR_TEMPLATE = REPO_ROOT / ".github" / "pull_request_template.md"
 
-EXPECTED_VERSION = "2.3"
-EXPECTED_SECTIONS = set(range(1, 18))
+EXPECTED_VERSION = "2.4"
+EXPECTED_SECTIONS = set(range(1, 19))
 
 
 def test_rules_file_exists():
@@ -36,6 +36,13 @@ def test_all_rule_sections_present():
     numbers = {int(n) for n in re.findall(r"^## (\d+)\.", text, flags=re.MULTILINE)}
     missing = sorted(EXPECTED_SECTIONS - numbers)
     assert not missing, f"AGENTS.md is missing rule sections: {missing}"
+
+
+def test_large_task_execution_order_is_documented():
+    text = RULES.read_text(encoding="utf-8")
+    assert "## 18. ترتيب تنفيذ القوائم الكبيرة والاختبارات المجمعة" in text
+    assert "لا تشغّل Regression الكامل" in text
+    assert "مرحلة التحقق النهائي المجمّع" in text
 
 
 def test_rules_pin_canonical_repository_and_branch():
