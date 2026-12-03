@@ -63,6 +63,17 @@ def test_modal_state_hides_tabs_and_restores_workspace_after_close():
     assert "actTab(n,1,{skipReset:" in close
 
 
+def test_modal_close_releases_global_listeners_without_rebuilding_the_underlying_screen():
+    close = _function(APP, "closeTab", "tryClose")
+    assert "t.modalCleanup?.();" in close
+    modal = DIALOGS[DIALOGS.index("function sh("):]
+    assert 'document.addEventListener("pointerdown",t.modalOutsideClose,true)' in modal
+    assert 'document.removeEventListener("pointerdown",t.modalOutsideClose,true)' in modal
+    assert 'document.removeEventListener("keydown",onKey,true)' in modal
+    assert "if(done)return;done=true;" in modal
+    assert "skipRender:!needsRender" in close
+
+
 def test_customer_details_are_opened_in_the_same_dialog_system():
     start = PARTIES.index("function partyView(")
     end = PARTIES.index("\n}", start)
