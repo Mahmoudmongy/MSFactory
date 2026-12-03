@@ -631,3 +631,8 @@ def test_every_entry_page_can_be_installed_as_an_app():
     # start_url must not point at a document that redirects to a directory.
     assert '"start_url": "./"' in MANIFEST
     assert '"start_url": "./index.html"' not in MANIFEST
+
+def test_production_screen_applies_the_selected_warehouse_filter():
+    production = (ROOT / "legacy" / "js" / "ui" / "screens" / "production.js").read_text(encoding="utf-8")
+    assert '["wh","sel","المخزن"' in production
+    assert '(!fv(key,"wh")||String(o.wh)===String(fv(key,"wh")))' in production
