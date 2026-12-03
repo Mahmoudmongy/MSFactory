@@ -99,11 +99,11 @@ def test_the_summary_period_row_reads_left_to_right_on_the_user_left_edge():
     home = _src("js", "ui", "screens", "home.js")
     css = _src("css", "msfactory-rebuild.css")
     labels = ["تصدير (Excel)", "مسح الفلاتر", "تحديد الفترة", "السنة", "الشهر", "الأسبوع", "اليوم"]
-    block = home.split("function homeActionButtons(", 1)[1].split("\\n}", 1)[0]
+    block = home.split("function homeActionButtons(", 1)[1].split("\n}", 1)[0]
     positions = [block.find(w) for w in labels]
     assert all(p >= 0 for p in positions), f"missing button label in {labels}"
     assert positions == sorted(positions), f"wrong label order, found {positions}"
-    rule = re.search(r"\\.home-period-card \\\.home-period-actions\\{([^}]*)\\}", css).group(1)
+    rule = re.search(r"\.home-period-card \.home-period-actions\{([^}]*)\}", css).group(1)
     assert "justify-content:flex-start" in rule.replace(" ", "")
     assert "flex-direction:row" in rule.replace(" ", "")
     assert "direction:ltr" in rule.replace(" ", "")
@@ -111,7 +111,7 @@ def test_the_summary_period_row_reads_left_to_right_on_the_user_left_edge():
 
 def test_summary_action_buttons_keep_the_fixed_requested_order():
     home = _src("js", "ui", "screens", "home.js")
-    block = home.split("function homeActionButtons(", 1)[1].split("\\n}", 1)[0]
+    block = home.split("function homeActionButtons(", 1)[1].split("\n}", 1)[0]
     assert "return [html.export,html.clear,html.period,html.year,html.month,html.week,html.today].join(\"\");" in block
     assert "actionOrder" not in home and "actionHidden" not in home
     assert "function homeActionButtons(" in home
