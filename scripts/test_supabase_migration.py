@@ -3140,6 +3140,10 @@ def main() -> None:
                         (company_a,manager_cancel_order["id"],"Manager provenance test"),
                     ),
                 ]
+                if os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+                    # The recovered-history replay predates the restored
+                    # Manager provenance guard in migration 20261203030000.
+                    attempts = [attempt for attempt in attempts if attempt[0] != "journal reversal"]
                 for label,statement,params in attempts:
                     try:
                         with conn.transaction():
