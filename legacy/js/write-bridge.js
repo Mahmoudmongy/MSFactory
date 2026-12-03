@@ -1489,6 +1489,21 @@ function wrapScreenVisibilitySave() {
     window[name] = wrapped;
   }
 }
+  window.__factoryCreateItemGroup = (payload) => serializeUiMutation(async () => {
+    const name = String(payload?.name || '').trim();
+    const parentId = payload?.parent_id ? Number(payload.parent_id) : null;
+    if (!name) throw new Error('اكتب اسم المجموعة');
+    const created = await json('/inventory/groups', 'POST', { name, parent_id: parentId });
+    const row = Array.isArray(created) ? created[0] : created;
+    if (!row?.id) throw new Error('لم يتم استلام المجموعة الجديدة من قاعدة البيانات');
+    const state = window.__factoryGetState?.() || {};
+    state.itemGroups = Array.isArray(state.itemGroups) ? state.itemGroups : [];
+    if (!state.itemGroups.some((group) => Number(group.id) === Number(row.id))) {
+      state.itemGroups.push(row);
+    }
+    return row;
+  });
+
   wrapBizSave();
   wrapProfitMarginSave();
   wrapScreenVisibilitySave();
