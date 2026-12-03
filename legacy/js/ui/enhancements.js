@@ -245,9 +245,10 @@ function factoryDrillPartner(id,from,to){
  const saved=factoryPartnerStatementSaved(id);from=from===undefined?(saved.from||""):String(from||"");to=to===undefined?(saved.to||""):String(to||"");
  const statement=partnerStatementPeriod(partnerStatementRows(id),from,to,partnerStatementSign(id));
  const signLabel=value=>value<-.005?"مستحق للطرف":value>.005?"مستحق من الطرف":"";
+ const sign=partnerStatementSign(id);
  const body=[...statement.rows].reverse().map(row=>{
-  const delta=row.statementDelta,movement=delta<-.005?'<span class="neg">-'+f(-delta)+'</span>':delta>.005?f(delta):"—";
-  return '<tr><td>'+dfm(row.d||(row.ts?lday(new Date(row.ts)):""))+'</td><td>'+factoryEsc(row.type)+'</td><td>'+factoryEsc(row.ref)+'</td><td>'+factoryEsc(row.detail)+'</td><td>'+movement+'</td><td style="'+(row.runningBalance<-.005?"color:#c0392b;":"")+'">'+f(row.runningBalance)+'</td><td>'+rb(row)+'</td></tr>';
+  const delta=row.statementDelta,debit=sign===-1?Math.max(0,delta):Math.max(0,-delta),credit=sign===-1?Math.max(0,-delta):Math.max(0,delta);
+  return '<tr><td>'+dfm(row.d||(row.ts?lday(new Date(row.ts)):""))+'</td><td>'+factoryEsc(row.ref)+'</td><td>'+factoryEsc(row.type)+'</td><td>'+factoryEsc(row.detail)+'</td><td>'+(debit>.005?f(debit):"—")+'</td><td>'+(credit>.005?f(credit):"—")+'</td><td style="'+(row.runningBalance<-.005?"color:#c0392b;":"")+'">'+f(row.runningBalance)+'</td><td>'+rb(row)+'</td></tr>';
  }).join("");
  const periodText=from||to?"الفترة المحددة: "+(from?dfm(from):"البداية")+" إلى "+(to?dfm(to):"آخر حركة"):"كامل الفترة";
  const header='<div class="ph"><h3>كشف حساب '+factoryEsc(pn(id))+'</h3><div class="row"><button type="button" class="g" onclick="stPrint('+Number(id)+','+jsArg(from)+','+jsArg(to)+')">🖨️ طباعة / PDF</button><button type="button" class="g" onclick="stShare('+Number(id)+','+jsArg(from)+','+jsArg(to)+')">مشاركة PDF</button>'+bk+'</div></div>';
@@ -262,9 +263,9 @@ function factoryDrillPartner(id,from,to){
  // The opening balance is the starting point of the balance column, so it is
  // shown under the movements. It stays inside tbody: the table tools move
  // footer rows back into tbody when sorting, which would empty a tfoot.
- const openingRow='<tr class="factory-statement-opening"><th colspan="5">رصيد بداية الفترة</th><th colspan="2">'+f(statement.opening)+'</th></tr>';
- const closingRow='<tr><th colspan="5">الرصيد الختامي</th><th colspan="2">'+f(statement.closing)+'</th></tr>';
- const table='<div class="factory-table-scroll"><table class="l"><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>رقم المستند</th><th>البيان</th><th>قيمة الحركة</th><th>الرصيد الجاري</th><th>الإجراءات</th></tr></thead><tbody>'+(body||'<tr><td colspan="7" class="mu">لا توجد حركات في الفترة المحددة</td></tr>')+openingRow+closingRow+'</tbody></table></div>';
+ const openingRow='<tr class="factory-statement-opening"><th colspan="6">رصيد بداية الفترة</th><th>'+f(statement.opening)+'</th><td></td></tr>';
+ const closingRow='<tr class="factory-statement-closing"><th colspan="6">الرصيد الختامي</th><th>'+f(statement.closing)+'</th><td></td></tr>';
+ const table='<div class="factory-table-scroll"><table class="l"><thead><tr><th>التاريخ</th><th>رقم المستند</th><th>نوع الحركة</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد الجاري</th><th>الإجراءات</th></tr></thead><tbody>'+(body||'<tr><td colspan="8" class="mu">لا توجد حركات في الفترة المحددة</td></tr>')+openingRow+closingRow+'</tbody></table></div>';
  sh(header+filters+summary+table);
 }
 drillPartner=factoryDrillPartner;
