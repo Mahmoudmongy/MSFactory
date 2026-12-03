@@ -109,8 +109,8 @@
 7. السماح بمسح البيانات التجريبية لا يعني السماح بتعديل Production تلقائياً.
 8. يجب توضيح أن واجهة Preview متصلة بقاعدة Production الحية؛ تُمنع التجارب العشوائية التي تنشئ أو تعدل أو تحذف بيانات حقيقية، ويجب استخدام بيانات اختبار مخصصة/معاملات قابلة للتراجع عند التحقق من الكتابة.
 9. يجب أن يظل للمشروع مسارا نشر فقط: فرع `preview` إلى Worker `msfactory-static-preview`، وفرع `main` بعد نجاح CI إلى Worker `msfactory`. كلا Workerين يتصلان بقاعدة Supabase Production نفسها.
-10. يمنع تشغيل نشر Preview من فروع الميزات أو Pull Requests أو إنشاء Workers مؤقتة/ثالثة.
-11. يمنع النشر اليدوي أو النشر المباشر من أي فرع إلى Production؛ ترقية النسخة المختبرة تتم عبر دمجها إلى `main`، ثم يتولى CI الناجح تشغيل Workflow الإنتاج.
+10. تُنشأ معاينات مستقلة لفروع الميزات وPull Requests باستخدام Cloudflare Workers Previews تحت Worker `msfactory-static-preview`، باسم Preview منفصل لكل فرع أو PR؛ لا تُنشأ Workers دائمة إضافية ولا يجوز أن تستبدل هذه المعاينات Worker Preview الرئيسي. لا تُشغّل هذه المعاينات Migrations على Supabase Production.
+11. النشر الإنتاجي حصري لفرع `main` وبعد نجاح CI فقط. نشر فرع `preview` إلى Worker `msfactory-static-preview` يظل المسار الرئيسي للمعاينة، بينما فروع الميزات وPull Requests تستخدم Workers Previews المنفصلة ولا تنفذ Migrations. يمنع النشر اليدوي أو النشر المباشر من أي فرع آخر إلى Worker الإنتاج.
 12. يجب أن يتحقق Workflow المعاينة من أن فرع `preview` يحتوي أحدث `main` وأن إعداد Supabase يستهدف مشروع Supabase Production ومفتاح Publishable فقط، وأن يتحقق Workflow الإنتاج من SHA الحالي وإعداد Supabase Production وحساب Cloudflare.
 13. المعاينة متصلة بقاعدة Production قراءة وكتابة؛ يجب إظهار هذا بوضوح في الوثائق والاختبارات، ويجب عدم تضمين service_role أو sb_secret في أي حزمة متصفح.
 14. يجب عدم اعتبار عملية النشر ناجحة قبل التحقق الفعلي من التطبيق المنشور.
