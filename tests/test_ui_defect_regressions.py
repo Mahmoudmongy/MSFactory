@@ -258,3 +258,11 @@ def test_invoice_selectors_show_names_without_technical_or_parent_warehouse_labe
     assert '${x.name}</option>' in app
     assert 'x.type=="w"?" — جملة":""' not in app
     assert "whPath(w.id)" not in documents
+
+
+def test_item_group_controls_require_the_same_permission_as_the_database_rpc():
+    app = _read(APP_JS)
+    stock = _read(LEGACY / "js" / "ui" / "screens" / "stock.js")
+    assert 'window.factoryCanManageItemGroups=()=>can("edit")&&(!cloudProfile()||cloudCan("item:manage")===true);' in app
+    assert "window.factoryCanManageItemGroups?.()??can(\"edit\")" in stock
+    assert "window.__factoryCreateItemGroup({name,parent_id})" in stock
