@@ -404,7 +404,7 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 .factory-report-group h3{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3);margin:0 0 var(--sp-4);font-size:var(--fs-lg);line-height:var(--lh-tight)}
 .factory-report-group ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin:0;padding:0;list-style:none}
 .factory-report-group li{padding:var(--sp-4) var(--sp-5);border-radius:var(--ctl-radius);background:color-mix(in srgb,var(--pr2) 45%,var(--card));font-size:var(--fs-sm);line-height:var(--lh-base);min-width:0}
-.factory-report-group li button{width:100%;min-height:38px;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);text-align:start;font-size:12.5px;line-height:1.35;font:inherit;overflow-wrap:break-word;white-space:normal}
+.factory-report-group li button{width:100%;min-height:38px;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);text-align:start;font-family:inherit;font-size:12.5px;line-height:1.35;overflow-wrap:break-word;white-space:normal}
 @media(max-width:1000px){
 .preview-settings,.factory-report-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
