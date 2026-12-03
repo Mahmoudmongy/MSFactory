@@ -30,6 +30,9 @@ async function saveItemGroup(){
  }
 }
 
+window.itemGroupForm=itemGroupForm;
+window.saveItemGroup=saveItemGroup;
+
 function factoryRenderStockScreen(){
  const x=SF,wids=x.wh?[+x.wh,...whDescendants(+x.wh).map(w=>+w.id)]:null;
  const quantity=item=>wids?wids.reduce((n,id)=>n+stockAt(item,id),0):tq(item);
