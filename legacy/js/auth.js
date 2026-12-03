@@ -56,12 +56,9 @@ function say(text, isError = true) {
 }
 function setStatus(text, isError = false) {
   if (!status) return;
-  status.className = 'auth-note' + (isError ? ' is-error' : '');
+  status.className = 'auth-status' + (isError ? ' is-error' : '');
   status.hidden = !text;
-  if (text) {
-    const title = status.querySelector('.auth-note__title');
-    if (title) title.textContent = text; else status.textContent = text;
-  }
+  status.textContent = text || '';
 }
 function currentUsername() {
   return String($('auth-username')?.value || '').trim().toLowerCase();
@@ -90,7 +87,7 @@ async function resumeExistingSession() {
     if (error) throw error;
     if (!data?.session) return;
     if (loginButton) loginButton.disabled = true;
-    setStatus('تم العثور على جلسة دخول. جارٍ فتح البرنامج...');
+    setStatus('جارٍ تسجيل الدخول...');
     location.replace('index.html');
   } catch (error) {
     console.error('Existing Supabase session could not resume:', error);
@@ -124,8 +121,7 @@ async function handleLogin(event) {
   } catch (_) {}
 
   const startedAt = performance.now();
-  say('جارٍ التحقق من الحساب...', false);
-  setStatus('');
+  setStatus('جارٍ التحقق من الحساب...');
   if (loginButton) loginButton.disabled = true;
   try {
     const requestStartedAt = performance.now();
@@ -138,6 +134,7 @@ async function handleLogin(event) {
       throw new Error(data?.error || (error ? await readableFunctionError(error) : '') || 'تعذر تسجيل الدخول. راجع اسم المستخدم وكلمة المرور.');
     }
 
+    setStatus('جارٍ تسجيل الدخول...');
     const sessionStartedAt = performance.now();
     const { error: sessionError } = await supabase.auth.setSession({
       access_token: data.session.access_token,
@@ -167,9 +164,10 @@ async function handleLogin(event) {
       totalMs: Math.round(performance.now() - startedAt),
       initialContextCached: Boolean(data.context?.membership?.id),
     });
-    setStatus('تم تسجيل الدخول بنجاح. جارٍ فتح البرنامج...');
+    setStatus('جارٍ تسجيل الدخول...');
     location.replace('index.html');
   } catch (error) {
+    setStatus('');
     console.error('Username sign-in failed:', error);
     say(error?.message || 'تعذر إكمال تسجيل الدخول. تأكد من تفعيل عضويتك في الشركة.');
   } finally {
