@@ -11,7 +11,7 @@
  * wired screen by screen in ``write-bridge.js`` — but it does load the real
  * data on startup so every screen shows this company's records.
  */
-import { hydrateLegacyState } from './read-bridge.js?v=16';
+import { hydrateLegacyState } from './read-bridge.js?v=17';
 import { installWriteBridge } from './write-bridge.js?v=19';
 
 window.__factoryDatabaseFirst = true;
