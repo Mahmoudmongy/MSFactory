@@ -1287,3 +1287,14 @@ def test_dashboard_period_actions_match_the_summary_rtl_reading_order():
     css = read("legacy/css/msfactory-rebuild.css")
     assert ".home-period-card .home-period-actions" in css
     assert "flex-direction:row-reverse" in css
+
+
+def test_named_search_selects_share_the_detach_cleanup_observer():
+    js = read("legacy/js/ui/enhancements.js")
+    start = js.index("function factoryEnhanceNameSelects(root)")
+    end = js.index("const DATE_BOX_DISPLAY", start)
+    enhancer = js[start:end]
+    assert "factoryRegisterComboCleanup(cleanupIfDetached);" in enhancer
+    assert "factoryUnregisterComboCleanup(cleanupIfDetached);" in enhancer
+    assert "new MutationObserver" not in enhancer
+    assert "cleanupObserver" not in enhancer
