@@ -1639,3 +1639,13 @@ def test_partner_statement_ui_has_debit_credit_document_columns_and_closing_row_
     assert "+openingRow+closingRow+'</tbody></table></div>'" in screen
     css = read("legacy/css/msfactory-rebuild.css")
     assert ".factory-partner-statement-table{width:100%;min-width:940px;table-layout:auto}" in css
+
+
+def test_partner_statement_includes_payment_allocation_invoice_references() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function partnerStatementRows(pid)")
+    end = app.index("function partnerStatementActions(row)", start)
+    rows = app[start:end]
+    assert "const allocationDetail=voucher?Object.entries(voucher.alloc||{})" in rows
+    assert "const linked=(S.docs||[]).find(item=>String(item.id)===String(invoiceId))" in rows
+    assert 'allocationDetail?"تخصيصات: "+allocationDetail:""' in rows
