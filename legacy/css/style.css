@@ -118,20 +118,20 @@ input[type="file"]{min-height:48px;padding:10px}
 @media(max-width:860px){html[dir=ltr] #sb{transform:translateX(-100%)}html[dir=ltr] #sb.open{transform:none}}
 
 
-/* === PATCH ضروري فقط للموبايل - لا يغير شكل الديسكتوب === */
+
 #sb-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:25}
 #sb.open + #cn #sb-overlay, #sb.open ~ #sb-overlay{display:block}
 @media(max-width:860px){
-  /* إصلاح الـ transform ليشتغل صح في RTL */
+  
   #sb{will-change:transform}
   #sb.open{transform:none!important}
-  /* منع زوم iOS فقط - يحافظ على الشكل */
+  
   .row>input,.row>select,.row>textarea{font-size:16px!important}
-  /* سكرول جداول ناعم فقط */
+  
   table.l{-webkit-overflow-scrolling:touch}
 }
 
-/* تحسينات استخدام عامة للشاشات الصغيرة والكبيرة */
+
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--pr);outline-offset:1px;border-radius:8px}
 input[type=date]{-webkit-appearance:auto;appearance:auto;-webkit-tap-highlight-color:transparent;direction:ltr;text-align:left;min-width:0}
 input[type=date]:focus,input[type=date]:focus-visible{outline:none!important;border-color:var(--pr)!important;box-shadow:none!important}
@@ -148,10 +148,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
   
   #sb{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
-  /* `hidden` on one axis forces the other to `auto`, which turns #cn into a
-     scroll container — and a scroll container traps the sticky header inside
-     itself instead of letting it stick to the viewport. `clip` trims the same
-     overflow without establishing a scroll container. */
+  
   #cn{overflow-x:clip}
   .card{max-width:100%}
   button,a,select,input[type=checkbox]{touch-action:manipulation}
@@ -159,7 +156,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 }
 
 
-/* Mobile-first usability refinements */
+
 @media(max-width:860px){
   
   
@@ -198,7 +195,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* === Refined responsive shell, cloud status and navigation === */
+
 
 
 
@@ -260,7 +257,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 .unlinked-party-review summary{cursor:pointer;font-weight:700}
 
-/* Final usability refinements */
+
 
 
 
@@ -292,7 +289,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .filter-card .row>div{flex-basis:calc(50% - 6px)}
 }
 
-/* Refined desktop/mobile navigation and compact status bar */
+
 #sb .sb-controls{display:flex;justify-content:flex-end;align-items:center;padding:5px 8px}
 #sb .sb-mode{width:34px;min-width:34px;height:32px;min-height:32px;padding:0;display:grid;place-items:center;font-size:0;border:1px solid var(--side-bd,rgba(255,255,255,.18));border-radius:6px;background:var(--side-btn,rgba(255,255,255,.1));color:var(--side-tx,#fff)}
 #sb .sb-mode:before{content:"☰";font-size:20px;line-height:1}
@@ -318,7 +315,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 }
 
 
-/* Final compact shell: cloud status and sync are separate, legible controls */
+
 
 
 
@@ -345,13 +342,13 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .filter-card input[type=date]{font-size:13px;padding:6px 5px}
 .filter-card input::placeholder{color:var(--mu);opacity:.72}
 input::placeholder,textarea::placeholder{color:var(--mu);opacity:.92}
-/* An empty field tints so the hint reads as guidance, not as entered text. */
+
 input:placeholder-shown:not([type=checkbox]):not([type=radio]),textarea:placeholder-shown{background:color-mix(in srgb,var(--pr) 5%,var(--bg))}
 
 
 
 
-/* Readable inline date controls and consistent navigation icon treatment */
+
 .filter-card .row>div:has(input[type=date]){display:flex;align-items:center;gap:6px;min-width:0}
 .filter-card .row>div:has(input[type=date])>label{flex:none;white-space:nowrap;font-size:12px;margin:0}
 .filter-card .row>div:has(input[type=date])>input{flex:1;min-width:0}
@@ -366,7 +363,7 @@ input:placeholder-shown:not([type=checkbox]):not([type=radio]),textarea:placehol
 
 
 #sb .sb-controls{justify-content:flex-start!important}
-/* MS Factory mobile-first polish */
+
 .filter-card .filter-date-field{display:none!important}
 .filter-card.date-range-open .filter-date-field{display:flex!important}
 .filter-card .filter-date-toggle{border-color:var(--ac);color:var(--ac);font-weight:700}
@@ -396,7 +393,7 @@ html[dir="ltr"] #tabs .tb-close{order:0;margin-inline:0 4px}
 
 
 
-/* Mobile toolbar, drawer reachability, and one-row filter actions */
+
 #sb .br{text-align:center!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:5px;line-height:1.25}
 #sb .br img{display:block!important;margin:0 auto!important;max-width:118px;max-height:62px;object-fit:contain}
 #sb .br:not(:has(img)){text-align:center}
@@ -449,17 +446,17 @@ main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 
 
 
-/* Corrected mobile toolbar: two deliberate rows, no overlapping controls. */
 
 
 
-/* The period picker is a separate collapsible panel, not always-visible fields. */
+
+
 .filter-card .filter-date-panel[hidden]{display:none!important;}
 .filter-card .filter-date-panel:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;margin-top:9px;padding-top:9px;border-top:1px solid var(--bd);}
 .filter-card .filter-date-panel .filter-date-field{display:flex!important;min-width:0!important;width:100%;}
 @media(max-width:360px){.filter-card .filter-date-panel:not([hidden]){grid-template-columns:1fr!important;}}
 
-/* Settings stays in its natural navigation position; it is not a floating/sticky button. */
+
 @media(max-width:860px){
  #sb{display:flex!important;flex-direction:column!important;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))!important;}
  #sb>.sb-controls,#sb>.br,#sb>a{flex:0 0 auto;}
@@ -467,7 +464,7 @@ main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 }
 
 
-/* Dedicated sidebar footer: settings stays pinned inside the drawer, never floats over content. */
+
 #sb{display:flex;flex-direction:column;overflow:hidden;}
 #sb .sb-controls{position:static!important;flex:0 0 auto;}
 #sb .br{flex:0 0 auto;}
@@ -486,9 +483,7 @@ main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 #sb .sb-footer .sb-logout:active{background:rgba(198,40,40,.55);}
 #sb .sb-footer .sb-logout:focus-visible{outline:2px solid #ffd9d4;outline-offset:2px;}
 #sb .sb-footer .sb-logout svg{width:21px;height:21px;flex:0 0 21px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
-/* The light theme paints the sidebar white, so a pale pink label on a
-   translucent red fill disappeared. Colours come from the --logout-* tokens,
-   which each theme block defines, so auto-dark is covered too. */
+
 #sb .sb-footer .sb-logout{background:var(--logout-bg);border-color:var(--logout-bd);color:var(--logout-tx);}
 #sb .sb-footer .sb-logout:hover{background:var(--logout-bg-h);border-color:var(--logout-bd-h);color:var(--logout-tx-h);}
 #sb .sb-footer .sb-logout:active{background:var(--logout-bg-a);}
@@ -501,11 +496,11 @@ main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 
 
 
-/* Readability and touch comfort across the app */
+
 html,body{font-family:var(--font);line-height:1.5}
 button,input,select,table,textarea{font-family:inherit}
 @media(max-width:860px){
-  /* Keep the two-row toolbar clear and comfortable to tap. */
+  
   
   
   
@@ -544,13 +539,12 @@ button,input,select,table,textarea{font-family:inherit}
 .auth-brand #auth-brand-logo[hidden]{display:none!important}
 
 
-/* Compact summary period editor; selected dates stay visible while fields are closed. */
+
 .home-period-card{display:grid;gap:10px;overflow:visible}
 .home-period-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .home-period-heading .mu{line-height:1.5}
 .home-period-toggle{flex:none;min-height:40px;white-space:nowrap}
-/* Layout comes from the shared period-editor component in
-   msfactory-rebuild.css; only the field internals are set here. */
+
 .home-period-fields[hidden]{display:none!important}
 .home-period-fields label{display:block;margin-bottom:4px}
 .home-period-fields input{min-height:44px;margin:0}
@@ -574,9 +568,7 @@ button,input,select,table,textarea{font-family:inherit}
 .tiles .tile{color:var(--tx);font-family:inherit;line-height:1.4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
 .tiles .tile:hover{transform:translateY(-2px);border-color:var(--pr);box-shadow:0 5px 16px rgba(15,118,110,.12)}
 .tiles .tile-ico{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--pr2);background:color-mix(in srgb,var(--icon-color,var(--pr)) 14%,var(--card))}
-/* The tile badge is 26px with 3px padding, leaving a 20px content box. The icon
-   was declared 27px, so it shrank horizontally but not vertically and rendered
-   distorted at 20x27. Size it to the content box instead. */
+
 .tiles .tile-ico .nav-ico{width:100%;height:100%;max-width:20px;max-height:20px;color:var(--icon-color,var(--pr));stroke-width:1.9}
 @media(prefers-reduced-motion:reduce){
  #sb a .nav-ico,.tiles .tile{transition:none}
@@ -584,15 +576,12 @@ button,input,select,table,textarea{font-family:inherit}
 }
 
 
-/* Sidebar behavior shared by desktop and mobile. Settings is part of the same scrollable list. */
+
 #sb .sb-nav-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #sb.icons-only{width:76px;min-width:76px;max-width:76px}
 #sb.icons-only .sb-controls{justify-content:center;padding-inline:0}
 #sb.icons-only .sb-mode{width:34px;min-width:34px;height:34px;min-height:34px;padding:0}
-/* Two nested scrollers (the rail and its nav list) each reserved a gutter,
-   which ate 26px of a 76px rail and pushed the icon under the scrollbar.
-   The nav list is the only scroller here, and its bar is hidden so the icon
-   is never clipped. */
+
 #sb.icons-only{scrollbar-gutter:auto}
 #sb.icons-only .sb-nav-scroll{padding-inline:0;scrollbar-width:none;-ms-overflow-style:none}
 #sb.icons-only .sb-nav-scroll::-webkit-scrollbar{width:0;height:0}
@@ -627,7 +616,7 @@ button,input,select,table,textarea{font-family:inherit}
 .production-material-entry input{flex:0 1 150px;min-width:110px}
 @media(max-width:700px){.factory-table-scroll table.l{min-width:0}.factory-column-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.factory-table-tools input{max-width:100%;width:100%}.production-material-entry{display:grid;grid-template-columns:1fr 1fr}.production-material-entry button{min-height:40px}}
 
-/* Shared table density, wrapping, pinned headings and summary placement. */
+
 .factory-table-scroll{max-width:100%;overflow:auto;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
 .factory-table-scroll table.l{width:100%;table-layout:auto}
 .factory-table-scroll table.l th,.factory-table-scroll table.l td{white-space:normal;overflow-wrap:break-word;word-break:normal;vertical-align:middle}
@@ -648,7 +637,7 @@ button,input,select,table,textarea{font-family:inherit}
  .timeline-filters>div{flex:1 1 100%}
 }
 
-/* Compact header order: status, exit, account, theme (matches the 54efcf08 toolbar). */
+
 
 
 
@@ -660,8 +649,7 @@ button,input,select,table,textarea{font-family:inherit}
 .factory-icon-action{width:28px!important;min-width:28px!important;max-width:28px!important;height:28px!important;min-height:28px!important;padding:3px!important;font-size:0!important;border-radius:5px!important;vertical-align:middle}
 .factory-icon-action svg{width:16px;height:16px}
 .factory-table-scroll{max-width:100%;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;max-height:none}
-/* Table display/width/table-layout are owned by tables.css and the column
-   sizing in app.js; leaving them unset here avoids three systems fighting. */
+
 .factory-table-scroll table.l th,.factory-table-scroll table.l td:not(.factory-row-actions):not(.factory-action-column){white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;hyphens:auto;vertical-align:middle;line-height:1.32;padding:5px 6px;min-width:0!important;font-size:12px}
 .factory-table-scroll table.l thead th{position:sticky;top:25px;z-index:4;background:var(--pr2,var(--card,#fff));box-shadow:0 1px 0 var(--bd,#ddd);font-size:12px;font-weight:700}
 .factory-table-scroll .factory-table-count{position:sticky;top:0;z-index:6;background:var(--bg,#f7f8fa);padding:3px 5px;font-size:12px}
@@ -694,7 +682,7 @@ button,input,select,table,textarea{font-family:inherit}
 
 .factory-icon-action-link{display:inline-grid;place-items:center;width:27px;height:27px;vertical-align:middle;color:var(--pr);text-decoration:none;padding:4px;border-radius:5px}.factory-icon-action-link svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-/* Mobile header: 9 controls never fit a phone. Keep menu, title, sync, account, theme. */
+
 @media(max-width:860px){
   
   
@@ -702,16 +690,13 @@ button,input,select,table,textarea{font-family:inherit}
   
   
   
-  /* Desktop-only tools: history arrows and the viewport simulator. */
+  
   
   
   
 }
 
-/* ---- Company-data assistant --------------------------------------------
-   The quick questions used to render as bare inline buttons in a .row, so
-   they wrapped unevenly and had no grouping. They are now a grid of equal
-   cards with a 44px touch target, and the ask area is a single labelled box. */
+
 .ai-card{padding:16px}
 .ai-card>p.mu{margin:0 0 14px;line-height:1.65}
 .ai-prompts-title{margin:0 0 9px;font-size:14px;font-weight:800}
@@ -746,7 +731,7 @@ button,input,select,table,textarea{font-family:inherit}
 }
 
 
-/* Accessible, responsive sign-out confirmation dialog */
+
 .factory-confirm-overlay{
  position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;
  padding:20px;background:rgba(12,20,32,.58);backdrop-filter:blur(5px);
@@ -798,12 +783,9 @@ button,input,select,table,textarea{font-family:inherit}
 }
 
 
-/* Keyboard and touch refinements for the tabbed legacy workspace. */
+
 #tabs .tb-group{display:flex;align-items:center;gap:4px;flex:none;min-width:0;max-width:min(280px,72vw)}
-/* A single tab is the normal phone case, and the ✕ was pinned next to the
-   title in the top-right corner. Let that group fill the strip so the close
-   button sits at the far left and the title keeps the right edge. Declared
-   here, after the max-width rule above, so it wins on source order. */
+
 #tabs .tb-group:only-child{flex:1 1 auto;width:100%;max-width:none;justify-content:space-between}
 #tabs .tb-group:only-child .tb{max-width:none}
 #tabs .tb{appearance:none;font:inherit;color:var(--tx);text-align:start;min-width:0;flex:1 1 auto;cursor:pointer}
@@ -817,12 +799,12 @@ button,input,select,table,textarea{font-family:inherit}
 #cfm .cb button{flex:1 1 140px;min-height:46px}
 @media(prefers-reduced-motion:reduce){#sb,#tabs .tb,#tabs .tb-close{transition:none!important}#sb .nav-ico{transition:none!important}}
 
-/* Filter controls: selected quick periods and apply actions use the brand color. */
+
 button.filter-quick-period.on,button.filter-quick-period[aria-pressed="true"],button.filter-date-apply,button.home-period-apply{background:var(--pr-fill)!important;color:var(--on-pr)!important;border-color:var(--pr-fill)!important}
 .filter-date-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
 
 
-/* MSFactory mobile drawer interaction guard: the drawer must sit above its dimmer. */
+
 @media(max-width:860px){
  #sb{z-index:100701!important;pointer-events:auto!important;}
  #sb:not(.open){pointer-events:none!important;}
@@ -837,7 +819,7 @@ button.filter-quick-period.on,button.filter-quick-period[aria-pressed="true"],bu
  .factory-history-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 }
 
-/* Sidebar: independent, touch-scrollable navigation region on phones. */
+
 @media(max-width:860px){
  #sb{
   display:flex!important;flex-direction:column!important;
@@ -873,7 +855,7 @@ button.filter-quick-period.on,button.filter-quick-period[aria-pressed="true"],bu
 .manager-history-nested>.manager-history-fields{margin-top:7px}
 @media(max-width:600px){.manager-history-payload{min-width:0;max-width:calc(100vw - 48px)}.manager-history-fields{grid-template-columns:1fr}}
 
-/* Manager.io source import details and archive controls */
+
 .manager-local-details,.manager-history-payload{padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);max-width:100%;overflow:auto}
 .manager-local-fields,.manager-history-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0}
 .manager-local-fields>div,.manager-history-fields>div{min-width:0;padding:8px 10px;border:1px solid var(--bd);border-radius:7px;background:var(--card)}
@@ -885,7 +867,7 @@ button.filter-quick-period.on,button.filter-quick-period[aria-pressed="true"],bu
 .manager-history-job [data-job-delete]{border-color:#dc2626;color:#b91c1c}
 @media(max-width:600px){.manager-local-fields,.manager-history-fields{grid-template-columns:1fr}.manager-local-details,.manager-history-payload{max-width:calc(100vw - 36px)}}
 
-/* Import archive action: icon aligned at the far end of the import row. */
+
 .manager-local-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
 .manager-local-heading h3{margin:0;min-width:0}
 .manager-local-delete-icon{display:inline-grid!important;place-items:center;flex:0 0 38px;width:38px;min-width:38px;height:36px;min-height:36px;padding:7px!important;margin-inline-start:auto;border:1px solid #dc2626!important;color:#b91c1c!important;background:transparent!important;border-radius:8px!important}
@@ -893,7 +875,7 @@ button.filter-quick-period.on,button.filter-quick-period[aria-pressed="true"],bu
 .manager-local-delete-icon:hover{background:#fee2e2!important}
 .manager-local-delete-icon:disabled{opacity:.5;cursor:wait}
 
-/* Mobile edge-swipe handle and usable filter search field. */
+
 #sb-swipe-edge{display:none}
 @media(max-width:860px){
  #sb-swipe-edge{display:block;position:fixed;inset-block:0;inset-inline-start:0;width:30px;z-index:24;background:transparent;touch-action:pan-y;pointer-events:auto}
@@ -902,7 +884,7 @@ button.filter-quick-period.on,button.filter-quick-period[aria-pressed="true"],bu
  .filter-card>.filter-controls>.filter-actions{grid-column:1/-1}
 }
 
-/* Keep the desktop-hosted phone preview behaviorally identical to a narrow device. */
+
 body.factory-preview-viewport #sb-swipe-edge{display:block;position:fixed;inset-block:0;inset-inline-start:max(10px,calc(50vw - 195px));width:30px;z-index:24;background:transparent;touch-action:pan-y;pointer-events:auto}
 body.factory-preview-viewport .filter-card>.filter-controls{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:end;gap:7px!important;width:100%}
 body.factory-preview-viewport .filter-card>.filter-controls>.filter-actions{grid-column:1/-1}
@@ -910,12 +892,12 @@ body.factory-preview-viewport .filter-card .factory-global-search{grid-column:1/
 body.factory-preview-viewport .filter-card .factory-global-search input{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 body.factory-preview-viewport .filter-card input,body.factory-preview-viewport .filter-card select{min-width:0;max-width:100%;font-size:14px}
 
-/* Search results must remain hidden even when responsive table rules set row display. */
+
 .factory-table-scroll table.l tr[hidden],
 table.l tr[hidden]{display:none!important}
 
 
-/* One consistent filter layout for desktop, tablet, mobile and reports. */
+
 .filter-card{min-width:0}
 .filter-card>.filter-controls{
  display:grid!important;
@@ -981,7 +963,7 @@ table.l tr[hidden]{display:none!important}
 }
 
 
-/* Filter layout refinement: keep ordinary controls on one compact row when space allows. */
+
 .filter-card>.filter-controls{
  display:grid!important;
  grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important;
