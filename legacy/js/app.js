@@ -203,7 +203,7 @@ const can=(p,screenOverride)=>{
  return who=="0"||localPerm.includes(p);
 };
 window.factoryCan=can;
-window.factoryCanManageItemGroups=()=>can("edit")&&(!cloudProfile()||cloudCan("item:manage")===true);
+window.factoryCanManageItemGroups=()=>cloudProfile()?cloudCan("item:manage")===true:can("edit");
 /* ===== user-facing error text =====
    Backend and browser failures arrive in English ("JWT expired",
    "Failed to fetch", "duplicate key value violates unique constraint").
@@ -1034,7 +1034,7 @@ async function saveManualStockMove(){
  }
 }
 async function inventoryMastersForm(){
- if(!can("edit"))return;
+ if(!window.factoryCanManageItemGroups?.())return;
  const groups=U(S.itemGroups||[],g=>'<div class="row sp"><span>'+factoryEsc(g.name)+'</span><span><button class="g" onclick="editInventoryGroup('+g.id+')">تعديل</button> <button class="g" onclick="deleteInventoryGroup('+g.id+')">حذف</button></span></div>');
  const units=U(S.units||[],u=>'<div class="row sp"><span>'+factoryEsc((u.name_ar||u.name)+' — '+u.code)+(u.is_active===false?' (موقوفة)':'')+'</span><span><button class="g" onclick="editInventoryUnit('+u.id+')">تعديل</button> <button class="g" onclick="toggleInventoryUnit('+u.id+','+(u.is_active===false?'true':'false')+')">'+(u.is_active===false?'تفعيل':'إيقاف')+'</button></span></div>');
  sh('<h3>مجموعات الأصناف ووحدات القياس</h3><div class="card"><b>إضافة مجموعة أصناف</b><input id="ig-name" placeholder="اسم المجموعة"><select id="ig-parent"><option value="">مجموعة رئيسية</option>'+U(S.itemGroups||[],g=>'<option value="'+g.id+'">'+factoryEsc(g.name)+'</option>')+'</select><button onclick="saveInventoryGroup()">إضافة المجموعة</button>'+groups+'</div><div class="card"><b>إضافة وحدة قياس</b><div class="row"><input id="iu-code" dir="ltr" placeholder="الكود مثل PCS"><input id="iu-name" placeholder="الاسم بالعربية"></div><input id="iu-en" placeholder="الاسم بالإنجليزية (اختياري)"><button onclick="saveInventoryUnit()">إضافة الوحدة</button>'+units+'</div>'+bk);
@@ -1043,28 +1043,33 @@ async function refreshInventoryMasters(){
  const {hydrateLegacyState}=await import("./read-bridge.js?v=17");await hydrateLegacyState({fresh:true});
 }
 async function saveInventoryGroup(){
+ if(!window.factoryCanManageItemGroups?.())return toast("لا تملك صلاحية إدارة بيانات الأصناف");
  const name=$("#ig-name")?.value.trim();if(!name)return toast("اكتب اسم المجموعة");
  try{const {apiJson}=await import("./supabase.js?v=28");const {error}=await apiJson("/inventory/groups",{method:"POST",body:JSON.stringify({name,parent_id:Number($("#ig-parent")?.value)||null})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تمت إضافة المجموعة");}
  catch(e){toast(arError(e, "تعذر حفظ المجموعة"));}
 }
 async function editInventoryGroup(id){
+ if(!window.factoryCanManageItemGroups?.())return toast("لا تملك صلاحية إدارة بيانات الأصناف");
  const row=(S.itemGroups||[]).find(g=>Number(g.id)===Number(id));if(!row)return;
  const name=prompt("اسم مجموعة الأصناف",row.name);if(name===null)return;
  try{const {apiJson}=await import("./supabase.js?v=28");const {error}=await apiJson("/inventory/groups/"+id,{method:"PATCH",body:JSON.stringify({name})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم تعديل المجموعة");}
  catch(e){toast(arError(e, "تعذر تعديل المجموعة"));}
 }
 async function deleteInventoryGroup(id){
+ if(!window.factoryCanManageItemGroups?.())return toast("لا تملك صلاحية إدارة بيانات الأصناف");
  if(!confirm("حذف مجموعة الأصناف؟ لا يمكن حذف مجموعة مرتبطة بأصناف أو مجموعات فرعية."))return;
  try{const {apiJson}=await import("./supabase.js?v=28");const {error}=await apiJson("/inventory/groups/"+id,{method:"DELETE"});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تم حذف المجموعة");}
  catch(e){toast(arError(e, "تعذر حذف المجموعة"));}
 }
 async function saveInventoryUnit(){
+ if(!window.factoryCanManageItemGroups?.())return toast("لا تملك صلاحية إدارة بيانات الأصناف");
  const code=$("#iu-code")?.value.trim().toUpperCase(),name=$("#iu-name")?.value.trim(),nameEn=$("#iu-en")?.value.trim()||name;
  if(!code||!name)return toast("أدخل كود الوحدة واسمها");
  try{const {apiJson}=await import("./supabase.js?v=28");const {error}=await apiJson("/inventory/units",{method:"POST",body:JSON.stringify({code,name:nameEn,name_ar:name})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast("تمت إضافة وحدة القياس");}
  catch(e){toast(arError(e, "تعذر حفظ الوحدة"));}
 }
 async function editInventoryUnit(id){
+ if(!window.factoryCanManageItemGroups?.())return toast("لا تملك صلاحية إدارة بيانات الأصناف");
  const row=(S.units||[]).find(u=>Number(u.id)===Number(id));if(!row)return;
  const name=prompt("اسم الوحدة بالعربية",row.name_ar||row.name);if(name===null)return;
  const code=prompt("كود الوحدة",row.code);if(code===null)return;
@@ -1072,11 +1077,12 @@ async function editInventoryUnit(id){
  catch(e){toast(arError(e, "تعذر تعديل الوحدة"));}
 }
 async function toggleInventoryUnit(id,active){
+ if(!window.factoryCanManageItemGroups?.())return toast("لا تملك صلاحية إدارة بيانات الأصناف");
  try{const row=(S.units||[]).find(u=>Number(u.id)===Number(id));if(!row)return;const {apiJson}=await import("./supabase.js?v=28");const {error}=await apiJson("/inventory/units/"+id,{method:"PATCH",body:JSON.stringify({is_active:!!active})});if(error)throw error;await refreshInventoryMasters();inventoryMastersForm();toast(active?"تم تفعيل الوحدة":"تم إيقاف الوحدة");}
  catch(e){toast(arError(e, "تعذر تغيير حالة الوحدة"));}
 }
 async function editItemVariant(itemId,variantId){
- if(!can("edit"))return;
+ if(!window.factoryCanManageItemGroups?.())return toast("لا تملك صلاحية إدارة بيانات الأصناف");
  const item=it_(itemId),variant=(item?.variants||[]).find(v=>Number(v.id)===Number(variantId));if(!variant)return;
  const colour=prompt("اللون",variant.colour||"");if(colour===null)return;
  const size=prompt("المقاس",variant.size||"");if(size===null)return;
