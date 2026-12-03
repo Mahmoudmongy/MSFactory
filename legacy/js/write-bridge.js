@@ -549,7 +549,7 @@ function wrapDocumentDelete() {
     if (source === 'je') {
       const entry = (state.je || []).find(row => String(row.id) === String(id));
       if (!entry) return notify('قيد اليومية غير موجود في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
-      if (entry.manager_read_only || !['manual', 'cash_transfer'].includes(String(entry.source_type || 'manual')) || entry.reversed_by_entry_id) {
+      if (entry.manager_read_only || entry.source_type !== 'manual' || Number(entry.sourceId || entry.source_id || 0) !== 0 || entry.reverses_entry_id || entry.reversed_by_entry_id) {
         return notify('هذا القيد تاريخي أو مرتبط بمصدر آخر أو سبق عكسه؛ لا يمكن عكسه من هذا المسار.');
       }
       if (!entry.cloudId) return notify('لا يمكن عكس قيد غير مرتبط بقاعدة البيانات؛ حدّث البيانات أولًا.');
@@ -1125,7 +1125,7 @@ export function installWriteBridge() {
           const payload = journalPayload(state, row, previous ? 'journal-edit' : 'journal');
           if (!payload) return null;
           if (previous) {
-            if (previous.manager_read_only || previous.source_type && previous.source_type !== 'manual') {
+            if (previous.manager_read_only || previous.source_type !== 'manual' || Number(previous.sourceId || previous.source_id || 0) !== 0 || previous.is_cash_only || previous.reverses_entry_id || previous.reversed_by_entry_id) {
               return {
                 entity: row,
                 request: () => ({ data: null, error: new Error('القيد مرتبط بمصدر تاريخي أو مستند آخر؛ صحّح المستند الأصلي أو أنشئ قيدًا عكسيًا') }),
