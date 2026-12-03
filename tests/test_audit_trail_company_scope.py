@@ -10,8 +10,8 @@ def test_audit_log_reads_only_the_active_company_and_uses_effective_audit_permis
     assert ".eq('company_id', companyId)" in AUDIT
     assert "getCurrentContext({ fresh: true })" in AUDIT
     assert "context.legacyProfile?.permissions?.audit_view !== true" in AUDIT
-    assert "permissions.audit_view = hasDirectPermission('audit:view')" in SUPABASE
-    assert "if (role === 'accountant') return ['account:manage','journal:manage','document:delete','audit:view'].includes(key)" in SUPABASE
+    assert "permissions.audit_view = ['owner','admin'].includes(role) && hasDirectPermission('audit:view')" in SUPABASE
+    assert "if (role === 'accountant') return ['account:manage','journal:manage','document:delete'].includes(key)" in SUPABASE
 
 
 def test_audit_log_does_not_offer_unsupported_generic_undo():
