@@ -97,28 +97,8 @@ function ensurePanel(){
  $("#manager-history-close",panel).addEventListener("click",closePanel);
 }
 function mountButton(){
- if(mounted||!jobs.length)return;
- const misplaced=$("#top #manager-history-open");if(misplaced)misplaced.remove();
- const button=document.createElement("button");
- button.id="manager-history-open";button.type="button";button.className="g factory-history-icon";
- button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
- button.title="السجل التاريخي Manager.io";
- button.setAttribute("aria-label",button.title);
- button.style.cssText="white-space:normal;min-height:28px;width:30px;min-width:30px;height:28px;padding:3px";
- button.addEventListener("click",openPanel);
- const auditButton=$("#factory-audit-open");
- const launcher=$("#factory-audit-launcher");
- if(auditButton?.parentNode) auditButton.insertAdjacentElement("afterend",button);
- else if(launcher) launcher.appendChild(button);
- else {
-  const tabs=$("#tabs");
-  if(!tabs?.parentNode)return;
-  const row=document.createElement("div");
-  row.id="factory-history-toolbar";row.className="factory-history-toolbar";
-  row.style.cssText="display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:3px 10px;min-height:34px";
-  row.appendChild(button);tabs.parentNode.insertBefore(row,tabs);
- }
- mounted=true;
+ window.openManagerHistory=openPanel;
+ window.__canManageManagerImport=canManageManagerImport;
 }
 function closePanel(){closeSourceEditor();const p=$("#manager-history-panel");if(p)p.style.display="none";document.body.style.overflow="";}
 function jobReport(job){
