@@ -3742,6 +3742,80 @@ def main() -> None:
                 (downstream_movement_id,),
             ).fetchone()==(-1,20)
 
+            # The bootstrap must not advertise an imported sales invoice as
+            # editable while an active return references it. Roll back the
+            # complete probe so the surrounding FIFO regression fixture stays
+            # unchanged.
+            class _ManagerEditabilityProbeRollback(Exception):
+                pass
+
+            try:
+                with conn.transaction():
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    return_probe_payload={
+                        "original_invoice_id":manager_edit_invoice_id,
+                        "issue_date":date.today().isoformat(),
+                        "notes":"Manager editability probe",
+                        "idempotency_key":"manager-editability-active-return-probe",
+                        "lines":[{"source_line_id":manager_edit_line_id,"quantity":1}],
+                    }
+                    conn.execute(
+                        "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                        (company_a,json.dumps(return_probe_payload)),
+                    )
+                    return_probe_bootstrap=unpack_json(conn.execute(
+                        "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                    ).fetchone()[0])
+                    return_probe_invoice=next(
+                        invoice for invoice in return_probe_bootstrap["invoices"]
+                        if int(invoice["id"])==int(manager_edit_invoice_id)
+                    )
+                    assert return_probe_invoice["manager_editable"] is False, (
+                        "An imported sales invoice with an active return was advertised as editable"
+                    )
+                    raise _ManagerEditabilityProbeRollback()
+            except _ManagerEditabilityProbeRollback:
+                pass
+
+            # A separate dependent invoice line must also block editing even
+            # when it does not set invoices.return_of_id.
+            try:
+                with conn.transaction():
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    dependent_probe_payload={
+                        "kind":"sales","contact_id":contact_id,
+                        "issue_date":date.today().isoformat(),
+                        "idempotency_key":"manager-editability-dependent-line-probe",
+                        "lines":[{
+                            "description":"Dependent line probe","quantity":1,"unit_price":1,
+                            "item_id":imported_item_id,"variant_id":None,"warehouse_id":import_wh,
+                        }],
+                    }
+                    dependent_probe=unpack_json(conn.execute(
+                        "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                        (company_a,json.dumps(dependent_probe_payload)),
+                    ).fetchone()[0])
+                    conn.execute(
+                        """UPDATE public.invoice_lines SET source_line_id=%s
+                           WHERE company_id=%s AND invoice_id=%s""",
+                        (manager_edit_line_id,company_a,dependent_probe["id"]),
+                    )
+                    dependent_probe_bootstrap=unpack_json(conn.execute(
+                        "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                    ).fetchone()[0])
+                    dependent_probe_invoice=next(
+                        invoice for invoice in dependent_probe_bootstrap["invoices"]
+                        if int(invoice["id"])==int(manager_edit_invoice_id)
+                    )
+                    assert dependent_probe_invoice["manager_editable"] is False, (
+                        "An imported sales invoice with a dependent source line was advertised as editable"
+                    )
+                    raise _ManagerEditabilityProbeRollback()
+            except _ManagerEditabilityProbeRollback:
+                pass
+
             # Clean up only the isolated regression fixture.
             with conn.transaction():
                 conn.execute("RESET ROLE")
