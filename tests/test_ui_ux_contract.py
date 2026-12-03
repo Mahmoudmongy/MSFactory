@@ -1529,3 +1529,42 @@ def test_invoice_date_and_multi_item_editor_use_ltr_date_and_compact_all_line_ro
     css = read("legacy/css/msfactory-rebuild.css")
     assert ".factory-document-lines{width:100%;max-width:100%;min-width:0;overflow-x:auto;" in css
     assert ".factory-document-lines-table{width:100%;min-width:620px;table-layout:fixed;" in css
+
+
+def test_invoice_item_selection_populates_category_warehouse_unit_and_barcode() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function unitSet()")
+    end = app.index("function addBc()", start)
+    selection = app[start:end]
+    assert 'const itemType=String(i.itemType||"product").toLowerCase();' in selection
+    assert 'if(tab&&$("#ct"))$("#ct").value=tab;' in selection
+    assert 'if(i.wh&&$("#ty")' in selection
+    assert 'const barcode=variantRow?.barcode||stockCode||i.sku||"";' in selection
+    assert 'u.value=i.unit;u.disabled=true;' in selection
+
+
+def test_invoice_editor_places_discount_before_model_image_in_rtl_and_protects_imported_purchases() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function docForm(t,p)")
+    end = app.index("function fillIt()", start)
+    form = app[start:end]
+    media = form.split('class="row doc-row doc-row-media')[1].split('<div id="ls"')[0]
+    assert media.index("خصم مبيعات") < media.index("صورة الموديل")
+    assert 'dir="ltr" style="text-align:left"' in form
+    edit_start = app.index("function editDoc(id)")
+    edit_end = app.index("function docForm(t,p)", edit_start)
+    edit = app[edit_start:edit_end]
+    assert "if(d.manager_read_only&&!d.manager_editable)" in edit
+    assert "هذه الفاتورة المستوردة لا تستوفي شروط التعديل الآمن" in edit
+
+
+def test_invoice_editor_renders_all_line_items_in_a_compact_table() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function drawL()")
+    end = app.index("function pend()", start)
+    draw = app[start:end]
+    assert 'class="factory-document-lines-table"' in draw
+    assert "U(D.lines,(l,i)=>" in draw
+    assert "D.lines.slice" not in draw
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-document-lines-table th,.factory-document-lines-table td{padding:5px 6px;line-height:1.25;" in css
