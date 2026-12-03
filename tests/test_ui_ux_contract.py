@@ -1311,3 +1311,16 @@ def test_named_search_selects_share_the_detach_cleanup_observer():
     assert "factoryUnregisterComboCleanup(cleanupIfDetached);" in enhancer
     assert "new MutationObserver" not in enhancer
     assert "cleanupObserver" not in enhancer
+
+
+def test_dark_theme_surfaces_and_primary_buttons_have_clear_contrast():
+    style = read("legacy/css/style.css")
+    rebuild = read("legacy/css/msfactory-rebuild.css")
+    tokens = read("legacy/css/design-tokens.css")
+    assert "--bg:#1a2936;--card:#243440" in style
+    assert "--bd:#40515f" in style
+    assert "--bg:#1a2936;--card:#243440" in rebuild
+    assert "--brand-soft:#2a4052" in rebuild
+    assert "--brand-soft:#2a4052" in tokens
+    assert ":root:not([data-theme=\"light\"]) button:not(.g):not(.factory-icon-action)" in rebuild
+    assert "box-shadow:0 2px 6px rgba(0,0,0,.28)" in rebuild
