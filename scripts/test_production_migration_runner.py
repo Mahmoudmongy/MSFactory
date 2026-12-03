@@ -79,6 +79,7 @@ EXPECTED_FUNCTIONS = {
     ("public", "allocate_manager_import_payments"),
     ("public", "reconcile_manager_import_stock"),
     ("public", "factory_load_bootstrap"),
+    ("private", "factory_load_bootstrap_base"),
     ("private", "has_any_screen_access"),
     ("public", "link_manager_import_source_objects_to_masters"),
     ("public", "get_manager_import_source_objects"),
