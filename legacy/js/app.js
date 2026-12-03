@@ -592,7 +592,7 @@ function factoryPermissionScreenForSource(src,id){
 window.factoryPermissionScreenForSource=factoryPermissionScreenForSource;
 function editRef(src,id,screenOverride){
  const record=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>String(x.id)===String(id));
- if(src==="je"&&record?.is_cash_only){toast("التحويل البنكي لا يُعدّل كقيد يدوي؛ استخدم التراجع ثم سجّل التحويل الصحيح.");return;}
+ if(src==="je"&&record&&!record.manager_read_only&&(record.source_type!=="manual"||Number(record.sourceId||record.source_id||0)!==0||record.is_cash_only||record.reversed_by_entry_id||record.reverses_entry_id)){toast(record.is_cash_only?"التحويل البنكي لا يُعدّل كقيد يدوي؛ استخدم التراجع ثم سجّل التحويل الصحيح.":"القيد مرتبط بحركة مصدرية أو تم عكسه؛ صحّح المستند الأصلي بدل تعديل القيد مباشرة.");return;}
  const targetScreen=screenOverride||factoryPermissionScreenForSource(src,id);
  if(!can("edit",targetScreen))return;
  window.__factoryPermissionScreenOverride=targetScreen;
@@ -620,9 +620,9 @@ function refView(id,src){
  const detail=rows.length?lgTbl(srt(rows),1):'<div class="card mu">لا توجد سطور دفتر أستاذ مرتبطة بهذه الحركة. قد تكون الحركة تاريخية أو غير مرحّلة إلى دفتر الأستاذ.</div>';
  const record=(src==="vch"?(S.vch||[]):(src==="je"||src==="manager_import"?(S.je||[]):[])).find(item=>String(item.id)===key);
  const recordScreen=src==="je"&&record?.is_cash_only?"bank":src==="je"?"je":src==="vch"?(record?.dir==="in"?"rc":"py"):null;
- const editableRecord=record&&!record.manager_read_only&&((src==="vch")||(src==="je"&&record.source_type==="manual"&&!record.is_cash_only&&!record.reversed_by_entry_id));
+ const editableRecord=record&&!record.manager_read_only&&((src==="vch")||(src==="je"&&record.source_type==="manual"&&!Number(record.sourceId||record.source_id||0)&&!record.is_cash_only&&!record.reversed_by_entry_id&&!record.reverses_entry_id));
  const showEdit=record&&can("edit",recordScreen)&&(src==="vch"||src==="je");
- const editReason=record?.is_cash_only?"التحويل البنكي يُصحّح بالتراجع وتسجيل تحويل بديل":record?.manager_read_only?"الحركة مستوردة ومحفوظة":record?.source_type==="reversal"?"القيد العكسي غير قابل للتعديل":record?.reversed_by_entry_id?"تم عكس القيد ولا يمكن تعديله":"هذا النوع من القيود لا يعدل مباشرة";
+ const editReason=record?.is_cash_only?"التحويل البنكي يُصحّح بالتراجع وتسجيل تحويل بديل":record?.manager_read_only?"الحركة مستوردة ومحفوظة":record?.source_type==="reversal"?"القيد العكسي غير قابل للتعديل":record?.reversed_by_entry_id?"تم عكس القيد ولا يمكن تعديله":(record?.sourceId||record?.source_id)?"القيد مرتبط بحركة مصدرية ولا يعدل مباشرة":"هذا النوع من القيود لا يعدل مباشرة";
  const editButton=showEdit?(editableRecord?`<button type="button" class="g factory-icon-action" onclick="editRef('${src}',${JSON.stringify(key)})" title="تعديل الحركة">${ico("edit")}<span>تعديل</span></button>`:`<button type="button" class="g factory-icon-action" disabled title="${esc(editReason)}" aria-label="التعديل غير متاح">${ico("edit")}<span>غير متاح</span></button>`):"";
  sh(`<div class="ph"><h3>تفاصيل الحركة</h3><div class="row">${editButton}${bk}</div></div>${detail}`);
 }
@@ -638,7 +638,7 @@ function voucherLedgerRows(id){
  // Imported vouchers predate the journal link; fall back to the reference.
  return (S.L||[]).filter(l=>l&&(l.src==="payment"||(v.manager_read_only&&l.src==="manager_import"))&&l.ref&&v.no&&l.ref===v.no);
 }
-function delRef(src,id,screenOverride){const previousScreen=window.__factoryPermissionScreenOverride||null;const targetScreen=screenOverride||factoryPermissionScreenForSource(src,id);if(!can("del",targetScreen))return;window.__factoryPermissionScreenOverride=targetScreen;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(row?.manager_read_only){window.__factoryPermissionScreenOverride=previousScreen;toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}
+function delRef(src,id,screenOverride){const previousScreen=window.__factoryPermissionScreenOverride||null;const targetScreen=screenOverride||factoryPermissionScreenForSource(src,id);if(!can("del",targetScreen))return;window.__factoryPermissionScreenOverride=targetScreen;const row=({doc:S.docs,vch:S.vch,po:S.po,je:S.je,wo:S.wo})[src]?.find(x=>x.id==id);if(src==="je"&&row&&!row.manager_read_only&&(row.source_type!=="manual"||Number(row.sourceId||row.source_id||0)!==0||row.reverses_entry_id||row.reversed_by_entry_id)){window.__factoryPermissionScreenOverride=previousScreen;toast("القيد مرتبط بحركة مصدرية أو تم عكسه؛ لا يمكن عكسه من شاشة اليومية.");return}if(row?.manager_read_only){window.__factoryPermissionScreenOverride=previousScreen;toast("السجلات المستوردة من Manager.io محفوظة ولا يمكن حذفها من البرنامج");return}
  if(src==="doc"&&row&&["sale","pur","sret","pret"].includes(String(row.kind||row.t||""))&&String(row.status??row.st).toLowerCase().match(/^(draft|0)$/)){sh(`<h3>تأكيد حذف المسودة</h3><p>سيتم حذف مسودة الفاتورة غير المرحلة فقط. لن يتم حذف أي فاتورة مرحّلة أو أثر محاسبي محفوظ.</p><div class="row fpage-actions"><button class="rd" onclick="delGo('${src}',${id})">نعم، احذف المسودة</button>${bk}</div>`);return}
  if(src==="doc"&&row&&["sales_return","purchase_return","sret","pret"].includes(String(row.kind||row.t||""))){window.__factoryPermissionScreenOverride=previousScreen;toast("لا يمكن عكس مرتجع مُصدَر؛ يجب إنشاء مستند تصحيح عكسي.");return}
  if(src==="po"&&row&&Number(row.st)===0){sh(`<h3>تأكيد إلغاء أمر الإنتاج</h3><p>سيتم إلغاء أمر الإنتاج غير المنفذ مع الاحتفاظ بسجل التدقيق.</p><div class="row fpage-actions"><button class="rd" onclick="delGo('${src}',${id})">إلغاء المسودة</button>${bk}</div>`);return}
@@ -662,7 +662,7 @@ function saveJ(){
  const old=J.edit?S.je.find(x=>x.id==J.edit):null,d=$("#jd").value||td(),id=old?old.id:uid(),no=old?old.no:"JE-"+pad(S.je.length+1),ts=old?old.ts:Date.now(),oldLedger=old?S.L.filter(x=>String(x.rid)===String(old.id)&&x.src==="je").map(x=>({...x})):[];
  if(old){rev(old.id,"je");S.je=S.je.filter(x=>x!==old);}
  if(!post(d,no,$("#j0").value,J.lines,"je",id,ts)){if(old){S.L.push(...oldLedger);S.je.push(old);}toast("تعذر ترحيل القيد؛ لم يتم حفظ أي تعديل");return;}
- S.je.push({id,no,date:d,ts,desc:$("#j0").value});sv();toast(old?"تم تعديل القيد":"تم حفظ القيد");cl();
+ S.je.push({id,no,date:d,ts,desc:$("#j0").value,src:"je",source_type:"manual",sourceId:0,is_cash_only:false});sv();toast(old?"تم تعديل القيد":"تم حفظ القيد");cl();
 }
 // Moving money between two of the company's own accounts (cash box -> bank, or
 // one bank -> another) is not a payment to anyone, so it cannot be a receipt or
@@ -737,12 +737,13 @@ function saveCashTransfer(){
                      {a:from,dr:0,cr:fee,desc:"عمولة تحويل"});
  const id=uid(),no="JE-"+pad((S.je||[]).length+1),ts=Date.now();
  if(!post(date,reference||no,desc,lines,"je",id,ts)){err("تعذر ترحيل التحويل؛ القيد غير متوازن.");return}
- S.je.push({id,no,date,ts,desc,reference});
+ S.je.push({id,no,date,ts,desc,reference,src:"je",source_type:"manual",sourceId:0,is_cash_only:true});
  sv();toast(`تم تحويل ${f(amount)} من ${fromName} إلى ${toName}`);closeCashTransfer();render();
 }
 
 function editJ(id){
  const j=S.je.find(x=>String(x.id)===String(id));if(!j)return;
+ if(!j.manager_read_only&&(j.source_type!=="manual"||Number(j.sourceId||j.source_id||0)!==0||j.is_cash_only||j.reversed_by_entry_id||j.reverses_entry_id)){toast(j.is_cash_only?"التحويل البنكي يُصحّح بالتراجع وتسجيل تحويل بديل.":"القيد مرتبط بحركة مصدرية أو تم عكسه؛ لا يمكن تعديله مباشرة.");return;}
  if(j.manager_read_only){
   const lines=S.L.filter(l=>String(l.rid)===String(id));
   const escHtml=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
