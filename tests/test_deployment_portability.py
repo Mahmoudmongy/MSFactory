@@ -603,6 +603,7 @@ def test_preview_deploy_fails_when_cloudflare_token_is_missing():
 def test_preview_deploy_only_triggers_after_green_ci_on_the_dedicated_preview_branch():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
+    ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
     assert "workflow_run:" in source
     assert 'workflows: ["CI"]' in source
@@ -641,7 +642,6 @@ def test_preview_only_pr57_promotion_never_deploys_production():
 def test_preview_deploy_only_triggers_on_the_dedicated_preview_branch():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
-    ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
     assert "workflow_dispatch" not in source
     assert "workflow_run:" in source
