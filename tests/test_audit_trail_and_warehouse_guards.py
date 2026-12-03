@@ -9,7 +9,6 @@ SUPABASE = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")
 READ_BRIDGE = (ROOT / "legacy/js/read-bridge.js").read_text(encoding="utf-8")
 ENHANCEMENTS = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
 OVERLAYS = (ROOT / "legacy/css/overlays.css").read_text(encoding="utf-8")
-ENHANCEMENTS = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
 
 
 def test_audit_details_are_structured_and_not_raw_json():
