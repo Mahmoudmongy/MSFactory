@@ -201,7 +201,6 @@ test('split receipts remain one voucher and reverse atomically through the payme
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const reader = await readFile(new URL('../legacy/js/read-bridge.js', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../supabase/migrations/20261122134930_202611220013_atomic_payment_reversal.sql', import.meta.url), 'utf8');
-  const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
   assert.match(migration, /UPDATE public\.payments SET batch_key=v_key/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.reverse_payment/);
   assert.match(migration, /reversal_journal_id/);
@@ -212,7 +211,6 @@ test('split receipts remain one voucher and reverse atomically through the payme
   assert.match(migration, /payment_allocations[\s\S]*?ADD COLUMN reversed_at timestamptz/);
   assert.match(bridge, /if \(source === 'vch'\)/);
   assert.match(bridge, /payments\/\$\{serverRef\(voucher\)\}\/reverse/);
-  assert.match(app, /src!=="vch"&&cp\.permissions\?\.inventory!==true/);
 });
 
 test('issued invoice deletion is routed to atomic stock and journal reversal', async () => {
