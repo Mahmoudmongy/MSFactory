@@ -8,12 +8,17 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  # Run the full suite on the two deployment branches. Feature work is tested
+  # once, at the implementation checkpoint, not after every small commit.
   push:
-    branches: [main, master, 'refactor/**', 'preview', 'preview/**', 'fix/**', 'feat/**', 'feature/**']
+    branches: [main, preview]
   pull_request:
+    types: [opened, reopened, synchronize, labeled]
+  workflow_dispatch:
 
 jobs:
   test:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-full-ci')
     runs-on: ubuntu-latest
 
     services:
