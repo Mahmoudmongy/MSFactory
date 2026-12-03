@@ -1033,7 +1033,7 @@ def test_settings_screen_uses_compact_content_driven_groups():
     screen = read("legacy/js/ui/screens/settings.js")
     assert "factory-settings-groups" in screen
     assert ".factory-settings-groups{display:grid" in css
-    assert ".factory-settings-group{min-width:0;min-height:0" in css
+    assert ".factory-settings-group{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0" in css
     assert "align-content:start" in css
 
 
