@@ -1757,7 +1757,26 @@ function showWarehouseBalances(id){
 }
 function stk(d,i,v,q,val,ref,pid,rid,src,wh){codeFor(i.id,v);i.st=i.st||{};i.st[v]=(i.st[v]||0)+q;i.val=(+i.val||0)+val;const warehouseId=Number(wh||i.wh||S.wh[0]?.id||0);S.mv.push({d,ts:Date.now(),iid:i.id,v,q,val,ref,pid:pid||0,rid,src,wh:warehouseId,warehouseName:whn(warehouseId)})}
 function showInfo(i,v,price){const[c,z]=!v||v=="-"?["-","-"]:v.split(" / ");$("#info").innerHTML=`<div class="card"><b>${i.name}</b> — النوع: ${whn(i.wh)} | الموديل: ${i.model||"-"} | اللون: ${c} | المقاس: ${z||"-"} | الوحدة: ${i.unit} | الباركود: <code>${v&&v!="-"?codeLook(i.id,v):nd(i.sku)}</code> | السعر: ${f(price)} ج.م</div>`}
-function unitSet(){const{i}=curIt(),u=$("#un");if(i){u.value=i.unit;u.disabled=true;showInfo(i,vk($("#cl").value.trim(),$("#sz").value.trim()),dp(i))}else{if(u.disabled)u.value="";u.disabled=D.t!="pur";$("#info").innerHTML=""}}
+function unitSet(){
+ const{i}=curIt(),u=$("#un");
+ if(i){
+  const variant=vk($("#cl").value.trim(),$("#sz").value.trim());
+  const itemType=String(i.itemType||"product").toLowerCase();
+  const tab=itemType==="product"||itemType==="manufactured"?"mfg":["material","supply","consumable"].includes(itemType)?"sup":null;
+  if(tab&&$("#ct"))$("#ct").value=tab;
+  if(i.wh&&$("#ty")&&[...$("#ty").options].some(o=>String(o.value)===String(i.wh)))$("#ty").value=String(i.wh);
+  const variantRow=(i.variants||[]).find(row=>row.v===variant);
+  const stockCode=(S.codes||[]).find(row=>row.iid==i.id&&row.v===variant)?.code;
+  const barcode=variantRow?.barcode||stockCode||i.sku||"";
+  if($("#bcd"))$("#bcd").value=barcode;
+  u.value=i.unit;u.disabled=true;
+  showInfo(i,variant,dp(i));
+ }else{
+  if(u.disabled)u.value="";
+  u.disabled=D.t!="pur";
+  $("#info").innerHTML="";
+ }
+}
 function addBc(){
   const c=nd($("#bcd").value.trim()).toLowerCase();
   if(!c){$("#bmsg").textContent="اكتب كود الصنف أو الباركود أولاً"; return;}
