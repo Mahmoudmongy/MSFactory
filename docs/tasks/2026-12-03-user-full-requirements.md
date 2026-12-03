@@ -99,6 +99,7 @@
 - `legacy/js/**/*.js` وملفات الوحدات ذات الصلة فقط
 - `legacy/js/write-bridge-queue.mjs` — أضيف بعد مراجعة AC-26 لأن حارس منع الكتابة دون اتصال يجب أن يكون في نقطة دخول طابور الكتابة المشتركة، لا في شاشة منفردة.
 - `legacy/sw.js` — أضيف لمواءمة نسخة Cache Shell مع إصدار `msfactory-rebuild.css` حتى يصل إصلاح الواجهة إلى التطبيق عند العمل دون اتصال.
+- `.github/workflows/ci.yml` — أضيف لضبط توقيت الاختبارات الشاملة وفق قاعدة التنفيذ على مرحلتين؛ لا تعمل على كل commit في فرع feature، وتعمل عند إضافة label `run-full-ci` إلى PR النهائي أو على main/preview.
 - `tests/**/*`
 - `scripts/test_write_bridge_queue.mjs` — أضيف لاختبار عدم إدخال أي كتابة Offline إلى الطابور وعدم إعادة تشغيلها بعد عودة الاتصال.
 - `docs/tasks/2026-12-01-full-user-requirements-checklist.md`
@@ -126,6 +127,7 @@
 - **Offline Cache — IMPLEMENTED / UNVERIFIED:** تمت مواءمة `legacy/sw.js` مع إصدار `msfactory-rebuild.css?v=113`، ورفع نسخة Service Worker إلى `factory-v481` حتى لا يبقى الإصلاح الجديد خارج Cache Shell.
 - **الملفات المتغيرة بهذه الشريحة:** `legacy/css/msfactory-rebuild.css`، `legacy/index.html`، `legacy/sw.js`، `legacy/js/write-bridge-queue.mjs`، `scripts/test_write_bridge_queue.mjs`، `tests/test_ui_ux_contract.py`.
 - **Commits:** `7137b70e`، `fbbfa7e6`، `8415e129`، `e5d5f362`، `b13f0d6b`، `7888e1dc`، `f73c41bf`، `6c0e6d66`.
+- **CI checkpoint:** تم تعديل `.github/workflows/ci.yml` بحيث لا تُشغّل حزمة الاختبارات الكاملة مع كل push إلى فروع feature؛ التشغيل على PR النهائي يكون بإضافة label `run-full-ci`، مع استمرار CI على `main` و`preview`. Commit: `0056d49e`.
 - **حالة التحقق:** لم تُشغّل الاختبارات أو Build/CI لهذه الشريحة حتى الآن؛ لا يوجد ادعاء VERIFIED أو DEPLOYED.
 
 ## نقطة الاستئناف
