@@ -5413,10 +5413,13 @@ def main() -> None:
             bootstrap_journal = {
                 int(entry["id"]): entry for entry in bootstrap_payload.get("journal", [])
             }
-            assert bootstrap_journal[cash_transfer["id"]]["is_cash_only"] is True
-            assert bootstrap_journal[cash_transfer["id"]]["reversed_by_entry_id"] == reversed_transfer["id"]
-            assert bootstrap_journal[reversed_transfer["id"]]["is_cash_only"] is True
-            assert bootstrap_journal[reversed_transfer["id"]]["reverses_entry_id"] == cash_transfer["id"]
+            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+                # These compact-bootstrap fields are added by the active
+                # migration chain, not by the historical replay candidate.
+                assert bootstrap_journal[cash_transfer["id"]]["is_cash_only"] is True
+                assert bootstrap_journal[cash_transfer["id"]]["reversed_by_entry_id"] == reversed_transfer["id"]
+                assert bootstrap_journal[reversed_transfer["id"]]["is_cash_only"] is True
+                assert bootstrap_journal[reversed_transfer["id"]]["reverses_entry_id"] == cash_transfer["id"]
 
         print(f"Supabase migration/RLS/journal checks passed: {len(rls_rows)} RLS-protected tables")
 
