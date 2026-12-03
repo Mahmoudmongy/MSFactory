@@ -20,7 +20,9 @@
   };
   const monthsAr = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthsShortAr = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
   const monthName = (i) => (typeof LANGEN !== 'undefined' && LANGEN ? monthsEn[i] : monthsAr[i]);
+  const monthShortName = (i) => (typeof LANGEN !== 'undefined' && LANGEN ? monthsEn[i] : monthsShortAr[i]);
   const DASH_PREF_KEY = 'ms-factory-dashboard-v1';
   const readDashPrefs = () => {
     try {
@@ -107,7 +109,7 @@
         const bucketFrom=fromValue&&fromValue>isoDay(first)?new Date(fromValue+"T12:00:00"):first;
         const lastDay=isoDay(last),bucketTo=endValue<lastDay?end:new Date(lastDay+"T12:00:00");
         const name=monthName(first.getMonth());
-        const label=start.getFullYear()!==end.getFullYear()?name+' '+first.getFullYear():name;
+        const label=monthShortName(first.getMonth())+'-'+String(first.getFullYear()).slice(-2);
         out.push({key,label,year:first.getFullYear(),tip:name+' '+first.getFullYear(),
           from:isoDay(bucketFrom),to:isoDay(bucketTo)});
         cursor.setMonth(cursor.getMonth()+1);
@@ -288,7 +290,7 @@
         }
       });
       if (ticksToShow.has(bi)) {
-        bars += `<text x="${tickX(groupX, W).toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(b.label)}</text>`;
+        bars += `<text x="${tickX(groupX, W).toFixed(1)}" y="${H - 8}" class="dash-tick" direction="ltr" text-anchor="middle">${esc(b.label)}</text>`;
       }
     });
 
