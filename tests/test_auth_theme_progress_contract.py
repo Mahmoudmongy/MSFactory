@@ -18,6 +18,15 @@ def test_saved_theme_is_applied_before_auth_stylesheets():
     assert "customAccent" in appearance
 
 
+def test_auth_pages_use_the_same_current_stylesheet_as_the_app_shell():
+    for page in ("auth.html", "change-password.html"):
+        source = (LEGACY / page).read_text(encoding="utf-8")
+        assert "./css/style.css?v=185" in source
+    worker = (LEGACY / "sw.js").read_text(encoding="utf-8")
+    assert "'./css/style.css?v=185'" in worker
+    assert "factory-v509" in worker
+
+
 def test_login_progress_is_plain_text_and_has_no_opening_program_message():
     html = (LEGACY / "auth.html").read_text(encoding="utf-8")
     js = (LEGACY / "js/auth.js").read_text(encoding="utf-8")
