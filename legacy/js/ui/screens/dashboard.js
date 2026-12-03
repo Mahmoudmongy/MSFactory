@@ -859,10 +859,10 @@
       '<div class="home-period-heading">'+
       '<span class="mu">'+esc(L("الفترة الحالية","Current period"))+': '+esc(dayFmt(from||L("البداية","Start")))+' '+esc(L("إلى","to"))+' '+esc(dayFmt(to))+'</span>'+
       '<div class="home-period-actions">'+
-      '<div class="dash-period-presets">'+["today","week","month","year"].map(id=>PRESETS.find(p=>p.id===id)).filter(Boolean).map(chip).join("")+'</div>'+
+      '<button type="button" class="g home-period-export" data-period-export>'+esc(L("تصدير (Excel)","Export (Excel)"))+'</button>'+
       '<button type="button" class="g home-period-toggle filter-date-toggle" data-period-toggle aria-expanded="'+String(open)+'">'+esc(L(open?"إخفاء الفترة":"تحديد الفترة",open?"Hide period":"Set period"))+'</button>'+
       '<button type="button" class="g filter-clear" data-period-reset>'+esc(L("مسح الفلاتر","Clear filters"))+'</button>'+
-      '<button type="button" class="g home-period-export" data-period-export>'+esc(L("تصدير (Excel)","Export (Excel)"))+'</button>'+
+      '<div class="dash-period-presets">'+["today","week","month","year"].map(id=>PRESETS.find(p=>p.id===id)).filter(Boolean).map(chip).join("")+'</div>'+
       '</div></div>'+
       '<div class="home-period-fields dash-period-fields" data-period-fields'+(open?"":" hidden")+'>'+
       '<div class="dash-period-field"><label>'+esc(L("من تاريخ","From"))+'</label><input type="date" data-period-from value="'+esc(from)+'"></div>'+
