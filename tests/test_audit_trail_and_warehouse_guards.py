@@ -199,10 +199,11 @@ def test_reversals_and_draft_deletes_wait_for_server_success_before_refresh_or_s
     assert "The write queue reports the server error" in wrapper
 
 
-def test_journal_reversal_is_limited_to_supported_manual_and_cash_transfer_sources():
+def test_generic_journal_reversal_is_limited_to_unlinked_manual_entries():
     bridge = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
-    assert "!['manual', 'cash_transfer'].includes(String(entry.source_type || 'manual'))" in bridge
-    assert "['manual','cash_transfer'].includes(String(record.source_type||''))" in AUDIT
+    assert "entry.source_type !== 'manual'" in bridge
+    assert "Number(entry.sourceId || entry.source_id || 0) !== 0" in bridge
+    assert "record.source_type==='manual'&&!Number(record.sourceId||record.source_id||0)" in AUDIT
 
 
 def test_wrapped_mutations_wait_for_database_before_success_toasts_or_form_close():
@@ -324,9 +325,9 @@ def test_audit_action_filter_normalizes_edit_post_and_reversal_action_names():
     assert "(actionTerms[action]||[action]).some(term=>actionName.includes(term))" in AUDIT
 
 
-def test_audit_reversal_actions_include_cash_transfer_journal_lines():
-    assert "['je','cash_transfer'].includes(line.src)" in AUDIT
-    assert "['manual','cash_transfer'].includes(String(record.source_type||''))" in AUDIT
+def test_audit_reversal_actions_only_include_unlinked_manual_journal_lines():
+    assert "line.src==='je'" in AUDIT
+    assert "record.source_type==='manual'&&!Number(record.sourceId||record.source_id||0)" in AUDIT
 
 
 def test_active_stock_damage_events_are_reversible_without_ledger_line_projection():
@@ -431,7 +432,7 @@ def test_cash_only_journal_entries_keep_bank_context_and_are_not_edited_as_manua
     assert "reversed_by_entry_id: entry.reversed_by_entry_id ?? null" in READ_BRIDGE
     assert "reverses_entry_id: entry.reverses_entry_id ?? null" in READ_BRIDGE
     assert 'row?.is_cash_only===true||row?.source_type==="cash_transfer"?"bank":"je"' in APP
-    assert "record.source_type==='manual'&&!record.is_cash_only" in AUDIT
+    assert "record.source_type==='manual'&&!Number(record.sourceId||record.source_id||0)&&!record.is_cash_only" in AUDIT
 
 
 def test_cash_transfer_post_and_reverse_helpers_accept_bank_screen_write():
@@ -450,3 +451,12 @@ def test_stock_movement_detail_modal_uses_global_responsive_styles():
     assert ".factory-stock-movement-detail{" in OVERLAYS
     assert ".factory-stock-movement-detail-row{" in OVERLAYS
     assert "factory-stock-movement-detail" in APP
+
+
+def test_journal_screen_and_edit_entry_flow_hide_source_linked_or_reversed_journals():
+    journal = (ROOT / "legacy/js/ui/screens/journal.js").read_text(encoding="utf-8")
+    assert 'j.source_type==="manual"&&!Number(j.sourceId||j.source_id||0)' in journal
+    assert '!j.reverses_entry_id&&!j.reversed_by_entry_id' in journal
+    assert 'j.source_type!=="manual"||Number(j.sourceId||j.source_id||0)!==0' in APP
+    assert 'record.source_type!=="manual"||Number(record.sourceId||record.source_id||0)!==0' in APP
+    assert "previous.source_type !== 'manual' || Number(previous.sourceId || previous.source_id || 0) !== 0" in BRIDGE
