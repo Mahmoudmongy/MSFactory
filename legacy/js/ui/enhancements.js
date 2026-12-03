@@ -415,17 +415,17 @@ function factoryEnhanceNameSelects(root){
   window.addEventListener("resize",onViewportChange);
   window.visualViewport?.addEventListener("resize",onViewportChange);
   window.visualViewport?.addEventListener("scroll",onViewportChange);
-  const cleanupObserver=new MutationObserver(()=>{
-   if(!wrapper.isConnected){
-    closeList();list.remove();cleanupObserver.disconnect();
-    document.removeEventListener("pointerdown",onOutsidePointerDown,true);
-    document.removeEventListener("scroll",onViewportChange,true);
-    window.removeEventListener("resize",onViewportChange);
-    window.visualViewport?.removeEventListener("resize",onViewportChange);
-    window.visualViewport?.removeEventListener("scroll",onViewportChange);
-   }
-  });
-  cleanupObserver.observe(document.body,{childList:true,subtree:true});
+  const cleanupIfDetached=()=>{
+   if(wrapper.isConnected)return;
+   closeList();list.remove();
+   document.removeEventListener("pointerdown",onOutsidePointerDown,true);
+   document.removeEventListener("scroll",onViewportChange,true);
+   window.removeEventListener("resize",onViewportChange);
+   window.visualViewport?.removeEventListener("resize",onViewportChange);
+   window.visualViewport?.removeEventListener("scroll",onViewportChange);
+   factoryUnregisterComboCleanup(cleanupIfDetached);
+  };
+  factoryRegisterComboCleanup(cleanupIfDetached);
  });
 }
 
