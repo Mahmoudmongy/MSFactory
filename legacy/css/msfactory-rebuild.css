@@ -90,11 +90,11 @@ table.l tr:last-child td{border-bottom:0}
 .factory-modal-panel{padding:0;overflow:auto}
 .factory-modal-panel>.fpage{padding:50px 22px 22px}
 .factory-modal-close{border-radius:9px!important}
-.factory-settings-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-5)}
-.factory-settings-group h3{margin:0 0 12px;font-size:16px}
-.factory-settings-group .tile{min-height:76px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);text-align:start;justify-content:flex-start}
-.factory-settings-group .tile:hover{border-color:var(--brand-ink);background:var(--brand-soft)}
-.factory-settings-group .tile-ico{width:38px;height:38px;border-radius:10px;background:var(--brand-soft);color:var(--brand-ink)}
+.factory-settings-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+.factory-settings-group h3{margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid var(--bd);font-size:17px;font-weight:800;color:var(--tx);line-height:1.5}
+.factory-settings-group .tile{min-height:72px;padding:10px 12px;gap:11px;border:1px solid var(--bd);border-radius:12px;background:var(--bg);color:var(--tx);text-align:start;text-align-last:start;justify-content:flex-start;font-size:14px;font-weight:700;line-height:1.5}
+.factory-settings-group .tile:hover{border-color:var(--icon-color,var(--brand-ink));background:color-mix(in srgb,var(--icon-color,var(--brand-ink)) 8%,var(--card));transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+.factory-settings-group .tile-ico{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:12px;background:color-mix(in srgb,var(--icon-color,var(--brand-ink)) 14%,var(--card));color:var(--icon-color,var(--brand-ink));font-size:19px}
 .factory-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-6);margin-bottom:var(--sp-5)}
 .factory-kpi{display:flex;flex-direction:column;gap:7px;min-width:0;min-height:112px;padding:16px;border:1px solid var(--bd);border-radius:12px;background:var(--card);box-shadow:var(--shadow-sm)}
 .factory-kpi>span{font-size:13px;color:var(--mu)}
@@ -1898,10 +1898,7 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
    summary-period actions: one compact group anchored to the left edge. */
 .filter-card .filter-actions{direction:ltr;flex-direction:row;justify-content:flex-start}
 
-/* Use desktop width for settings content instead of leaving unused columns. */
-@media(min-width:1200px){
- .factory-settings-groups{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
- .factory-settings-group{padding:12px}
+.factory-settings-group{padding:12px}
  .factory-settings-group h3{margin-bottom:8px;font-size:15px}
  .factory-settings-group .tile{min-height:64px;padding:10px;gap:9px}
  .factory-settings-group .tile-ico{width:32px;height:32px;flex:0 0 32px}
@@ -1924,22 +1921,17 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
    rise independently, so cards in the same row ended on different lines. */
 .factory-settings-groups{direction:rtl}
 .factory-settings-group{
- min-width:0;
- margin:0;
- vertical-align:top;
+ min-width:0;min-height:100%;margin:0;padding:16px;
+ display:flex;flex-direction:column;gap:10px;
+ border:1px solid var(--bd);border-radius:14px;background:var(--card);
+ box-shadow:var(--shadow-sm);vertical-align:top;
 }
 .factory-settings-group .tiles{
  display:grid;
  grid-template-columns:repeat(2,minmax(0,1fr));
  gap:8px;
 }
-.factory-settings-group .tile{
- min-width:0;
- min-height:62px;
- padding:8px;
- gap:8px;
- overflow-wrap:anywhere;
-}
+.factory-settings-group .tile{min-width:0;overflow-wrap:anywhere;}
 .factory-settings-group .tile>span:last-child{min-width:0;line-height:1.35}
 @media(max-width:1050px){
  .factory-settings-groups{grid-template-columns:repeat(3,minmax(0,1fr))}
