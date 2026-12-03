@@ -126,8 +126,9 @@
 - **AC-26 — IMPLEMENTED / UNVERIFIED:** اكتُشف أن طابور الكتابة المشترك لا يرفض الطلبات Offline قبل إضافتها إلى الطابور؛ كان الاعتماد على فحص منفصل لا يغطي جميع عمليات الحفظ. أضيف فحص اتصال متزامن قبل إدخال العملية إلى الطابور وفحص ثانٍ قبل التنفيذ إذا انقطع الاتصال أثناء الانتظار. الرفض لا يُخزّن ولا يعاد تشغيله بعد عودة الاتصال. أضيف اختبار Node لهذا السلوك. لم يُشغّل الاختبار بعد.
 - **Offline Cache — IMPLEMENTED / UNVERIFIED:** تمت مواءمة `legacy/sw.js` مع إصدار `msfactory-rebuild.css?v=113`، ورفع نسخة Service Worker إلى `factory-v481` حتى لا يبقى الإصلاح الجديد خارج Cache Shell.
 - **AC-42 — IMPLEMENTED / UNVERIFIED:** تم اختصار تسميات محور الأشهر إلى `MMM-yy` (بما يناسب العربية والإنجليزية)، وإجبار تسميات محاور الرسوم على LTR حتى لا تنعكس في واجهة RTL. أضيف اختبار عقد للتنسيق والاتجاه. تم تحديث إصدار ملف لوحة المعلومات وCache Shell.
+- **AC-22 — IMPLEMENTED / UNVERIFIED جزئياً:** جُمعت قواعد شريط فلاتر سجل التدقيق في تعريف CSS واحد، وأزيلت قواعد الهاتف القديمة المتعارضة؛ أضيف اختبار يمنع عودة تعريفات متكررة. لا يُغلق AC-22 قبل مراجعة بقية CSS/JS في كل الشاشات.
 - **الملفات المتغيرة بهذه الشريحة:** `legacy/css/msfactory-rebuild.css`، `legacy/index.html`، `legacy/sw.js`، `legacy/js/write-bridge-queue.mjs`، `scripts/test_write_bridge_queue.mjs`، `tests/test_ui_ux_contract.py`.
-- **Commits:** `7137b70e`، `fbbfa7e6`، `8415e129`، `e5d5f362`، `b13f0d6b`، `7888e1dc`، `f73c41bf`، `6c0e6d66`، `0056d49e`، `664fe7a7`، `a7ba205a`، `22484eae`، `2ee5a2af`، `27768e01`، `19a96b0c`، `2e2ded56`، `8985e940`.
+- **Commits:** `7137b70e`، `fbbfa7e6`، `8415e129`، `e5d5f362`، `b13f0d6b`، `7888e1dc`، `f73c41bf`، `6c0e6d66`، `0056d49e`، `664fe7a7`، `a7ba205a`، `22484eae`، `2ee5a2af`، `27768e01`، `19a96b0c`، `2e2ded56`، `8985e940`، `e23c8065`، `f8625287`، `96a32644`، `a8937233`، `bb66ec23`، `db863ef9`.
 - **CI checkpoint:** تم تعديل `.github/workflows/ci.yml` بحيث لا تُشغّل حزمة الاختبارات الكاملة مع كل push إلى فروع feature؛ التشغيل على PR النهائي يكون بإضافة label `run-full-ci`، مع استمرار CI على `main` و`preview`. Commit: `0056d49e`.
 - **حالة التحقق:** لم تُشغّل الاختبارات أو Build/CI لهذه الشريحة حتى الآن؛ لا يوجد ادعاء VERIFIED أو DEPLOYED.
 
