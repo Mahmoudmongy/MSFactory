@@ -2235,7 +2235,13 @@ function partnerStatementActions(row){
   const status=String(record.st??record.status??"").toLowerCase();
   const state=window.__factoryGetState?.()||{};
   const hasActivePayment=Number(record.paid||record.amount_paid||record.paid_amount||0)>0||(state.vch||[]).some(v=>Number((v.alloc||{})[String(record.id)]||0)>0);
-  const hasActiveReturn=(state.docs||[]).some(d=>String(d.originalId||0)===String(record.id)&&String(d.st||d.status||"").toLowerCase()==="issued");
+  const sourceLineIds=new Set((record.lines||[]).map(line=>Number(line.id||line.cloudLineId)).filter(Boolean));
+  const hasActiveReturn=(state.docs||[]).some(d=>{
+   if(String(d.st||d.status||"").toLowerCase()==="void")return false;
+   const direct=String(d.originalId||d.returnOfId||0)===String(record.id);
+   const linked=(d.lines||[]).some(line=>sourceLineIds.has(Number(line.sourceLineId||line.source_line_id||0)));
+   return direct||linked;
+  });
   const reversible=status==="issued"&&!hasActivePayment&&!hasActiveReturn;
   if(can("del",permissionScreen)&&!record.manager_read_only&&["sale","pur"].includes(record.t)&&(status==="draft"||reversible))
    actions.push(`<button type="button" class="g factory-icon-action" aria-label="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" title="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" onclick="delRef('doc',${id},${JSON.stringify(permissionScreen)})">${status==="draft"?"حذف":"تراجع"}</button>`);
