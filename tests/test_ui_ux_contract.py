@@ -1489,3 +1489,26 @@ def test_journal_view_and_edit_actions_use_the_correct_source_and_permission_rou
     assert "const targetScreen=screenOverride||factoryPermissionScreenForSource(src,id);" in edit_route
     assert 'if(!can("edit",targetScreen))return;' in edit_route
     assert 'else if(src=="je"||src=="manager_import")editJ(id)' in edit_route
+
+
+def test_customer_supplier_form_ratios_and_mobile_flags_match_requested_layout() -> None:
+    parties = read("legacy/js/ui/screens/parties.js")
+    assert "factory-party-row factory-party-primary" in parties
+    assert "factory-party-row factory-party-address" in parties
+    assert "factory-party-row factory-party-flags" in parties
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-party-primary{grid-template-columns:minmax(0,3fr) minmax(0,2fr) minmax(0,1fr)}" in css
+    assert ".factory-party-address{grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto}" in css
+    assert ".factory-party-flags{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}" in css
+    assert ".factory-party-check{justify-content:center;gap:3px;padding:5px 2px;font-size:11px;white-space:nowrap}" in css
+
+
+def test_customer_supplier_location_add_button_is_enabled_only_for_new_values() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function updateGeoAddButton()")
+    end = app.index("function gvChg(", start)
+    logic = app[start:end]
+    assert "const hasGov=Object.prototype.hasOwnProperty.call(S.geo||{},gov);" in logic
+    assert "const hasCity=hasGov&&(S.geo[gov]||[]).some(" in logic
+    assert "const canAdd=!!gov&&(!hasGov||(!!city&&!hasCity));" in logic
+    assert "button.disabled=!canAdd;" in logic
