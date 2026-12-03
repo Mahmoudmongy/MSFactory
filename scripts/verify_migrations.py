@@ -118,6 +118,8 @@ order by 1,2;
 GRANTS_SQL = """
 select
   has_function_privilege('anon','public.update_payment_batch(integer,integer,jsonb)','EXECUTE') as anon_update_payment,
+  has_function_privilege('anon','public.reverse_journal_entry(integer,integer,date,text)','EXECUTE') as anon_reverse_journal,
+  has_function_privilege('authenticated','public.reverse_journal_entry(integer,integer,date,text)','EXECUTE') as authenticated_reverse_journal,
   has_function_privilege('authenticated','public.update_payment_batch(integer,integer,jsonb)','EXECUTE') as authenticated_update_payment,
   has_function_privilege('anon','public.update_invoice_draft(integer,integer,jsonb)','EXECUTE') as anon_update_invoice,
   has_function_privilege('anon','public.create_item_with_variants(integer,jsonb)','EXECUTE') as anon_create_item,
@@ -252,14 +254,14 @@ if status not in (200, 201) or not grant_rows:
     problems.append("could not verify RPC grants")
 else:
     grants = grant_rows[0]
-    for key in ("anon_update_payment", "anon_update_invoice", "anon_create_item", "anon_update_item", "anon_cash_only_helper", "anon_manager_sales_editable", "anon_payment_batch_internal", "authenticated_payment_batch_internal", "anon_create_payment_batch", "anon_update_journal", "anon_update_work_order", "anon_bootstrap", "anon_bootstrap_base",
+    for key in ("anon_reverse_journal", "anon_update_payment", "anon_update_invoice", "anon_create_item", "anon_update_item", "anon_cash_only_helper", "anon_manager_sales_editable", "anon_payment_batch_internal", "authenticated_payment_batch_internal", "anon_create_payment_batch", "anon_update_journal", "anon_update_work_order", "anon_bootstrap", "anon_bootstrap_base",
                 "authenticated_private_provenance", "authenticated_private_stock_rebuild", "authenticated_private_invoice_edit", "authenticated_private_work_order_guard",
                 "authenticated_private_start_internal", "authenticated_private_complete_internal",
                 "authenticated_private_cost_internal", "authenticated_private_cancel_internal",
                 "anon_cancel_work_order", "anon_screen_access", "anon_source_link", "authenticated_source_link", "anon_source_list", "anon_source_types", "anon_source_image_upsert", "authenticated_source_image_upsert", "anon_source_image_list", "anon_source_image_read", "anon_source_image_update"):
         if grants.get(key) is not False:
             problems.append(f"least-privilege grant check failed: {key}={grants.get(key)}")
-    for key in ("authenticated_update_payment", "authenticated_update_invoice", "authenticated_create_item", "authenticated_update_item", "authenticated_cash_only_helper", "authenticated_manager_sales_editable", "authenticated_create_payment_batch",
+    for key in ("authenticated_reverse_journal", "authenticated_update_payment", "authenticated_update_invoice", "authenticated_create_item", "authenticated_update_item", "authenticated_cash_only_helper", "authenticated_manager_sales_editable", "authenticated_create_payment_batch",
                 "authenticated_update_journal", "authenticated_private_post_journal", "authenticated_private_reverse_journal",
                 "authenticated_update_work_order", "authenticated_cancel_work_order", "authenticated_bootstrap", "authenticated_bootstrap_base", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types", "authenticated_source_image_list", "authenticated_source_image_read", "authenticated_source_image_update", "service_source_image_upsert"):
         if grants.get(key) is not True:
@@ -273,6 +275,7 @@ if problems:
 GUARDS_SQL = """
 select
   pg_get_functiondef('public.cancel_work_order(integer,integer,text)'::regprocedure) as cancel_definition,
+  pg_get_functiondef('public.reverse_journal_entry(integer,integer,date,text)'::regprocedure) as reverse_definition,
   exists (
     select 1 from pg_trigger
     where tgrelid='public.journal_entries'::regclass
@@ -322,6 +325,13 @@ if status not in (200, 201) or not guard_rows:
     problems.append("could not verify delete and closed-period guards")
 else:
     guard = guard_rows[0]
+    reverse_definition = "".join(guard.get("reverse_definition", "").split())
+    if (
+        "v_original.source_typeisdistinctfrom'manual'" not in reverse_definition
+        or "v_original.source_idisnotnull" not in reverse_definition
+        or "v_original.reverses_entry_idisnotnull" not in reverse_definition
+    ):
+        problems.append("generic journal reversal does not restrict source-generated entries")
     if "document:delete" not in guard.get("cancel_definition", ""):
         problems.append("work-order cancellation does not enforce document:delete")
     if guard.get("closed_period_trigger_exists") is not True:
