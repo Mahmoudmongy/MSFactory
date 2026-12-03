@@ -90,11 +90,11 @@ table.l tr:last-child td{border-bottom:0}
 .factory-modal-panel{padding:0;overflow:auto}
 .factory-modal-panel>.fpage{padding:50px 22px 22px}
 .factory-modal-close{border-radius:9px!important}
-.factory-settings-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
-.factory-settings-group h3{margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid var(--bd);font-size:17px;font-weight:800;color:var(--tx);line-height:1.5}
-.factory-settings-group .tile{min-height:72px;padding:10px 12px;gap:11px;border:1px solid var(--bd);border-radius:12px;background:var(--bg);color:var(--tx);text-align:start;text-align-last:start;justify-content:flex-start;font-size:14px;font-weight:700;line-height:1.5}
-.factory-settings-group .tile:hover{border-color:var(--icon-color,var(--brand-ink));background:color-mix(in srgb,var(--icon-color,var(--brand-ink)) 8%,var(--card));transform:translateY(-1px);box-shadow:var(--shadow-sm)}
-.factory-settings-group .tile-ico{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:12px;background:color-mix(in srgb,var(--icon-color,var(--brand-ink)) 14%,var(--card));color:var(--icon-color,var(--brand-ink));font-size:19px}
+
+
+
+
+
 .factory-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-6);margin-bottom:var(--sp-5)}
 .factory-kpi{display:flex;flex-direction:column;gap:7px;min-width:0;min-height:112px;padding:16px;border:1px solid var(--bd);border-radius:12px;background:var(--card);box-shadow:var(--shadow-sm)}
 .factory-kpi>span{font-size:13px;color:var(--mu)}
@@ -1898,11 +1898,7 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
    summary-period actions: one compact group anchored to the left edge. */
 .filter-card .filter-actions{direction:ltr;flex-direction:row;justify-content:flex-start}
 
-.factory-settings-group{padding:12px}
- .factory-settings-group h3{margin-bottom:8px;font-size:15px}
- .factory-settings-group .tile{min-height:64px;padding:10px;gap:9px}
- .factory-settings-group .tile-ico{width:32px;height:32px;flex:0 0 32px}
-}
+
 
 /* Printing happens inside scrollable app shells. Release those shells only
    for print so the document is not clipped to the visible viewport. */
@@ -1916,35 +1912,6 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
  #pr tr{break-inside:avoid!important;page-break-inside:avoid!important}
 }
 
-
-/* One grid owns the settings layout. The previous column flow let each group
-   rise independently, so cards in the same row ended on different lines. */
-.factory-settings-groups{direction:rtl}
-.factory-settings-group{
- min-width:0;min-height:100%;margin:0;padding:16px;
- display:flex;flex-direction:column;gap:10px;
- border:1px solid var(--bd);border-radius:14px;background:var(--card);
- box-shadow:var(--shadow-sm);vertical-align:top;
-}
-.factory-settings-group .tiles{
- display:grid;
- grid-template-columns:repeat(2,minmax(0,1fr));
- gap:8px;
-}
-.factory-settings-group .tile{min-width:0;overflow-wrap:anywhere;}
-.factory-settings-group .tile>span:last-child{min-width:0;line-height:1.35}
-@media(max-width:1050px){
- .factory-settings-groups{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-@media(max-width:760px){
- .factory-settings-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
- .factory-settings-group{padding:10px;margin-bottom:10px}
- .factory-settings-group .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
- .factory-settings-group .tile{min-height:60px;padding:7px;font-size:13px}
-}
-@media(max-width:520px){
- .factory-settings-groups{grid-template-columns:minmax(0,1fr)}
-}
 
 /* The application switches to its drawer navigation at 860px. Match that
    breakpoint here so the closed sidebar never keeps a flex column reserved. */
@@ -2009,16 +1976,19 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-icon-action:focus-visible{outline:2px solid currentColor!important;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.factory-icon-action[data-factory-action-icon]{transition:none!important}.factory-icon-action:hover,.factory-icon-action:active{transform:none!important}}
 
-/* Settings and reports use compact, content-driven grids instead of tall empty
-   panels. Each section grows only with its own controls and wraps naturally. */
-.factory-settings-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:10px;align-items:start;align-content:start}
-.factory-settings-group{min-width:0;min-height:0;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--card);box-shadow:var(--shadow-sm)}
-.factory-settings-group>h3{margin:0 0 9px;padding:0 0 7px;border-bottom:1px solid var(--bd);font-size:14px;line-height:1.4}
-.factory-settings-group>.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:7px;margin:0;align-content:start}
-.factory-settings-group .tile{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;min-width:0;min-height:54px;padding:8px 9px;border:1px solid var(--bd);border-radius:9px;background:var(--bg);text-align:start;font-size:12.5px;line-height:1.35}
-.factory-settings-group .tile-ico{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:9px;color:var(--icon-color,var(--pr));background:color-mix(in srgb,var(--icon-color,var(--pr)) 13%,var(--card))}
-.factory-settings-group .tile-ico svg{width:19px;height:19px;stroke:currentColor;fill:none}
-.factory-settings-group .tile:hover{border-color:var(--pr);background:var(--pr2);transform:translateY(-1px)}
+/* Settings: clear card hierarchy, readable action tiles and room for the labels. */
+.factory-settings-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;align-content:start;direction:rtl}
+.factory-settings-group{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:100%;padding:16px;border:1px solid var(--bd);border-radius:14px;background:var(--card);box-shadow:var(--shadow-sm)}
+.factory-settings-group>h3{margin:0;padding:0 0 10px;border-bottom:1px solid var(--bd);font-size:17px;font-weight:800;line-height:1.5;color:var(--tx)}
+.factory-settings-group>.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;align-content:start}
+.factory-settings-group .tile{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:11px;min-width:0;min-height:70px;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--bg);color:var(--tx);text-align:start;font-size:14px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.factory-settings-group .tile-ico{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:12px;color:var(--icon-color,var(--pr));background:color-mix(in srgb,var(--icon-color,var(--pr)) 14%,var(--card));font-size:19px}
+.factory-settings-group .tile-ico svg{width:20px;height:20px;stroke:currentColor;fill:none}
+.factory-settings-group .tile:hover{border-color:var(--icon-color,var(--pr));background:color-mix(in srgb,var(--icon-color,var(--pr)) 8%,var(--card));transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+.factory-settings-group .tile>span:last-child{min-width:0;line-height:1.45}
+@media(max-width:760px){.factory-settings-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.factory-settings-group{padding:12px}.factory-settings-group>.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.factory-settings-group .tile{min-height:62px;padding:9px 10px;font-size:13.5px}}
+@media(max-width:520px){.factory-settings-groups{grid-template-columns:1fr}}
+@media(max-width:380px){.factory-settings-group>.tiles{grid-template-columns:1fr}}
 .factory-report-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;margin:0 0 10px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
 .factory-report-search label{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--mu)}
 .factory-report-search input{width:100%;min-width:0;margin:0}
@@ -2041,7 +2011,7 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .ai-lookup-field label{font-size:12px;color:var(--mu);font-weight:700}
 .ai-lookup-field select{width:100%;min-width:0;margin:0}
 .ai-partner-lookup>button,.ai-production-lookup>button{width:100%;min-height:38px}
-@media(max-width:640px){.factory-settings-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.factory-settings-group{padding:9px}.factory-settings-group>.tiles{grid-template-columns:1fr}.factory-settings-group .tile{min-height:48px;padding:7px}.factory-report-grid{grid-template-columns:1fr}.factory-report-search{grid-template-columns:minmax(0,1fr)}.factory-report-search span{white-space:normal}.ai-assistant-tools{grid-template-columns:1fr}}
+@media(max-width:640px){.factory-report-grid{grid-template-columns:1fr}.factory-report-search{grid-template-columns:minmax(0,1fr)}.factory-report-search span{white-space:normal}.ai-assistant-tools{grid-template-columns:1fr}}
 @media(max-width:380px){.factory-settings-groups{grid-template-columns:1fr}}
 
 /* Responsive type, controls and spacing: compact layouts at phone widths,
