@@ -2155,7 +2155,7 @@ function partnerStatementActions(row){
  }else if(src==="vch"&&record&&!record.manager_read_only){
   if(can("edit",permissionScreen))actions.push(`<button type="button" class="g factory-icon-action" aria-label="تعديل" title="تعديل" onclick="editRef('vch',${id},${JSON.stringify(permissionScreen)})">تعديل</button>`);
   if(can("del"))actions.push(`<button type="button" class="g factory-icon-action" aria-label="التراجع عن السند" title="التراجع عن السند" onclick="delRef('vch',${id},${JSON.stringify(permissionScreen)})">تراجع</button>`);
- }else if(src==="je"&&record&&record.source_type==="manual"&&!record.manager_read_only){
+ }else if(src==="je"&&record&&record.source_type==="manual"&&!record.manager_read_only&&!Number(record.sourceId||record.source_id||0)&&!record.reverses_entry_id&&!record.reversed_by_entry_id){
   if(!record.is_cash_only&&can("edit",permissionScreen))actions.push(`<button type="button" class="g factory-icon-action" aria-label="تعديل" title="تعديل" onclick="editRef('je',${id},${JSON.stringify(permissionScreen)})">تعديل</button>`);
   if((typeof window.factoryCan==="function"?window.factoryCan("del",permissionScreen):can("del",permissionScreen)))actions.push(`<button type="button" class="g factory-icon-action" aria-label="التراجع عن القيد" title="التراجع عن القيد" onclick="delRef('je',${id},${JSON.stringify(permissionScreen)})">تراجع</button>`);
  }
