@@ -3967,7 +3967,7 @@ def main() -> None:
                 assert updated_opening_item["description"] == "موديل اختبار"
                 assert updated_opening_item["image_url"] == "data:image/png;base64,AA=="
     
-                manual_item = unpack_json(conn.execute(
+            manual_item = unpack_json(conn.execute(
                 "SELECT public.create_item_with_variants(%s,%s::jsonb)",
                 (company_a,json.dumps({
                     "code":"MANUAL-STOCK-TEST","name":"Manual stock test","name_ar":"اختبار حركة مخزون",
