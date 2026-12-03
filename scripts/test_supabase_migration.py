@@ -325,6 +325,9 @@ def main() -> None:
         # pre-compaction bootstrap RPC from its reconciliation candidate.
         # The active migration chain below replaces it with the compact payload.
         if os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            # The recovered production replay intentionally uses the historic
+            # item RPC definition; the active migration chain below upgrades it.
+            expected_rpc_hashes["update_item"] = "a27bf2742e2655456bdb44473210245e"
             expected_rpc_hashes["factory_load_bootstrap"] = "118607c3f060b8bf6954f378f44ae3a2"
         actual_rpc_hashes = conn.execute(
             """SELECT p.proname, md5(pg_get_functiondef(p.oid))
