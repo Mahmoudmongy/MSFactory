@@ -1977,8 +1977,8 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.factory-icon-action[data-factory-action-icon]{transition:none!important}.factory-icon-action:hover,.factory-icon-action:active{transform:none!important}}
 
 /* Settings: clear card hierarchy, readable action tiles and room for the labels. */
-.factory-settings-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;align-content:start;direction:rtl}
-.factory-settings-group{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:100%;padding:16px;border:1px solid var(--bd);border-radius:14px;background:var(--card);box-shadow:var(--shadow-sm)}
+.factory-settings-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;align-content:start;direction:rtl}
+.factory-settings-group{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;padding:16px;border:1px solid var(--bd);border-radius:14px;background:var(--card);box-shadow:var(--shadow-sm)}
 .factory-settings-group>h3{margin:0;padding:0 0 10px;border-bottom:1px solid var(--bd);font-size:17px;font-weight:800;line-height:1.5;color:var(--tx)}
 .factory-settings-group>.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;align-content:start}
 .factory-settings-group .tile{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:11px;min-width:0;min-height:70px;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--bg);color:var(--tx);text-align:start;font-size:14px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
