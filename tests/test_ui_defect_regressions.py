@@ -195,7 +195,7 @@ def test_invoice_discount_is_right_of_model_image_and_item_rows_are_compact():
     start = app.index('<div class="row doc-row doc-row-media')
     end = app.index('<div id="ls"></div>', start)
     media = app[start:end]
-    discount_layout = media[media.index(":\`"):]
+    discount_layout = media[media.index(":`"):]
     assert discount_layout.index("خصم مبيعات") < discount_layout.index('class="doc-media-field"')
     assert 'doc-row-media-return' in media
     assert 'D={t,lines:p.lines||[]' in app
