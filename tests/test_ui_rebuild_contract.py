@@ -636,7 +636,7 @@ def test_production_screen_applies_the_selected_warehouse_filter():
     production = (ROOT / "legacy" / "js" / "ui" / "screens" / "production.js").read_text(encoding="utf-8")
     assert '["wh","sel","المخزن"' in production
     assert '(!fv(key,"wh")||String(o.wh)===String(fv(key,"wh")))' in production
-    assert '...(S.wh||[]).filter(w=>w.active!==false&&!w.isGroup).map(w=>[String(w.id),whPath(w.id)])' in production
+    assert '...(S.wh||[]).filter(w=>!w.isGroup).map(w=>[String(w.id),whPath(w.id)+(w.active===false?" (غير نشط)":"")])' in production
 
 def test_item_catalog_restores_the_saved_default_warehouse():
     read_bridge = (ROOT / "legacy" / "js" / "read-bridge.js").read_text(encoding="utf-8")
