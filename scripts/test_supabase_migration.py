@@ -516,6 +516,17 @@ def main() -> None:
                 raise RuntimeError(f"Reconciled RPC {rpc_name} has unexpected service_role execute grant")
             if security_definer != (rpc_name != "factory_load_bootstrap"):
                 raise RuntimeError(f"Reconciled RPC {rpc_name} has unexpected SECURITY DEFINER mode")
+        bootstrap_base_grants = conn.execute(
+            """SELECT p.prosecdef,
+                      has_function_privilege('authenticated',p.oid,'EXECUTE'),
+                      has_function_privilege('anon',p.oid,'EXECUTE'),
+                      has_function_privilege('service_role',p.oid,'EXECUTE')
+               FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+               WHERE n.nspname='private' AND p.proname='factory_load_bootstrap_base'
+                 AND pg_get_function_identity_arguments(p.oid)='p_company_id integer'"""
+        ).fetchone()
+        if bootstrap_base_grants != (False, True, False, False):
+            raise RuntimeError("Private bootstrap base must remain invoker-only and authenticated-only")
         damage_variant_nullable = conn.execute(
             """SELECT is_nullable FROM information_schema.columns
                WHERE table_schema='public' AND table_name='stock_damage_events'
