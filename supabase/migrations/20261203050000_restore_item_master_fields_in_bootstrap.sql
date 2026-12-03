@@ -2,8 +2,17 @@
 -- implementation, then enrich its item objects with the fields consumed by
 -- read-bridge.js. The preceding manager-editability migration replaced the
 -- compact bootstrap and inadvertently omitted these existing item fields.
-ALTER FUNCTION public.factory_load_bootstrap(integer) SET SCHEMA private;
-ALTER FUNCTION private.factory_load_bootstrap(integer) RENAME TO factory_load_bootstrap_base;
+DO $migration$
+BEGIN
+  IF to_regprocedure('private.factory_load_bootstrap_base(integer)') IS NULL THEN
+    IF to_regprocedure('public.factory_load_bootstrap(integer)') IS NULL THEN
+      RAISE EXCEPTION 'Neither public bootstrap nor its private base function exists';
+    END IF;
+    EXECUTE 'ALTER FUNCTION public.factory_load_bootstrap(integer) SET SCHEMA private';
+    EXECUTE 'ALTER FUNCTION private.factory_load_bootstrap(integer) RENAME TO factory_load_bootstrap_base';
+  END IF;
+END;
+$migration$;
 
 REVOKE ALL ON FUNCTION private.factory_load_bootstrap_base(integer) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION private.factory_load_bootstrap_base(integer) TO authenticated;
