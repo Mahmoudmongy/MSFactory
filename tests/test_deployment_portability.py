@@ -631,3 +631,10 @@ def test_ci_checks_out_the_exact_event_commit_sha():
     source = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "ref: ${{ github.event.pull_request.head.sha || github.sha }}" in source
     assert "github.head_ref || github.ref" not in source
+
+
+def test_preview_only_pr57_promotion_never_deploys_production():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
+
+    assert "!contains(github.event.workflow_run.head_commit.message, '[preview-only:PR-57]')" in source
