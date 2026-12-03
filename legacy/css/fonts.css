@@ -1,7 +1,4 @@
-/* Noto Naskh Arabic — bundled locally so the app never depends on an
-   external font host. Files: legacy/assets/fonts/*.woff2, SIL OFL 1.1
-   (see OFL.txt beside them). Two subsets only: `arabic` covers the UI
-   text, `latin` covers numbers/codes that sit inside Arabic strings. */
+
 @font-face {
   font-family: "Noto Naskh Arabic";
   font-style: normal;
