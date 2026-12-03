@@ -44,7 +44,7 @@ def main() -> None:
     migration_sqls = [path.read_text(encoding="utf-8") for path in MIGRATIONS]
     assert migration_sqls, "No Supabase migrations were generated"
     legacy_item_id = None
-    print(f"Supabase migration directories: {[str(path.relative_to(ROOT)) for path in MIGRATION_DIRS]}")
+    print(f"Supabase migration directories: {[str(path) for path in MIGRATION_DIRS]}")
     print(f"Supabase migration count: {len(MIGRATIONS)}; first={MIGRATIONS[0].name}; last={MIGRATIONS[-1].name}")
 
     with psycopg.connect(test_url) as conn:
@@ -148,7 +148,7 @@ def main() -> None:
                 )
         conn.commit()
 
-        if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+        if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
             # Consolidated SELECT policies must preserve the original read OR
             # semantics while preventing read grants from leaking into writes.
             read_policy_tables = (
@@ -324,7 +324,7 @@ def main() -> None:
         # The recovered production history intentionally replays the
         # pre-compaction bootstrap RPC from its reconciliation candidate.
         # The active migration chain below replaces it with the compact payload.
-        if os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+        if os.environ.get("MSFACTORY_RECOVERY_ONLY"):
             # The recovered production replay intentionally uses the historic
             # item RPC definition; the active migration chain below upgrades it.
             expected_rpc_hashes["update_item"] = "a27bf2742e2655456bdb44473210245e"
@@ -340,7 +340,7 @@ def main() -> None:
             raise RuntimeError(
                 f"Canonical RPC definition hashes differ from the verified replay: {actual_rpc_hashes}"
             )
-        if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
+        if not os.environ.get("MSFACTORY_RECOVERY_ONLY") and any(
             path.name == "20261201030000_optimize_rls_screen_access_checks.sql" for path in MIGRATIONS
         ):
             optimized_screen_access = conn.execute(
@@ -370,7 +370,7 @@ def main() -> None:
                 raise RuntimeError(
                     f"Optimized screen-access helper has unexpected security/execute grants: {screen_access_privileges}"
                 )
-        if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
+        if not os.environ.get("MSFACTORY_RECOVERY_ONLY") and any(
             path.name == "20261201050000_fix_manager_source_object_list_rpc.sql" for path in MIGRATIONS
         ):
             source_list_definition = conn.execute(
@@ -426,7 +426,7 @@ def main() -> None:
                 raise RuntimeError(
                     f"Manager source type RPC has unexpected execute grants: {source_types_privileges}"
                 )
-        if not os.environ.get("MSFACTORY_MIGRATION_DIRS") and any(
+        if not os.environ.get("MSFACTORY_RECOVERY_ONLY") and any(
             path.name == "20261201040000_fix_manager_source_account_link_normalization.sql" for path in MIGRATIONS
         ):
             source_link_definition = conn.execute(
@@ -516,7 +516,7 @@ def main() -> None:
                 raise RuntimeError(f"Reconciled RPC {rpc_name} has unexpected service_role execute grant")
             if security_definer != (rpc_name != "factory_load_bootstrap"):
                 raise RuntimeError(f"Reconciled RPC {rpc_name} has unexpected SECURITY DEFINER mode")
-        if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+        if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
             bootstrap_base_grants = conn.execute(
                 """SELECT p.prosecdef,
                           has_function_privilege('authenticated',p.oid,'EXECUTE'),
@@ -844,7 +844,7 @@ def main() -> None:
                 "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)", journal_args
             ).fetchone()[0])
             assert first_entry["id"] == repeated_entry["id"], "Idempotency key created a duplicate journal entry"
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 journal_edit_payload = {
                     "entry_date":date.today().isoformat(),"memo":"قيد اختبار بعد التعديل",
                     "reference":first_entry.get("reference") or "",
@@ -894,7 +894,7 @@ def main() -> None:
 
             closed_period_entry = None
             closed_period_edit_payload = None
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 closed_period_entry = unpack_json(conn.execute(
                     "SELECT public.post_journal_entry(%s,%s,%s,%s::jsonb,%s)",
                     (company_a,date.today(),"قيد اختبار حماية الفترة المغلقة",json.dumps(journal_lines),"journal-closed-edit-source"),
@@ -945,7 +945,7 @@ def main() -> None:
                 (company_a,date.today().year,date.today().month),
             ).fetchone()[0])
             assert period_result["status"]=="closed" and period_result["closed_at"]
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 try:
                     with conn.transaction():
                         conn.execute(
@@ -1131,7 +1131,7 @@ def main() -> None:
 
             # Explicit allocation behavior is introduced by the active 20261203010000
             # migration; the recovered-production replay intentionally stops before it.
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 # Explicit allocations on a newly created split voucher must replace
                 # the child's default FIFO allocation atomically.
                 conn.execute("RESET ROLE")
@@ -1284,7 +1284,7 @@ def main() -> None:
             # These Manager archive RPCs belong to the active Supabase migration
             # chain. The recovered-history replay intentionally stops at its
             # historical reconciliation candidate, which predates this archive.
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 assert conn.execute(
                     "SELECT count(*) FROM public.get_manager_import_source_objects(%s::integer,%s::integer,NULL,'',50,0)",
                     (company_a,999997),
@@ -2639,7 +2639,7 @@ def main() -> None:
                     "variant_id":purchase_variant_id,"warehouse_id":raw_wh
                 }]
             }
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 purchase_edited=unpack_json(conn.execute(
                     "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
                     (company_a,purchase_draft["id"],json.dumps(purchase_edit_payload))
@@ -2698,7 +2698,7 @@ def main() -> None:
                 raise AssertionError("Issued purchase invoice edit ignored stock transferred from its source warehouse")
             assert float(conn.execute(
                 "SELECT total FROM public.invoices WHERE id=%s",(purchase_draft["id"],)
-            ).fetchone()[0])==(24 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 26)
+            ).fetchone()[0])==(24 if os.environ.get("MSFACTORY_RECOVERY_ONLY") else 26)
             assert conn.execute(
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
                 (purchase_issued["journal_entry_id"],)
@@ -2752,8 +2752,8 @@ def main() -> None:
                 "SELECT count(*) FROM public.stock_movements "
                 "WHERE company_id=%s AND source_type='invoice_void' AND source_id=%s",
                 (company_a,purchase_draft["id"])
-            ).fetchone()[0]==(1 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 2), "Purchase edit reversal and final void must both remain in stock history"
-            assert float(purchase_void_stock[0])==-2 and float(purchase_void_stock[1])==(24 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 26)
+            ).fetchone()[0]==(1 if os.environ.get("MSFACTORY_RECOVERY_ONLY") else 2), "Purchase edit reversal and final void must both remain in stock history"
+            assert float(purchase_void_stock[0])==-2 and float(purchase_void_stock[1])==(24 if os.environ.get("MSFACTORY_RECOVERY_ONLY") else 26)
             assert str(purchase_void_stock[2])==purchase_date.isoformat()
             purchase_original_journal = conn.execute(
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
@@ -2796,7 +2796,7 @@ def main() -> None:
                 "SELECT id FROM public.accounts WHERE company_id=%s AND code='5100'",
                 (company_a,)
             ).fetchone()[0]
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 work_order_edit_payload = {
                     "item_id":item_id,"warehouse_id":fg_wh,
                     "start_date":date.today().isoformat(),"due_date":date.today().isoformat(),
@@ -2860,8 +2860,8 @@ def main() -> None:
                 "SELECT public.start_work_order(%s,%s)",
                 (company_a,production_order["id"])
             ).fetchone()[0])
-            assert started["status"]=="in_progress" and started["material_cost"]==10 and started["extra_cost"]==(5 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 12)
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            assert started["status"]=="in_progress" and started["material_cost"]==10 and started["extra_cost"]==(5 if os.environ.get("MSFACTORY_RECOVERY_ONLY") else 12)
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 conn.execute("SAVEPOINT reject_started_work_order_edit")
                 rejected_started_edit=False
                 started_edit_payload={**work_order_edit_payload,"idempotency_key":"work-order-edit-started-reject-0001"}
@@ -2889,7 +2889,7 @@ def main() -> None:
                 "SELECT public.complete_work_order(%s,%s,'{}'::jsonb)",
                 (company_a,production_order["id"])
             ).fetchone()[0])
-            expected_production_cost = 15 if os.environ.get("MSFACTORY_MIGRATION_DIRS") else 22
+            expected_production_cost = 15 if os.environ.get("MSFACTORY_RECOVERY_ONLY") else 22
             assert completed["status"]=="completed" and round(float(completed["unit_cost"]),6)==round(expected_production_cost/3,6) and float(completed["total_cost"])==expected_production_cost
             assert completed_replay["already_completed"] is True
             output_move = conn.execute(
@@ -3152,7 +3152,7 @@ def main() -> None:
                         (company_a,manager_cancel_order["id"],"Manager provenance test"),
                     ),
                 ]
-                if os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+                if os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                     # The recovered-history replay predates the restored
                     # Manager provenance guard in migration 20261203030000.
                     attempts = [attempt for attempt in attempts if attempt[0] != "journal reversal"]
@@ -3914,7 +3914,7 @@ def main() -> None:
 
             # Opening stock, wholesale price and their idempotency contract are
             # introduced by 20261202210000; they are tested on the active chain only.
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 # Creating an item with opening stock is one database transaction:
                 # item, receipt layer, movement and journal are committed together.
                 opening_payload = {
@@ -5111,7 +5111,7 @@ def main() -> None:
             # A user with production write access but without the separate
             # delete permission must not cancel a started work order by calling
             # the RPC directly.
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 cancel_permission_payload = dict(cancel_payload)
                 cancel_permission_payload["idempotency_key"] = "work-order-cancel-delete-permission-0001"
                 production_write_without_delete = {
@@ -5423,7 +5423,7 @@ def main() -> None:
                 ),
             ).fetchone()[0])
             assert reversed_transfer["id"] > 0
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 assert conn.execute(
                     "SELECT private.journal_entry_is_cash_only(%s,%s)",
                     (company_a, reversed_transfer["id"]),
@@ -5438,7 +5438,7 @@ def main() -> None:
             bootstrap_journal = {
                 int(entry["id"]): entry for entry in bootstrap_payload.get("journal", [])
             }
-            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+            if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
                 # These compact-bootstrap fields are added by the active
                 # migration chain, not by the historical replay candidate.
                 assert bootstrap_journal[cash_transfer["id"]]["is_cash_only"] is True
