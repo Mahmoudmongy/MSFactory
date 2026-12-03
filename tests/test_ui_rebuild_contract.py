@@ -584,7 +584,9 @@ def test_filter_order_print_overflow_and_desktop_settings_compaction():
     assert "flex-direction:row-reverse" not in css
     assert "direction:ltr}" in css
     assert "#app,#cn,main,#m,#tabs,#top{height:auto!important" in css
-    assert ".factory-settings-groups{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}" in css
+    assert ".factory-settings-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}" in css
+    assert "background:var(--card);\n box-shadow:var(--shadow-sm)" in css
+    assert "color:var(--icon-color,var(--brand-ink))" in css
 
 
 def test_issued_invoice_edit_is_not_issued_twice_by_write_bridge():
