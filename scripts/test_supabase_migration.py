@@ -918,6 +918,11 @@ def main() -> None:
                 (company_a, first_entry["id"], date.today(), "journal-reversal-0001"),
             ).fetchone()[0])
             assert reversal["id"] != first_entry["id"]
+            reversal_replay = unpack_json(conn.execute(
+                "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
+                (company_a, first_entry["id"], date.today(), "journal-reversal-0001"),
+            ).fetchone()[0])
+            assert reversal_replay["id"] == reversal["id"], "Manual journal reversal replay created a second entry"
             assert conn.execute(
                 "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
                 (first_entry["id"],),
@@ -2359,6 +2364,27 @@ def main() -> None:
                 (issued["journal_entry_id"],)
             ).fetchone()
             assert float(journal_total[0])==60 and float(journal_total[1])==60, journal_total
+
+            # Source-generated invoice journals must be reversed only through
+            # the invoice void/edit RPC, never through the generic journal RPC.
+            try:
+                with conn.transaction():
+                    conn.execute(
+                        "SELECT public.reverse_journal_entry(%s,%s,%s,%s)",
+                        (company_a, issued["journal_entry_id"], date.today(), "journal-reverse-issued-invoice-0001"),
+                    )
+            except psycopg.Error as exc:
+                assert exc.sqlstate == "55000", exc
+            else:
+                raise AssertionError("A source-generated invoice journal was reversed through the generic journal RPC")
+            assert conn.execute(
+                "SELECT reversed_by_entry_id FROM public.journal_entries WHERE id=%s",
+                (issued["journal_entry_id"],),
+            ).fetchone()[0] is None
+            assert conn.execute(
+                "SELECT count(*) FROM public.journal_entries WHERE company_id=%s AND reverses_entry_id=%s",
+                (company_a, issued["journal_entry_id"]),
+            ).fetchone()[0] == 0
 
             # Payment reversal restores invoice allocation and paid status,
             # while retaining the original and reversing journal entries.
