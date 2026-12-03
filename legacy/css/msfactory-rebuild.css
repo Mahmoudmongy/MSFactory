@@ -992,7 +992,7 @@ button.factory-icon-action{
 :root:not([data-theme="light"])[data-accent="teal"]{--brand:#67e8f9;--brand-ink:#67e8f9;--brand-soft:#1c3c49;--accent:#67e8f9;--pr:#67e8f9;--pr2:#1c3c49;--info:#67e8f9;--info-bg:#1c3c49;--info-bd:#24515e}
 :root:not([data-theme="light"])[data-accent="orange"]{--brand:#fdba74;--brand-ink:#fdba74;--brand-soft:#4a3020;--accent:#fdba74;--pr:#fdba74;--pr2:#4a3020;--info:#fdba74;--info-bg:#4a3020;--info-bd:#674222}
 :root:not([data-theme="light"])[data-accent="rose"]{--brand:#fda4af;--brand-ink:#fda4af;--brand-soft:#4b2432;--accent:#fda4af;--pr:#fda4af;--pr2:#4b2432;--info:#fda4af;--info-bg:#4b2432;--info-bd:#652b3a}}
-@media(max-width:760px){.filter-card{padding:10px}.filter-card .filter-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.filter-card .filter-actions{min-height:38px;align-items:center;justify-content:flex-start}.filter-card .filter-actions>*{flex:0 0 auto}.filter-card .filter-date-panel{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.fpage{padding:12px}}
+@media(max-width:760px){.filter-card{padding:10px}.filter-card .filter-controls{gap:8px}.filter-card .filter-actions{min-height:38px;align-items:center;justify-content:flex-start}.filter-card .filter-actions>*{flex:0 0 auto}.filter-card .filter-date-panel{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.fpage{padding:12px}}
 @media(max-width:420px){.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Keep workspace tabs at their content width; active state must not stretch the tab. */
