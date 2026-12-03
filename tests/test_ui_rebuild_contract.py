@@ -579,10 +579,10 @@ def test_remaining_screen_families_use_the_shared_tokenized_foundation():
 
 def test_filter_order_print_overflow_and_desktop_settings_compaction():
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
-    # Filter toolbars follow the page direction like every screen header, so the
-    # first control sits on the right on every screen instead of reversing.
-    assert ".filter-card .filter-actions{direction:rtl;justify-content:flex-start}" in css
-    assert "direction:ltr;justify-content:flex-start}" not in css
+    # Filter toolbars share the summary-period action group's physical alignment.
+    assert ".filter-card .filter-actions{direction:ltr;flex-direction:row-reverse;justify-content:flex-end}" in css
+    assert "justify-content:flex-end!important;flex-direction:row-reverse!important" in css
+    assert "direction:ltr}" in css
     assert "#app,#cn,main,#m,#tabs,#top{height:auto!important" in css
     assert ".factory-settings-groups{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}" in css
 
