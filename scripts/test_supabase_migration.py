@@ -3831,6 +3831,21 @@ def main() -> None:
                     assert dependent_probe_invoice["manager_editable"] is False, (
                         "An imported sales invoice with a dependent source line was advertised as editable"
                     )
+                    blocked_edit_payload=dict(manager_edit_payload)
+                    blocked_edit_payload["idempotency_key"]="manager-editability-dependent-line-rpc-block"
+                    try:
+                        with conn.transaction():
+                            conn.execute(
+                                "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                                (company_a,manager_edit_invoice_id,json.dumps(blocked_edit_payload)),
+                            )
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate=="55000", (exc.sqlstate,exc.diag.message_primary)
+                        assert "linked returns" in (exc.diag.message_primary or "")
+                    else:
+                        raise AssertionError(
+                            "The server accepted editing an imported invoice with a dependent source line"
+                        )
                     raise _ManagerEditabilityProbeRollback()
             except _ManagerEditabilityProbeRollback:
                 pass
