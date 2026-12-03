@@ -1762,7 +1762,7 @@ function unitSet(){
  if(i){
   const variant=vk($("#cl").value.trim(),$("#sz").value.trim());
   const itemType=String(i.itemType||"product").toLowerCase();
-  const tab=itemType==="product"||itemType==="manufactured"?"mfg":["material","supply","consumable"].includes(itemType)?"sup":null;
+  const tab=["product","manufactured"].includes(itemType)?"mfg":["purchased","material","supply","consumable"].includes(itemType)?"sup":null;
   if(tab&&$("#ct"))$("#ct").value=tab;
   if(i.wh&&$("#ty")&&[...$("#ty").options].some(o=>String(o.value)===String(i.wh)))$("#ty").value=String(i.wh);
   const variantRow=(i.variants||[]).find(row=>row.v===variant);
