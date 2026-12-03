@@ -1568,3 +1568,21 @@ def test_invoice_editor_renders_all_line_items_in_a_compact_table() -> None:
     assert "D.lines.slice" not in draw
     css = read("legacy/css/msfactory-rebuild.css")
     assert ".factory-document-lines-table th,.factory-document-lines-table td{padding:5px 6px;line-height:1.25;" in css
+
+
+def test_production_editing_is_limited_to_unstarted_orders_and_start_checks_stock_by_warehouse_and_variant() -> None:
+    app = read("legacy/js/app.js")
+    edit_start = app.index("function editPO(id)")
+    edit_end = app.index("function poForm(pre)", edit_start)
+    edit = app[edit_start:edit_end]
+    assert "if(o.manager_read_only)" in edit
+    assert "if(Number(o.st)!==0)" in edit
+    start = app.index("async function adv(id)")
+    end = app.index("function xForm(id)", start)
+    advance = app[start:end]
+    assert "const requestedByWarehouse=new Map();" in advance
+    assert "const available=stockAt(entry.item,entry.warehouseId);" in advance
+    assert "entry.qty>available+.000001" in advance
+    assert "const variants=new Map();" in advance
+    assert "const candidates=[...variants.entries()].filter(([,qty])=>qty>.000001).sort((a,b)=>b[1]-a[1]);" in advance
+    assert "materialEffects.forEach(m=>stk(d,m.i,m.v,-m.qty,-m.cost" in advance
