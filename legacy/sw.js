@@ -1,4 +1,4 @@
-/* Service Worker v480 - refreshed application shell.
+/* Service Worker v481 - refreshed application shell.
  * Business data stays in Supabase. Authenticated API responses are never cached.
  */
 const VERSION = 'factory-v481';
