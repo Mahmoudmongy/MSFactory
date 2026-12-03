@@ -3793,6 +3793,21 @@ def main() -> None:
                     assert return_probe_invoice["manager_editable"] is False, (
                         "An imported sales invoice with an active return was advertised as editable"
                     )
+                    blocked_return_edit_payload=dict(manager_edit_payload)
+                    blocked_return_edit_payload["idempotency_key"]="manager-editability-active-return-rpc-block"
+                    try:
+                        with conn.transaction():
+                            conn.execute(
+                                "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                                (company_a,manager_edit_invoice_id,json.dumps(blocked_return_edit_payload)),
+                            )
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate=="55000", (exc.sqlstate,exc.diag.message_primary)
+                        assert "linked returns" in (exc.diag.message_primary or "")
+                    else:
+                        raise AssertionError(
+                            "The server accepted editing an imported invoice with an active return"
+                        )
                     raise _ManagerEditabilityProbeRollback()
             except _ManagerEditabilityProbeRollback:
                 pass
