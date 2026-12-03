@@ -2150,7 +2150,7 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-production-detail th.factory-warehouse-column,.factory-production-detail td.factory-warehouse-column{width:130px;min-width:110px;max-width:160px;white-space:nowrap}
 .factory-production-detail th:nth-child(2),.factory-production-detail td:nth-child(2){min-width:190px}
 .factory-production-detail th:nth-child(3),.factory-production-detail td:nth-chcolor:var(--tx)}
-@media(max-width:680px){.factory-audit-filter-fields{flex-basis:100%}.factory-audit-filter-actions{width:100%;margin-inline-start:0}.factory-audit-filter-actions>button{flex:1 1 auto}.factory-audit-date-panel label{flex:1 1 120px}}
+
 
 /* Keep filter inputs and actions on one aligned row where space permits; wrap only on narrow screens. */
 .filter-card .filter-controls{align-items:flex-end}
