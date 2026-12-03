@@ -37,17 +37,20 @@ def test_warehouse_editor_is_null_safe_and_server_first():
     assert "sv()" not in body
 
 
-def test_warehouse_add_waits_for_database_and_rolls_back_on_failure():
-    start = APP.index("async function factoryAddWh()")
+def test_warehouse_add_waits_for_write_bridge_commit_before_success_feedback():
+    start = APP.index("function factoryAddWh()")
     body = APP[start:APP.index("addWh=factoryAddWh", start)]
-    assert "await persistFactoryMutation" in body
-    assert "S.wh=S.wh.filter(w=>String(w.id)!==String(warehouse.id))" in body
-    assert body.index("await persistFactoryMutation") < body.index("cl()")
-    assert "لم يتم حفظ إضافة المخزن" in body
-    helper_start = APP.index("async function persistFactoryMutation(")
-    helper_body = APP[helper_start:APP.index("function ", helper_start + 10)]
-    assert "if(await sv()===true)return true" in helper_body
-    assert "rollback?.()" in helper_body
+    assert "S.wh.push({id:uid(),name:n,parentId:parent})" in body
+    assert body.index('toast("تمت إضافة المخزن")') < body.index("cl()")
+    bridge_start = BRIDGE.index("wrapSave('addWh'")
+    bridge_body = BRIDGE[bridge_start:BRIDGE.index("// --- sales and purchase invoices", bridge_start)]
+    assert "watch: ['wh']" in bridge_body
+    assert "request: () => json('/inventory/warehouses', 'POST'" in bridge_body
+    wrapper_start = BRIDGE.index("function wrapSave(name,")
+    wrapper_body = BRIDGE[wrapper_start:BRIDGE.index("async function runWork", wrapper_start)]
+    assert wrapper_body.index("await writeQueue.enqueue(name, work, runWork)") < wrapper_body.index("ui.commit()")
+    assert "restoreMutationSnapshot(state, snapshot)" in wrapper_body
+    assert "ui.discard()" in wrapper_body
 
 
 def test_movement_detail_pages_offer_contextual_edit_actions():
