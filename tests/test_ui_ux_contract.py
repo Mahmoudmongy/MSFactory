@@ -1195,7 +1195,9 @@ def test_rebuild_overlay_and_sidebar_styles_have_one_authoritative_owner():
     assert ".fc-list[data-factory-dropdown-portal]" in style
     assert ".fc-list[data-factory-dropdown-portal]" not in rebuild
     assert "#app.sidebar-hidden #sb" not in style
-    assert "#app.sidebar-hidden #sb" in rebuild
+    assert "#app.sidebar-hidden #sb" not in rebuild
+    assert "#sb.icons-only{" in style
+    assert "#sb.icons-only .sb-nav-scroll>a" in rebuild
 
 
 def test_dark_mode_uses_contrast_safe_filter_and_action_colours():
