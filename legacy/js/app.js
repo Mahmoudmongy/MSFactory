@@ -1164,7 +1164,22 @@ async function adv(id){
    if(entry.qty>available+.000001){toast("الكمية المطلوبة من "+entry.item.name+" في "+whName(entry.warehouseId)+" ("+qf(entry.qty)+") أكبر من المتاح ("+qf(available)+")؛ لم يبدأ التنفيذ");return}
   }
   const d=td(),materialEffects=[],Ls=[],ledgerBefore=new Set(S.L),movesBefore=new Set(S.mv),oldMatCost=Number(o.matCost)||0,oldStatus=o.st;let matCost=0;
-  (o.mats||[]).forEach(m=>{const i=it_(m.iid),w=m.wh||i.wh,v=bestV(i),c=avAt(i,w)*Number(m.qty||0);matCost+=c;materialEffects.push({i,w,v,qty:Number(m.qty||0),cost:c});Ls.push({a:ak("inv"),cr:c})});
+  for(const entry of requestedByWarehouse.values()){
+   const variants=new Map();
+   (S.mv||[]).forEach(move=>{
+    if(String(move.iid)!==String(entry.item.id)||Number(move.wh||entry.item.wh||0)!==Number(entry.warehouseId))return;
+    const variant=String(move.v||"-");variants.set(variant,(variants.get(variant)||0)+(Number(move.q)||0));
+   });
+   let remaining=entry.qty;
+   const candidates=[...variants.entries()].filter(([,qty])=>qty>.000001).sort((a,b)=>b[1]-a[1]);
+   for(const [variant,available] of candidates){
+    if(remaining<=.000001)break;
+    const qty=Math.min(remaining,available),cost=avAt(entry.item,entry.warehouseId)*qty;
+    materialEffects.push({i:entry.item,w:entry.warehouseId,v:variant,qty,cost});
+    matCost+=cost;Ls.push({a:ak("inv"),cr:cost});remaining-=qty;
+   }
+   if(remaining>.000001){toast("تعذر تحديد أرصدة الألوان والمقاسات المتاحة للصنف "+entry.item.name+"؛ لم يبدأ التنفيذ");return}
+  }
   (o.x||[]).forEach(x=>Ls.push({a:x.a,cr:x.amt,desc:x.note}));Ls.push({a:ak("wip"),dr:matCost+(o.x||[]).reduce((a,x)=>a+(Number(x.amt)||0),0)});
   if(!post(d,o.no,"بدء أمر إنتاج",Ls,"po",o.id,o.ts)){toast("تعذر ترحيل صرف خامات أمر الإنتاج؛ لم تتغير كميات المخزون");return}
   materialEffects.forEach(m=>stk(d,m.i,m.v,-m.qty,-m.cost,"صرف خامات "+o.no,0,o.id,"po",m.w));o.matCost=matCost;o.st=1;
