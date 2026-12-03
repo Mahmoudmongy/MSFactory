@@ -3193,7 +3193,7 @@ def main() -> None:
                             "invoice draft delete": "Manager.io-imported invoices",
                             "invoice re-issue": "Manager.io-imported invoices",
                             "invoice void": "Manager.io-imported invoices",
-                            "journal reversal": "Manager.io-imported journal entries",
+                            "journal reversal": "Only manual journal entries",
                             "work-order start": "Manager.io-imported work orders",
                             "work-order completion": "Manager.io-imported work orders",
                             "work-order extra cost": "Manager.io-imported work orders",
