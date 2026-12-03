@@ -280,6 +280,9 @@ def test_filter_clear_buttons_share_period_button_contract_and_all_screens_use_s
     assert 'const clearButton=\'<button type="button" class="g filter-clear"' in app
     assert "function clearFactoryFilters(k)" in app
     assert "const actions=exportButton+clearButton+dateToggle+periods;" in app
+    assert '[["y","السنة"],["m","الشهر"],["w","الأسبوع"],["d","اليوم"]]' in app
+    assert ".filter-card .filter-actions{direction:ltr;flex-direction:row;justify-content:flex-start}" in CSS
+    assert ".filter-card .filter-controls>.filter-actions{flex:0 1 auto;max-width:100%;margin-inline-start:0}" in CSS
     assert "'+actions+clearButton</div>" not in app
     assert ".filter-card .filter-actions .filter-clear" in CSS
     assert ".home-period-card .home-period-actions .filter-clear" in CSS
