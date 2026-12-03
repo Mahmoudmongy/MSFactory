@@ -164,6 +164,7 @@ table.l tr:last-child td{border-bottom:0}
  .filter-card .filter-controls{gap:8px;width:100%}
  .filter-card .filter-actions{width:100%;justify-content:flex-start}
  .filter-card input,.filter-card select{width:100%;min-width:0;flex:0 1 auto}
+ #sb .sb-nav-scroll>a[data-nav-id="set"] .nav-icon-tile{background:transparent;border-color:transparent;box-shadow:none}
  .factory-settings-groups{grid-template-columns:minmax(0,1fr)}
  .factory-summary-panels{grid-template-columns:minmax(0,1fr)}
  .factory-modal-panel>.fpage{padding:48px 12px 14px}
