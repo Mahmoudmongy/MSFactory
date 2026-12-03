@@ -34,6 +34,7 @@ BEGIN
     jsonb_agg(
       item.value || jsonb_build_object(
         'description',COALESCE(source_item.description,''),
+        'default_warehouse_id',source_item.default_warehouse_id,
         'wholesale_price',COALESCE(source_item.wholesale_price,0),
         'image_url',COALESCE(source_item.image_url,'')
       )
