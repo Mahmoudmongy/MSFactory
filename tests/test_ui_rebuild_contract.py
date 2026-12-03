@@ -276,9 +276,11 @@ def test_account_tree_and_trial_balance_keep_mobile_actions_readable():
 def test_filter_clear_buttons_share_period_button_contract_and_all_screens_use_shared_clear_action():
     timeline = (ROOT / "legacy" / "js" / "ui" / "screens" / "timeline.js").read_text(encoding="utf-8")
     app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
-    assert 'class="g filter-clear"' in timeline
-    assert "clearFactoryFilters" in timeline
+    assert "fbar(key," in timeline
+    assert 'const clearButton=\'<button type="button" class="g filter-clear"' in app
     assert "function clearFactoryFilters(k)" in app
+    assert "const actions=exportButton+clearButton+dateToggle+periods;" in app
+    assert "'+actions+clearButton</div>" not in app
     assert ".filter-card .filter-actions .filter-clear" in CSS
     assert ".home-period-card .home-period-actions .filter-clear" in CSS
     assert "min-height:38px;height:38px" in CSS
@@ -306,7 +308,7 @@ def test_preview_filter_grid_recent_activity_mobile_rows_and_sidebar_are_palette
     assert '#m .mf-home-recent .dash-table th:nth-child(1)' in CSS
     assert ':root[data-accent="white"]' in CSS
     assert ':root[data-accent="green"]{--pr-fill:#15803d;--on-pr:#fff}' in CSS
-    assert ':root[data-theme="dark"][data-accent="purple"]{--pr-fill:#5b21b6;--on-pr:#fff}' in CSS
+    assert ':root[data-theme="dark"][data-accent="purple"]{--pr-fill:#6b33c3;--on-pr:#fff}' in CSS
     assert '@media(prefers-color-scheme:dark)' in CSS
     assert ':root:not([data-theme="light"])[data-accent]{' in CSS
     assert '#sb a.on{' in CSS
@@ -638,7 +640,7 @@ def test_production_screen_applies_the_selected_warehouse_filter():
     production = (ROOT / "legacy" / "js" / "ui" / "screens" / "production.js").read_text(encoding="utf-8")
     assert '["wh","sel","المخزن"' in production
     assert '(!fv(key,"wh")||String(o.wh)===String(fv(key,"wh")))' in production
-    assert '...(S.wh||[]).filter(w=>!w.isGroup).map(w=>[String(w.id),whPath(w.id)+(w.active===false?" (غير نشط)":"")])' in production
+    assert '...(S.wh||[]).filter(w=>!w.isGroup).map(w=>[String(w.id),whName(w.id)+(w.active===false?" (غير نشط)":"")])' in production
 
 def test_item_catalog_restores_the_saved_default_warehouse():
     read_bridge = (ROOT / "legacy" / "js" / "read-bridge.js").read_text(encoding="utf-8")
