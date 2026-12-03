@@ -1373,6 +1373,22 @@ def test_shared_filter_bars_keep_ltr_order_and_clear_to_the_accounting_period() 
     clear_logic = app[clear_start:clear_end]
     assert "const period=factoryReportingPeriod()" in clear_logic
     assert "FL[k]={from:period.from,to:period.to" in clear_logic
+    reset_start = app.index("function factoryResetAllPeriodOverrides()")
+    reset_end = app.index("function clearHomeFilters()", reset_start)
+    reset_logic = app[reset_start:reset_end]
+    for fragment in (
+        "delete FL[key].from",
+        "delete FL[key].to",
+        "TL={...TL,from:period.from,to:period.to}",
+        "R={...R,from:period.from,to:period.to}",
+        "window.factoryResetDashboardPeriod()",
+        "window.factoryResetAuditPeriod()",
+    ):
+        assert fragment in reset_logic
+
+    statements_start = app.index("function updateStatements(options={})")
+    statements_end = app.index("function factorySetReportingPeriodPreset", statements_start)
+    assert "factoryResetAllPeriodOverrides();" in app[statements_start:statements_end]
 
 
 def test_dashboard_month_axis_uses_compact_mmm_yy_labels_in_ltr() -> None:
