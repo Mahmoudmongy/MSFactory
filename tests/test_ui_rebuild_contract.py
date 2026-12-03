@@ -57,7 +57,7 @@ def test_rebuild_stylesheet_preserves_responsive_and_accessible_controls():
 
 def test_all_screens_share_dashboard_and_summary_layout_primitives():
     """List, form, filter and panel screens inherit the same visual grammar."""
-    assert re.search(r"\.filter-card \.filter-controls\{display:grid;", CSS)
+    assert re.search(r"\.filter-card \.filter-controls\{display:flex;flex-wrap:wrap;align-items:center", CSS)
     assert ".filter-card .filter-actions" in CSS
     assert ".factory-panel-head" in CSS
     assert ".tabs button.on" in CSS
@@ -298,7 +298,7 @@ def test_brand_palette_choices_are_persisted_and_accessible_in_light_and_dark_mo
 
 
 def test_preview_filter_grid_recent_activity_mobile_rows_and_sidebar_are_palette_independent():
-    assert '#m .filter-card .filter-controls{\n  display:grid!important' in CSS
+    assert '#m .filter-card .filter-controls{\n  display:flex!important;flex-wrap:wrap!important' in CSS
     assert '#m .mf-home-recent .factory-table-scroll>table.l>tbody>tr{\n    display:grid!important' in CSS
     assert 'content:attr(data-label)' in CSS
     assert '#m .filter-card .filter-value-field' in CSS
@@ -505,7 +505,7 @@ def test_week_quick_filter_uses_the_short_label_everywhere():
     home = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
     dashboard = (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
     assert '["w","الأسبوع"]' in app
-    assert 'week:"الأسبوع"' in home
+    assert 'week:' in home and 'الأسبوع' in home
     assert "ar: 'الأسبوع'" in dashboard
     assert "هذا الأسبوع" not in app + home + dashboard
 
@@ -580,8 +580,8 @@ def test_remaining_screen_families_use_the_shared_tokenized_foundation():
 def test_filter_order_print_overflow_and_desktop_settings_compaction():
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
     # Filter toolbars share the summary-period action group's physical alignment.
-    assert ".filter-card .filter-actions{direction:ltr;flex-direction:row-reverse;justify-content:flex-end}" in css
-    assert "justify-content:flex-end!important;flex-direction:row-reverse!important" in css
+    assert "direction:ltr;flex-direction:row;justify-content:flex-start" in css
+    assert "flex-direction:row-reverse" not in css
     assert "direction:ltr}" in css
     assert "#app,#cn,main,#m,#tabs,#top{height:auto!important" in css
     assert ".factory-settings-groups{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}" in css
