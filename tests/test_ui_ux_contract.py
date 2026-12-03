@@ -1611,3 +1611,16 @@ def test_runtime_error_tracker_records_http_failures_with_method_status_and_reda
     redaction = read("legacy/js/error-redaction.mjs")
     assert "export function sanitizeContext(value, depth = 0)" in redaction
     assert "SENSITIVE_KEYS.test(key) ? '[REDACTED]'" in redaction
+
+
+def test_partner_statement_hides_invoice_reversal_with_allocations_or_active_returns_and_reversed_vouchers() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function partnerStatementActions(row)")
+    end = app.index("function partnerStatementSign", start)
+    actions = app[start:end]
+    assert "const hasActivePayment=" in actions
+    assert "const hasActiveReturn=" in actions
+    assert 'const reversible=status==="issued"&&!hasActivePayment&&!hasActiveReturn;' in actions
+    assert 'const reversed=!!(record.reversed_at||record.reversedAt||record.reversed_by_payment_id||record.reversedByPaymentId);' in actions
+    assert "if(!reversed&&can(\"del\",permissionScreen))" in actions
+    assert "delRef('doc'," in actions and "delRef('vch'," in actions
