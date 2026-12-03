@@ -49,6 +49,7 @@ EXPECTED = {
     ("public", "allocate_manager_import_payments"): "integer",
     ("public", "reconcile_manager_import_stock"): "integer",
     ("public", "factory_load_bootstrap"): "integer",
+    ("private", "factory_load_bootstrap_base"): "integer",
     ("private", "has_any_screen_access"): "integer,text[],text",
     ("public", "link_manager_import_source_objects_to_masters"): "integer,integer",
     ("public", "get_manager_import_source_objects"): "integer,integer,text,text,integer,integer",
@@ -101,6 +102,7 @@ where (n.nspname, p.proname) in (
   ('public','allocate_manager_import_payments'),
   ('public','reconcile_manager_import_stock'),
   ('public','factory_load_bootstrap'),
+  ('private','factory_load_bootstrap_base'),
   ('private','has_any_screen_access'),
   ('public','link_manager_import_source_objects_to_masters'),
   ('public','get_manager_import_source_objects'),
@@ -246,7 +248,7 @@ if status not in (200, 201) or not grant_rows:
     problems.append("could not verify RPC grants")
 else:
     grants = grant_rows[0]
-    for key in ("anon_update_payment", "anon_update_invoice", "anon_create_item", "anon_update_item", "anon_cash_only_helper", "anon_manager_sales_editable", "anon_payment_batch_internal", "authenticated_payment_batch_internal", "anon_create_payment_batch", "anon_update_journal", "anon_update_work_order",
+    for key in ("anon_update_payment", "anon_update_invoice", "anon_create_item", "anon_update_item", "anon_cash_only_helper", "anon_manager_sales_editable", "anon_payment_batch_internal", "authenticated_payment_batch_internal", "anon_create_payment_batch", "anon_update_journal", "anon_update_work_order", "anon_bootstrap", "anon_bootstrap_base",
                 "authenticated_private_provenance", "authenticated_private_stock_rebuild", "authenticated_private_invoice_edit", "authenticated_private_work_order_guard",
                 "authenticated_private_start_internal", "authenticated_private_complete_internal",
                 "authenticated_private_cost_internal", "authenticated_private_cancel_internal",
@@ -255,7 +257,7 @@ else:
             problems.append(f"least-privilege grant check failed: {key}={grants.get(key)}")
     for key in ("authenticated_update_payment", "authenticated_update_invoice", "authenticated_create_item", "authenticated_update_item", "authenticated_cash_only_helper", "authenticated_manager_sales_editable", "authenticated_create_payment_batch",
                 "authenticated_update_journal", "authenticated_private_post_journal", "authenticated_private_reverse_journal",
-                "authenticated_update_work_order", "authenticated_cancel_work_order", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types", "authenticated_source_image_list", "authenticated_source_image_read", "authenticated_source_image_update", "service_source_image_upsert"):
+                "authenticated_update_work_order", "authenticated_cancel_work_order", "authenticated_bootstrap", "authenticated_bootstrap_base", "authenticated_screen_access", "service_source_link", "authenticated_source_list", "authenticated_source_types", "authenticated_source_image_list", "authenticated_source_image_read", "authenticated_source_image_update", "service_source_image_upsert"):
         if grants.get(key) is not True:
             problems.append(f"authenticated RPC grant missing: {key}={grants.get(key)}")
 
