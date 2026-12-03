@@ -69,7 +69,7 @@ table.l tr:last-child td{border-bottom:0}
 .filter-card{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:var(--sp-4,10px)}
 .filter-card .filter-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3,8px);min-width:0}
 .filter-card .filter-actions{display:flex;align-items:center;justify-content:flex-start;flex-direction:row;gap:var(--sp-2,6px);flex-wrap:wrap;min-height:38px;min-width:0;direction:ltr}
-.filter-card .filter-controls>*,.filter-card .filter-actions>*{min-width:0}.filter-card .filter-controls>:not(.filter-actions){flex:1 1 155px}.filter-card .filter-controls>.filter-actions{flex:0 1 auto;max-width:100%;margin-inline-start:auto}
+.filter-card .filter-controls>*,.filter-card .filter-actions>*{min-width:0}.filter-card .filter-controls>:not(.filter-actions){flex:1 1 155px}.filter-card .filter-controls>.filter-actions{flex:0 1 auto;max-width:100%;margin-inline-start:0}
 .filter-card input,.filter-card select{width:100%;min-width:0;max-width:100%;margin:0}
 .filter-card .factory-date-box>input{width:100%;min-width:0;flex:0 1 auto;margin:0}
 .filter-card button{white-space:nowrap}
@@ -2030,7 +2030,7 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 /* Shared filter toolbar: search, fields, clear and period actions stay grouped. */
 #cn main .filter-card,#m .filter-card{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important;gap:8px!important}
 #cn main .filter-card>.filter-controls,#m .filter-card>.filter-controls{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px 10px!important;width:100%!important;min-width:0}
-#cn main .filter-card .filter-controls>.filter-actions,#m .filter-card .filter-controls>.filter-actions{display:flex!important;align-items:center!important;justify-content:flex-start!important;flex:0 1 auto!important;max-width:100%;gap:6px!important;flex-wrap:wrap!important;min-height:38px;width:auto!important;margin-inline-start:auto!important;margin-block:0!important;padding:0!important;border:0!important;direction:ltr}
+#cn main .filter-card .filter-controls>.filter-actions,#m .filter-card .filter-controls>.filter-actions{display:flex!important;align-items:center!important;justify-content:flex-start!important;flex:0 1 auto!important;max-width:100%;gap:6px!important;flex-wrap:wrap!important;min-height:38px;width:auto!important;margin-inline-start:0!important;margin-block:0!important;padding:0!important;border:0!important;direction:ltr}
 #cn main .filter-card .filter-controls>.filter-actions button,#m .filter-card .filter-controls>.filter-actions button{height:38px!important;min-height:38px!important;margin:0!important}
 #cn main .filter-card>.filter-date-panel,#m .filter-card>.filter-date-panel,#cn main .filter-card>.filter-advanced,#m .filter-card>.filter-advanced{grid-column:1/-1!important;width:100%;min-width:0}
 #cn main .filter-card .filter-controls>.filter-actions>.filter-clear,#m .filter-card .filter-controls>.filter-actions>.filter-clear{align-self:center;min-height:38px;height:38px;padding:7px 12px;border-radius:8px;background:var(--filter-clear-bg);color:var(--filter-clear-text);border:1px solid var(--filter-clear-border);font-weight:700;white-space:nowrap}
