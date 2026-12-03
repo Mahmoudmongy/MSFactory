@@ -805,8 +805,6 @@ def test_preview_deploy_rejects_refs_that_do_not_contain_main():
     assert "d6d9e923e57e3b039156162fc231617e" not in source
     assert "b104119c82a95a362525a2c1467cf7e0" not in source
 
-
-
 def test_preview_deploy_rechecks_main_before_applying_production_migrations():
     workflow = read(".github/workflows/deploy-preview.yml")
     step = workflow.split("Reconfirm Preview head immediately before applying Production migrations", 1)[1].split(
