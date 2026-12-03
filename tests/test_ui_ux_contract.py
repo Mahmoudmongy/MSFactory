@@ -1174,14 +1174,17 @@ def test_searchable_dropdowns_portal_above_modal_overflow_and_follow_mobile_view
     assert '[dir="ltr"] .factory-search-options button{text-align:left}' in overlays_css
 
 
-def test_journal_reversal_does_not_require_inventory_permission():
+def test_journal_reversal_uses_only_the_exact_screen_and_delete_permissions():
     start = LEGACY_JS.index("function delGo(")
     body = LEGACY_JS[start:LEGACY_JS.index("function tpr(", start)]
     assert 'if(!can("del"))return;' in body
-    assert 'cp.permissions?.[effectPermission]!==true' in body
-    assert "cp.permissions?.inventory" not in body
-    assert 'src!=="vch"' not in body
+    assert "effectPermission" not in body
+    assert "cp.permissions" not in body
 
+    ref_start = LEGACY_JS.index("function delRef(")
+    ref_body = LEGACY_JS[ref_start:LEGACY_JS.index("function delGo(", ref_start)]
+    assert 'if(!can("del",targetScreen))return;' in ref_body
+    assert "window.__factoryPermissionScreenOverride=targetScreen" in ref_body
 
 def test_permission_context_follows_nested_modal_pages_and_returns_to_parent():
     app = read("legacy/js/app.js")
