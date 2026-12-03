@@ -37,6 +37,19 @@ def test_warehouse_editor_is_null_safe_and_server_first():
     assert "sv()" not in body
 
 
+def test_warehouse_add_waits_for_database_and_rolls_back_on_failure():
+    start = APP.index("async function factoryAddWh()")
+    body = APP[start:APP.index("addWh=factoryAddWh", start)]
+    assert "await persistFactoryMutation" in body
+    assert "S.wh=S.wh.filter(w=>String(w.id)!==String(warehouse.id))" in body
+    assert body.index("await persistFactoryMutation") < body.index("cl()")
+    assert "لم يتم حفظ إضافة المخزن" in body
+    helper_start = APP.index("async function persistFactoryMutation(")
+    helper_body = APP[helper_start:APP.index("function ", helper_start + 10)]
+    assert "if(await sv()===true)return true" in helper_body
+    assert "rollback?.()" in helper_body
+
+
 def test_movement_detail_pages_offer_contextual_edit_actions():
     assert "function invoiceEditAction(d,screenOverride)" in APP
     assert "editRef('doc'," in APP
