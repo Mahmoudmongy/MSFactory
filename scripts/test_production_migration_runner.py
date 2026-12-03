@@ -140,7 +140,7 @@ assert "already_versions" in apply_source
 assert "history_versions = list(dict.fromkeys(" in apply_source
 assert "alias for aliases in VERSION_ALIASES.values()" in apply_source
 assert "has_function_privilege" in verify_source
-normalized_verify = "".join(verify_source.split())
+normalized_verify = "".join(verify_source.lower().split())
 assert "anon_reverse_journal" in verify_source
 assert "authenticated_reverse_journal" in verify_source
 assert "v_original.source_typeisdistinctfrom'manual'" in normalized_verify
