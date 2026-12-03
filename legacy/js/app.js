@@ -1157,6 +1157,12 @@ async function adv(id){
  try{
   const o=S.po.find(x=>String(x.id)===String(id));if(!o||Number(o.st)!==0){toast("أمر الإنتاج غير موجود أو تم بدء تنفيذه بالفعل");return}
   if((o.mats||[]).some(m=>!it_(m.iid)||!Number.isFinite(Number(m.qty))||Number(m.qty)<=0)){toast("توجد مادة خام أو كمية غير صالحة في أمر الإنتاج؛ لم يتم الترحيل");return}
+  const requestedByWarehouse=new Map();
+  (o.mats||[]).forEach(m=>{const item=it_(m.iid),warehouseId=Number(m.wh||item?.wh||0),key=String(item?.id)+"|"+String(warehouseId),entry=requestedByWarehouse.get(key)||{item,warehouseId,qty:0};entry.qty+=Number(m.qty)||0;requestedByWarehouse.set(key,entry)});
+  for(const entry of requestedByWarehouse.values()){
+   const available=stockAt(entry.item,entry.warehouseId);
+   if(entry.qty>available+.000001){toast("الكمية المطلوبة من "+entry.item.name+" في "+whName(entry.warehouseId)+" ("+qf(entry.qty)+") أكبر من المتاح ("+qf(available)+")؛ لم يبدأ التنفيذ");return}
+  }
   const d=td(),materialEffects=[],Ls=[],ledgerBefore=new Set(S.L),movesBefore=new Set(S.mv),oldMatCost=Number(o.matCost)||0,oldStatus=o.st;let matCost=0;
   (o.mats||[]).forEach(m=>{const i=it_(m.iid),w=m.wh||i.wh,v=bestV(i),c=avAt(i,w)*Number(m.qty||0);matCost+=c;materialEffects.push({i,w,v,qty:Number(m.qty||0),cost:c});Ls.push({a:ak("inv"),cr:c})});
   (o.x||[]).forEach(x=>Ls.push({a:x.a,cr:x.amt,desc:x.note}));Ls.push({a:ak("wip"),dr:matCost+(o.x||[]).reduce((a,x)=>a+(Number(x.amt)||0),0)});
