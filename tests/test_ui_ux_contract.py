@@ -1463,3 +1463,16 @@ def test_chart_of_accounts_mobile_tree_uses_compact_hierarchical_rows() -> None:
     assert '.factory-coa-section .factory-table-scroll table.l{width:100%;min-width:0!important;table-layout:fixed}' in css
     assert '.factory-coa-section .factory-table-scroll table.l tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name name" "currency balance" "actions actions";' in css
     assert '.factory-coa-section .account-tree-toggle{flex:0 0 28px}' in css
+
+
+def test_receipt_and_payment_forms_use_scoped_compact_responsive_layout() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function vForm(dir,p)")
+    end = app.index("/* ---------- voucher draft", start)
+    form = app[start:end]
+    assert 'class="factory-voucher-form"' in form
+    assert form.count("</div>`);") == 1
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-voucher-form .doc-row-amount{grid-template-columns:repeat(4,minmax(0,1fr))}" in css
+    assert "@media(max-width:620px){\n .factory-voucher-form .doc-row-amount{grid-template-columns:repeat(2,minmax(0,1fr))}" in css
+    assert ".factory-voucher-form input:not([type=checkbox]),.factory-voucher-form select{width:100%;min-width:0;height:36px;min-height:36px;" in css
