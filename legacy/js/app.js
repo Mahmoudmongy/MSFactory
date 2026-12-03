@@ -123,7 +123,7 @@ function factoryHasAccountMovement(id,from,to){
  );
 }
 function factoryStatementAccountVisible(account,balance,from,to){
- return factoryShowZeroAccounts()||Math.abs(Number(balance)||0)>1e-9||factoryHasAccountMovement(account.id,from,to);
+ return factoryShowZeroAccounts()||Math.abs(Number(balance)||0)>1e-9;
 }
 const it_=id=>S.items.find(i=>i.id==id);
 let stockMoveSrc=null,stockMoveLen=-1,stockMoveGen=-1,stockMoveIdx=new Map();
