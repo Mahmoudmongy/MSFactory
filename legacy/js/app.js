@@ -2232,11 +2232,16 @@ function partnerStatementActions(row){
  if(src==="doc"&&record){
   const edit=invoiceEditAction(record);if(edit)actions.push(edit);
   const status=String(record.st??record.status??"").toLowerCase();
-  if(can("del",permissionScreen)&&!record.manager_read_only&&["sale","pur"].includes(record.t)&&["draft","issued"].includes(status))
-   actions.push(`<button type="button" class="g factory-icon-action" aria-label="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" title="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" onclick="delRef('doc',${id})">${status==="draft"?"حذف":"تراجع"}</button>`);
+  const state=window.__factoryGetState?.()||{};
+  const hasActivePayment=Number(record.paid||record.amount_paid||record.paid_amount||0)>0||(state.vch||[]).some(v=>Number((v.alloc||{})[String(record.id)]||0)>0);
+  const hasActiveReturn=(state.docs||[]).some(d=>String(d.originalId||0)===String(record.id)&&String(d.st||d.status||"").toLowerCase()==="issued");
+  const reversible=status==="issued"&&!hasActivePayment&&!hasActiveReturn;
+  if(can("del",permissionScreen)&&!record.manager_read_only&&["sale","pur"].includes(record.t)&&(status==="draft"||reversible))
+   actions.push(`<button type="button" class="g factory-icon-action" aria-label="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" title="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" onclick="delRef('doc',${id},${JSON.stringify(permissionScreen)})">${status==="draft"?"حذف":"تراجع"}</button>`);
  }else if(src==="vch"&&record&&!record.manager_read_only){
-  if(can("edit",permissionScreen))actions.push(`<button type="button" class="g factory-icon-action" aria-label="تعديل" title="تعديل" onclick="editRef('vch',${id},${JSON.stringify(permissionScreen)})">تعديل</button>`);
-  if(can("del"))actions.push(`<button type="button" class="g factory-icon-action" aria-label="التراجع عن السند" title="التراجع عن السند" onclick="delRef('vch',${id},${JSON.stringify(permissionScreen)})">تراجع</button>`);
+  const reversed=!!(record.reversed_at||record.reversedAt||record.reversed_by_payment_id||record.reversedByPaymentId);
+  if(!reversed&&can("edit",permissionScreen))actions.push(`<button type="button" class="g factory-icon-action" aria-label="تعديل" title="تعديل" onclick="editRef('vch',${id},${JSON.stringify(permissionScreen)})">تعديل</button>`);
+  if(!reversed&&can("del",permissionScreen))actions.push(`<button type="button" class="g factory-icon-action" aria-label="التراجع عن السند" title="التراجع عن السند" onclick="delRef('vch',${id},${JSON.stringify(permissionScreen)})">تراجع</button>`);
  }else if(src==="je"&&record&&record.source_type==="manual"&&!record.manager_read_only&&!Number(record.sourceId||record.source_id||0)&&!record.reverses_entry_id&&!record.reversed_by_entry_id){
   if(!record.is_cash_only&&can("edit",permissionScreen))actions.push(`<button type="button" class="g factory-icon-action" aria-label="تعديل" title="تعديل" onclick="editRef('je',${id},${JSON.stringify(permissionScreen)})">تعديل</button>`);
   if((typeof window.factoryCan==="function"?window.factoryCan("del",permissionScreen):can("del",permissionScreen)))actions.push(`<button type="button" class="g factory-icon-action" aria-label="التراجع عن القيد" title="التراجع عن القيد" onclick="delRef('je',${id},${JSON.stringify(permissionScreen)})">تراجع</button>`);
