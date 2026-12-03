@@ -99,7 +99,6 @@
 - `legacy/js/**/*.js` وملفات الوحدات ذات الصلة فقط
 - `legacy/js/write-bridge-queue.mjs` — أضيف بعد مراجعة AC-26 لأن حارس منع الكتابة دون اتصال يجب أن يكون في نقطة دخول طابور الكتابة المشتركة، لا في شاشة منفردة.
 - `legacy/sw.js` — أضيف لمواءمة نسخة Cache Shell مع إصدار `msfactory-rebuild.css` حتى يصل إصلاح الواجهة إلى التطبيق عند العمل دون اتصال.
-- `.github/workflows/ci.yml` — أضيف لضبط توقيت الاختبارات الشاملة وفق قاعدة التنفيذ على مرحلتين؛ لا تعمل على كل commit في فرع feature، وتعمل عند إضافة label `run-full-ci` إلى PR النهائي أو على main/preview.
 - `tests/**/*`
 - `scripts/test_write_bridge_queue.mjs` — أضيف لاختبار عدم إدخال أي كتابة Offline إلى الطابور وعدم إعادة تشغيلها بعد عودة الاتصال.
 - `docs/tasks/2026-12-01-full-user-requirements-checklist.md`
@@ -128,8 +127,8 @@
 - **AC-42 — IMPLEMENTED / UNVERIFIED:** تم اختصار تسميات محور الأشهر إلى `MMM-yy` (بما يناسب العربية والإنجليزية)، وإجبار تسميات محاور الرسوم على LTR حتى لا تنعكس في واجهة RTL. أضيف اختبار عقد للتنسيق والاتجاه. تم تحديث إصدار ملف لوحة المعلومات وCache Shell.
 - **AC-22 — IMPLEMENTED / UNVERIFIED جزئياً:** جُمعت قواعد شريط فلاتر سجل التدقيق في تعريف CSS واحد، وأزيلت قواعد الهاتف القديمة المتعارضة؛ أضيف اختبار يمنع عودة تعريفات متكررة. لا يُغلق AC-22 قبل مراجعة بقية CSS/JS في كل الشاشات.
 - **الملفات المتغيرة بهذه الشريحة:** `legacy/css/msfactory-rebuild.css`، `legacy/index.html`، `legacy/sw.js`، `legacy/js/write-bridge-queue.mjs`، `scripts/test_write_bridge_queue.mjs`، `tests/test_ui_ux_contract.py`.
-- **Commits:** `7137b70e`، `fbbfa7e6`، `8415e129`، `e5d5f362`، `b13f0d6b`، `7888e1dc`، `f73c41bf`، `6c0e6d66`، `0056d49e`، `664fe7a7`، `a7ba205a`، `22484eae`، `2ee5a2af`، `27768e01`، `19a96b0c`، `2e2ded56`، `8985e940`، `e23c8065`، `f8625287`، `96a32644`، `a8937233`، `bb66ec23`، `db863ef9`.
-- **CI checkpoint:** تم تعديل `.github/workflows/ci.yml` بحيث لا تُشغّل حزمة الاختبارات الكاملة مع كل push إلى فروع feature؛ التشغيل على PR النهائي يكون بإضافة label `run-full-ci`، مع استمرار CI على `main` و`preview`. Commit: `0056d49e`.
+- **Commits:** `7137b70e`، `fbbfa7e6`، `8415e129`، `e5d5f362`، `b13f0d6b`، `7888e1dc`، `f73c41bf`، `6c0e6d66`، `0056d49e`، `664fe7a7`، `a7ba205a`، `22484eae`، `2ee5a2af`، `27768e01`، `19a96b0c`، `2e2ded56`، `8985e940`، `e23c8065`، `f8625287`، `96a32644`، `a8937233`، `bb66ec23`، `db863ef9`، `aae2984c`.
+- **CI policy correction:** أُعيد ملف `.github/workflows/ci.yml` إلى سلوكه السابق بعد مراجعة PR62 الذي يشترط استمرار CI على `feat/**` و`feature/**`. لا يوجد تغيير صافٍ في سياسة CI؛ ستُسجل أي تشغيلات تلقائية ناتجة عن push، ولن أطلق اختبارات يدوية إضافية قبل اكتمال التنفيذ.
 - **حالة التحقق:** لم تُشغّل الاختبارات أو Build/CI لهذه الشريحة حتى الآن؛ لا يوجد ادعاء VERIFIED أو DEPLOYED.
 
 ## نقطة الاستئناف
