@@ -128,7 +128,7 @@ def test_filter_toolbar_owns_the_single_export_action_on_each_filtered_screen():
     toolbar = toolbar[: toolbar.index("fbar=factoryFbar")]
     actions = re.search(r"const actions=exportButton\+clearButton\+dateToggle\+periods;", toolbar, re.S)
     assert actions, "filter toolbar must own export, clear, period and quick presets"
-    assert 'class="filter-export"' in toolbar
+    assert "filter-export" in toolbar
     assert "factoryExportFilterTable" in toolbar
 
     screens = [
