@@ -122,13 +122,23 @@ def test_settings_group_children_are_not_inline_blocks():
 
 # --- 4. the export action appears exactly once per screen ----------------
 
-def test_filter_toolbar_does_not_repeat_the_header_export():
+def test_filter_toolbar_owns_the_single_export_action_on_each_filtered_screen():
     src = _read(APP_JS)
     toolbar = src[src.index("function factoryFbar") :]
     toolbar = toolbar[: toolbar.index("fbar=factoryFbar")]
-    actions = re.search(r"const actions=periods\+.*?;", toolbar, re.S)
-    assert actions, "could not locate the filter toolbar action list"
-    assert "تصدير Excel" not in actions.group(0), (
-        "the filter toolbar must not add a second export button; the screen "
-        "header already owns that action"
-    )
+    actions = re.search(r"const actions=exportButton\+clearButton\+dateToggle\+periods;", toolbar, re.S)
+    assert actions, "filter toolbar must own export, clear, period and quick presets"
+    assert 'class="filter-export"' in toolbar
+    assert "factoryExportFilterTable" in toolbar
+
+    screens = [
+        "parties.js", "documents.js", "vouchers.js", "production.js",
+        "chart-of-accounts.js", "journal.js", "timeline.js",
+    ]
+    for filename in screens:
+        source = _read(LEGACY / "js" / "ui" / "screens" / filename)
+        start = source.index("return ph(")
+        end = source.index("fbar(", start)
+        header = source[start:end]
+        assert "تصدير" not in header, f"{filename} still duplicates Excel export in the header"
+        assert "مسح الفلاتر" not in header, f"{filename} still duplicates clear filters in the header"
