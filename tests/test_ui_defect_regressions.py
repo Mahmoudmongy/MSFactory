@@ -157,3 +157,18 @@ def test_invoice_item_selection_autofills_tab_warehouse_unit_and_barcode():
     assert 'u.value=i.unit;u.disabled=true;' in picker
     assert 'const barcode=variantRow?.barcode||stockCode||i.sku||"";' in picker
     assert 'if($("#bcd"))$("#bcd").value=barcode;' in picker
+
+
+def test_customer_supplier_editor_uses_requested_field_ratios_and_smart_location_button():
+    parties = _read(LEGACY / "js" / "ui" / "screens" / "parties.js")
+    app = _read(APP_JS)
+    css = _read(LEGACY / "css" / "msfactory-rebuild.css")
+    assert "factory-party-primary" in parties and "factory-party-address" in parties
+    assert 'id="geoAddBtn" disabled' in parties
+    assert 'list="factory-governorates"' in parties and 'list="factory-cities"' in parties
+    assert 'id="ngv"' not in parties and 'id="nct"' not in parties
+    assert "function updateGeoAddButton()" in app
+    assert "const canAdd=!!gov&&(!hasGov||(!!city&&!hasCity));" in app
+    assert 'if($("#geoAddBtn")&&!$("#geoAddBtn").disabled)' in app
+    assert ".factory-party-primary{grid-template-columns:minmax(0,3fr) minmax(0,2fr) minmax(0,1fr)}" in css
+    assert ".factory-party-address{grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto}" in css
