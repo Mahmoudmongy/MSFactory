@@ -299,9 +299,9 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
   border-radius:8px;font-weight:600;white-space:nowrap;
   /* Naskh needs the extra leading or the descenders clip inside the chip. */
   line-height:1.5}
-/* Colour split copied from the dashboard: the three quick presets are plain
+/* Colour split copied from the dashboard: the four quick presets are plain
    white chips, while the three actions (set / clear / export) carry the tinted
-   brand fill. Making all six white erased the difference between "pick a
+   brand fill. Making all seven white erased the difference between "pick a
    period" and "do something with it". */
 .home-period-card .home-period-actions .filter-quick-period{
   background:var(--card,#fff);color:var(--tx);border:1px solid var(--bd)}
