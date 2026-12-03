@@ -178,7 +178,9 @@ for deployment in (preview_workflow_source, production_workflow_source):
     assert deployment.index("wrangler whoami") < deployment.index("python3 scripts/apply_migrations.py")
     assert deployment.index("python3 scripts/apply_migrations.py") < deployment.index("wrangler deploy")
 assert "group: msfactory-production-schema-and-deploy" in workflow_source
-assert "'preview'," in ci_workflow_source
+assert "branches: ['**']" in ci_workflow_source
+assert "github.ref != 'refs/heads/main'" in ci_workflow_source
+assert "github.ref != 'refs/heads/preview'" in ci_workflow_source
 assert "workflow_run:" in preview_workflow_source
 assert 'workflows: ["CI"]' in preview_workflow_source
 assert "branches: [preview]" in preview_workflow_source
