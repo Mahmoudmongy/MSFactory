@@ -403,7 +403,7 @@ html[dir="ltr"] #tabs .tb-close{order:0;margin-inline:0 4px}
 .filter-card .filter-actions button{white-space:nowrap;min-height:36px;padding:6px 10px;font-size:13px}
 .filter-card .filter-actions .filter-clear{background:#fce8e6;color:#a52714;border:1px solid #f2c4bf}
 .filter-card .filter-actions .filter-date-toggle{background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
-.filter-card .filter-date-field{display:none!important}
+
 
 
 #app{min-height:100vh;min-height:100dvh}
