@@ -22,6 +22,8 @@ def test_login_progress_is_plain_text_and_has_no_opening_program_message():
     html = (LEGACY / "auth.html").read_text(encoding="utf-8")
     js = (LEGACY / "js/auth.js").read_text(encoding="utf-8")
     assert '<p id="auth-status" class="auth-status"' in html
+    assert ".auth-page #auth-status.auth-status{display:block;width:auto" in html
+    assert "border-radius:0;background:transparent" in html
     assert 'id="auth-status" class="auth-note"' not in html
     assert "setStatus('جارٍ التحقق من الحساب...')" in js
     assert "setStatus('جارٍ تسجيل الدخول...')" in js
