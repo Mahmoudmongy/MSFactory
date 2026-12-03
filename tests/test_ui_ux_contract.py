@@ -809,6 +809,15 @@ def test_preview_deploy_rejects_refs_that_do_not_contain_main():
 
 
 
+def test_preview_deploy_rechecks_main_before_applying_production_migrations():
+    workflow = read(".github/workflows/deploy-preview.yml")
+    step = workflow.split("Reconfirm Preview head immediately before applying Production migrations", 1)[1].split(
+        "Apply and verify pending Production database migrations", 1
+    )[0]
+    assert "+refs/heads/main:refs/remotes/origin/main" in step
+    assert 'git merge-base --is-ancestor origin/main "$TESTED_SHA"' in step
+
+
 def test_preview_deploy_runs_only_after_successful_ci_for_current_preview_head():
     source = (WORKFLOWS / "deploy-preview.yml").read_text(encoding="utf-8")
     ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
@@ -1163,6 +1172,15 @@ def test_searchable_dropdowns_portal_above_modal_overflow_and_follow_mobile_view
     assert "z-index:100300!important" in rebuild_css
     overlays_css = read("legacy/css/overlays.css")
     assert '[dir="ltr"] .factory-search-options button{text-align:left}' in overlays_css
+
+
+def test_journal_reversal_does_not_require_inventory_permission():
+    start = LEGACY_JS.index("function delGo(")
+    body = LEGACY_JS[start:LEGACY_JS.index("function tpr(", start)]
+    assert 'if(!can("del"))return;' in body
+    assert 'cp.permissions?.[effectPermission]!==true' in body
+    assert "cp.permissions?.inventory" not in body
+    assert 'src!=="vch"' not in body
 
 
 def test_permission_context_follows_nested_modal_pages_and_returns_to_parent():
