@@ -258,7 +258,14 @@ function auditActions(row) {
   const statusValue=String(record.status??record.st??'').toLowerCase();
   const draft=statusValue==='draft'||statusValue==='0';
   const returnInvoice=source==='doc'&&['sales_return','purchase_return','sret','pret'].includes(String(record.kind||record.t||''));
-  const posted=source==='doc'?!draft&&!returnInvoice
+  const hasActivePayment=source==='doc'&&(
+    Number(record.paid||0)>0||
+    (state.vch||[]).some(v=>Number((v.alloc||{})[String(record.id)]||0)>0)
+  );
+  const hasActiveReturn=source==='doc'&&(state.docs||[]).some(item=>
+    String(item.originalId||0)===String(record.id)&&String(item.st||item.status||'').toLowerCase()==='issued'
+  );
+  const posted=source==='doc'?!draft&&!returnInvoice&&!hasActivePayment&&!hasActiveReturn
     :source==='po'?Number(record.st)===1
     :source==='je'?(['manual','cash_transfer'].includes(String(record.source_type||''))&&(state.L||[]).some(line=>String(line.rid)===String(record.id)&&['je','cash_transfer'].includes(line.src)))
     :source==='wo'?true
