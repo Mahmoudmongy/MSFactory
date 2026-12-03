@@ -75,7 +75,7 @@
 - [ ] H3 مراجعة diff كاملاً والتأكد من عدم وجود ملفات UI مكررة/متعارضة أو تغييرات خارج النطاق.
 - [ ] H4 اختبار Desktop وTablet وMobile مع حالات light/dark وRTL والنوافذ المتداخلة والطباعة.
 - [ ] H5 تحديث دليل المشروع وسجل المهمة بنتائج كل AC وروابط أدلة CI والـSHA.
-- [ ] H6 بعد نجاح CI ومراجعة SQL: دمج PR في Main بعنوان يتضمن `[preview-only:PR-57]` لتفعيل بوابة تخطي Production لهذا الإصدار فقط، ثم Fast-forward لفرع Preview ونشر Preview Worker فقط. سيطبق Preview Migrations المراجعة على قاعدة Production المشتركة؛ لا يُنشر Production Worker.
+- [ ] H6 بعد نجاح CI ومراجعة SQL: دمج PR #57 في فرع `preview` فقط، وانتظار نشر `msfactory-static-preview` وتطبيق Migrations المراجعة على قاعدة Production المشتركة؛ لا يُنشر Production Worker. بعد اكتمال الفحص البصري والتشغيلي، إنشاء PR ترقية من `preview` إلى `main` للنشر الإنتاجي لاحقاً.
 - [ ] H7 التحقق من SHA المنشور على Preview وSmoke Tests، والتأكد أن Production Worker لم يتغير، ثم تقرير نهائي يفصل IMPLEMENTED/TESTED/MERGED/DEPLOYED.
 
 ## تقرير التقدم الحالي
@@ -229,3 +229,13 @@
 - تم منع حفظ الهالك المرتبط بأمر إنتاج برسالة صريحة لأن RPC الحالي لا يربط تكلفة الهالك بأمر الإنتاج؛ هذا يمنع نجاحاً زائفاً أو تكلفة غير مسجلة. تسجيل الهالك غير المرتبط بأمر إنتاج يظل متاحاً. ربط الهالك بأمر الإنتاج يظل وظيفة متابعة.
 - لا توجد Workflow Runs أو Status Checks على الرأس الحالي؛ كل الاختبارات الجديدة لم تُشغّل عبر CI بعد.
 - الفحص البصري والطباعة والأداء ما زالت مفتوحة. لم يحدث دمج أو نشر. Preview سيطبق Migrations المعتمدة على قاعدة Production المشتركة، لكن بوابة الإصدار تمنع نشر Production Worker.
+
+
+## تحديث التحقق — 3 ديسمبر 2026
+
+- آخر SHA اجتاز CI قبل تحديث سجل المهمة: `fa900edb05a16f73be68849de9d3a33eba9f30cf`.
+- [CI run 47053901340](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47053901340) و[CI run 47053895785](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47053895785): SUCCESS، بما يشمل PostgreSQL/RLS وreplay والتغطية.
+- CSS الأولي المحمّل من `legacy/index.html`: 299,782 بايت من حد 300,000 بايت.
+- PR #57 يستهدف `preview`؛ لم يحدث دمج أو نشر حتى الآن.
+- ما زال H3/H4/H6/H7 مفتوحاً: المراجعة النهائية لكل الملفات، الفحص البصري والطباعة والأداء، الدمج إلى Preview، ثم Smoke Tests بعد النشر.
+- لا يُعتبر CI على SHA السابق دليلاً على SHA جديد بعد تعديل ملفات التوثيق/Workflow؛ يجب انتظار نتيجة CI على الرأس النهائي.

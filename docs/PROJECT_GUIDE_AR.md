@@ -1,19 +1,19 @@
 # الحالة الحالية لمشروع MSFactory
 
-**آخر تحديث:** 2 ديسمبر 2026، أثناء مراجعة PR #57؛ لم يُدمج ولم يُنشر بعد.
+**آخر تحديث:** 3 ديسمبر 2026، بعد استئناف مراجعة PR #57.
 **المستودع:** Mahmoudmongy/MSFactory
 **الفرع المعتمد:** [main](https://github.com/Mahmoudmongy/MSFactory/tree/main) هو مصدر الحقيقة للكود المعتمد.
-**فرع المعاينة:** [preview](https://github.com/Mahmoudmongy/MSFactory/tree/preview) هو فرع التكامل الوحيد للمعاينة، ويُحدّث إلى Main بعملية fast-forward بعد الدمج؛ لا يُستخدم Force Push.
-**Workers المنشورة:** اثنان فقط — `msfactory` للإنتاج و`msfactory-static-preview` للمعاينة. لا تنشئ Workers مؤقتة أو مسارات نشر إضافية.
+**فرع المعاينة:** [preview](https://github.com/Mahmoudmongy/MSFactory/tree/preview) هو فرع التكامل الوحيد للمعاينة؛ بعد اعتماد النسخة المختبرة ودمجها إلى Main يُحدّث Preview ليحتوي Main دون Force Push.
+**Workers المنشورة:** اثنان فقط — `msfactory` للإنتاج و`msfactory-static-preview` للمعاينة.
 **قاعدة البيانات:** كلا المسارين يستخدمان Supabase Production نفسه؛ المعاينة تقرأ وتكتب البيانات الحية عبر Publishable Key وتخضع لـAuth وRLS وقيود PostgreSQL.
-**التحقق من أحدث إصدار منشور:** راجع آخر تشغيل ناجح لـ`Deploy MSFactory Production` و`Deploy MSFactory Preview`، ثم أحدث Deployment في Cloudflare؛ لا تثبّت Version ID هنا لأن كل نشر ناجح ينشئ إصداراً جديداً.
 
-## حالة PR #57 — قيد المراجعة
+## حالة PR #57 — موجّه إلى Preview
 
-- PR #57 ما زال Draft / Open؛ لا يُعد جزءاً من Main ولم يُنشر إلى Preview أو Production.
-- فرع الميزة يحتوي حالياً 73 ملفاً متغيراً؛ راجع `docs/tasks/2026-12-01-full-user-requirements-checklist.md` و`docs/tasks/2026-12-01-audit-ui-overhaul.md` للحالة التفصيلية ومعايير القبول.
-- لا توجد نتيجة CI حديثة على رأس PR الحالي؛ لا تعتمد على نتائج SHA أقدم.
-- Preview يشترك مع Production في قاعدة البيانات، وWorkflow المعاينة يطبق Migrations على قاعدة Production قبل النشر؛ لذلك لا يُنشر PR للمعاينة قبل نجاح CI ومراجعة Migrations.
+- PR #57 مفتوح وجاهز للمراجعة، والفرع الأساسي الحالي هو `preview`، وليس `main`.
+- رأس الكود الذي اجتاز CI: `fa900edb05a16f73be68849de9d3a33eba9f30cf`؛ المقارنة مع Preview شملت 76 ملفاً. [CI run 47053901340](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47053901340) و[CI run 47053895785](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47053895785) نجحا على هذا SHA.
+- أي متابعة تغيّر الملفات بعد هذا SHA تتطلب CI ناجحاً على الرأس الجديد قبل الدمج.
+- لم يُدمج PR ولم تُطبق Migrations على Production ولم يُنشر أي Worker في هذه الجولة.
+- Preview Workflow يطبق Migrations على قاعدة Production المشتركة قبل نشر Worker المعاينة؛ لذلك لا تُجرى اختبارات CRUD أو إدخال بيانات تجريبية على Preview.
 
 ## 1. هوية المشروع ومصادر الحقيقة
 
