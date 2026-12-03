@@ -155,7 +155,7 @@ jobs:
         run: |
           forward_dir="$RUNNER_TEMP/msfactory-forward-migrations"
           mkdir -p "$forward_dir"
-          baseline_file="$(find supabase/migration-reconciliation-candidate -maxdepth 1 -type f -name '*.sql' -printf '%f\\n' | sort | tail -n 1)"
+          baseline_file="$(find supabase/migration-reconciliation-candidate -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort | tail -n 1)"
           baseline_version="${baseline_file%%_*}"
           test -n "$baseline_version"
           for migration in supabase/migrations/*.sql; do
