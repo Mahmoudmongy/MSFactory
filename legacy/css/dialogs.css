@@ -1,4 +1,4 @@
-/* MSFactory UI — shared floating dialog component. */
+
 
 body.factory-modal-active{overflow:hidden!important;position:fixed;inset-inline:0;width:100%}
 body.factory-modal-active #tabs{display:none!important}
@@ -65,7 +65,7 @@ body.factory-modal-active #tabs{display:none!important}
 
     font-size:11.5px!important;min-height:30px!important;height:30px!important;
     white-space:nowrap;overflow:visible;text-overflow:clip;
-    /* Naskh glyphs are taller than the line box; keep room for the tails. */
+    
     line-height:1.5}
   .factory-modal-panel .ph .row>button>span{overflow:visible;text-overflow:clip;
     white-space:nowrap}
