@@ -2099,7 +2099,7 @@ async function saveV(){
 }
 
 /* ---- production orders: planned vs received table, barcode preview anytime ---- */
-function poRows(o){const it=S.items.find(x=>x.name==pnm(o)),rec={};(o.rec||[]).forEach(r=>rec[r.v]=r.qty);return o.subs.map(s=>{const[c,z]=s.v=="-"?["-","-"]:s.v.split(" / "),r=o.st==2?(rec[s.v]||0):0;return {name:pnm(o),type:whn(o.wh),model:it?it.model||"":"",c:c||"-",z:z||"-",v:s.v,p:s.qty,r,diff:r-s.qty,pct:s.qty?Math.round(r/s.qty*100):0}})}
+function poRows(o){const it=S.items.find(x=>x.name==pnm(o)),rec={};(o.rec||[]).forEach(r=>rec[r.v]=r.qty);return o.subs.map(s=>{const[c,z]=s.v=="-"?["-","-"]:s.v.split(" / "),r=o.st==2?(rec[s.v]||0):0;return {name:pnm(o),type:whName(o.wh),model:it?it.model||"":"",c:c||"-",z:z||"-",v:s.v,p:s.qty,r,diff:r-s.qty,pct:s.qty?Math.round(r/s.qty*100):0}})}
 const poHead=["الصنف","النوع / الموديل","اللون","المقاس","الكمية المخططة","الكمية المستلمة","الفرق","نسبة التنفيذ"];
 function poTbl(o){const rs=poRows(o),tp=rs.reduce((a,r)=>a+r.p,0),tr=rs.reduce((a,r)=>a+r.r,0);return `<table class="l"><tr>${U(poHead,h=>`<th>${h}</th>`)}</tr>${U(rs,r=>`<tr><td>${r.name}</td><td>${r.type}${r.model?" / "+r.model:""}</td><td>${r.c}</td><td>${r.z}</td><td>${qf(r.p)}</td><td>${qf(r.r)}</td><td>${qf(r.diff)}</td><td>${r.pct}%</td></tr>`)}<tr><th colspan="4">الإجمالي</th><th>${qf(tp)}</th><th>${qf(tr)}</th><th>${qf(tr-tp)}</th><th>${tp?Math.round(tr/tp*100):0}%</th></tr></table>`}
 function vProd(){return factoryRenderProductionScreen();}
