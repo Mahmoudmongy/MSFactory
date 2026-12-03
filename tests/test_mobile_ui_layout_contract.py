@@ -661,3 +661,13 @@ def test_searchable_dropdowns_measure_available_space_from_visual_viewport():
     source = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
     assert "viewport?.height||window.innerHeight" in source
     assert "viewport?.width||window.innerWidth" in source
+
+
+def test_sidebar_uses_per_screen_icon_colors_and_a_larger_company_logo():
+    sidebar = (ROOT / "legacy/js/ui/sidebar.js").read_text(encoding="utf-8")
+    css = (ROOT / "legacy/css/msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert 'const iconColor=t[1].match(/--icon-color:' in sidebar
+    assert 'style="--nav-icon-color:${iconColor}"' in sidebar
+    assert "#sb .sb-nav-scroll>a .nav-icon-tile .nav-ico{color:var(--icon-color,var(--nav-icon-color))!important" in css
+    assert "#sb .sb-nav-scroll>a.on .nav-icon-tile{background:color-mix(in srgb,var(--nav-icon-color) 24%" in css
+    assert "#sb .br img{width:160px;height:76px" in css
