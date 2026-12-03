@@ -1,4 +1,22 @@
 /* MSFactory UI — shared DOM enhancements for tables, filters and forms. */
+const factoryComboCleanupRegistry = new Set();
+let factoryComboCleanupObserver = null;
+function factoryRegisterComboCleanup(cleanup){
+ factoryComboCleanupRegistry.add(cleanup);
+ if(!factoryComboCleanupObserver&&document.body){
+  factoryComboCleanupObserver=new MutationObserver(()=>{
+   for(const check of [...factoryComboCleanupRegistry])check();
+  });
+  factoryComboCleanupObserver.observe(document.body,{childList:true,subtree:true});
+ }
+}
+function factoryUnregisterComboCleanup(cleanup){
+ factoryComboCleanupRegistry.delete(cleanup);
+ if(!factoryComboCleanupRegistry.size&&factoryComboCleanupObserver){
+  factoryComboCleanupObserver.disconnect();
+  factoryComboCleanupObserver=null;
+ }
+}
 function factoryEnhanceCombos(root){
  if(!root?.querySelectorAll)return;
  root.querySelectorAll("select:not(#who):not([multiple])").forEach(select=>{
@@ -125,24 +143,25 @@ function factoryEnhanceCombos(root){
   input.addEventListener("blur",()=>{setTimeout(()=>{if(!picked)close()},120)});
 
   // Callers rebuild `select.innerHTML` in place; keep the visible field in step.
-  new MutationObserver(()=>{if(!open)syncInput();else render(input.value)})
-   .observe(select,{childList:true,subtree:true});
+  const selectObserver=new MutationObserver(()=>{if(!open)syncInput();else render(input.value)});
+  selectObserver.observe(select,{childList:true,subtree:true});
   select.addEventListener("change",()=>{if(!open)syncInput()});
   const onViewportChange=()=>requestAnimationFrame(positionList);
   document.addEventListener('scroll',onViewportChange,true);
   window.addEventListener('resize',onViewportChange);
   window.visualViewport?.addEventListener('resize',onViewportChange);
   window.visualViewport?.addEventListener('scroll',onViewportChange);
-  const detachedObserver=new MutationObserver(()=>{
-   if(input.isConnected)return;
+  const cleanupIfDetached=()=>{
+   if(input.isConnected&&select.isConnected)return;
    list.remove();
+   selectObserver.disconnect();
    document.removeEventListener('scroll',onViewportChange,true);
    window.removeEventListener('resize',onViewportChange);
    window.visualViewport?.removeEventListener('resize',onViewportChange);
    window.visualViewport?.removeEventListener('scroll',onViewportChange);
-   detachedObserver.disconnect();
-  });
-  detachedObserver.observe(document.body,{childList:true,subtree:true});
+   factoryUnregisterComboCleanup(cleanupIfDetached);
+  };
+  factoryRegisterComboCleanup(cleanupIfDetached);
 
   syncInput();
  });

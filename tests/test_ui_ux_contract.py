@@ -1187,6 +1187,20 @@ def test_assistant_requires_partner_choice_and_includes_completed_production_ord
     assert 'kind==="supplier"?"— اختر موردًا —":"— اختر عميلًا —"' in app
 
 
+def test_searchable_combo_cleanup_uses_one_shared_detach_observer():
+    js = read("legacy/js/ui/enhancements.js")
+    start = js.index("function factoryEnhanceCombos(")
+    end = js.index("\nfunction ", start + 10)
+    combo = js[start:end]
+    assert "const factoryComboCleanupRegistry = new Set();" in js
+    assert "factoryComboCleanupObserver=new MutationObserver" in js
+    assert "const selectObserver=new MutationObserver" in combo
+    assert "selectObserver.disconnect();" in combo
+    assert "factoryRegisterComboCleanup(cleanupIfDetached);" in combo
+    assert "factoryUnregisterComboCleanup(cleanupIfDetached);" in combo
+    assert "detachedObserver" not in combo
+
+
 def test_rebuild_overlay_and_sidebar_styles_have_one_authoritative_owner():
     style = read("legacy/css/style.css")
     rebuild = read("legacy/css/msfactory-rebuild.css")
