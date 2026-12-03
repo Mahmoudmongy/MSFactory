@@ -2132,13 +2132,17 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
  .factory-party-governorate{grid-column:1/-1}
  .factory-party-address{grid-template-columns:minmax(0,1fr)}
  .factory-geo-add{width:100%}
- .factory-party-flags{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .factory-party-flags{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .factory-party-check{justify-content:center;gap:3px;padding:5px 2px;font-size:11px;white-space:nowrap}
+ .factory-party-field select{padding:5px 3px;font-size:11px}
 }
 @media(max-width:420px){
  .factory-party-primary{grid-template-columns:minmax(0,1fr)}
  .factory-party-governorate{grid-column:auto}
- .factory-party-flags{grid-template-columns:repeat(2,minmax(0,1fr))}
- .factory-party-check{padding:8px}
+ .factory-party-flags{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .factory-party-check{padding:4px 1px;font-size:10.5px}
+ .factory-party-check input{width:15px;height:15px;flex-basis:15px}
+ .factory-party-field select{padding:4px 2px;font-size:10.5px}
 }
 
 /* Inventory item group manager. */
