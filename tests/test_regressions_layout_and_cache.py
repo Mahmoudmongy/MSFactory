@@ -94,35 +94,27 @@ def test_the_import_history_read_does_not_block_startup():
     assert "idle(" in ready, "the history read must wait for idle time"
 
 
+
 def test_the_summary_period_row_reads_left_to_right_on_the_user_left_edge():
     home = _src("js", "ui", "screens", "home.js")
     css = _src("css", "msfactory-rebuild.css")
-    # The row follows the Arabic reading order (today first) and hugs the user's
-    # physical left edge. In an LTR flex container that means row-reverse: the
-    # first button sits rightmost, so the eye still starts at "today".
-    # The DOM order below is that reading order, first to last.
-    labels = ["اليوم", "الأسبوع", "الشهر", "تحديد الفترة", "مسح الفلاتر", "تصدير (Excel)"]
-    block = home.split("function homeActionButtons(", 1)[1].split("\n}", 1)[0]
+    labels = ["تصدير (Excel)", "مسح الفلاتر", "تحديد الفترة", "السنة", "الشهر", "الأسبوع", "اليوم"]
+    block = home.split("function homeActionButtons(", 1)[1].split("\\n}", 1)[0]
     positions = [block.find(w) for w in labels]
     assert all(p >= 0 for p in positions), f"missing button label in {labels}"
     assert positions == sorted(positions), f"wrong label order, found {positions}"
-    rule = re.search(r"\.home-period-card \.home-period-actions\{([^}]*)\}", css).group(1)
-    assert "justify-content:flex-end" in rule.replace(" ", "") or "justify-content: flex-end" in rule
-    assert "row-reverse" in rule
+    rule = re.search(r"\\.home-period-card \\\.home-period-actions\\{([^}]*)\\}", css).group(1)
+    assert "justify-content:flex-start" in rule.replace(" ", "")
+    assert "flex-direction:row" in rule.replace(" ", "")
     assert "direction:ltr" in rule.replace(" ", "")
 
 
-def test_summary_action_buttons_are_configurable_too():
+def test_summary_action_buttons_keep_the_fixed_requested_order():
     home = _src("js", "ui", "screens", "home.js")
-    # the six period/action buttons must come from prefs, not a frozen string
-    assert "homeActionButtons(" in home
-    assert "actionOrder" in home and "actionHidden" in home
-    for key in ("export", "period", "clear", "month", "week", "today"):
-        assert key + ':' in home, f"action {key} missing from the button map"
-    # and the layout API must expose the four operations the screen calls
-    for fn in ("moveAction", "setActionVisible", "resetActions", "actions()"):
-        assert fn in home, f"factorySummaryLayout.{fn} missing"
-
+    block = home.split("function homeActionButtons(", 1)[1].split("\\n}", 1)[0]
+    assert "return [html.export,html.clear,html.period,html.year,html.month,html.week,html.today].join(\"\");" in block
+    assert "actionOrder" not in home and "actionHidden" not in home
+    assert "function homeActionButtons(" in home
 
 def test_dashboard_kpi_tiles_are_individually_configurable():
     dash = _src("js", "ui", "screens", "dashboard.js")
@@ -173,7 +165,7 @@ def test_layout_groups_collapse_so_the_screen_fits_one_viewport():
     assert app.count('factory-layout-group"${open?" open":""}') == 1
     # exactly one group opens by default; the other four cost one tap each
     assert app.count(",true)}") == 1, "exactly one group should start open"
-    assert app.count(",false)}") == 4, "the remaining groups should start collapsed"
+    assert app.count(",false)}") == 3, "the three remaining groups should start collapsed"
 
 
 def test_the_menu_button_opens_in_one_press_then_collapses_to_icons():
@@ -221,15 +213,15 @@ def test_layout_rows_can_be_dragged_as_well_as_moved_with_the_arrows():
     assert ".factory-layout-row.is-drop-target{" in css
 
 
-def test_every_drag_scope_has_a_whole_order_setter():
+
+def test_every_configurable_drag_scope_has_a_whole_order_setter():
     app = _src("js", "app.js")
-    # a drop writes the full order, so each scope needs a setter, not just move()
-    assert "setSections" in app and "setMetricOrder" in app and "setActionOrder" in app
+    assert "setSections" in app and "setMetricOrder" in app
+    assert "setActionOrder" not in app, "summary action order is fixed by the requested UI contract"
     home = _src("js", "ui/screens/home.js")
-    assert "setActionOrder(keys)" in home
+    assert "setActionOrder(keys)" not in home
     dash = _src("js", "ui/screens/dashboard.js")
     assert "setKpiOrder(keys)" in dash
-
 
 def test_reordering_redraws_the_open_layout_screen_in_place():
     app = _src("js", "app.js")
