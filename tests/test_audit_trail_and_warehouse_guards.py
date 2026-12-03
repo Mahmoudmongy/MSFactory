@@ -18,6 +18,18 @@ def test_audit_details_are_structured_and_not_raw_json():
     assert "factory-audit-entity" in AUDIT and "factory-audit-from" in AUDIT
 
 
+def test_invoice_void_blocks_active_payment_allocations_and_returns_before_rpc():
+    source = read(WRITE_BRIDGE)
+    start = source.index("} else if (source === 'doc') {")
+    end = source.index("\n    } else {", start)
+    body = source[start:end]
+    assert "const hasActivePayment" in body
+    assert "(state.vch || []).some(voucher => Number((voucher.alloc || {})[String(invoice.id)] || 0) > 0)" in body
+    assert "const hasActiveReturn" in body
+    assert "state.docs || []" in body
+    assert "['void', 'reversed', 'cancelled'].includes(status)" in body
+
+
 def test_audit_invoice_reversal_is_hidden_while_payments_or_returns_are_active():
     start = AUDIT.index("function auditActions(")
     body = AUDIT[start:AUDIT.index("async function loadRows()", start)]
