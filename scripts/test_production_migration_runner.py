@@ -146,12 +146,12 @@ assert "anon_reverse_journal" in verify_source
 assert "authenticated_reverse_journal" in verify_source
 
 least_privilege_match = re.search(
-    r"for key in \\((.*?)\\):\\n\\s+if grants\\.get\\(key\\) is not False",
+    r"for key in \((.*?)\):\n\s+if grants\.get\(key\) is not False",
     verify_source,
     re.S,
 )
 authenticated_grants_match = re.search(
-    r"for key in \\((.*?)\\):\\n\\s+if grants\\.get\\(key\\) is not True",
+    r"for key in \((.*?)\):\n\s+if grants\.get\(key\) is not True",
     verify_source,
     re.S,
 )
