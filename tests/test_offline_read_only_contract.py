@@ -22,3 +22,22 @@ def test_offline_read_path_keeps_last_hydrated_state_in_memory():
     assert "window.__factoryReplaceArrays?.({" in read_bridge
     assert "function render()" in app
     assert "const data = await fetchAll({ fresh });" in read_bridge
+
+
+
+def test_all_api_json_writes_are_rejected_before_context_or_network_when_offline():
+    source = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")
+    start = source.index("export async function apiJson")
+    body = source[start:source.index("\n}", start) + 2]
+    offline = body.index("navigator.onLine === false")
+    context = body.index("await getCurrentContext()")
+    assert offline < context
+    assert "!['GET','HEAD','OPTIONS'].includes(method)" in body
+    assert "الحفظ والتعديل والحذف متوقفة حتى عودة الاتصال" in body
+
+
+def test_unused_inventory_write_bridge_wrappers_are_not_kept_beside_api_json_routes():
+    source = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
+    assert "__factoryCreateItemGroup" not in source
+    assert "__factoryUpdateItemGroup" not in source
+    assert "__factoryDeleteItemGroup" not in source
