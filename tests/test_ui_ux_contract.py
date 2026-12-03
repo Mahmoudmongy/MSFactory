@@ -1344,8 +1344,8 @@ def test_audit_filter_toolbar_keeps_the_required_left_to_right_order() -> None:
     ]
     positions = [toolbar.index(control) for control in controls]
     assert positions == sorted(positions)
-    assert ".factory-audit-filter-actions{ " not in css
-    assert ".factory-audit-filter-actions" in css
-    assert "direction:ltr" in css
-    assert ".factory-audit-filter-actions>.filter-clear" in css
+    action_start = css.index(".factory-audit-filter-actions{")
+    action_end = css.index("}", action_start)
+    assert "direction:ltr" in css[action_start:action_end]
+    assert ".factory-audit-filter-actions>.filter-clear{" in css
     assert "var(--filter-clear-bg" in css
