@@ -2123,3 +2123,11 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-item-group-form input,.factory-item-group-form select{width:100%;min-width:0;height:42px;padding:8px 10px;border:1px solid var(--bd);border-radius:9px;background:var(--bg);color:var(--tx);font:inherit}
 .factory-item-group-form .fpage-actions{grid-column:1/-1}
 @media(max-width:560px){.factory-item-groups-list{grid-template-columns:1fr}.factory-item-group-form{grid-template-columns:1fr}}
+
+/* Keep invoice line rows compact without shrinking the readable description column. */
+#m .fpage .row.doc-row-line input:not([type=checkbox]):not([type=radio]){height:38px;min-height:38px}
+#m .fpage .row.doc-row-line>button{height:38px;min-height:38px;min-width:38px;padding:6px}
+#m .fpage #ls table{width:100%;border-collapse:separate;border-spacing:0;table-layout:auto}
+#m .fpage #ls th,#m .fpage #ls td{padding:6px 8px;line-height:1.35;vertical-align:middle}
+#m .fpage #ls td input[type=number]{height:32px;min-height:32px;max-width:76px;margin:0;padding:4px 6px}
+#m .fpage #ls td button{height:30px;min-height:30px;min-width:30px;padding:4px 7px}
