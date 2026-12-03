@@ -148,6 +148,25 @@ def main() -> None:
                 )
         conn.commit()
 
+        required_editability_indexes = {
+            "ix_invoice_lines_company_source_line_id",
+            "ix_manager_import_postings_company_record",
+            "ix_manager_import_postings_company_job_staging_type",
+        }
+        actual_editability_indexes = {
+            row[0] for row in conn.execute(
+                """SELECT indexname FROM pg_indexes
+                   WHERE schemaname='public'
+                     AND indexname = ANY(%s)""",
+                (list(required_editability_indexes),),
+            ).fetchall()
+        }
+        if actual_editability_indexes != required_editability_indexes:
+            raise RuntimeError(
+                "Manager invoice editability indexes are missing: "
+                f"{required_editability_indexes - actual_editability_indexes}"
+            )
+
         if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
             # Consolidated SELECT policies must preserve the original read OR
             # semantics while preventing read grants from leaking into writes.
