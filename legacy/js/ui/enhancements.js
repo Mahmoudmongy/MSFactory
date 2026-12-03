@@ -265,7 +265,7 @@ function factoryDrillPartner(id,from,to){
  // footer rows back into tbody when sorting, which would empty a tfoot.
  const openingRow='<tr class="factory-statement-opening"><th colspan="6">رصيد بداية الفترة</th><th>'+f(statement.opening)+'</th><td></td></tr>';
  const closingRow='<tr class="factory-statement-closing"><th colspan="6">الرصيد الختامي</th><th>'+f(statement.closing)+'</th><td></td></tr>';
- const table='<div class="factory-table-scroll"><table class="l"><thead><tr><th>التاريخ</th><th>رقم المستند</th><th>نوع الحركة</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد الجاري</th><th>الإجراءات</th></tr></thead><tbody>'+(body||'<tr><td colspan="8" class="mu">لا توجد حركات في الفترة المحددة</td></tr>')+openingRow+closingRow+'</tbody></table></div>';
+ const table='<div class="factory-table-scroll factory-partner-statement-table-scroll"><table class="l factory-partner-statement-table"><thead><tr><th>التاريخ</th><th>رقم المستند</th><th>نوع الحركة</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد الجاري</th><th>الإجراءات</th></tr></thead><tbody>'+(body||'<tr><td colspan="8" class="mu">لا توجد حركات في الفترة المحددة</td></tr>')+openingRow+closingRow+'</tbody></table></div>';
  sh(header+filters+summary+table);
 }
 drillPartner=factoryDrillPartner;
