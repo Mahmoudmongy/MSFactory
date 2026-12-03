@@ -1476,3 +1476,16 @@ def test_receipt_and_payment_forms_use_scoped_compact_responsive_layout() -> Non
     assert ".factory-voucher-form .doc-row-amount{grid-template-columns:repeat(4,minmax(0,1fr))}" in css
     assert "@media(max-width:620px){\n .factory-voucher-form .doc-row-amount{grid-template-columns:repeat(2,minmax(0,1fr))}" in css
     assert ".factory-voucher-form input:not([type=checkbox]),.factory-voucher-form select{width:100%;min-width:0;height:36px;min-height:36px;" in css
+
+
+def test_journal_view_and_edit_actions_use_the_correct_source_and_permission_route() -> None:
+    journal = read("legacy/js/ui/screens/journal.js")
+    app = read("legacy/js/app.js")
+    assert 'onclick="openRef('+ 'jsArg("je")' in journal
+    assert 'onclick="editRef('+ 'jsArg("je")' in journal
+    start = app.index("function editRef(src,id,screenOverride)")
+    end = app.index("// Ledger rows carry", start)
+    edit_route = app[start:end]
+    assert "const targetScreen=screenOverride||factoryPermissionScreenForSource(src,id);" in edit_route
+    assert 'if(!can("edit",targetScreen))return;' in edit_route
+    assert 'else if(src=="je"||src=="manager_import")editJ(id)' in edit_route
