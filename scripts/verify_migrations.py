@@ -325,7 +325,7 @@ if status not in (200, 201) or not guard_rows:
     problems.append("could not verify delete and closed-period guards")
 else:
     guard = guard_rows[0]
-    reverse_definition = "".join(guard.get("reverse_definition", "").split())
+    reverse_definition = "".join(guard.get("reverse_definition", "").lower().split())
     if (
         "v_original.source_typeisdistinctfrom'manual'" not in reverse_definition
         or "v_original.source_idisnotnull" not in reverse_definition
