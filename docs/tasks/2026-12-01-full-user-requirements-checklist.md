@@ -71,11 +71,11 @@
 
 ## H. التحقق والتسليم
 - [x] H1 تحديث اختبارات Python/JS/SQL وRLS والـRPC والـmigrations للتغييرات المنفذة في هذا الفرع.
-- [x] H2 إعادة نجاح lint/typecheck/build والاختبارات وGitHub CI على أحدث SHA للكود. آخر CI ناجح على الرأس الحالي `5aa570234de301fa6a434a05844e930006d53021` ([CI run 47057201175](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47057201175)).
+- [ ] H2 إعادة نجاح lint/typecheck/build والاختبارات وGitHub CI على أحدث SHA للكود. نجاح CI السابق على SHA `5aa570234de301fa6a434a05844e930006d53021` قديم ولا يثبت الفرع الحالي؛ سيُعاد التحقق بعد اكتمال جميع التعديلات.
 - [ ] H3 مراجعة diff كاملاً والتأكد من عدم وجود ملفات UI مكررة/متعارضة أو تغييرات خارج النطاق.
 - [ ] H4 اختبار Desktop وTablet وMobile مع حالات light/dark وRTL والنوافذ المتداخلة والطباعة.
 - [ ] H5 تحديث دليل المشروع وسجل المهمة بنتائج كل AC وروابط أدلة CI والـSHA.
-- [ ] H6 بعد نجاح CI ومراجعة SQL: دمج PR #57 في فرع `preview` فقط، وانتظار نشر `msfactory-static-preview` وتطبيق Migrations المراجعة على قاعدة Production المشتركة؛ لا يُنشر Production Worker. بعد اكتمال الفحص البصري والتشغيلي، إنشاء PR ترقية من `preview` إلى `main` للنشر الإنتاجي لاحقاً.
+- [ ] H6 **جزئي:** PR #57 مدمج فعلياً في `preview` (merge SHA `6d30c3f6eb7fd5560d6b6b767f3c18b95ca4a07e`)، ونجح نشر Preview عبر GitHub run `47136285654`، وظهر Worker `msfactory-static-preview` بنسخة منشورة 3 ديسمبر 15:15 UTC. لكن Production Worker نُشر لاحقاً من `main` SHA `f911110598b0e1d035a5da4189599db3ebb250e2` عبر run `47201286525`؛ لذلك شرط «لا يُنشر Production Worker» لم يتحقق في دورة PR57، ولا يُنسب هذا النشر إلى فرع العمل الحالي. لا يوجد PR ترقية جديد من preview إلى main.
 - [ ] H7 التحقق من SHA المنشور على Preview وSmoke Tests، والتأكد أن Production Worker لم يتغير، ثم تقرير نهائي يفصل IMPLEMENTED/TESTED/MERGED/DEPLOYED.
 
 ## تقرير التقدم الحالي
