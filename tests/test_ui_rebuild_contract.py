@@ -584,7 +584,7 @@ def test_filter_order_print_overflow_and_desktop_settings_compaction():
     assert "flex-direction:row-reverse" not in css
     assert "direction:ltr}" in css
     assert "#app,#cn,main,#m,#tabs,#top{height:auto!important" in css
-    assert ".factory-settings-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}" in css
+    assert ".factory-settings-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;align-content:start;direction:rtl}" in css
     assert "border-radius:14px;background:var(--card);box-shadow:var(--shadow-sm)" in css
     assert "color:var(--icon-color,var(--brand-ink))" in css
 
