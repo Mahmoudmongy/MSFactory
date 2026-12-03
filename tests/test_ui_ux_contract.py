@@ -1389,3 +1389,9 @@ def test_audit_filter_css_has_one_authoritative_toolbar_definition() -> None:
     assert ".factory-audit-filter-fields>input[type=search]" in css
     assert ".factory-audit-filter-fields>select" in css
     assert "@media(max-width:680px){.factory-audit-filter-fields" not in css
+
+
+def test_warehouse_filter_dropdown_shows_only_the_warehouse_name() -> None:
+    app = read("legacy/js/app.js")
+    assert "S.wh.map(w=>[w.id,whName(w.id)])" in app
+    assert "S.wh.map(w=>[w.id,whPath(w.id)])" not in app
