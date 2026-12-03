@@ -68,7 +68,7 @@ table.l tr:last-child td{border-bottom:0}
 .lk{color:var(--brand-ink);font-weight:700;text-decoration:none}.lk:hover{text-decoration:underline}
 .filter-card{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:var(--sp-4,10px)}
 .filter-card .filter-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3,8px);min-width:0}
-.filter-card .filter-actions{display:flex;align-items:center;justify-content:flex-start;flex-direction:row;gap:var(--sp-2,6px);flex-wrap:wrap;min-height:38px;min-width:0;direction:ltr}
+.filter-card .filter-actions{display:flex;align-items:center;justify-content:flex-start;flex-direction:row;gap:5px;flex-wrap:wrap;min-height:38px;min-width:0;direction:ltr}
 
 /* One authoritative audit filter layout: controls stay LTR while labels remain RTL. */
 .factory-audit-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;min-width:0;padding:12px}
@@ -199,8 +199,7 @@ table.l tr:last-child td{border-bottom:0}
 .mf-home-card:hover{border-color:var(--brand-ink);background:var(--brand-soft)}
 .mf-home-label{font-size:13px;line-height:1.4;min-height:calc(2 * 1.4em);color:var(--mu);overflow-wrap:break-word;
   display:flex;align-items:flex-start;justify-content:center;flex:0 0 auto}
-.mf-home-card strong{margin-top:auto;width:100%;justify-content:center}
-.mf-home-card strong{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px;font-size:clamp(17px,1.7vw,23px);font-weight:800;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:break-word;max-width:100%}
+.mf-home-card strong{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px;margin-top:auto;width:100%;justify-content:center;font-size:clamp(17px,1.7vw,23px);font-weight:800;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:break-word;max-width:100%}
 .mf-home-card strong small{font-size:12px;font-weight:600;color:var(--mu);white-space:nowrap}
 .mf-home-open{margin-top:auto;font-size:12px;color:var(--brand-ink)}
 .mf-home-alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}
@@ -268,8 +267,7 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
    text-align:center;overflow:hidden;justify-content:flex-start}
  .mf-home-card .mf-home-label{flex:0 0 auto;min-height:calc(2 * 1.35em);display:flex;
    align-items:flex-start;justify-content:center}
- .mf-home-card strong{margin-top:auto;flex:0 0 auto;width:100%;justify-content:center}
- .mf-home-card strong{font-size:13px;line-height:1.2;justify-content:center;gap:0}
+ .mf-home-card strong{margin-top:auto;flex:0 0 auto;width:100%;justify-content:center;font-size:13px;line-height:1.2;gap:0}
  /* Five columns leave ~70px per tile, which cannot hold "2,800 ج.م" beside the
     label. The number is the information; the unit is already implied by the
     metric name, so it is dropped on phones only. */
@@ -437,8 +435,8 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 .factory-cash-tree .factory-cash-totals{padding:10px 12px;border-top:1px solid var(--bd);color:var(--tx)}
 .factory-trial-balance{margin-top:14px}
 .factory-trial-totals{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding-top:10px}
-.factory-coa-section{margin-bottom:12px}
-.factory-coa-section h3{font-size:16px;margin:8px 2px}
+.factory-coa-section{margin:0 0 12px;height:auto!important;min-height:0!important;align-self:start}
+.factory-coa-section h3{font-size:16px;margin:0}
 .factory-custom-filtered{max-width:100%}
 @media(max-width:860px){
 .factory-trial-totals{align-items:flex-start;flex-direction:column}
@@ -900,7 +898,7 @@ button:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 35%,transp
   background:var(--card);box-shadow:var(--shadow-sm);
 }
 .factory-screen-tabs [role="tab"]{
-  flex:1 1 150px;min-height:40px;
+  flex:0 0 auto;width:auto;min-width:0;min-height:40px;padding:8px 15px;white-space:nowrap;
   background:transparent;color:var(--mu);
   border:1px solid transparent;border-radius:8px;
 }
@@ -929,10 +927,6 @@ button.factory-icon-action{
 }
 
 /* Recent activity is a single shared table component on Dashboard and Summary. */
-.factory-screen-tabs [role="tab"]{
-  flex:0 0 auto;width:auto;min-width:0;padding:8px 15px;
-  white-space:nowrap;
-}
 @media(max-width:640px){
   .factory-screen-tabs [role="tab"]{
     flex:0 0 auto;width:auto;min-width:0;min-height:40px;
@@ -951,8 +945,6 @@ button.factory-icon-action{
 .factory-party-panel table.l td.factory-row-actions,
 .factory-coa-section table.l td.factory-row-actions{white-space:nowrap}
 .factory-small-action{min-height:30px;padding:4px 8px;font-size:12px;line-height:1.2}
-.factory-coa-section{margin:0 0 12px}
-.factory-coa-section h3{margin:0}
 .factory-trial-totals{justify-content:flex-start}
 .factory-cash-tree .factory-bank-tree{padding:2px 4px}
 .factory-bank-account-row{min-height:44px}
@@ -979,7 +971,6 @@ button.factory-icon-action{
 .filter-card .filter-value-field,.filter-card .filter-date-field{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;min-width:0}
 .filter-card .filter-value-field>label,.filter-card .filter-date-field>label{margin:0;color:var(--mu);font-size:12px;font-weight:700;line-height:1.35}
 .filter-card .filter-value-field.factory-global-search::before{content:"";display:block;flex:0 0 18px;height:18px;visibility:hidden}
-.filter-card .filter-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px;min-height:38px}
 .filter-card .filter-actions .g,.filter-card .filter-actions button{box-sizing:border-box;min-height:38px;height:38px;padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:600;line-height:1.4;white-space:nowrap;margin:0}
 .filter-card .filter-actions .filter-quick-period{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
 .filter-card .filter-actions .filter-quick-period[aria-pressed="true"],.filter-card .filter-actions .filter-quick-period.on{background:var(--pr-fill,var(--pr));color:var(--on-pr,#fff);border-color:var(--pr-fill,var(--pr))}
@@ -1906,11 +1897,6 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-icon-action svg{display:block;width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 
-/* Filter toolbars use the same physical alignment and visual flow as the
-   summary-period actions: one compact group anchored to the left edge. */
-.filter-card .filter-actions{direction:ltr;flex-direction:row;justify-content:flex-start}
-
-
 
 /* Printing happens inside scrollable app shells. Release those shells only
    for print so the document is not clipped to the visible viewport. */
@@ -2046,7 +2032,6 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
   .ph h2,.ph h3{font-size:clamp(16px,4.8vw,19px)}
   .fpage{padding:10px}
 }
-.factory-coa-section{height:auto!important;min-height:0!important;align-self:start}
 .factory-coa-section>.factory-table-scroll{height:auto!important;max-height:none!important;min-height:0!important;overflow-y:visible}
 .factory-coa-section .account-tree-toggle{display:inline-grid;place-items:center;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border-radius:8px;color:var(--brand-ink);background:var(--brand-soft);font-size:18px;line-height:1}
 .factory-coa-section .account-tree-toggle[aria-expanded="true"]{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-bd)}
