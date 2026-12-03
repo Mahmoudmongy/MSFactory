@@ -1255,3 +1255,16 @@ def test_named_search_dropdown_shows_all_choices_when_opened():
     open_end = body.index('input.addEventListener("focus",openList)', open_start)
     assert 'draw("");' in body[open_start:open_end]
     assert "draw(input.value)" not in body[open_start:open_end]
+
+
+def test_summary_period_actions_follow_requested_rtl_order_and_migrate_legacy_preferences():
+    home = read("legacy/js/ui/screens/home.js")
+    titles = home.split("const HOME_ACTION_TITLES={", 1)[1].split("};", 1)[0]
+    assert 'export:"تصدير (Excel)",period:"تحديد الفترة",clear:"مسح الفلاتر",' in titles
+    assert 'year:"السنة",month:"الشهر",week:"الأسبوع",today:"اليوم"' in titles
+    assert 'const legacyDefault=["today","week","month","period","clear","export"];' in home
+    assert 'const legacyRequested=["export","period","clear","month","week","today"];' in home
+    assert 'order=["export","period","clear","year","month","week","today"]' in home
+
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert "direction:ltr;flex-direction:row-reverse" in css
