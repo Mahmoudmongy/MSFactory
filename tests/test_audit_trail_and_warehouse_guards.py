@@ -19,6 +19,16 @@ def test_audit_details_are_structured_and_not_raw_json():
     assert "factory-audit-entity" in AUDIT and "factory-audit-from" in AUDIT
 
 
+def test_audit_invoice_reversal_is_hidden_while_payments_or_returns_are_active():
+    start = AUDIT.index("function auditActions(")
+    body = AUDIT[start:AUDIT.index("async function loadRows()", start)]
+    assert "Number(record.paid||0)>0" in body
+    assert "(v.alloc||{})[String(record.id)]" in body
+    assert "item.originalId||0" in body
+    assert "toLowerCase()==='issued'" in body
+    assert "!hasActivePayment&&!hasActiveReturn" in body
+
+
 def test_audit_rows_offer_safe_actions_and_only_delete_drafts():
     assert "data-audit-action=\"reverse\"" in AUDIT
     assert "window.delRef(source,Number(id),button.dataset.screen)" in AUDIT
@@ -265,6 +275,16 @@ def test_audit_overlay_styles_have_one_authoritative_stylesheet():
     assert "#factory-audit-panel .factory-audit-filters" not in dialogs
     assert "#factory-audit-panel .factory-audit-filters" in overlays
     assert "window.factoryEnsureOverlayStyles?.();" in AUDIT
+
+
+def test_invoice_edit_actions_respect_active_returns_and_purchase_allocations():
+    start = APP.index("function invoiceEditAction(")
+    end = APP.index("function inv(id)", start)
+    helper = APP[start:end]
+    assert "const hasActiveReturn=" in helper
+    assert "const hasActivePayment=" in helper
+    assert "!hasActiveReturn" in helper
+    assert "!hasActivePayment&&!hasActiveReturn" in helper
 
 
 def test_eligible_manager_sales_invoices_are_editable_but_still_server_guarded():
