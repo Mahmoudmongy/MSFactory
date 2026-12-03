@@ -1395,3 +1395,12 @@ def test_warehouse_filter_dropdown_shows_only_the_warehouse_name() -> None:
     app = read("legacy/js/app.js")
     assert "S.wh.map(w=>[w.id,whName(w.id)])" in app
     assert "S.wh.map(w=>[w.id,whPath(w.id)])" not in app
+
+
+def test_production_order_details_show_the_warehouse_name_not_its_path() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function poRows(o)")
+    end = app.index("const poHead", start)
+    rows = app[start:end]
+    assert "type:whName(o.wh)" in rows
+    assert "type:whn(o.wh)" not in rows
