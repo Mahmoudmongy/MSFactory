@@ -203,3 +203,14 @@ def test_invoice_discount_is_right_of_model_image_and_item_rows_are_compact():
     assert '.fpage .row.doc-row-media{grid-template-columns:minmax(124px,180px) minmax(0,1fr)}' in style
     assert '#m .fpage #ls th,#m .fpage #ls td{padding:6px 8px;line-height:1.35;vertical-align:middle}' in rebuild
     assert '#m .fpage #ls td input[type=number]{height:32px;min-height:32px' in rebuild
+
+
+def test_production_order_edit_button_and_compact_subwarehouse_details():
+    production = _read(LEGACY / "js" / "ui" / "screens" / "production.js")
+    app = _read(APP_JS)
+    css = _read(LEGACY / "css" / "msfactory-rebuild.css")
+    assert 'Number(o.st)===0&&!o.manager_read_only' in production
+    assert 'whName(o.wh)' in production and 'whName(w.id)' in production
+    assert 'whName(warehouseId)' in app
+    assert '.factory-production-detail .factory-table-scroll{display:block;width:max-content;max-width:100%' in css
+    assert '.factory-production-detail th.factory-warehouse-column,.factory-production-detail td.factory-warehouse-column{width:130px' in css
