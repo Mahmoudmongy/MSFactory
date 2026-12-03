@@ -1727,13 +1727,21 @@ function bsHtml(to){const B=a=>bal(a.id,"",to),A_=S.accts.filter(a=>a.t=="A"&&fa
  return `<h4 class="mu">قائمة المركز المالي — كما في ${dfm(to)}</h4>`+card("الأصول",sm("A"),U(A_.filter(a=>!a.cash),a=>lr(a.name,B(a),`drillAcct(${a.id})`))+((Math.abs(cashT)>1e-9||cashActivity)?lr("النقد وما في حكمه",cashT,"go('bank')"):"")+U(fo,a=>`<div class="mu" style="padding:2px 24px">${a.name}: ${cf(a,balc(a.id,"",to))} ≈ ${f(B(a))} ج.م (بسعر الصرف المسجّل)</div>`))+card("الالتزامات",sm("L"),U(Ls,a=>lr(a.name,B(a),`drillAcct(${a.id})`)))+card("حقوق الملكية",Qs.reduce((s,a)=>s+B(a),0)+re,U(Qs,a=>lr(a.name,B(a),`drillAcct(${a.id})`))+((Math.abs(re)>1e-9||incomeExpenseActivity)?lr("الأرباح المحتجزة",re,`R.rep='is';R.from='';R.to='${to}';go('rep')`):""))}
 function vStatements(){return factoryRenderStatementsScreen();}
 
-function updateStatements(){
+function updateStatements(options={}){
  const from=$("#stmt-from")?.value||"",to=$("#stmt-to")?.value||"";
  if(!to){toast("حدد تاريخ نهاية الفترة");return;}
  if(from&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
  S.rep={...(S.rep||{}),from,to};
+ if(!options.preserveCycle)factoryResetPeriodCycle("statements");
  factoryResetAllPeriodOverrides();
  sv();render();
+}
+function factorySetReportingPeriodPreset(kind){
+ const range=factoryCyclePeriod("statements",kind);
+ const from=$("#stmt-from"),to=$("#stmt-to");
+ if(!from||!to)return;
+ from.value=range[0];to.value=range[1];
+ updateStatements({preserveCycle:true});
 }
 function printStatements(){
  const rep=factoryReportingPeriod(),from=rep.from,to=rep.to;
@@ -1794,7 +1802,7 @@ function resetPeriodFiltersForScreen(sid){
 const fv=(k,i)=>{const state=FL[k]||{};if(Object.prototype.hasOwnProperty.call(state,i))return state[i]??"";const period=factoryReportingPeriod();return i==="from"?period.from:i==="to"?period.to:"";},ci=(s,q)=>!q||String(s||"").toLowerCase().includes(String(q).toLowerCase()),fin=(k,d)=>(!fv(k,"from")||d>=fv(k,"from"))&&(!fv(k,"to")||d<=fv(k,"to"));
 function fpr(k,x){FL[k]=FL[k]||{};[FL[k].from,FL[k].to]=factoryCyclePeriod("filter:"+k,x);FL[k]._quickPeriod=x;render()}
 function persistFilterDateUi(key,open){FL[key]=FL[key]||{};FL[key]._dateOpen=!!open;}
-function toggleFilterDates(btn){const card=btn?.closest(".filter-card");if(!card)return;const open=card.classList.toggle("date-range-open"),key=card.dataset.filterGroup,panel=card.querySelector(".filter-date-panel");if(key)persistFilterDateUi(key,open);if(panel){panel.hidden=!open;panel.setAttribute("aria-hidden",String(!open));}btn.setAttribute("aria-expanded",String(open));btn.textContent=open?"⌃ إخفاء الفترة":"⌄ تحديد الفترة";}
+function toggleFilterDates(btn){const card=btn?.closest(".filter-card");if(!card)return;const open=card.classList.toggle("date-range-open"),key=card.dataset.filterGroup,panel=card.querySelector(".filter-date-panel");if(key)persistFilterDateUi(key,open);if(panel){panel.hidden=!open;panel.setAttribute("aria-hidden",String(!open));}btn.setAttribute("aria-expanded",String(open));btn.textContent=open?"إخفاء الفترة":"تحديد الفترة";}
 function fbarType(k,id,el){
  FL[k]=FL[k]||{};FL[k][id]=el.value;
  const key=k+":"+id;
@@ -3261,7 +3269,7 @@ function factoryFbar(k,cfg){
  const fields=mainCfg.filter(c=>c[1]!=="date"&&!(c[1]==="text"&&textFields[0]&&c[0]===textFields[0][0])).map(field).join("");
  const dateFields=mainCfg.filter(c=>c[1]==="date").map(field).join("");
  const periods=hasD?[["y","السنة"],["m","الشهر"],["w","الأسبوع"],["d","اليوم"]].map(x=>'<button type="button" class="g filter-quick-period '+(FL[k]._quickPeriod===x[0]?"on":"")+'" aria-pressed="'+(FL[k]._quickPeriod===x[0]?"true":"false")+'" onclick="fpr(\''+k+'\',\''+x[0]+'\')">'+x[1]+'</button>').join(""):"";
- const dateToggle=hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"⌃ إخفاء الفترة":"⌄ تحديد الفترة")+'</button>':"";
+ const dateToggle=hasD?'<button type="button" class="g filter-date-toggle" aria-expanded="'+dateOpen+'" onclick="toggleFilterDates(this)">'+(dateOpen?"إخفاء الفترة":"تحديد الفترة")+'</button>':"";
  const clearButton='<button type="button" class="g filter-clear" onclick="clearFactoryFilters(\''+k+'\')">مسح الفلاتر</button>';
  const exportButton='<button type="button" class="g filter-export" onclick="factoryExportFilterTable(\''+k+'\')">تصدير (Excel)</button>';
  const actions=exportButton+clearButton+dateToggle+periods;
