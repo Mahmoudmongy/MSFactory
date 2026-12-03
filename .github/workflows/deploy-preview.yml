@@ -116,9 +116,13 @@ jobs:
         env:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          git fetch origin --no-tags +refs/heads/preview:refs/remotes/origin/preview
+          git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main +refs/heads/preview:refs/remotes/origin/preview
           if [ "$(git rev-parse origin/preview)" != "$TESTED_SHA" ]; then
             echo "::error::Preview changed during the build; refusing Production schema changes for a stale commit."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor origin/main "$TESTED_SHA"; then
+            echo "::error::Main advanced during the build; refusing Production schema changes until Preview contains current Main."
             exit 1
           fi
 
