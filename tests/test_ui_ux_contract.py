@@ -1455,3 +1455,11 @@ def test_financial_zero_balance_toggle_is_compact_on_mobile_and_hides_zero_accou
     assert "return factoryShowZeroAccounts()||Math.abs(Number(balance)||0)>1e-9;" in app
     css = read("legacy/css/msfactory-rebuild.css")
     assert "@media(max-width:700px){.factory-zero-account-toggle{width:max-content;max-width:100%;margin:4px 0 0;padding:5px 8px;gap:6px;font-size:11.5px;justify-self:start}" in css
+
+
+def test_chart_of_accounts_mobile_tree_uses_compact_hierarchical_rows() -> None:
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert '@media(max-width:700px){\n .factory-coa-section .factory-table-scroll{overflow-x:hidden}' in css
+    assert '.factory-coa-section .factory-table-scroll table.l{width:100%;min-width:0!important;table-layout:fixed}' in css
+    assert '.factory-coa-section .factory-table-scroll table.l tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name name" "currency balance" "actions actions";' in css
+    assert '.factory-coa-section .account-tree-toggle{flex:0 0 28px}' in css
