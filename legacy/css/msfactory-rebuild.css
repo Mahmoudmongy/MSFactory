@@ -109,9 +109,7 @@ table.l tr:last-child td{border-bottom:0}
 .factory-summary-empty{padding:22px 10px;color:var(--mu);text-align:center}
 .factory-summary-period{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .factory-period-chip,.dash-period-chip{border-radius:999px}
-/* LTR container so the DOM order (export, set period, clear, month, week,
-   today) is also the on-screen order from the user's left edge. RTL here made
-   flex-start start at the right, which reversed the row. */
+
 .dash-period-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;direction:ltr;justify-content:flex-start;margin-top:9px}
 /* .dash-period-fields is defined once, in the "Shared period editor" block
    below. A second flex rule here used to win the cascade by load order and
@@ -221,9 +219,7 @@ table.l tr:last-child td{border-bottom:0}
     padding:4px 10px !important;font-size:12.5px !important;line-height:1.5 !important}
 }
 .mf-home-recent-open{white-space:nowrap;color:var(--brand-ink);font-weight:600;font-size:12.5px}
-/* The heading is now the shared panel head; the old stacked-head rules added
-   10px of margin on top of the panel's own 10px padding, so this card's header
-   stood 9px taller than the identical header on the dashboard. */
+
 .mf-home-recent .factory-panel-head{margin-bottom:7px}
 /* The dashboard header has no button, so it is 34px tall. This one carries the
    "full log" control; keeping the header on the same baseline means the button
@@ -271,15 +267,9 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 
 /* One compact row of period controls. Wrapping them onto two or three lines
    pushed the tiles off the first screen; five 32px chips fit on a phone. */
-/* The heading is a text label plus the action row. space-between pushed the
-   row to the far right once the card grew wide, so on a desktop the buttons
-   floated in the middle of the screen. Stack them and let the row start at the
-   card's left edge at every width. */
+
 .home-period-card .home-period-heading{flex-wrap:wrap;gap:6px;justify-content:flex-start}
-/* Reading order is left to right — تصدير, تحديد الفترة, مسح الفلاتر, هذا الشهر,
-   هذا الأسبوع, اليوم — and the row as a whole sits on the user's left edge.
-   The DOM order is that same sequence, so the container only has to be LTR and
-   left-justified; no row-reverse indirection. */
+
 /* The card itself is a flex row, so its children shrink to their content and
    the heading stopped short of the card's left edge — which is what made the
    buttons look centred. Stretch the heading across the card, then let the
