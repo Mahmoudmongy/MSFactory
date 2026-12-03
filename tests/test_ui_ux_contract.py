@@ -1512,3 +1512,20 @@ def test_customer_supplier_location_add_button_is_enabled_only_for_new_values() 
     assert "const hasCity=hasGov&&(S.geo[gov]||[]).some(" in logic
     assert "const canAdd=!!gov&&(!hasGov||(!!city&&!hasCity));" in logic
     assert "button.disabled=!canAdd;" in logic
+
+
+def test_invoice_date_and_multi_item_editor_use_ltr_date_and_compact_all_line_rows() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function docForm(t,p)")
+    end = app.index("function fillIt()", start)
+    form = app[start:end]
+    assert '<input id="dd" type="date" dir="ltr" style="text-align:left"' in form
+    draw_start = app.index("function drawL()")
+    draw_end = app.index("function pend()", draw_start)
+    draw = app[draw_start:draw_end]
+    assert '<table class="factory-document-lines-table">' in draw
+    assert "U(D.lines,(l,i)=>" in draw
+    assert "D.lines.slice" not in draw
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-document-lines{width:100%;max-width:100%;min-width:0;overflow-x:auto;" in css
+    assert ".factory-document-lines-table{width:100%;min-width:620px;table-layout:fixed;" in css
