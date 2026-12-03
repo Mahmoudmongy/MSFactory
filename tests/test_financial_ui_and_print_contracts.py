@@ -56,3 +56,26 @@ def test_invoice_line_table_keeps_header_and_totals_for_one_or_two_items():
     assert ".factory-doc-lines>table.l{display:table!important" in css
     assert ".factory-doc-lines>table.l>thead{display:table-header-group!important}" in css
     assert ".factory-doc-lines>table.l>tfoot{display:table-footer-group!important}" in css
+
+
+def test_statements_master_period_toolbar_uses_the_shared_left_to_right_order():
+    screen = (ROOT / "legacy/js/ui/screens/statements.js").read_text(encoding="utf-8")
+    app = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+    start = screen.index('<div class="filter-actions">')
+    end = screen.index('</div></div><div class="filter-date-panel"', start)
+    toolbar = screen[start:end]
+    labels = [
+        'filter-export',
+        'filter-clear',
+        'filter-date-toggle',
+        "factorySetReportingPeriodPreset(\\'y\\')",
+        "factorySetReportingPeriodPreset(\\'m\\')",
+        "factorySetReportingPeriodPreset(\\'w\\')",
+        "factorySetReportingPeriodPreset(\\'d\\')",
+    ]
+    positions = [toolbar.index(label) for label in labels]
+    assert positions == sorted(positions)
+    assert 'function factorySetReportingPeriodPreset(kind)' in app
+    assert 'factoryCyclePeriod("statements",kind)' in app
+    assert 'updateStatements({preserveCycle:true})' in app
+    assert 'btn.textContent=open?"إخفاء الفترة":"تحديد الفترة"' in app
