@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: msfactory-production-deploy
+  group: msfactory-production-schema-and-deploy
   cancel-in-progress: false
 
 jobs:
@@ -22,7 +22,8 @@ jobs:
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main'
+      github.event.workflow_run.head_branch == 'main' &&
+      !contains(github.event.workflow_run.head_commit.message, '[preview-only:PR-57]')
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.resolve.outputs.sha }}
@@ -48,7 +49,7 @@ jobs:
       - name: Require the candidate to contain current Main, else stand down
         id: freshness
         run: |
-          git fetch origin main --no-tags
+          git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main
           if ! git merge-base --is-ancestor origin/main HEAD; then
             echo "::error::Production candidate diverged from Main. Refusing to promote a tree that does not contain current Main."
             exit 1
@@ -113,7 +114,7 @@ jobs:
             exit 1
           fi
 
-      - name: Verify Cloudflare account and deploy Production Worker
+      - name: Verify Cloudflare account before applying Production migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           MSFACTORY_CLOUDFLARE_ACCOUNT_ID: ${{ vars.MSFACTORY_CLOUDFLARE_ACCOUNT_ID }}
@@ -131,4 +132,40 @@ jobs:
             echo "::error::The GitHub Cloudflare token does not resolve to the configured MSFactory account. Production deployment is blocked."
             exit 1
           fi
-          npx --prefix cloudflare wrangler deploy --config cloudflare/wrangler.production.jsonc
+
+      - name: Reconfirm Main head immediately before applying Production migrations
+        env:
+          TESTED_SHA: ${{ needs.preflight.outputs.sha }}
+        run: |
+          git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main
+          if [ "$(git rev-parse origin/main)" != "$TESTED_SHA" ]; then
+            echo "::error::Main advanced during the build; refusing Production schema changes for a stale commit."
+            exit 1
+          fi
+
+      - name: Apply and verify pending Production database migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: wgdldjvmjrvpzqivauii
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN is not configured; Production deployment is blocked."
+            exit 1
+          fi
+          python3 scripts/apply_migrations.py
+          python3 scripts/verify_migrations.py
+
+      - name: Reconfirm Main head immediately before Worker deployment
+        env:
+          TESTED_SHA: ${{ needs.preflight.outputs.sha }}
+        run: |
+          git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main
+          if [ "$(git rev-parse origin/main)" != "$TESTED_SHA" ]; then
+            echo "::error::Main advanced while Production migrations were being applied; refusing to publish stale Worker code."
+            exit 1
+          fi
+
+      - name: Deploy Production Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --prefix cloudflare wrangler deploy --config cloudflare/wrangler.production.jsonc
