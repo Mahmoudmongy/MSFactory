@@ -1624,3 +1624,18 @@ def test_partner_statement_hides_invoice_reversal_with_allocations_or_active_ret
     assert 'const reversed=!!(record.reversed_at||record.reversedAt||record.reversed_by_payment_id||record.reversedByPaymentId);' in actions
     assert "if(!reversed&&can(\"del\",permissionScreen))" in actions
     assert "delRef('doc'," in actions and "delRef('vch'," in actions
+
+
+def test_partner_statement_ui_has_debit_credit_document_columns_and_closing_row_last() -> None:
+    ui = read("legacy/js/ui/enhancements.js")
+    start = ui.index("function factoryDrillPartner(id,from,to)")
+    end = ui.index("\\ndrillPartner=factoryDrillPartner;", start)
+    screen = ui[start:end]
+    assert "const sign=partnerStatementSign(id);" in screen
+    assert "<th>رقم المستند</th><th>نوع الحركة</th>" in screen
+    assert "<th>مدين</th><th>دائن</th><th>الرصيد الجاري</th>" in screen
+    assert 'class="factory-partner-statement-table"' in screen
+    assert '<tr class="factory-statement-closing">' in screen
+    assert "+openingRow+closingRow+'</tbody></table></div>'" in screen
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-partner-statement-table{width:100%;min-width:940px;table-layout:auto}" in css
