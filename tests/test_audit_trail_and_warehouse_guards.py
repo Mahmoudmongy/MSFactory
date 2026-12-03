@@ -287,7 +287,10 @@ def test_audit_action_filter_normalizes_edit_post_and_reversal_action_names():
     assert "update:['update','edit']" in AUDIT
     assert "issue:['issue','post']" in AUDIT
     assert "reverse:['reverse','reversal','void','cancel']" in AUDIT
-    assert "actionMatch=!action||(actionTerms[action]||[action]).some(term=>actionName.includes(term))" in AUDIT
+    assert "const actionMatch=!action||(action==='reverse'" in AUDIT
+    assert "actionTerms.reverse.some(term=>actionName.includes(term))" in AUDIT
+    assert "/عكس|reversal/i.test(String(row.summary||''))" in AUDIT
+    assert "(actionTerms[action]||[action]).some(term=>actionName.includes(term))" in AUDIT
 
 
 def test_audit_reversal_actions_include_cash_transfer_journal_lines():
@@ -366,7 +369,9 @@ def test_manual_journal_actions_require_the_same_permission_as_the_database():
     assert 'if((screen==="je"||screen==="bank")&&(p==="edit"||p==="del"))' in APP
     assert 'cloudCan(screen==="je"?"journal:manage":"bank")===true' in APP
     assert "journal:manage" in BRIDGE
-    assert "permissionScreen === 'bank' ? 'bank' : 'journal:manage'" in BRIDGE
+    assert "const isBankTransfer = source === 'je' && permissionScreen === 'bank';" in BRIDGE
+    assert "? (isBankTransfer ? 'bank' : 'journal:manage')" in BRIDGE
+    assert "cp.permissions?.[effectPermission] !== true" in BRIDGE
 
 
 def test_stock_movement_audit_actions_remain_view_only():

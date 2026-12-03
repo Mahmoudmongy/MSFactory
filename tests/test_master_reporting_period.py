@@ -174,5 +174,8 @@ def test_smart_assistant_sales_and_purchase_summaries_use_the_master_period():
     assert "factoryReportingPeriod()" in assistant
     assert "S.per" not in assistant
     assert assistant.index("const period=factoryReportingPeriod()") < assistant.index("inPeriod(d)")
-    assert 'd.t==="sale"&&inPeriod(d)' in assistant
-    assert 'd.t==="pur"&&inPeriod(d)' in assistant
+    assert "const periodDocs=(S.docs||[]).filter(d=>isPosted(d)&&inPeriod(d));" in assistant
+    assert 'const salesDocs=periodDocs.filter(d=>d.t==="sale");' in assistant
+    assert 'const salesReturnDocs=periodDocs.filter(d=>d.t==="sret");' in assistant
+    assert 'const purchaseDocs=periodDocs.filter(d=>d.t==="pur");' in assistant
+    assert 'const purchaseReturnDocs=periodDocs.filter(d=>d.t==="pret");' in assistant

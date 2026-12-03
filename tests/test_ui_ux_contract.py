@@ -916,7 +916,7 @@ def test_extracted_screens_keep_required_runtime_dependencies() -> None:
 
 
 def test_business_mutations_stay_out_of_ui_enhancements() -> None:
-    for name in ("factorySaveAcc", "factorySaveAccName", "factoryAddWh", "undoRef"):
+    for name in ("factorySaveAcc", "factorySaveAccName", "factoryAddWh"):
         assert f"function {name}(" in LEGACY_JS or f"async function {name}(" in LEGACY_JS
         assert f"function {name}(" not in LEGACY_ENHANCEMENTS_JS
         assert f"async function {name}(" not in LEGACY_ENHANCEMENTS_JS
@@ -931,6 +931,11 @@ def test_business_mutations_stay_out_of_ui_enhancements() -> None:
     assert "function factoryDelRef(" not in LEGACY_JS
     assert "delRef=factoryDelRef;" in LEGACY_JS
     assert "delRef=factoryDelRef;" not in LEGACY_ENHANCEMENTS_JS
+    assert "undoRef(" not in LEGACY_JS
+    bridge = read("legacy/js/write-bridge.js")
+    assert "function wrapDocumentDelete()" in bridge
+    assert "window.delGo = wrapped" in bridge
+    assert "await writeQueue.enqueue(operation, work, runWork)" in bridge
 
 
 
