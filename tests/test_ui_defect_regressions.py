@@ -186,3 +186,19 @@ def test_inventory_screen_can_create_item_groups_through_existing_company_scoped
     assert "json('/inventory/groups', 'POST', { name, parent_id: parentId })" in bridge
     assert "supabase.rpc('create_item_group'" in supabase
     assert "factory-item-group-form" in css
+
+
+def test_invoice_discount_is_right_of_model_image_and_item_rows_are_compact():
+    app = _read(APP_JS)
+    style = _read(LEGACY / "css" / "style.css")
+    rebuild = _read(LEGACY / "css" / "msfactory-rebuild.css")
+    start = app.index('<div class="row doc-row doc-row-media')
+    end = app.index('<div id="ls"></div>', start)
+    media = app[start:end]
+    assert media.index('خصم مبيعات') < media.index('class="doc-media-field"')
+    assert 'doc-row-media-return' in media
+    assert 'D={t,lines:p.lines||[]' in app
+    assert 'U(D.lines' in app
+    assert '.fpage .row.doc-row-media{grid-template-columns:minmax(124px,180px) minmax(0,1fr)}' in style
+    assert '#m .fpage #ls td{padding:6px 8px;line-height:1.35;vertical-align:middle}' in rebuild
+    assert '#m .fpage #ls td input[type=number]{height:32px;min-height:32px' in rebuild
