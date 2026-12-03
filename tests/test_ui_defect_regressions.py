@@ -266,3 +266,16 @@ def test_item_group_controls_require_the_same_permission_as_the_database_rpc():
     assert 'window.factoryCanManageItemGroups=()=>can("edit")&&(!cloudProfile()||cloudCan("item:manage")===true);' in app
     assert "window.factoryCanManageItemGroups?.()??can(\"edit\")" in stock
     assert "window.__factoryCreateItemGroup({name,parent_id})" in stock
+
+def test_stock_movement_details_do_not_render_a_redundant_settings_gear():
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    start = app.index("function viewStockMovement(id)")
+    end = app.index("window.viewStockMovement=viewStockMovement;", start)
+    detail = app[start:end]
+
+    assert "factory-stock-movement-detail" in detail
+    assert "bk" in detail
+    assert "⚙" not in detail
+    assert "fa-gear" not in detail
+    assert "fa-cog" not in detail
+    assert "icon('settings')" not in detail
