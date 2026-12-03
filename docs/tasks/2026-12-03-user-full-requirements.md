@@ -177,7 +177,7 @@
 
 - تم التحقق من أن PR #57 مغلق ومُدمج فعلياً في preview بتاريخ 2026-12-03 09:51 UTC؛ Merge SHA: 6d30c3f6eb7fd5560d6b6b767f3c18b95ca4a07e. لذلك أي سطر قديم في سجل PR57 يقول إنه ما زال مفتوحاً أو غير مدمج أصبح تاريخياً وغير صالح لوصف الحالة الحالية.
 - رأس preview الحالي وقت التدقيق: 51197a6bb46d58560436faf30e2cfd59ff5b983f. آخر CI ناجح مرصود عليه هو 47135306888؛ يوجد تشغيل أحدث ملغى 47140207727. هذا لا يثبت نجاح التغييرات الجديدة على فرع العمل.
-- فرع العمل الحالي: work/full-user-requirements-20261203، SHA: 1866d5378a6c4e43ebe132cf49ac3e08d4103556، مقارنة preview...work: 344 commit للأمام و0 للخلف، و54 ملفاً في فرق المحتوى. رقم commits يشمل التاريخ المشترك؛ لا يعني 344 ملفاً أو 344 تغييراً جديداً.
+- فرع العمل الحالي: work/full-user-requirements-20261203، SHA: 1866d5378a6c4e43ebe132cf49ac3e08d4103556، مقارنة preview...work: 344 commit للأمام و0 للخلف، و59 ملفاً في فرق المحتوى. رقم commits يشمل التاريخ المشترك؛ لا يعني 344 ملفاً أو 344 تغييراً جديداً.
 - تمت مزامنة النسخ الحالية من AGENTS.md وdocs/AI_AGENT_WORKFLOW_AR.md وtests/test_project_rules_doc.py من main (قواعد الإصدار 2.4) إلى فرع العمل. لا يزال يلزم تثبيت علاقة ancestry مع أحدث main قبل فتح PR النهائي، حتى لا ترفض بوابة نشر Preview الفرع باعتباره أقدم من Main.
 - AC-02 — IMPLEMENTED / UNVERIFIED: أضيفت حالات hover وfocus-visible وdisabled لزر مسح الفلاتر، مع ألوان متغيرة حسب Light/Dark. أضيف اختبار عقد test_filter_clear_action_has_theme_aware_hover_focus_and_disabled_states. تم تحديث CSS إلى v128 وService Worker إلى factory-v508. الاختبار لم يُشغّل بعد.
 - AC-03 — IMPLEMENTED / UNVERIFIED بصرياً: شريط الفلاتر يستخدم تخطيطاً مرناً وارتفاعات متقاربة للحقول والأزرار، مع التفاف عند ضيق العرض؛ توجد اختبارات عقد للتوزيع الأفقي وارتفاعات عناصر الفلاتر. يلزم فحص بصري على المقاسات المطلوبة.
@@ -276,3 +276,36 @@
 لا تُحوّل هذه الحالات إلى [x] في المستند القديم قبل نجاح الاختبارات المطلوبة أو توثيق BLOCKED بأدلة. البنود G3/G5 وH4/H7 لا يمكن إعلانها مكتملة من فحص صفحة الدخول وحدها.
 - **تحديث AC-09:** تم إصلاح اختلاف cache version الذي كان يجعل auth.html وchange-password.html يطلبان fonts.css?v=1 وstyle.css?v=184 بينما Service Worker/التطبيق يحمّلان fonts.css?v=2 وstyle.css?v=185؛ أصبحت الصفحات كلها على الإصدارات نفسها، وتم رفع Service Worker إلى factory-v510 وإضافة test_auth_pages_use_the_same_current_stylesheet_as_the_app_shell. لا توجد صفحة تسجيل عام منفصلة في مجلد legacy؛ إنشاء المستخدمين يتم من صلاحيات/إدارة الشركة، لذا لا توجد صفحة register.html مستقلة لتطبيق الثيم عليها.
 - **تحديث AC-50:** تم تصوير صفحة الدخول المنشورة في Preview عند 320×720 و390×844 و1280×800، وكذلك Dark عند 390×844. لم يظهر تجاوز أفقي أو قص في بطاقة الدخول. هذه النتائج تخص صفحة الدخول المنشورة فقط، ولا تمثل فحص الشاشات الداخلية على فرع العمل الحالي.
+
+## تحديث استكمال التنفيذ — 4 ديسمبر 2026
+
+- أحدث SHA بعد إضافة تغطية الخادم: `8fd583435c148a70229bacdd94d196dd7fd868c6`.
+- مقارنة فرع التنفيذ مع `preview`: 374 commit ahead / 0 behind، و59 ملفاً متغيراً بحسب مقارنة GitHub الحالية. رقم commits ahead يشمل تاريخ الفرع المشترك ولا يمثل عدد التغييرات المنفردة.
+- تمت مراجعة migration `20261204000000_manager_import_sales_invoice_editability_guards.sql` مع مسار تحديث فاتورة Manager.io وقراءة Bootstrap؛ التحقق يظل على DB اختبار معزولة، ولم تُطبق migration على Production.
+- أضيف إلى `scripts/test_supabase_migration.py` تحقق إضافي بأن RPC `public.update_invoice_draft` يرفض فعلياً تعديل فاتورة Manager.io عند وجود سطر تابع يشير إلى `source_line_id` الأصلي، وليس فقط إخفاء قابلية التعديل في Bootstrap. الاختبار داخل savepoint/transaction ويُتراجع عنه؛ لم يُشغّل بعد.
+- تمت مراجعة صلاحيات الدالة الخاصة: `private.manager_import_sales_invoice_editable` تعمل كـSECURITY DEFINER مع `search_path=''`، وفحص عضوية الشركة وصلاحية شاشة البيع ووجود مصدر Manager.io موثق؛ صلاحية التنفيذ مخصصة لـauthenticated مع منع PUBLIC وanon. `scripts/verify_migrations.py` يحتوي تحقق grants لهذه الدالة.
+- تمت مطابقة محتوى `AGENTS.md` و`docs/AI_AGENT_WORKFLOW_AR.md` و`tests/test_project_rules_doc.py` في فرع التنفيذ مع آخر محتوى `main` (AGENTS v2.4 والقسم 18)، رغم اختلاف تاريخ commits بين الفرعين.
+- ما زالت اختبارات الحزمة الكاملة وBuild/CI مؤجلة إلى مرحلة التحقق النهائية حسب قاعدة تنفيذ القوائم الكبيرة. لا توجد نتيجة TESTED جديدة على SHA أعلاه، ولا PR جديد أو دمج أو نشر.
+- فحص المتصفح المحلي تعذر بسبب عدم امتلاك الإضافة صلاحية الوصول إلى نطاق Preview، وجهاز Desktop Commander غير متصل. لذلك تبقى الشاشات الداخلية والطباعة الفعلية غير متحققة بصرياً؛ قياس الأداء الكامل G3/G5 يظل BLOCKED/PARTIAL، ولا تُستبدل هذه القياسات بحجم الملفات المصدرية فقط.
+
+## Crosswalk لقائمة PR57 — `docs/tasks/2026-12-01-audit-ui-overhaul.md`
+
+| المعيار القديم | ربطه بالتنفيذ الحالي | حالة التنفيذ الحالية |
+|---|---|---|
+| AC-01 إجراءات سجل التدقيق | AC-45/46؛ `audit-trail.js`, `app.js`, اختبارات إجراءات الحركة والتراجع | IMPLEMENTED / UNVERIFIED |
+| AC-02 تفاصيل عربية منظمة | AC-45؛ `renderPayload` واختبار `test_audit_details_are_structured_and_not_raw_json` | IMPLEMENTED / UNVERIFIED |
+| AC-03 فلاتر سجل التدقيق | AC-05؛ فلاتر القسم/الإجراء/المستخدم/الفترة ومسحها | IMPLEMENTED / UNVERIFIED |
+| AC-04 تعديل فواتير الشراء | AC-47؛ RPC والمigrations واختبارات FIFO/الدفعات/القيود | IMPLEMENTED / UNVERIFIED |
+| AC-05 تعديل أوامر الإنتاج | AC-35/47؛ قيود الحالة وعمليات التعديل الذرية | IMPLEMENTED / UNVERIFIED |
+| AC-06 حفظ اسم المخزن دون نجاح وهمي | AC-46؛ Write Bridge واستعادة الحالة عند الفشل | IMPLEMENTED / UNVERIFIED |
+| AC-07 جدول أصناف الفواتير | AC-32؛ اختبارات الرأس والصفوف والتذييل | IMPLEMENTED / UNVERIFIED |
+| AC-08 الأيقونات | AC-16/22؛ أيقونات SVG موحدة وعقود التباين | IMPLEMENTED / UNVERIFIED بصرياً |
+| AC-09 Dropdown داخل Dialog | AC-18/22؛ portal وقياس visual viewport والتنظيف | IMPLEMENTED / UNVERIFIED بصرياً |
+| AC-10 توحيد الواجهة | AC-07/14/19/22/50؛ مكونات الأساس المشتركة | IMPLEMENTED / UNVERIFIED بصرياً |
+| AC-11 Sidebar responsive | AC-10/11؛ عقود حالة القائمة والمساحة | IMPLEMENTED / UNVERIFIED بصرياً |
+| AC-12 كثافة محرر الفواتير | AC-31/32؛ عقود تخطيط النموذج | IMPLEMENTED / UNVERIFIED بصرياً |
+| AC-13 تعديل من تفاصيل الحركة | AC-38/45؛ `editRef` وصلاحيات الشاشة وسياق الرجوع | IMPLEMENTED / UNVERIFIED |
+| AC-14 تكديس النوافذ | AC-18؛ تاريخ الطبقات وإغلاق الطبقة العليا فقط | IMPLEMENTED / UNVERIFIED بصرياً |
+| AC-15 Regression/Build/CI والتوثيق | AC-49/51/53؛ اختبارات وتوثيق محدث، تشغيل التحقق مؤجل | IN_PROGRESS / UNVERIFIED |
+
+**تنبيه:** هذا الربط يثبت عدم إسقاط أي بند من قائمة PR57، ولا يحوّل أي بند إلى TESTED أو VERIFIED. تظل حالات الاختبار والـvisual runtime مرتبطة بمرحلة التحقق النهائية.
