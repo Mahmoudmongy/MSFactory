@@ -274,3 +274,5 @@
 | H7 | PARTIAL | Cloudflare Preview Worker deployment and login smoke screenshot observed; exact source SHA correlation and authenticated smoke tests still pending |
 
 لا تُحوّل هذه الحالات إلى [x] في المستند القديم قبل نجاح الاختبارات المطلوبة أو توثيق BLOCKED بأدلة. البنود G3/G5 وH4/H7 لا يمكن إعلانها مكتملة من فحص صفحة الدخول وحدها.
+- **تحديث AC-09:** تم إصلاح اختلاف cache version الذي كان يجعل auth.html وchange-password.html يطلبان fonts.css?v=1 وstyle.css?v=184 بينما Service Worker/التطبيق يحمّلان fonts.css?v=2 وstyle.css?v=185؛ أصبحت الصفحات كلها على الإصدارات نفسها، وتم رفع Service Worker إلى factory-v510 وإضافة test_auth_pages_use_the_same_current_stylesheet_as_the_app_shell. لا توجد صفحة تسجيل عام منفصلة في مجلد legacy؛ إنشاء المستخدمين يتم من صلاحيات/إدارة الشركة، لذا لا توجد صفحة register.html مستقلة لتطبيق الثيم عليها.
+- **تحديث AC-50:** تم تصوير صفحة الدخول المنشورة في Preview عند 320×720 و390×844 و1280×800، وكذلك Dark عند 390×844. لم يظهر تجاوز أفقي أو قص في بطاقة الدخول. هذه النتائج تخص صفحة الدخول المنشورة فقط، ولا تمثل فحص الشاشات الداخلية على فرع العمل الحالي.
