@@ -142,3 +142,18 @@ def test_filter_toolbar_owns_the_single_export_action_on_each_filtered_screen():
         header = source[start:end]
         assert "تصدير" not in header, f"{filename} still duplicates Excel export in the header"
         assert "مسح الفلاتر" not in header, f"{filename} still duplicates clear filters in the header"
+
+
+def test_invoice_item_selection_autofills_tab_warehouse_unit_and_barcode():
+    app = _read(APP_JS)
+    bridge = _read(LEGACY / "js" / "read-bridge.js")
+    start = app.index("function unitSet()")
+    end = app.index("function addBc()", start)
+    picker = app[start:end]
+    assert 'itemType: txt(row.item_type || "product")' in bridge
+    assert '["product","manufactured"].includes(itemType)?"mfg"' in picker
+    assert '["purchased","material","supply","consumable"].includes(itemType)?"sup"' in picker
+    assert 'if(i.wh&&$("#ty")' in picker
+    assert 'u.value=i.unit;u.disabled=true;' in picker
+    assert 'const barcode=variantRow?.barcode||stockCode||i.sku||"";' in picker
+    assert 'if($("#bcd"))$("#bcd").value=barcode;' in picker
