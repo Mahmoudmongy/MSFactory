@@ -245,7 +245,7 @@ function factoryDrillPartner(id,from,to){
  const saved=factoryPartnerStatementSaved(id);from=from===undefined?(saved.from||""):String(from||"");to=to===undefined?(saved.to||""):String(to||"");
  const statement=partnerStatementPeriod(partnerStatementRows(id),from,to,partnerStatementSign(id));
  const signLabel=value=>value<-.005?"مستحق للطرف":value>.005?"مستحق من الطرف":"";
- const body=statement.rows.map(row=>{
+ const body=[...statement.rows].reverse().map(row=>{
   const delta=row.statementDelta,movement=delta<-.005?'<span class="neg">-'+f(-delta)+'</span>':delta>.005?f(delta):"—";
   return '<tr><td>'+dfm(row.d||(row.ts?lday(new Date(row.ts)):""))+'</td><td>'+factoryEsc(row.type)+'</td><td>'+factoryEsc(row.ref)+'</td><td>'+factoryEsc(row.detail)+'</td><td>'+movement+'</td><td style="'+(row.runningBalance<-.005?"color:#c0392b;":"")+'">'+f(row.runningBalance)+'</td><td>'+rb(row)+'</td></tr>';
  }).join("");
