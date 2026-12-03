@@ -653,7 +653,7 @@ def test_portalled_dropdowns_track_and_cleanup_mobile_visual_viewport_events():
 
 def test_completed_or_manager_production_orders_do_not_show_unsupported_actions():
     production = (ROOT / "legacy/js/ui/screens/production.js").read_text(encoding="utf-8")
-    assert "o.st===0&&!o.manager_read_only" in production
+    assert "Number(o.st)===0&&!o.manager_read_only" in production
     assert 'can("del")&&Number(o.st)<2&&!o.manager_read_only' in production
 
 
