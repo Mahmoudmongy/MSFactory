@@ -1,4 +1,13 @@
 -- Tighten editability for Manager.io imported sales invoices.
+-- Support the dependent-record lookups performed for each imported invoice.
+CREATE INDEX IF NOT EXISTS ix_invoice_lines_company_source_line_id
+  ON public.invoice_lines (company_id,source_line_id)
+  WHERE source_line_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_manager_import_postings_company_record
+  ON public.manager_import_postings (company_id,record_type,record_id);
+CREATE INDEX IF NOT EXISTS ix_manager_import_postings_company_job_staging_type
+  ON public.manager_import_postings (company_id,job_id,staging_id,record_type);
+
 -- Do not advertise a source invoice as editable while a return or dependent
 -- invoice line still references it. This is a new migration because the
 -- bootstrap_manager_sales_editability migration is already applied remotely.
