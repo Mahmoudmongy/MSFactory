@@ -1117,82 +1117,85 @@ def main() -> None:
                 (company_a,batch_ids,batch_payload["idempotency_key"])
             ).fetchone()[0] == 2, "Split voucher rows were not linked to one logical batch"
 
-            # Explicit allocations on a newly created split voucher must replace
-            # the child's default FIFO allocation atomically.
-            conn.execute("RESET ROLE")
-            payment_invoice_batch_explicit = conn.execute("""
-                INSERT INTO public.invoices
-                  (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
-                   discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
-                   issued_at,company_id,created_at,updated_at)
-                VALUES ('sales','PAYMENT-BATCH-EXPLICIT',%s,CURRENT_DATE-1,'issued','',
-                        'EGP',10,0,0,10,0,NULL,%s,now(),%s,now(),now())
-                RETURNING id
-            """, (contact_id, profile_a, company_a)).fetchone()[0]
-            payment_invoice_batch_on_account = conn.execute("""
-                INSERT INTO public.invoices
-                  (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
-                   discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
-                   issued_at,company_id,created_at,updated_at)
-                VALUES ('sales','PAYMENT-BATCH-ON-ACCOUNT',%s,CURRENT_DATE-1,'issued','',
-                        'EGP',20,0,0,20,0,NULL,%s,now(),%s,now(),now())
-                RETURNING id
-            """, (contact_id, profile_a, company_a)).fetchone()[0]
-            conn.execute("SET LOCAL ROLE authenticated")
-
-            explicit_batch_payload = {
-                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
-                "reference":"SPLIT-EXPLICIT","idempotency_key":"payment-batch-explicit-0001",
-                "accounts":[
-                    {"bank_account_id":cash_account,"amount":4},
-                    {"bank_account_id":bank_1020[0],"amount":6}
-                ],
-                "allocations":[{"invoice_id":payment_invoice_batch_explicit,"amount":10}]
-            }
-            explicit_batch = unpack_json(conn.execute(
-                "SELECT public.create_payment_batch(%s,%s::jsonb)",
-                (company_a,json.dumps(explicit_batch_payload))
-            ).fetchone()[0])
-            explicit_ids = [row["id"] for row in explicit_batch["payments"]]
-            assert explicit_batch["batch_key"] == explicit_batch_payload["idempotency_key"]
-            explicit_allocations = conn.execute("""
-                SELECT invoice_id,sum(amount) FROM public.payment_allocations
-                WHERE company_id=%s AND payment_id=ANY(%s) AND reversed_at IS NULL
-                GROUP BY invoice_id
-            """, (company_a,explicit_ids)).fetchall()
-            assert explicit_allocations == [(payment_invoice_batch_explicit,10)], explicit_allocations
-            explicit_invoice_state = conn.execute(
-                "SELECT status,amount_paid FROM public.invoices WHERE id=%s AND company_id=%s",
-                (payment_invoice_batch_explicit,company_a)
-            ).fetchone()
-            assert explicit_invoice_state[0] == "paid" and float(explicit_invoice_state[1]) == 10
-
-            on_account_payload = {
-                "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
-                "reference":"SPLIT-ON-ACCOUNT","idempotency_key":"payment-batch-on-account-0001",
-                "accounts":[
-                    {"bank_account_id":cash_account,"amount":2},
-                    {"bank_account_id":bank_1020[0],"amount":3}
-                ],
-                "allocations":[]
-            }
-            on_account_batch = unpack_json(conn.execute(
-                "SELECT public.create_payment_batch(%s,%s::jsonb)",
-                (company_a,json.dumps(on_account_payload))
-            ).fetchone()[0])
-            on_account_ids = [row["id"] for row in on_account_batch["payments"]]
-            assert all(float(row["allocated"]) == 0 and float(row["unallocated"]) == float(row["amount"])
-                       for row in on_account_batch["payments"]), on_account_batch
-            assert conn.execute(
-                "SELECT count(*) FROM public.payment_allocations WHERE company_id=%s AND payment_id=ANY(%s) AND reversed_at IS NULL",
-                (company_a,on_account_ids)
-            ).fetchone()[0] == 0, "On-account split voucher retained default FIFO allocations"
-            on_account_invoice_state = conn.execute(
-                "SELECT status,amount_paid FROM public.invoices WHERE id=%s AND company_id=%s",
-                (payment_invoice_batch_on_account,company_a)
-            ).fetchone()
-            assert on_account_invoice_state[0] == "issued" and float(on_account_invoice_state[1]) == 0
-            # A single Manager.io mapping protects the entire split voucher,
+            # Explicit allocation behavior is introduced by the active 20261203010000
+            # migration; the recovered-production replay intentionally stops before it.
+            if not os.environ.get("MSFACTORY_MIGRATION_DIRS"):
+                # Explicit allocations on a newly created split voucher must replace
+                # the child's default FIFO allocation atomically.
+                conn.execute("RESET ROLE")
+                payment_invoice_batch_explicit = conn.execute("""
+                    INSERT INTO public.invoices
+                      (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
+                       discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
+                       issued_at,company_id,created_at,updated_at)
+                    VALUES ('sales','PAYMENT-BATCH-EXPLICIT',%s,CURRENT_DATE-1,'issued','',
+                            'EGP',10,0,0,10,0,NULL,%s,now(),%s,now(),now())
+                    RETURNING id
+                """, (contact_id, profile_a, company_a)).fetchone()[0]
+                payment_invoice_batch_on_account = conn.execute("""
+                    INSERT INTO public.invoices
+                      (kind,number,contact_id,issue_date,status,notes,currency,subtotal,
+                       discount_total,tax_total,total,amount_paid,journal_entry_id,created_by_id,
+                       issued_at,company_id,created_at,updated_at)
+                    VALUES ('sales','PAYMENT-BATCH-ON-ACCOUNT',%s,CURRENT_DATE-1,'issued','',
+                            'EGP',20,0,0,20,0,NULL,%s,now(),%s,now(),now())
+                    RETURNING id
+                """, (contact_id, profile_a, company_a)).fetchone()[0]
+                conn.execute("SET LOCAL ROLE authenticated")
+    
+                explicit_batch_payload = {
+                    "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                    "reference":"SPLIT-EXPLICIT","idempotency_key":"payment-batch-explicit-0001",
+                    "accounts":[
+                        {"bank_account_id":cash_account,"amount":4},
+                        {"bank_account_id":bank_1020[0],"amount":6}
+                    ],
+                    "allocations":[{"invoice_id":payment_invoice_batch_explicit,"amount":10}]
+                }
+                explicit_batch = unpack_json(conn.execute(
+                    "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                    (company_a,json.dumps(explicit_batch_payload))
+                ).fetchone()[0])
+                explicit_ids = [row["id"] for row in explicit_batch["payments"]]
+                assert explicit_batch["batch_key"] == explicit_batch_payload["idempotency_key"]
+                explicit_allocations = conn.execute("""
+                    SELECT invoice_id,sum(amount) FROM public.payment_allocations
+                    WHERE company_id=%s AND payment_id=ANY(%s) AND reversed_at IS NULL
+                    GROUP BY invoice_id
+                """, (company_a,explicit_ids)).fetchall()
+                assert explicit_allocations == [(payment_invoice_batch_explicit,10)], explicit_allocations
+                explicit_invoice_state = conn.execute(
+                    "SELECT status,amount_paid FROM public.invoices WHERE id=%s AND company_id=%s",
+                    (payment_invoice_batch_explicit,company_a)
+                ).fetchone()
+                assert explicit_invoice_state[0] == "paid" and float(explicit_invoice_state[1]) == 10
+    
+                on_account_payload = {
+                    "kind":"receive","contact_id":contact_id,"date":date.today().isoformat(),
+                    "reference":"SPLIT-ON-ACCOUNT","idempotency_key":"payment-batch-on-account-0001",
+                    "accounts":[
+                        {"bank_account_id":cash_account,"amount":2},
+                        {"bank_account_id":bank_1020[0],"amount":3}
+                    ],
+                    "allocations":[]
+                }
+                on_account_batch = unpack_json(conn.execute(
+                    "SELECT public.create_payment_batch(%s,%s::jsonb)",
+                    (company_a,json.dumps(on_account_payload))
+                ).fetchone()[0])
+                on_account_ids = [row["id"] for row in on_account_batch["payments"]]
+                assert all(float(row["allocated"]) == 0 and float(row["unallocated"]) == float(row["amount"])
+                           for row in on_account_batch["payments"]), on_account_batch
+                assert conn.execute(
+                    "SELECT count(*) FROM public.payment_allocations WHERE company_id=%s AND payment_id=ANY(%s) AND reversed_at IS NULL",
+                    (company_a,on_account_ids)
+                ).fetchone()[0] == 0, "On-account split voucher retained default FIFO allocations"
+                on_account_invoice_state = conn.execute(
+                    "SELECT status,amount_paid FROM public.invoices WHERE id=%s AND company_id=%s",
+                    (payment_invoice_batch_on_account,company_a)
+                ).fetchone()
+                assert on_account_invoice_state[0] == "issued" and float(on_account_invoice_state[1]) == 0
+                # A single Manager.io mapping protects the entire split voucher,
             # not just the mapped cash-account leg.
             conn.execute("RESET ROLE")
             conn.execute(
