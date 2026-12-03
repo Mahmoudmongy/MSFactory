@@ -2661,12 +2661,10 @@ function layoutForm(){
  const rowsFor=(scope,keys,titles,visible)=>(keys||[]).map((key,index,order)=>row(scope,key,(titles||{})[key]||key,index,order.length,visible(key))).join("");
  const sectionRows=rowsFor("section",summary&&summary.sections?summary.sections():[],summary&&summary.sectionTitles?summary.sectionTitles():{},k=>summary.sectionVisible(k));
  const metricRows=rowsFor("metric",summary&&summary.metrics?summary.metrics():[],summary&&summary.metricTitles?summary.metricTitles():{},k=>summary.metricVisible(k));
- const actionRows=rowsFor("action",summary&&summary.actions?summary.actions():[],summary&&summary.actionTitles?summary.actionTitles():{},k=>summary.actionVisible(k));
  const dashKpiRows=rowsFor("dashkpi",dash&&dash.kpis?dash.kpis():[],dash&&dash.kpiTitles?Object.fromEntries(Object.entries(dash.kpiTitles).map(([k,v])=>[k,v[0]])):{},k=>dash.kpiVisible(k));
  const dashRows=rowsFor("dashboard",dash?dash.order():[],dash?Object.fromEntries(Object.entries(dash.titles||{}).map(([k,v])=>[k,v[0]])):{},k=>(dash.layout()[k]||"shown")!=="hidden");
  const markup=`<h3>ترتيب العرض</h3><p class="mu">اختر ما يظهر في كل شاشة، واضغط السهم لضبط الترتيب. تُحفظ التفضيلات على هذا الجهاز.</p>
  ${group("مؤشرات شاشة الملخص",`${(summary&&summary.metrics?summary.metrics().length:0)} مؤشرًا — اضغط ▾ لضبط الترتيب`,metricRows,true)}
- ${group("أزرار شاشة الملخص",`${(summary&&summary.actions?summary.actions().length:0)} أزرار الفترة والتصدير`,actionRows,false)}
  ${group("أقسام شاشة الملخص",`${(summary&&summary.sections?summary.sections().length:0)} أقسام`,sectionRows,false)}
  ${group("مؤشرات لوحة المعلومات",`${(dash&&dash.kpis?dash.kpis().length:0)} بطاقة`,dashKpiRows,false)}
  ${group("أقسام لوحة المعلومات",`${(dash?dash.order().length:0)} أقسام`,dashRows,false)}
@@ -2801,7 +2799,6 @@ document.addEventListener('click',function(e){
  if(scope==='section'&&window.factorySummaryLayout)window.factorySummaryLayout.moveSection(key,dir);
  else if(scope==='metric'&&window.factorySummaryLayout)window.factorySummaryLayout.moveMetric(key,dir);
  else if(scope==='summary'&&window.factorySummaryLayout)window.factorySummaryLayout.move(key,dir);
- else if(scope==='action'&&window.factorySummaryLayout)window.factorySummaryLayout.moveAction(key,dir);
  else if(scope==='dashkpi'&&window.factoryDashLayout)window.factoryDashLayout.moveKpi(key,dir);
  else if(scope==='dashboard'&&window.factoryDashLayout){
   const order=window.factoryDashLayout.order(),index=order.indexOf(key),next=index+dir;
@@ -2823,7 +2820,6 @@ document.addEventListener('click',function(e){
  const SCOPE_ORDER={
   section:{get:()=>window.factorySummaryLayout.sections(),set:k=>window.factorySummaryLayout.setSections(k)},
   metric:{get:()=>window.factorySummaryLayout.metrics(),set:k=>window.factorySummaryLayout.setMetricOrder(k)},
-  action:{get:()=>window.factorySummaryLayout.actions(),set:k=>window.factorySummaryLayout.setActionOrder(k)},
   summary:{get:()=>window.factorySummaryLayout.order(),set:k=>window.factorySummaryLayout.setOrder(k)},
   dashboard:{get:()=>window.factoryDashLayout.order(),set:k=>window.factoryDashLayout.setOrder(k)},
   dashkpi:{get:()=>window.factoryDashLayout.kpis(),set:k=>window.factoryDashLayout.setKpiOrder(k)},
@@ -2940,7 +2936,6 @@ document.addEventListener('change',function(e){
   const scope=visible.dataset.layoutVisible;
   if(scope==='section'&&window.factorySummaryLayout)window.factorySummaryLayout.setSectionVisible(visible.dataset.layoutKey,visible.checked);
   else if(scope==='metric'&&window.factorySummaryLayout)window.factorySummaryLayout.setMetricVisible(visible.dataset.layoutKey,visible.checked);
-  else if(scope==='action'&&window.factorySummaryLayout)window.factorySummaryLayout.setActionVisible(visible.dataset.layoutKey,visible.checked);
   else if(scope==='dashkpi'&&window.factoryDashLayout)window.factoryDashLayout.setKpiVisible(visible.dataset.layoutKey,visible.checked);
   else if(window.factoryDashLayout)window.factoryDashLayout.setVisible(visible.dataset.layoutKey,visible.checked);
   if(typeof render==='function')render();
