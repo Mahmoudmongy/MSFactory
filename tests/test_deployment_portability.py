@@ -494,8 +494,8 @@ def test_preview_deploy_rejects_refs_that_do_not_contain_main():
     source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
 
     assert "git fetch origin --no-tags +refs/heads/main:refs/remotes/origin/main +refs/heads/preview:refs/remotes/origin/preview" in source
-    assert 'git merge-base --is-ancestor origin/main "$TESTED_SHA"' in source
-    assert 'current_preview="$(git rev-parse origin/preview)"' in source
+    assert "git merge-base --is-ancestor origin/main \"$TESTED_SHA\"" in source
+    assert "current_preview=\"$(git rev-parse origin/preview)\"" in source
     assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
     assert 'grep -Fq "$MSFACTORY_CLOUDFLARE_ACCOUNT_ID" /tmp/cloudflare-whoami.txt' in source
     assert "Set the repository variable MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
@@ -618,3 +618,9 @@ def test_preview_only_pr57_promotion_never_deploys_production():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
     assert "!contains(github.event.workflow_run.head_commit.message, '[preview-only:PR-57]')" in source
+
+
+def test_ci_push_trigger_includes_feat_branch_pattern():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "'feat/**'" in source
