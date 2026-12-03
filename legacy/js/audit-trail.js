@@ -478,6 +478,19 @@ function applyLanguage() {
   if (search) search.placeholder = text('بحث بالمرجع أو البيان أو العملية','Search by reference, description or operation');
   const user = panel.querySelector('#factory-audit-user');
   if (user) user.placeholder = text('اسم المستخدم أو معرّفه','User name or ID');
+  const exportButton=panel.querySelector('#factory-audit-export');
+  if(exportButton)exportButton.textContent=text('تصدير (Excel)','Export (Excel)');
+  const clearButton=panel.querySelector('#factory-audit-clear');
+  if(clearButton)clearButton.textContent=text('مسح الفلاتر','Clear filters');
+  const periodToggle=panel.querySelector('#factory-audit-period-toggle');
+  if(periodToggle)periodToggle.textContent=text('تحديد الفترة','Custom period');
+  const applyButton=panel.querySelector('#factory-audit-period-apply');
+  if(applyButton)applyButton.textContent=text('تطبيق','Apply');
+  const periodLabels={y:['السنة','Year'],m:['الشهر','Month'],w:['الأسبوع','Week'],d:['اليوم','Today']};
+  panel.querySelectorAll('[data-audit-period]').forEach(button=>{
+    const labels=periodLabels[button.dataset.auditPeriod];
+    if(labels)button.textContent=text(labels[0],labels[1]);
+  });
   renderRows();
 }
 
