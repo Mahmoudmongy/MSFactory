@@ -637,3 +637,7 @@ def test_production_screen_applies_the_selected_warehouse_filter():
     assert '["wh","sel","المخزن"' in production
     assert '(!fv(key,"wh")||String(o.wh)===String(fv(key,"wh")))' in production
     assert '...(S.wh||[]).filter(w=>w.active!==false&&!w.isGroup).map(w=>[String(w.id),whPath(w.id)])' in production
+
+def test_item_catalog_restores_the_saved_default_warehouse():
+    read_bridge = (ROOT / "legacy" / "js" / "read-bridge.js").read_text(encoding="utf-8")
+    assert "wh: row.default_warehouse_id ?? 0" in read_bridge
