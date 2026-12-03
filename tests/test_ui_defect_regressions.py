@@ -172,3 +172,17 @@ def test_customer_supplier_editor_uses_requested_field_ratios_and_smart_location
     assert 'if($("#geoAddBtn")&&!$("#geoAddBtn").disabled)' in app
     assert ".factory-party-primary{grid-template-columns:minmax(0,3fr) minmax(0,2fr) minmax(0,1fr)}" in css
     assert ".factory-party-address{grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto}" in css
+
+
+def test_inventory_screen_can_create_item_groups_through_existing_company_scoped_rpc():
+    stock = _read(LEGACY / "js" / "ui" / "screens" / "stock.js")
+    bridge = _read(LEGACY / "js" / "write-bridge.js")
+    supabase = _read(LEGACY / "js" / "supabase.js")
+    css = _read(LEGACY / "css" / "msfactory-rebuild.css")
+    assert 'onclick="itemGroupForm()"' in stock
+    assert "function itemGroupForm()" in stock and "function saveItemGroup()" in stock
+    assert "window.__factoryCreateItemGroup({name,parent_id})" in stock
+    assert "window.__factoryCreateItemGroup = (payload) => serializeUiMutation" in bridge
+    assert "json('/inventory/groups', 'POST', { name, parent_id: parentId })" in bridge
+    assert "supabase.rpc('create_item_group'" in supabase
+    assert "factory-item-group-form" in css
