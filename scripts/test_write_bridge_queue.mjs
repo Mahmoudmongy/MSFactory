@@ -47,6 +47,29 @@ test('failed refresh blocks later writes until a successful reconciliation', asy
   assert.equal(queue.needsReconciliation, false);
 });
 
+test('offline writes are rejected before queueing and never replay on reconnect', async () => {
+  const events = [];
+  let online = false;
+  const queue = createWriteQueue({
+    refresh: async () => { events.push('refresh'); return true; },
+    notify: (message) => events.push(message),
+    onError: () => {},
+    isOnline: () => online,
+  });
+
+  await assert.rejects(
+    queue.enqueue('offline', [], async () => events.push('offline-write')),
+    /انقطع الاتصال بالإنترنت/,
+  );
+  assert.equal(events.some((event) => event === 'offline-write'), false);
+  assert.equal(events.some((event) => event === 'refresh'), false);
+
+  online = true;
+  await queue.enqueue('online', [], async () => events.push('online-write'));
+  assert.deepEqual(events.slice(-1), ['online-write']);
+  assert.equal(events.includes('offline-write'), false);
+});
+
 test('legacy save handlers including company settings use the reconciled queue', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
