@@ -969,7 +969,7 @@ button.factory-icon-action{
 .filter-card .filter-actions .g,.filter-card .filter-actions button{box-sizing:border-box;min-height:38px;height:38px;padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:600;line-height:1.4;white-space:nowrap;margin:0}
 .filter-card .filter-actions .filter-quick-period{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
 .filter-card .filter-actions .filter-quick-period[aria-pressed="true"],.filter-card .filter-actions .filter-quick-period.on{background:var(--pr-fill,var(--pr));color:var(--on-pr,#fff);border-color:var(--pr-fill,var(--pr))}
-.filter-card .filter-actions .filter-clear,.home-period-card .home-period-actions .filter-clear{background:var(--filter-clear-bg);color:var(--filter-clear-text);border:1px solid var(--filter-clear-border)}
+.filter-card .filter-actions .filter-clear,.home-period-card .home-period-actions .filter-clear,.dash-period-actions .filter-clear{background:var(--filter-clear-bg);color:var(--filter-clear-text);border:1px solid var(--filter-clear-border)}
 .filter-card .filter-actions .filter-date-toggle,.filter-card .filter-actions .filter-export{background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
 .filter-card .filter-date-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));align-items:end;gap:9px 10px;padding-top:10px;margin-top:10px;border-top:1px solid var(--bd)}
 .filter-card .filter-date-panel[hidden]{display:none}
