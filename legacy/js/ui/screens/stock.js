@@ -3,10 +3,42 @@ function itemGroupForm(){
  if(!(window.factoryCanManageItemGroups?.()??can("edit")))return;
  const groups=Array.isArray(S.itemGroups)?S.itemGroups:[];
  const options='<option value="">بدون مجموعة رئيسية</option>'+U(groups,g=>'<option value="'+g.id+'">'+factoryEsc(g.name_ar||g.name||"")+'</option>').join("");
- const list=groups.map(g=>'<div class="factory-item-group-row"><span>'+factoryEsc(g.name_ar||g.name||"")+'</span><small>'+(g.parent_id?'مجموعة فرعية':'مجموعة رئيسية')+'</small></div>').join("")||'<p class="muted">لا توجد مجموعات أصناف حتى الآن.</p>';
+ const list=groups.map(g=>{const id=Number(g.id);return '<div class="factory-item-group-row"><div class="factory-item-group-copy"><span>'+factoryEsc(g.name_ar||g.name||"")+'</span><small>'+(g.parent_id?'مجموعة فرعية':'مجموعة رئيسية')+'</small></div><div class="factory-item-group-actions"><button type="button" class="g" onclick="editStockItemGroup('+id+')">تعديل</button><button type="button" class="g danger" onclick="deleteStockItemGroup('+id+')">حذف</button></div></div>';}).join("")||'<p class="muted">لا توجد مجموعات أصناف حتى الآن.</p>';
  sh('<h3>إدارة مجموعات الأصناف</h3><div class="factory-item-groups-list">'+list+'</div><div class="factory-item-group-form"><label>اسم المجموعة<input id="factory-item-group-name" maxlength="120" placeholder="مثال: أقمشة"></label><label>المجموعة الرئيسية<select id="factory-item-group-parent">'+options+'</select></label><div class="row fpage-actions"><button type="button" onclick="saveItemGroup()">إضافة المجموعة</button>'+bk+'</div></div>');
  $("#factory-item-group-name")?.focus();
 }
+async function editStockItemGroup(id){
+ if(!(window.factoryCanManageItemGroups?.()??can("edit")))return;
+ const group=(S.itemGroups||[]).find(g=>Number(g.id)===Number(id));if(!group)return;
+ const name=prompt("اسم مجموعة الأصناف",group.name_ar||group.name||"");
+ if(name===null)return;
+ const cleanName=String(name).trim();
+ if(!cleanName){toast("اكتب اسم المجموعة");return;}
+ const duplicate=(S.itemGroups||[]).some(g=>Number(g.id)!==Number(id)&&String(g.name_ar||g.name||"").trim().toLocaleLowerCase("ar")===cleanName.toLocaleLowerCase("ar")&&Number(g.parent_id||0)===Number(group.parent_id||0));
+ if(duplicate){toast("اسم المجموعة موجود بالفعل داخل نفس المستوى");return;}
+ try{
+  if(typeof window.__factoryUpdateItemGroup!=="function")throw new Error("خدمة تعديل المجموعات غير جاهزة");
+  const updated=await window.__factoryUpdateItemGroup({id:Number(id),name:cleanName,parent_id:group.parent_id||null});
+  if(!updated?.id)return;
+  toast("تم تعديل المجموعة");
+  cl();itemGroupForm();
+ }catch(error){toast(error?.message||"تعذر تعديل المجموعة");}
+}
+async function deleteStockItemGroup(id){
+ if(!(window.factoryCanManageItemGroups?.()??can("edit")))return;
+ const group=(S.itemGroups||[]).find(g=>Number(g.id)===Number(id));if(!group)return;
+ if(!confirm("حذف مجموعة الأصناف «"+(group.name_ar||group.name||"")+"»؟ لا يمكن حذف مجموعة مرتبطة بأصناف أو مجموعات فرعية."))return;
+ try{
+  if(typeof window.__factoryDeleteItemGroup!=="function")throw new Error("خدمة حذف المجموعات غير جاهزة");
+  const result=await window.__factoryDeleteItemGroup(id);
+  if(result===false)return;
+  toast("تم حذف المجموعة");
+  cl();itemGroupForm();
+ }catch(error){toast(error?.message||"تعذر حذف المجموعة");}
+}
+window.editStockItemGroup=editStockItemGroup;
+window.deleteStockItemGroup=deleteStockItemGroup;
+
 async function saveItemGroup(){
  if(!(window.factoryCanManageItemGroups?.()??can("edit")))return;
  const name=$("#factory-item-group-name")?.value.trim()||"";
