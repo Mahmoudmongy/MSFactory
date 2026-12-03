@@ -1613,6 +1613,15 @@ def test_runtime_error_tracker_records_http_failures_with_method_status_and_reda
     assert "SENSITIVE_KEYS.test(key) ? '[REDACTED]'" in redaction
 
 
+def test_filter_clear_action_has_theme_aware_hover_focus_and_disabled_states() -> None:
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ":root{--filter-clear-bg:#fce7f3" in css
+    assert ':root[data-theme="dark"]{--filter-clear-bg:#4a2036' in css
+    assert ".filter-card .filter-actions .filter-clear:hover:not(:disabled)" in css
+    assert ".filter-card .filter-actions .filter-clear:focus-visible" in css
+    assert ".filter-card .filter-actions .filter-clear:disabled" in css
+
+
 def test_partner_statement_hides_invoice_reversal_with_allocations_or_active_returns_and_reversed_vouchers() -> None:
     app = read("legacy/js/app.js")
     start = app.index("function partnerStatementActions(row)")
