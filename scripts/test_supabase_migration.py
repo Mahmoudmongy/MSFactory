@@ -314,7 +314,7 @@ def main() -> None:
             raise RuntimeError("Live RPC reconciliation migration did not install all nine canonical functions")
         expected_rpc_hashes = {
             "update_item": "cb767b822057f31c93f40f0be4e442a6",
-            "factory_load_bootstrap": "aab3a63ff26c136bf981f1c4e63bf2c9",
+            "factory_load_bootstrap": "c07ebcb40e158c3c29c94a416182ce57",
             "archive_manager_import_copy": "d803923786a78dc75c76ed582eb52038",
             "import_manager_transactions": "1fe5501c71a40c82bdd01373d02e88dd",
             "value_manager_import_stock": "ccef9b93bd3bd4ba7655c1b8934f1831",
@@ -3988,6 +3988,7 @@ def main() -> None:
                 )
                 assert float(bootstrap_item["wholesale_price"]) == 11
                 assert bootstrap_item["description"] == "موديل اختبار"
+                assert int(bootstrap_item["default_warehouse_id"]) == int(raw_wh)
                 assert bootstrap_item["image_url"] == "data:image/png;base64,AA=="
     
             manual_item = unpack_json(conn.execute(
