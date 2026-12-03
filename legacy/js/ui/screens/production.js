@@ -12,7 +12,7 @@ function factoryRenderProductionScreen(){
  const selected=orders.find(o=>String(o.id)===String(factoryProductionSelection))||(orders.length?orders[0]:null);
  if(selected)factoryProductionSelection=String(selected.id);
  return ph(N.prod,(can("edit")?'<button type="button" class="new" onclick="poForm()">+ أمر إنتاج جديد</button>':'')+'<button type="button" class="g" onclick="exportActiveTable()">تصدير Excel</button>')+
-  fbar(key,[["q","text","رقم الأمر أو الصنف أو البيان"],["st","sel","الحالة",[["","الكل"],["0","جديد"],["1","قيد التنفيذ"],["2","مكتمل"]]],["from","date","من تاريخ"],["to","date","إلى تاريخ"],["wh","sel","المخزن",[["","كل المخازن"],...(S.wh||[]).map(w=>[String(w.id),whPath(w.id)])],false,1]])+
+  fbar(key,[["q","text","رقم الأمر أو الصنف أو البيان"],["st","sel","الحالة",[["","الكل"],["0","جديد"],["1","قيد التنفيذ"],["2","مكتمل"]]],["from","date","من تاريخ"],["to","date","إلى تاريخ"],["wh","sel","المخزن",[["","كل المخازن"],...(S.wh||[]).filter(w=>w.active!==false&&!w.isGroup).map(w=>[String(w.id),whPath(w.id)])],false,1]])+
   '<div class="factory-table-scroll"><table class="l factory-custom-filtered factory-production-table"><thead><tr><th>التاريخ</th><th>رقم الأمر</th><th>الصنف النهائي</th><th>الكمية المطلوبة / المستلمة</th><th>المخزن</th><th>المواد</th><th>الحالة</th><th class="factory-action-column">الإجراءات</th><th data-column-default-hidden="true">تاريخ الاستحقاق</th><th data-column-default-hidden="true">البيان</th><th data-column-default-hidden="true">إجمالي التكلفة</th></tr></thead><tbody>'+(rows||'<tr><td colspan="11" class="mu">لا توجد أوامر إنتاج مطابقة</td></tr>')+'</tbody></table></div>'+
   (selected?renderProductionDetails(selected):'<div class="card mu">اختر أمر إنتاج لعرض تفاصيل المواد والتكاليف.</div>');
 }
