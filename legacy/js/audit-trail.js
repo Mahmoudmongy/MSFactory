@@ -267,7 +267,7 @@ function auditActions(row) {
   );
   const posted=source==='doc'?!draft&&!returnInvoice&&!hasActivePayment&&!hasActiveReturn
     :source==='po'?Number(record.st)===1
-    :source==='je'?(['manual','cash_transfer'].includes(String(record.source_type||''))&&(state.L||[]).some(line=>String(line.rid)===String(record.id)&&['je','cash_transfer'].includes(line.src)))
+    :source==='je'?(record.source_type==='manual'&&!Number(record.sourceId||record.source_id||0)&&!record.reverses_entry_id&&(state.L||[]).some(line=>String(line.rid)===String(record.id)&&line.src==='je'))
     :source==='wo'?true
     :true;
   const reversed=['void','reversed','cancelled'].includes(statusValue)||
@@ -288,7 +288,7 @@ function auditActions(row) {
       else
         html+='<button type="button" class="g factory-icon-action" disabled title="'+text('لا يمكن تعديل أمر إنتاج بدأ التنفيذ أو اكتمل','A started or completed production order cannot be edited')+'">'+text('غير متاح','Unavailable')+'</button>';
     }else if(source==='je'){
-      if(record.source_type==='manual'&&!record.is_cash_only&&!record.manager_read_only&&!record.reversed_by_entry_id)
+      if(record.source_type==='manual'&&!Number(record.sourceId||record.source_id||0)&&!record.is_cash_only&&!record.manager_read_only&&!record.reversed_by_entry_id&&!record.reverses_entry_id)
         html+='<button type="button" class="g factory-icon-action" data-audit-action="edit" data-source="je" data-screen="'+esc(permissionScreen)+'" data-record-id="'+id+'" title="'+text('تعديل قيد اليومية','Edit journal entry')+'">'+text('تعديل','Edit')+'</button>';
       else
         html+='<button type="button" class="g factory-icon-action" disabled title="'+text(record.is_cash_only?'التحويل البنكي يُصحّح بالتراجع وتسجيل تحويل بديل':'القيد مرتبط بمصدر أو تم عكسه ولا يمكن تعديله مباشرة','Source-generated or reversed journal entries cannot be edited')+'">'+text('غير متاح','Unavailable')+'</button>';
