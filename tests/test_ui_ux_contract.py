@@ -1268,3 +1268,22 @@ def test_summary_period_actions_follow_requested_rtl_order_and_migrate_legacy_pr
 
     css = read("legacy/css/msfactory-rebuild.css")
     assert "direction:ltr;flex-direction:row-reverse" in css
+
+
+def test_dashboard_period_actions_match_the_summary_rtl_reading_order():
+    dashboard = read("legacy/js/ui/screens/dashboard.js")
+    start = dashboard.index("function periodBar()")
+    end = dashboard.index("function wirePeriodBar()", start)
+    period = dashboard[start:end]
+    positions = [
+        period.index("data-period-export"),
+        period.index("data-period-toggle"),
+        period.index("data-period-reset"),
+        period.index("dash-period-presets"),
+    ]
+    assert positions == sorted(positions)
+    assert '["today","week","month","year"]' in period
+
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".home-period-card .home-period-actions" in css
+    assert "flex-direction:row-reverse" in css
