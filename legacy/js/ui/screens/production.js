@@ -1,7 +1,7 @@
 /* MSFactory UI — production orders screen renderer. */
 function factoryRenderProductionScreen(){
  const key="prod",query=fv(key,"q");
- const orders=[...(S.po||[])].filter(o=>(!query||ci(o.no,query)||ci(pnm(o),query)||ci(o.desc,query))&&(!fv(key,"st")||String(o.st)===String(fv(key,"st")))&&fin(key,o.date)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(Number(b.ts)||0)-(Number(a.ts)||0));
+ const orders=[...(S.po||[])].filter(o=>(!query||ci(o.no,query)||ci(pnm(o),query)||ci(o.desc,query))&&(!fv(key,"st")||String(o.st)===String(fv(key,"st")))&&(!fv(key,"wh")||String(o.wh)===String(fv(key,"wh")))&&fin(key,o.date)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(Number(b.ts)||0)-(Number(a.ts)||0));
  const rows=U(orders,o=>{
   const quantity=o.st==2?(o.rec||[]).reduce((n,r)=>n+(Number(r.qty)||0),0):poQty(o),status=["جديد","قيد التنفيذ","مكتمل"][Number(o.st)]||"غير محدد";
   const actions='<span class="factory-row-actions"><button type="button" class="g factory-icon-action" title="عرض تفاصيل المواد والتكاليف" aria-label="عرض تفاصيل المواد والتكاليف" onclick="showProductionDetails('+jsArg(String(o.id))+')">◉</button><button type="button" class="g factory-icon-action" title="طباعة باركود الأمر" aria-label="طباعة باركود الأمر" onclick="poLb('+jsArg(String(o.id))+')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16M6 4v16M9 4v16M12 4v16M16 4v16M19 4v16M22 4v16"/></svg></button><button type="button" class="g factory-icon-action" title="طباعة أمر الإنتاج" aria-label="طباعة أمر الإنتاج" onclick="poPrint('+jsArg(String(o.id))+')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/><path d="M18 11h.01"/></svg></button>'+
