@@ -98,7 +98,7 @@ def test_unchanged_dialog_close_does_not_rebuild_the_underlying_screen():
     dialogs = (ROOT / "legacy/js/ui/dialogs.js").read_text(encoding="utf-8")
     assert 'window.__factoryNeedsRenderOnModalClose=true' in app
     assert 'skipReset:true,skipRender:!needsRender' in app
-    assert 'if(t.kind==="screen"&&!options.skipRender)render()' in app
+    assert 'if(t.kind=="screen"&&!options.skipRender)render()' in app
     assert 'const needsRender=window.__factoryNeedsRenderOnModalClose===true' in app
     assert 'skipRender:!needsRender' in app
     assert 'window.__factoryNeedsRenderOnModalClose=false' in dialogs
