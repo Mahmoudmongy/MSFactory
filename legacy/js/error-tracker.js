@@ -134,10 +134,22 @@ function install() {
   const originalFetch = window.fetch;
   if (typeof originalFetch === 'function') {
     window.fetch = function patchedFetch(...args) {
-      return originalFetch.apply(this, args).catch(error => {
+      const request = args[0];
+      const method = String(args[1]?.method || request?.method || 'GET').toUpperCase();
+      const requestUrl = String(request?.url || request || '').slice(0, 300);
+      return originalFetch.apply(this, args).then(response => {
+        if (response.status >= 500 || response.status === 429) {
+          trackError(new Error('HTTP ' + response.status + ' ' + String(response.statusText || '').slice(0, 120)), {
+            severity: response.status >= 500 ? 'error' : 'warning',
+            fallback: response.status === 429 ? 'الخادم يطلب تقليل عدد الطلبات.' : 'أعاد الخادم خطأ أثناء معالجة الطلب.',
+            context: { request: requestUrl, method, status: response.status },
+          });
+        }
+        return response;
+      }).catch(error => {
         trackError(error, {
           fallback: 'تعذر الاتصال بالخادم.',
-          context: { request: String(args[0]?.url || args[0] || '').slice(0, 300) },
+          context: { request: requestUrl, method },
         });
         throw error;
       });
