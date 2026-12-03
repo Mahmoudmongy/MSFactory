@@ -1828,7 +1828,11 @@ function commitFilterDateGroup(key){
  const card=[...document.querySelectorAll(".filter-card[data-filter-group]")].find(x=>x.dataset.filterGroup===key);
  if(!card)return;
  FL[key]=FL[key]||{};
- Object.assign(FL[key],FILTER_DATE_PENDING[key]||{});
+ const pending=FILTER_DATE_PENDING[key]||{},current=FL[key],period=factoryReportingPeriod();
+ const from=Object.prototype.hasOwnProperty.call(pending,"from")?pending.from:(current.from??period.from);
+ const to=Object.prototype.hasOwnProperty.call(pending,"to")?pending.to:(current.to??period.to);
+ if(from&&to&&from>to){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية");return;}
+ Object.assign(current,pending);
  delete FILTER_DATE_PENDING[key];
  render();
 }
