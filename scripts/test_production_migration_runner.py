@@ -1,6 +1,7 @@
 """Guard the manual Production migration runner against list/history drift."""
 import ast
 import pathlib
+import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APPLY_PATH = ROOT / "scripts/apply_migrations.py"
@@ -143,6 +144,26 @@ assert "has_function_privilege" in verify_source
 normalized_verify = "".join(verify_source.lower().split())
 assert "anon_reverse_journal" in verify_source
 assert "authenticated_reverse_journal" in verify_source
+
+least_privilege_match = re.search(
+    r"for key in \\((.*?)\\):\\n\\s+if grants\\.get\\(key\\) is not False",
+    verify_source,
+    re.S,
+)
+authenticated_grants_match = re.search(
+    r"for key in \\((.*?)\\):\\n\\s+if grants\\.get\\(key\\) is not True",
+    verify_source,
+    re.S,
+)
+assert least_privilege_match and authenticated_grants_match
+least_privilege_keys = ast.literal_eval("(" + least_privilege_match.group(1) + ")")
+authenticated_grant_keys = ast.literal_eval("(" + authenticated_grants_match.group(1) + ")")
+for private_helper in (
+    "authenticated_private_post_journal",
+    "authenticated_private_reverse_journal",
+):
+    assert private_helper in least_privilege_keys
+    assert private_helper not in authenticated_grant_keys
 assert "v_original.source_typeisdistinctfrom'manual'" in normalized_verify
 for deployment in (preview_workflow_source, production_workflow_source):
     assert "group: msfactory-production-schema-and-deploy" in deployment
