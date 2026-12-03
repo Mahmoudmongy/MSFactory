@@ -459,6 +459,8 @@ def test_journal_screen_and_edit_entry_flow_hide_source_linked_or_reversed_journ
     assert '!j.reverses_entry_id&&!j.reversed_by_entry_id' in journal
     assert 'j.source_type!=="manual"||Number(j.sourceId||j.source_id||0)!==0' in APP
     assert 'record.source_type!=="manual"||Number(record.sourceId||record.source_id||0)!==0' in APP
+    assert 'record.source_type==="manual"&&!record.manager_read_only&&!Number(record.sourceId||record.source_id||0)' in APP
+    assert '!record.reverses_entry_id&&!record.reversed_by_entry_id' in APP
     assert "previous.source_type !== 'manual' || Number(previous.sourceId || previous.source_id || 0) !== 0" in BRIDGE
     assert 'source_type:"manual",sourceId:0,is_cash_only:false' in APP
     assert 'source_type:"manual",sourceId:0,is_cash_only:true' in APP
