@@ -320,3 +320,5 @@
 - لم تُشغّل Regression أو Build أو CI على SHA أعلاه؛ مرحلة الاختبارات النهائية لم تبدأ بعد. لا PR نهائي أو دمج أو نشر جديد.
 - تم التأكد أن ملفات القواعد الثلاثة `AGENTS.md` و`docs/AI_AGENT_WORKFLOW_AR.md` و`tests/test_project_rules_doc.py` تطابق محتوى `main` الحالي، بما فيه AGENTS v2.4 والقسم 18.
 - قيود التحقق الخارجي كما هي: الشاشات الداخلية تتطلب جلسة مصادقة مصرحاً بها، وإضافة المتصفح لا تملك Host permission لـPreview، وDesktop Commander Offline. لذلك AC-50/H4 يبقيان PARTIAL، وG3/G5 يبقيان BLOCKED/PARTIAL إلى حين قياس الأداء الحقيقي.
+
+- **مزامنة تاريخ Main قبل التسليم:** أُضيفت أحدث نسخة `main` (SHA `f911110598b0e1d035a5da4189599db3ebb250e2`) كوالد ثانٍ لفرع التنفيذ عبر merge commit `e682322ed0bfa820ed7652d1f705c370fcaba652`، ثم حُرّك ref بتحديث fast-forward مع expected SHA؛ لم يُستخدم Force Push ولم تتغير شجرة الملفات. بذلك يصبح شرط `merge-base --is-ancestor origin/main` في Workflow المعاينة محققاً بعد دمج PR إلى `preview`.
