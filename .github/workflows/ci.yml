@@ -150,9 +150,28 @@ jobs:
       - name: Test Supabase migration and tenant RLS on disposable PostgreSQL
         run: python scripts/test_supabase_migration.py
 
+      - name: Prepare forward migrations after recovered production baseline
+        shell: bash
+        run: |
+          forward_dir="$RUNNER_TEMP/msfactory-forward-migrations"
+          mkdir -p "$forward_dir"
+          baseline_file="$(find supabase/migration-reconciliation-candidate -maxdepth 1 -type f -name '*.sql' -printf '%f\\n' | sort | tail -n 1)"
+          baseline_version="${baseline_file%%_*}"
+          test -n "$baseline_version"
+          for migration in supabase/migrations/*.sql; do
+            filename="${migration##*/}"
+            version="${filename%%_*}"
+            if [[ "$version" > "$baseline_version" ]]; then
+              cp "$migration" "$forward_dir/"
+            fi
+          done
+          forward_count="$(find "$forward_dir" -maxdepth 1 -type f -name '*.sql' | wc -l)"
+          test "$forward_count" -gt 0
+          echo "Recovered baseline: $baseline_version"
+          echo "Forward migrations prepared: $forward_count"
       - name: Replay recovered production history plus forward deltas on disposable PostgreSQL
         env:
-          MSFACTORY_MIGRATION_DIRS: supabase/migration-recovery:supabase/migration-reconciliation-candidate
+          MSFACTORY_MIGRATION_DIRS: supabase/migration-recovery:supabase/migration-reconciliation-candidate:${{ runner.temp }}/msfactory-forward-migrations
         run: python scripts/test_supabase_migration.py
 
       - name: Export replayed schema manifest for live reconciliation
