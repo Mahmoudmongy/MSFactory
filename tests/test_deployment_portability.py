@@ -510,6 +510,8 @@ def test_production_deploy_requires_current_main_and_live_supabase_target():
     assert "github.event.workflow_run.event == 'push'" in source
     assert "github.event.workflow_run.head_branch == 'main'" in source
     assert "git merge-base --is-ancestor origin/main HEAD" in source
+    assert "Reconfirm Main head immediately before Worker deployment" in source
+    assert "Main advanced while Production migrations were being applied" in source
     assert "lwdoxnetioqtgmkloygp" in source
     assert "wgdldjvmjrvpzqivauii.supabase.co" in source
     assert "MSFACTORY_CLOUDFLARE_ACCOUNT_ID" in source
@@ -598,6 +600,45 @@ def test_preview_deploy_fails_when_cloudflare_token_is_missing():
     assert "exit 1" in token_check
 
 
+def test_preview_deploy_only_triggers_after_green_ci_on_the_dedicated_preview_branch():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
+    ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+
+    assert "workflow_run:" in source
+    assert 'workflows: ["CI"]' in source
+    assert "branches: [preview]" in source
+    assert "github.event.workflow_run.conclusion == 'success'" in source
+    assert "github.event.workflow_run.event == 'push'" in source
+    assert "github.event.workflow_run.head_branch == 'preview'" in source
+    assert "ref: ${{ github.event.workflow_run.head_sha }}" in source
+    assert 'if [ "$current_preview" != "$TESTED_SHA" ]' in source
+    assert "This stale deployment is blocked" in source
+    assert "Reconfirm Preview head immediately before applying Production migrations" in source
+    assert "Reconfirm Preview head immediately before Worker deployment" in source
+    assert "Preview advanced while Production migrations were being applied" in source
+    assert "Preview changed during the build" in source
+    assert "'preview'," in ci
+    assert "on:\n  push:" not in source
+    assert "preview/msfactory-mainline-2026-11-23" not in source
+    assert "feature/msfactory-ui-rebuild-20261126" not in source
+    assert "MSFACTORY_ENV: preview" in source
+
+
+def test_ci_checks_out_the_exact_event_commit_sha():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "ref: ${{ github.event.pull_request.head.sha || github.sha }}" in source
+    assert "github.head_ref || github.ref" not in source
+
+
+def test_preview_only_pr57_promotion_never_deploys_production():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
+    assert "!contains(github.event.workflow_run.head_commit.message, '[preview-only:PR-57]')" in source
+
+
+
 def test_preview_deploy_only_triggers_on_the_dedicated_preview_branch():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "deploy-preview.yml").read_text(encoding="utf-8")
@@ -614,13 +655,9 @@ def test_preview_deploy_only_triggers_on_the_dedicated_preview_branch():
     assert "feature/msfactory-ui-rebuild-20261126" not in source
     assert "MSFACTORY_ENV: preview" in source
 
-def test_preview_only_pr57_promotion_never_deploys_production():
-    root = Path(__file__).resolve().parents[1]
-    source = (root / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
-    assert "!contains(github.event.workflow_run.head_commit.message, '[preview-only:PR-57]')" in source
-
 
 def test_ci_push_trigger_includes_feat_branch_pattern():
     root = Path(__file__).resolve().parents[1]
     source = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "'feat/**'" in source
+
