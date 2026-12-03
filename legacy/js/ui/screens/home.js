@@ -180,13 +180,6 @@ const HOME_METRIC_TITLES={
  avgInvoice:"متوسط الفاتورة",stockUnits:"وحدات المخزون"
 };
 const HOME_METRIC_ORDER=Object.keys(HOME_METRIC_TITLES);
-/* The seven period/action buttons are configurable too, so the layout screen
-   lists them beside the tiles. Keys match the DOM order the reader sees. */
-const HOME_ACTION_TITLES={
- export:"تصدير (Excel)",period:"تحديد الفترة",clear:"مسح الفلاتر",
- year:"السنة",month:"الشهر",week:"الأسبوع",today:"اليوم"
-};
-const HOME_ACTION_ORDER=Object.keys(HOME_ACTION_TITLES);
 const HOME_PREFS_KEY="factory-summary-layout";
 function readHomePrefs(){
  try{return JSON.parse(localStorage.getItem(HOME_PREFS_KEY)||"{}")||{};}
@@ -271,34 +264,5 @@ window.factorySummaryLayout={
   delete p.metricOrder;delete p.metricHidden;
   writeHomePrefs(p);
  },
- /* The period/action buttons are configurable on the same screen, so they need
-   the same four operations as the tiles. */
- actions(){
-  const p=readHomePrefs(),order=(p.actionOrder||[]).filter(k=>k in HOME_ACTION_TITLES);
-  for(const k of HOME_ACTION_ORDER)if(!order.includes(k))order.push(k);
-  return order;
- },
- actionTitles:()=>HOME_ACTION_TITLES,
- actionVisible:key=>!(readHomePrefs().actionHidden||{})[key],
- moveAction(key,dir){
-  const order=window.factorySummaryLayout.actions();
-  const i=order.indexOf(key),j=i+Number(dir);
-  if(i<0||j<0||j>=order.length)return;
-  order.splice(j,0,order.splice(i,1)[0]);
-  const p=readHomePrefs();p.actionOrder=order;writeHomePrefs(p);
- },
- /* Drag-and-drop needs to write a whole new order at once; the arrow buttons
-    only ever move one step, which is why they could get by with moveAction. */
- setActionOrder(keys){
-  const p=readHomePrefs();
-  p.actionOrder=(keys||[]).filter(k=>k in HOME_ACTION_TITLES);
-  writeHomePrefs(p);
- },
- setActionVisible(key,visible){
-  const p=readHomePrefs();p.actionHidden=p.actionHidden||{};
-  p.actionHidden[key]=!visible;writeHomePrefs(p);
- },
- resetActions(){
-  const p=readHomePrefs();delete p.actionOrder;delete p.actionHidden;writeHomePrefs(p);
- }
+
 };
