@@ -1179,7 +1179,8 @@ body.factory-preview-viewport .filter-card>.filter-controls>.factory-global-sear
 .fpage .row.doc-row-triad>div>input{width:100%;min-width:0}
 .fpage .doc-item-field{min-width:0}
 /* Model image + discount share a row; the note below takes the full width. */
-.fpage .row.doc-row-media{grid-template-columns:minmax(0,1fr) minmax(124px,180px)}
+.fpage .row.doc-row-media{grid-template-columns:minmax(124px,180px) minmax(0,1fr)}
+.fpage .row.doc-row-media-return{grid-template-columns:minmax(0,1fr)}
 .fpage .row.doc-row-media>div{min-width:0}
 .fpage .row.doc-row-media .doc-media-field{display:flex;flex-direction:column;gap:0}
 .fpage .row.doc-row-media input[type="file"]{height:auto;min-height:38px;padding:5px 8px;font-size:13px!important}
