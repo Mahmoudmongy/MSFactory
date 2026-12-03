@@ -2219,3 +2219,5 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-partner-statement-table td:nth-child(4){white-space:normal;overflow-wrap:anywhere}
 .factory-partner-statement-table td:nth-child(5),.factory-partner-statement-table td:nth-child(6),.factory-partner-statement-table td:nth-child(7){direction:ltr;text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 .factory-statement-closing{font-weight:800;background:var(--brand-soft)}
+
+.factory-partner-statement-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;overflow-wrap:anywhere;line-height:1.35;max-height:2.7em}
