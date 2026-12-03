@@ -1489,47 +1489,6 @@ function wrapScreenVisibilitySave() {
     window[name] = wrapped;
   }
 }
-  window.__factoryCreateItemGroup = (payload) => serializeUiMutation(async () => {
-    const name = String(payload?.name || '').trim();
-    const parentId = payload?.parent_id ? Number(payload.parent_id) : null;
-    if (!name) throw new Error('اكتب اسم المجموعة');
-    const created = await json('/inventory/groups', 'POST', { name, parent_id: parentId });
-    const row = Array.isArray(created) ? created[0] : created;
-    if (!row?.id) throw new Error('لم يتم استلام المجموعة الجديدة من قاعدة البيانات');
-    const state = window.__factoryGetState?.() || {};
-    state.itemGroups = Array.isArray(state.itemGroups) ? state.itemGroups : [];
-    if (!state.itemGroups.some((group) => Number(group.id) === Number(row.id))) {
-      state.itemGroups.push(row);
-    }
-    return row;
-  });
-
-  window.__factoryUpdateItemGroup = (payload) => serializeUiMutation(async () => {
-    const id = Number(payload?.id);
-    const name = String(payload?.name || '').trim();
-    const parentId = payload?.parent_id ? Number(payload.parent_id) : null;
-    if (!id || !name) throw new Error('بيانات المجموعة غير مكتملة');
-    const updated = await json('/inventory/groups/' + id, 'PATCH', { name, parent_id: parentId });
-    const row = Array.isArray(updated) ? updated[0] : updated;
-    if (!row?.id) throw new Error('لم يتم تأكيد تعديل المجموعة من قاعدة البيانات');
-    const state = window.__factoryGetState?.() || {};
-    state.itemGroups = Array.isArray(state.itemGroups) ? state.itemGroups : [];
-    const index = state.itemGroups.findIndex((group) => Number(group.id) === id);
-    if (index >= 0) state.itemGroups[index] = row;
-    else state.itemGroups.push(row);
-    return row;
-  });
-
-  window.__factoryDeleteItemGroup = (groupId) => serializeUiMutation(async () => {
-    const id = Number(groupId);
-    if (!id) throw new Error('معرّف المجموعة غير صحيح');
-    await json('/inventory/groups/' + id, 'DELETE', {});
-    const state = window.__factoryGetState?.() || {};
-    state.itemGroups = (Array.isArray(state.itemGroups) ? state.itemGroups : [])
-      .filter((group) => Number(group.id) !== id);
-    return { id, deleted: true };
-  });
-
   wrapBizSave();
   wrapProfitMarginSave();
   wrapScreenVisibilitySave();
