@@ -130,24 +130,15 @@ function factoryRenderHomeScreen(){
 function homeActionButtons(from,to,open){
  const pressed=k=>{const range=rng(k,factoryPeriodOffset("home",k));return range[0]===from&&range[1]===to?"true":"false"};
  const html={
-  today:'<button type="button" class="g filter-quick-period" data-home-period="d" aria-pressed="'+pressed("d")+'" onclick="hpr(\'d\')">اليوم</button>',
-  week:'<button type="button" class="g filter-quick-period" data-home-period="w" aria-pressed="'+pressed("w")+'" onclick="hpr(\'w\')">الأسبوع</button>',
-  month:'<button type="button" class="g filter-quick-period" data-home-period="m" aria-pressed="'+pressed("m")+'" onclick="hpr(\'m\')">الشهر</button>',
-  year:'<button type="button" class="g filter-quick-period" data-home-period="y" aria-pressed="'+pressed("y")+'" onclick="hpr(\'y\')">السنة</button>',
-  period:'<button type="button" class="g home-period-toggle filter-date-toggle" aria-expanded="'+(open?'true':'false')+'" onclick="toggleHomePeriod(this)">'+(open?'إخفاء الفترة':'تحديد الفترة')+'</button>',
+  export:'<button type="button" class="g home-period-export" onclick="exportHomePeriod()">تصدير (Excel)</button>',
   clear:'<button type="button" class="g filter-clear" onclick="clearHomeFilters()">مسح الفلاتر</button>',
-  export:'<button type="button" class="g home-period-export" onclick="exportHomePeriod()">تصدير (Excel)</button>'
+  period:'<button type="button" class="g home-period-toggle filter-date-toggle" aria-expanded="'+(open?'true':'false')+'" onclick="toggleHomePeriod(this)">'+(open?'إخفاء الفترة':'تحديد الفترة')+'</button>',
+  year:'<button type="button" class="g filter-quick-period" data-home-period="y" aria-pressed="'+pressed("y")+'" onclick="hpr(\'y\')">السنة</button>',
+  month:'<button type="button" class="g filter-quick-period" data-home-period="m" aria-pressed="'+pressed("m")+'" onclick="hpr(\'m\')">الشهر</button>',
+  week:'<button type="button" class="g filter-quick-period" data-home-period="w" aria-pressed="'+pressed("w")+'" onclick="hpr(\'w\')">الأسبوع</button>',
+  today:'<button type="button" class="g filter-quick-period" data-home-period="d" aria-pressed="'+pressed("d")+'" onclick="hpr(\'d\')">اليوم</button>'
  };
- const prefs=readHomePrefs(),saved=(prefs.actionOrder||[]).filter(k=>html[k]);
- const legacyDefault=["today","week","month","period","clear","export"];
- const legacyDefaultWithYear=["today","week","month","year","period","clear","export"];
- const legacyRequested=["export","period","clear","month","week","today"];
- let order=saved.length?saved.slice():[];
- if(saved.join("|")===legacyDefault.join("|")||saved.join("|")===legacyDefaultWithYear.join("|"))order=[];
- else if(saved.join("|")===legacyRequested.join("|"))order=["export","period","clear","year","month","week","today"];
- for(const k of HOME_ACTION_ORDER)if(!order.includes(k))order.push(k);
- const hidden=prefs.actionHidden||{};
- return order.filter(k=>!hidden[k]).map(k=>html[k]).join("");
+ return [html.export,html.clear,html.period,html.year,html.month,html.week,html.today].join("");
 }
 
 function homeSectionBlocks(alerts,metrics,recentRows){
