@@ -759,9 +759,38 @@ async function saveManagerJournalContact(entryId,lineId,contactId){
  catch(error){toast(arError(error, "تعذر حفظ التعديل"));}
 }
 /* ===== address (governorate -> city) ===== */
-const addrF=(p)=>{p=p||{};return `<div class="row"><select id="gv" onchange="gvChg()"><option value="">المحافظة</option>${U(Object.keys(S.geo),g=>`<option ${p.gov==g?"selected":""}>${g}</option>`)}</select><select id="ct2"><option value="">المدينة</option></select></div><input id="adr" placeholder="العنوان بالتفصيل: شارع / عمارة / دور" value="${p.adr||""}"><div class="row"><input id="ngv" placeholder="إضافة محافظة جديدة"><input id="nct" placeholder="إضافة مدينة للمحافظة المختارة"><button class="g" onclick="geoAdd()">+ إضافة</button></div>`},gvChg=(c)=>{$("#ct2").innerHTML=`<option value="">المدينة</option>`+U(S.geo[$("#gv").value]||[],x=>`<option ${c==x?"selected":""}>${x}</option>`)};
-function geoAdd(){const g=$("#ngv").value.trim(),c=$("#nct").value.trim();if(g&&!S.geo[g])S.geo[g]=[];const t=g||$("#gv").value;if(c&&t&&!S.geo[t].includes(c))S.geo[t].push(c);sv();const cur=$("#gv").value;$("#gv").innerHTML=`<option value="">المحافظة</option>`+U(Object.keys(S.geo),x=>`<option ${(g||cur)==x?"selected":""}>${x}</option>`);gvChg(c);$("#ngv").value=$("#nct").value=""}
-const rdA=()=>({gov:$("#gv").value,city:$("#ct2").value,adr:$("#adr").value.trim()});
+function updateGeoAddButton(){
+ const gov=$("#gv")?.value.trim()||"",city=$("#ct2")?.value.trim()||"",button=$("#geoAddBtn");
+ if(!button)return;
+ const hasGov=Object.prototype.hasOwnProperty.call(S.geo||{},gov);
+ const hasCity=hasGov&&(S.geo[gov]||[]).some(value=>String(value).trim().toLocaleLowerCase("ar")===city.toLocaleLowerCase("ar"));
+ const canAdd=!!gov&&(!hasGov||(!!city&&!hasCity));
+ button.disabled=!canAdd;
+ button.textContent=hasGov?"+ إضافة مدينة":"+ إضافة محافظة أو مدينة";
+}
+function gvChg(cityValue){
+ const gov=$("#gv")?.value.trim()||"",city=$("#ct2");
+ const cities=S.geo?.[gov]||[];
+ const list=$("#factory-cities");
+ if(list)list.innerHTML=U(cities,value=>'<option value="'+factoryEsc(value)+'"></option>').join("");
+ if(city&&cityValue!==undefined)city.value=cityValue;
+ else if(city&&city.value&&!cities.some(value=>String(value).toLocaleLowerCase("ar")===city.value.trim().toLocaleLowerCase("ar")))city.value="";
+ updateGeoAddButton();
+}
+function geoAdd(){
+ const gov=$("#gv")?.value.trim()||"",city=$("#ct2")?.value.trim()||"";
+ if(!gov){toast("اكتب المحافظة أولاً");return;}
+ const existed=Object.prototype.hasOwnProperty.call(S.geo||{},gov);
+ if(!existed)S.geo[gov]=[];
+ const cityExists=(S.geo[gov]||[]).some(value=>String(value).trim().toLocaleLowerCase("ar")===city.toLocaleLowerCase("ar"));
+ if(!existed||city&&!cityExists){
+  if(city&&!cityExists)S.geo[gov].push(city);
+  sv();gvChg(city);
+  toast(existed?"تمت إضافة المدينة":"تمت إضافة المحافظة"+(city?" والمدينة":""));
+ }
+ updateGeoAddButton();
+}
+const rdA=()=>({gov:$("#gv").value.trim(),city:$("#ct2").value.trim(),adr:$("#adr").value.trim()});
 /* ===== customers / suppliers (merged balances) ===== */
 function partyIsActive(p){return !(p.active===false||p.is_active===false||p.status==="inactive");}
 function saveP(id){if(id&&!can("edit"))return;const n=$("#b1").value.trim(),ph_=$("#b2").value.trim(),old=id?S.partners.find(p=>p.id==id):null;if(!n){toast("اكتب الاسم");return}if(S.partners.some(p=>p.id!=id&&(p.name==n||(ph_&&p.phone==ph_)))){toast("يوجد عميل / مورد بنفس الاسم أو الموبايل");return}if(!$("#b3").checked&&!$("#b4").checked){toast("حدد صفة العميل أو المورد");return}if(!guard())return;const data={name:n,phone:ph_,c:$("#b3").checked?1:0,s:$("#b4").checked?1:0,type:$("#b5").value,...rdA()};if(old)Object.assign(old,data);else{const partnerId=uid();S.partners.push({id:partnerId,cloudId:String(partnerId),...data})}sv();
