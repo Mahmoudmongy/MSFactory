@@ -1598,3 +1598,16 @@ def test_dashboard_manufacturing_chart_drilldown_opens_the_source_stock_movement
     assert "if (source === 'mv' && typeof viewStockMovement === 'function') viewStockMovement(id);" in dashboard
     assert "openBucketDrill(" in dashboard
     assert "data-dash-bucket" in dashboard
+
+
+def test_runtime_error_tracker_records_http_failures_with_method_status_and_redacted_context() -> None:
+    tracker = read("legacy/js/error-tracker.js")
+    assert "response.status >= 500 || response.status === 429" in tracker
+    assert "severity: response.status >= 500 ? 'error' : 'warning'" in tracker
+    assert "context: { request: requestUrl, method, status: response.status }" in tracker
+    assert "context: { request: requestUrl, method }" in tracker
+    assert "sanitizeContext(options.context || {})" in tracker
+    assert "redactUrl(location.href)" in tracker
+    redaction = read("legacy/js/error-redaction.mjs")
+    assert "export function sanitizeContext(value, depth = 0)" in redaction
+    assert "SENSITIVE_KEYS.test(key) ? '[REDACTED]'" in redaction
