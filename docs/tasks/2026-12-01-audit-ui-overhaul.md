@@ -544,3 +544,26 @@ Verification snapshot before this log update: PR #57 was open and ready for revi
 - لم يُدمج PR بعد ولم تُطبق Migrations على Production ولم يحدث أي نشر.
 - التغيير الحالي تحديث توثيق فقط؛ CI سيُعاد على الرأس الجديد قبل الدمج.
 - المتبقي: مراجعة diff النهائي لكل الملفات، دمج Preview ونشره، فحص الشاشات والطباعة والأداء، ثم اعتماد المستخدم للنسخة.
+
+## أحدث حالة موثقة — 3 ديسمبر 2026، بعد CI النهائي
+
+- PR #57 ما زال مفتوحاً وغير مدمج، والهدف `preview`، والفرع `feat/audit-editable-documents-ui-overhaul-20261201`.
+- SHA الذي اجتاز CI: `57a187963d482922671fe379bc42a855812d029f`.
+- حجم PR الحالي: 77 ملفاً، 5,881 إضافة، 976 حذفاً.
+- [CI run 47060765025](https://github.com/Mahmoudmongy/MSFactory/actions/runs/47060765025): **SUCCESS**؛ 890 اختباراً ناجحاً، 0 فشل، Coverage 88.39%، مع نجاح Build وLint وJavaScript/Deno وPostgreSQL وRLS.
+- تم إصلاح مسار CI التاريخي ليعيد تشغيل تاريخ Production المستعاد ثم 23 Migration لاحقة من الفرع الحالي. نجح التسلسل الكامل على PostgreSQL مؤقت؛ بذلك تم اختبار 103 Migration بالترتيب، وليس فقط سلسلة قاعدة جديدة.
+- تم اكتشاف أن Bootstrap بعد Migration إدارة فواتير Manager كان يسقط حقول الصنف التي يستهلكها Read Bridge. أضيفت Migration `20261203050000_restore_item_master_fields_in_bootstrap.sql` لتغليف الدالة الأساسية داخل `private` وإرجاع `default_warehouse_id` و`description` و`wholesale_price` و`image_url` دون تغيير توقيع RPC العام. Migration آمنة لإعادة المحاولة، وتم اختبار إعادة تطبيقها على Testing.
+- تم تعديل Read Bridge لاستخدام المخزن الافتراضي المحفوظ، وإضافة اختبار PostgreSQL يثبت عودة المخزن والموديل وسعر الجملة والصورة بعد Bootstrap.
+- تم تعديل فلتر مخزن أوامر الإنتاج ليشمل المخازن الفرعية غير النشطة أيضاً حتى يمكن تصفية السجلات التاريخية، مع إظهار علامة «غير نشط»؛ المجموعات لا تظهر كخيارات فلترة.
+- تم تطبيق Migration `20261203050000` على `MSFactory-Testing` فقط، والتحقق قراءةً من عودة حقول الأصناف الأربعة والمخزن الافتراضي. أُعيد تنفيذ SQL للتحقق من idempotency. لم تُنشأ بيانات أعمال دائمة.
+- فُحص Production قراءةً فقط: دالة Bootstrap العامة موجودة، اسم الدالة الداخلية الجديد متاح، وصلاحية استخدام schema `private` موجودة للمستخدمين المسجلين. سجل Migrations في Production ما زال ينتهي عند `20261201171729`؛ لم تُطبق أي Migration ولم تُكتب بيانات.
+- PR يحتوي حالياً 15 Migration لاحقة لسجل Production الحالي. Workflow Preview سيطبقها على Schema قاعدة Production المشتركة قبل نشر Preview Worker؛ لن يُنشر Production Worker، ولن تُجرى اختبارات كتابة على قاعدة Production.
+- لم أتمكن من إجراء فحص بصري موثوق من جلسة المتصفح الحالية بسبب عدم منح امتداد المتصفح صلاحية نطاق Preview. لذلك تبقى معاينة Desktop/Tablet/Mobile وLight/Dark والطباعة الفعلية وقياس الأداء **UNVERIFIED**.
+- لم يحدث دمج أو نشر حتى الآن.
+
+### ما تبقى قبل إغلاق المهمة
+
+1. استكمال المراجعة اليدوية لكل hunks في الملفات الـ77، لا الاكتفاء بمراجعة المسارات الحرجة.
+2. دمج PR إلى `preview` بعد اكتمال المراجعة، وانتظار Workflow النشر ومطابقة SHA المنشور.
+3. إجراء Smoke Tests للقراءة فقط على Preview، ثم التحقق البصري على Desktop/Tablet/Mobile وLight/Dark ومعاينة الطباعة وقياس الأداء.
+4. لا يُنشأ PR ترقية إلى `main` ولا يُنشر Production Worker ضمن هذه المهمة.
