@@ -60,7 +60,7 @@ def test_modal_state_hides_tabs_and_restores_workspace_after_close():
     assert 'document.body.classList.toggle("factory-modal-active",t.kind==="page")' in act
     close = _function(APP, "closeTab", "tryClose")
     assert "if(wasCur)" in close
-    assert "actTab(n,1)" in close
+    assert "actTab(n,1,{skipReset:" in close
 
 
 def test_customer_details_are_opened_in_the_same_dialog_system():
@@ -99,4 +99,6 @@ def test_unchanged_dialog_close_does_not_rebuild_the_underlying_screen():
     assert 'window.__factoryNeedsRenderOnModalClose=true' in app
     assert 'skipReset:true,skipRender:!needsRender' in app
     assert 'if(t.kind==="screen"&&!options.skipRender)render()' in app
+    assert 'const needsRender=window.__factoryNeedsRenderOnModalClose===true' in app
+    assert 'skipRender:!needsRender' in app
     assert 'window.__factoryNeedsRenderOnModalClose=false' in dialogs
