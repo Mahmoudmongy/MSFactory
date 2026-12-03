@@ -42,6 +42,7 @@ MIGRATIONS = [
     "supabase/migrations/20261203010000_support_explicit_payment_batch_allocations.sql",
     "supabase/migrations/20261203020000_route_payment_batch_through_allocation_helper.sql",
     "supabase/migrations/20261203030000_restore_manager_journal_reversal_guard.sql",
+    "supabase/migrations/20261203040000_classify_cash_transfer_reversal.sql",
 ]
 
 
