@@ -1373,3 +1373,10 @@ def test_shared_filter_bars_keep_ltr_order_and_clear_to_the_accounting_period() 
     clear_logic = app[clear_start:clear_end]
     assert "const period=factoryReportingPeriod()" in clear_logic
     assert "FL[k]={from:period.from,to:period.to" in clear_logic
+
+
+def test_dashboard_month_axis_uses_compact_mmm_yy_labels_in_ltr() -> None:
+    dashboard = read("legacy/js/ui/screens/dashboard.js")
+    assert "const monthsShortAr = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس']" in dashboard
+    assert "monthShortName(first.getMonth())+'-'+String(first.getFullYear()).slice(-2)" in dashboard
+    assert dashboard.count('class="dash-tick" direction="ltr"') >= 5
