@@ -359,10 +359,14 @@ function fail(error) {
  */
 export async function apiJson(path, options = {}) {
   try {
+    const method = String(options.method || 'GET').toUpperCase();
+    if (!['GET','HEAD','OPTIONS'].includes(method) &&
+        typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return fail(new Error('انقطع الاتصال بالإنترنت. يمكنك تصفح البيانات، لكن الحفظ والتعديل والحذف متوقفة حتى عودة الاتصال.'));
+    }
     const ctx = await getCurrentContext();
     const companyId = ctx.company.id;
     const body = parseBody(options);
-    const method = String(options.method || 'GET').toUpperCase();
     let match;
     const routePath=String(path).split('?')[0];
     const queryParams=new URLSearchParams(String(path).split('?')[1]||'');
