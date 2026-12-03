@@ -139,8 +139,11 @@ function homeActionButtons(from,to,open){
   export:'<button type="button" class="g home-period-export" onclick="exportHomePeriod()">تصدير (Excel)</button>'
  };
  const prefs=readHomePrefs(),saved=(prefs.actionOrder||[]).filter(k=>html[k]);
- const legacyReversed=["export","period","clear","month","week","today"];
- const order=saved.length&&saved.join("|")!==legacyReversed.join("|")?saved:[];
+ const legacyDefault=["today","week","month","period","clear","export"];
+ const legacyRequested=["export","period","clear","month","week","today"];
+ let order=saved.length?saved.slice():[];
+ if(saved.join("|")===legacyDefault.join("|"))order=[];
+ else if(saved.join("|")===legacyRequested.join("|"))order=["export","period","clear","year","month","week","today"];
  for(const k of HOME_ACTION_ORDER)if(!order.includes(k))order.push(k);
  const hidden=prefs.actionHidden||{};
  return order.filter(k=>!hidden[k]).map(k=>html[k]).join("");
@@ -188,8 +191,8 @@ const HOME_METRIC_ORDER=Object.keys(HOME_METRIC_TITLES);
 /* The six period/action buttons are configurable too, so the layout screen
    lists them beside the tiles. Keys match the DOM order the reader sees. */
 const HOME_ACTION_TITLES={
- today:"اليوم",week:"الأسبوع",month:"الشهر",year:"السنة",
- period:"تحديد الفترة",clear:"مسح الفلاتر",export:"تصدير (Excel)"
+ export:"تصدير (Excel)",period:"تحديد الفترة",clear:"مسح الفلاتر",
+ year:"السنة",month:"الشهر",week:"الأسبوع",today:"اليوم"
 };
 const HOME_ACTION_ORDER=Object.keys(HOME_ACTION_TITLES);
 const HOME_PREFS_KEY="factory-summary-layout";
