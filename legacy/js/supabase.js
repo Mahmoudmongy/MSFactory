@@ -73,7 +73,7 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
     const explicit = (permissionRows || []).find((row) => row.permission === key);
     if (explicit) return explicit.is_allowed === true;
     if (role === 'owner' || role === 'admin') return true;
-    if (role === 'accountant') return ['account:manage','journal:manage','document:delete','audit:view'].includes(key);
+    if (role === 'accountant') return ['account:manage','journal:manage','document:delete'].includes(key);
     return false;
   };
   const bankWrite = screenAccess && typeof screenAccess === 'object'
@@ -114,7 +114,8 @@ function legacyProfile(profile, membership, permissionRows = [], employeeProfile
   permissions['account:manage'] = hasDirectPermission('account:manage');
   permissions['journal:manage'] = hasDirectPermission('journal:manage');
   permissions['document:delete'] = hasDirectPermission('document:delete');
-  permissions.audit_view = hasDirectPermission('audit:view');
+  // Match the restrictive audit_logs RLS policy: only owner/admin can read the audit log.
+  permissions.audit_view = ['owner','admin'].includes(role) && hasDirectPermission('audit:view');
   // Explicit denies must override coarse role defaults for destructive actions.
   permissions.delete = hasDirectPermission('document:delete');
 
