@@ -1,7 +1,6 @@
 """Guard the manual Production migration runner against list/history drift."""
 import ast
 import pathlib
-import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APPLY_PATH = ROOT / "scripts/apply_migrations.py"
@@ -145,19 +144,24 @@ normalized_verify = "".join(verify_source.lower().split())
 assert "anon_reverse_journal" in verify_source
 assert "authenticated_reverse_journal" in verify_source
 
-least_privilege_match = re.search(
-    r"for key in \((.*?)\):\n\s+if grants\.get\(key\) is not False",
-    verify_source,
-    re.S,
-)
-authenticated_grants_match = re.search(
-    r"for key in \((.*?)\):\n\s+if grants\.get\(key\) is not True",
-    verify_source,
-    re.S,
-)
-assert least_privilege_match and authenticated_grants_match
-least_privilege_keys = ast.literal_eval("(" + least_privilege_match.group(1) + ")")
-authenticated_grant_keys = ast.literal_eval("(" + authenticated_grants_match.group(1) + ")")
+grant_checks = {}
+for node in ast.walk(ast.parse(verify_source)):
+    if not (
+        isinstance(node, ast.For)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == "key"
+        and node.body
+        and isinstance(node.body[0], ast.If)
+    ):
+        continue
+    condition = ast.unparse(node.body[0].test)
+    if condition == "grants.get(key) is not False":
+        grant_checks["false"] = ast.literal_eval(node.iter)
+    elif condition == "grants.get(key) is not True":
+        grant_checks["true"] = ast.literal_eval(node.iter)
+assert "false" in grant_checks and "true" in grant_checks
+least_privilege_keys = grant_checks["false"]
+authenticated_grant_keys = grant_checks["true"]
 for private_helper in (
     "authenticated_private_post_journal",
     "authenticated_private_reverse_journal",
