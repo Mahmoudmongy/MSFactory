@@ -47,6 +47,13 @@ const writeQueue = createWriteQueue({
 // when users save from multiple workspace tabs at once.
 let uiMutationPending = Promise.resolve();
 function serializeUiMutation(task) {
+  // Keep the already-hydrated state available for browsing, but never start an
+  // optimistic mutation while the browser is offline. The queue is in-memory
+  // only and must not retain a write for a later replay.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    notify('انقطع الاتصال بالإنترنت. يمكنك تصفح البيانات، لكن الحفظ والتعديل والحذف متوقفة حتى عودة الاتصال.');
+    return Promise.resolve(false);
+  }
   const operation = uiMutationPending.then(task, task);
   uiMutationPending = operation.catch(() => {});
   return operation;
