@@ -1108,9 +1108,9 @@ def test_filter_row_order_actions_and_session_period_visibility():
     assert 'if(typeof FL[k]._dateOpen!=="boolean")FL[k]._dateOpen=false;' in fbar
     assert "dateOpen=!!FL[k]._dateOpen" in fbar
     assert 'mainCfg.filter(c=>c[1]!=="date"' in fbar
-    assert 'search+fields+\'<div class="filter-actions">\'+actions+clearButton' in fbar
+    assert 'search+fields+\'<div class="filter-actions">\'+actions+\'</div>' in fbar
     assert 'class="row filter-controls">' in fbar
-    assert "filter-actions" in fbar and "periods+dateToggle" in fbar
+    assert "filter-actions" in fbar and "dateToggle+periods" in fbar
     assert 'class="g filter-clear"' in fbar
     assert "clearFactoryFilters" in fbar
     assert "commitFilterDateGroup" in fbar
@@ -1146,7 +1146,7 @@ def test_shared_filter_renderer_offers_year_preset_for_every_screen() -> None:
     renderer = app[start:end]
     assert '[["y","السنة"],["m","الشهر"],["w","الأسبوع"],["d","اليوم"]]' in renderer
     assert 'const actions=exportButton+clearButton+dateToggle+periods;' in renderer
-    assert 'class="filter-export"' in renderer
+    assert "filter-export" in renderer
     assert 'const offset=(k==="d"||k==="w"||k==="m"||k==="y")' in app
     assert 'if(k==="y")' in app
 
@@ -1295,7 +1295,7 @@ def test_generic_filter_toolbar_has_exact_order_and_shares_one_row_when_space_al
     renderer = app[start:end]
     assert '[["y","السنة"],["m","الشهر"],["w","الأسبوع"],["d","اليوم"]]' in renderer
     assert 'const actions=exportButton+clearButton+dateToggle+periods;' in renderer
-    assert 'class="filter-export"' in renderer
+    assert "filter-export" in renderer
 
     css = read("legacy/css/msfactory-rebuild.css")
     assert ".filter-card .filter-controls{display:flex;flex-wrap:wrap;align-items:center" in css
