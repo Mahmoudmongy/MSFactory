@@ -3803,16 +3803,15 @@ def main() -> None:
                 with conn.transaction():
                     conn.execute("SET LOCAL ROLE authenticated")
                     conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
-                    dependent_probe_payload={
-                        "kind":"sales","contact_id":contact_id,
-                        "issue_date":date.today().isoformat(),
-                        "idempotency_key":"manager-editability-dependent-line-probe",
-                        "lines":[{
-                            "description":"Dependent line probe","quantity":1,"unit_price":1,
-                            "discount_rate":0,"tax_rate":0,
-                            "item_id":imported_item_id,"variant_id":None,"warehouse_id":import_wh,
-                        }],
-                    }
+                    dependent_probe_payload=dict(manager_edit_payload)
+                    dependent_probe_payload["idempotency_key"]="manager-editability-dependent-line-probe"
+                    dependent_probe_line=dict(manager_edit_payload["lines"][0])
+                    dependent_probe_line.pop("source_line_id",None)
+                    dependent_probe_line.update(
+                        description="Dependent line probe",quantity=1,unit_price=1,
+                        discount_rate=0,tax_rate=0,
+                    )
+                    dependent_probe_payload["lines"]=[dependent_probe_line]
                     dependent_probe=unpack_json(conn.execute(
                         "SELECT public.create_invoice_draft(%s,%s::jsonb)",
                         (company_a,json.dumps(dependent_probe_payload)),
