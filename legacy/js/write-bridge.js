@@ -607,7 +607,7 @@ function wrapDocumentDelete() {
       if (!invoice) return notify('الفاتورة غير موجودة في البيانات المحملة؛ حدّث الشاشة وحاول مرة أخرى.');
       if (invoice.manager_read_only) return notify('الفاتورة المستوردة من Manager.io محفوظة ولا يمكن حذفها أو عكسها هنا.');
       const status = String(invoice.status ?? invoice.st ?? '').toLowerCase();
-      if (status === 'void') return notify('الفاتورة ملغاة بالفعل.');
+      if (['void', 'reversed', 'cancelled'].includes(status)) return notify('الفاتورة ملغاة أو معكوسة بالفعل.');
       if (status === 'draft' || status === '0') {
         if (!invoice.cloudId) return notify('لا يمكن حذف مسودة محلية غير مرتبطة بقاعدة البيانات.');
         operation = 'deleteInvoiceDraft';
@@ -620,8 +620,17 @@ function wrapDocumentDelete() {
         if (['sales_return', 'purchase_return', 'sret', 'pret'].includes(String(invoice.kind || invoice.t || ''))) {
           return notify('لا يمكن إلغاء مرتجع مُصدَر؛ يجب إنشاء مستند تصحيح عكسي.');
         }
-        if (Number(invoice.amount_paid || invoice.paid_amount || invoice.paid || 0) > 0) {
+        const hasActivePayment = Number(invoice.amount_paid || invoice.paid_amount || invoice.paid || 0) > 0
+          || (state.vch || []).some(voucher => Number((voucher.alloc || {})[String(invoice.id)] || 0) > 0);
+        if (hasActivePayment) {
           return notify('اعكس سندات القبض أو الدفع المخصصة لهذه الفاتورة أولاً، ثم أعد الإلغاء.');
+        }
+        const hasActiveReturn = (state.docs || []).some(row =>
+          String(row.originalId || 0) === String(invoice.id)
+          && String(row.st || row.status || '').toLowerCase() === 'issued'
+        );
+        if (hasActiveReturn) {
+          return notify('لا يمكن إلغاء الفاتورة قبل عكس أو تصحيح المرتجع النشط.');
         }
         if (!invoice.cloudId) return notify('لا يمكن إلغاء فاتورة محلية غير مرتبطة بقاعدة البيانات؛ حدّث البيانات أولًا.');
         operation = 'voidInvoice';
