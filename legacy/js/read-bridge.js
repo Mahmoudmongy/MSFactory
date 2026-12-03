@@ -105,7 +105,7 @@ function mapItems(rows, stock, units) {
       sku: row.code,
       groupId: row.item_group_id ?? null,
       unit: unitName.get(row.base_unit_id) || 'قطعة',
-      wh: 0,
+      wh: row.default_warehouse_id ?? 0,
       buy: num(row.purchase_price),
       retail: num(row.sale_price),
       wholesale: Number(row.wholesale_price) || 0,
