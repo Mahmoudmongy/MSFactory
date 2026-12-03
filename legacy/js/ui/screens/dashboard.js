@@ -336,7 +336,7 @@
     const ticks = tickIndices(buckets.length)
       .map((i) => {
         const [x] = point(nums[i], i);
-        return `<text x="${tickX(x, W).toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(buckets[i].label)}</text>`;
+        return `<text x="${tickX(x, W).toFixed(1)}" y="${H - 8}" class="dash-tick" direction="ltr" text-anchor="middle">${esc(buckets[i].label)}</text>`;
       })
       .join('');
 
@@ -407,7 +407,7 @@
     });
 
     const ticks = tickIndices(buckets.length)
-      .map((i) => `<text x="${tickX(xAt(i), W).toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(buckets[i].label)}</text>`)
+      .map((i) => `<text x="${tickX(xAt(i), W).toFixed(1)}" y="${H - 8}" class="dash-tick" direction="ltr" text-anchor="middle">${esc(buckets[i].label)}</text>`)
       .join('');
 
     return (
@@ -525,7 +525,7 @@
       if (v > 0.005) {
         bars += `<text x="${groupX.toFixed(1)}" y="${(y - 4).toFixed(1)}" class="dash-val" text-anchor="middle">${esc(hideNumbers() ? '—' : short(v))}</text>`;
       }
-      bars += `<text x="${groupX.toFixed(1)}" y="${H - 9}" class="dash-tick" text-anchor="middle">${esc(row.short || row.label)}</text>`;
+      bars += `<text x="${groupX.toFixed(1)}" y="${H - 9}" class="dash-tick" direction="ltr" text-anchor="middle">${esc(row.short || row.label)}</text>`;
     });
 
     return (
