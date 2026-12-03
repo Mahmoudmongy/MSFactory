@@ -1589,3 +1589,12 @@ def test_production_editing_is_limited_to_unstarted_orders_and_start_checks_stoc
     assert "const variants=new Map();" in advance
     assert "const candidates=[...variants.entries()].filter(([,qty])=>qty>.000001).sort((a,b)=>b[1]-a[1]);" in advance
     assert "materialEffects.forEach(m=>stk(d,m.i,m.v,-m.qty,-m.cost" in advance
+
+
+def test_dashboard_manufacturing_chart_drilldown_opens_the_source_stock_movement() -> None:
+    dashboard = read("legacy/js/ui/screens/dashboard.js")
+    assert 'data-dash-open="mv" data-dash-open-id="' in dashboard
+    assert "const movementId = m.id ?? m.cloudId ?? '';" in dashboard
+    assert "if (source === 'mv' && typeof viewStockMovement === 'function') viewStockMovement(id);" in dashboard
+    assert "openBucketDrill(" in dashboard
+    assert "data-dash-bucket" in dashboard
