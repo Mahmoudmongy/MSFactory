@@ -1144,7 +1144,9 @@ def test_shared_filter_renderer_offers_year_preset_for_every_screen() -> None:
     start = app.index("function factoryFbar(k,cfg)")
     end = app.index("function filterAdvancedToggle", start)
     renderer = app[start:end]
-    assert '[["d","اليوم"],["w","الأسبوع"],["m","الشهر"],["y","السنة"]]' in renderer
+    assert '[["y","السنة"],["m","الشهر"],["w","الأسبوع"],["d","اليوم"]]' in renderer
+    assert 'const actions=exportButton+clearButton+dateToggle+periods;' in renderer
+    assert 'class="filter-export"' in renderer
     assert 'const offset=(k==="d"||k==="w"||k==="m"||k==="y")' in app
     assert 'if(k==="y")' in app
 
@@ -1255,38 +1257,50 @@ def test_named_search_dropdown_shows_all_choices_when_opened():
     assert "draw(input.value)" not in body[open_start:open_end]
 
 
-def test_summary_period_actions_follow_requested_rtl_order_and_migrate_legacy_preferences():
+def test_summary_period_actions_follow_exact_requested_left_to_right_order():
     home = read("legacy/js/ui/screens/home.js")
-    titles = home.split("const HOME_ACTION_TITLES={", 1)[1].split("};", 1)[0]
-    assert 'export:"تصدير (Excel)",period:"تحديد الفترة",clear:"مسح الفلاتر",' in titles
-    assert 'year:"السنة",month:"الشهر",week:"الأسبوع",today:"اليوم"' in titles
-    assert 'const legacyDefault=["today","week","month","period","clear","export"];' in home
-    assert 'const legacyDefaultWithYear=["today","week","month","year","period","clear","export"];' in home
-    assert 'const legacyRequested=["export","period","clear","month","week","today"];' in home
-    assert 'order=["export","period","clear","year","month","week","today"]' in home
+    assert 'return [html.export,html.clear,html.period,html.year,html.month,html.week,html.today].join("");' in home
+    assert 'order=["export","period","clear"' not in home
+    assert 'const prefs=readHomePrefs(),saved=(prefs.actionOrder||[])' not in home
 
     css = read("legacy/css/msfactory-rebuild.css")
-    assert "direction:ltr;flex-direction:row-reverse" in css
+    assert ".home-period-card .home-period-actions" in css
+    assert "justify-content:flex-start;direction:ltr;flex-direction:row" in css
+    assert "--filter-clear-bg:#fce7f3" in css
+    assert "--filter-clear-bg:#4a2036" in css
 
 
-def test_dashboard_period_actions_match_the_summary_rtl_reading_order():
+def test_dashboard_period_actions_match_exact_left_to_right_order():
     dashboard = read("legacy/js/ui/screens/dashboard.js")
     start = dashboard.index("function periodBar()")
     end = dashboard.index("function wirePeriodBar()", start)
     period = dashboard[start:end]
     positions = [
         period.index("data-period-export"),
-        period.index("data-period-toggle"),
         period.index("data-period-reset"),
-        period.index("dash-period-presets"),
+        period.index("data-period-toggle"),
+        period.index('["year","month","week","today"]'),
     ]
     assert positions == sorted(positions)
-    assert '["today","week","month","year"]' in period
 
     css = read("legacy/css/msfactory-rebuild.css")
-    assert ".home-period-card .home-period-actions" in css
-    assert "flex-direction:row-reverse" in css
+    assert "flex-direction:row-reverse" not in css
+    assert "flex-direction:row-reverse" not in read("legacy/css/style.css")
 
+
+def test_generic_filter_toolbar_has_exact_order_and_shares_one_row_when_space_allows():
+    app = read("legacy/js/app.js")
+    start = app.index("function factoryFbar(k,cfg)")
+    end = app.index("function filterAdvancedToggle", start)
+    renderer = app[start:end]
+    assert '[["y","السنة"],["m","الشهر"],["w","الأسبوع"],["d","اليوم"]]' in renderer
+    assert 'const actions=exportButton+clearButton+dateToggle+periods;' in renderer
+    assert 'class="filter-export"' in renderer
+
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".filter-card .filter-controls{display:flex;flex-wrap:wrap;align-items:center" in css
+    assert ".filter-card .filter-controls>.filter-actions{flex:0 1 auto" in css
+    assert "background:var(--filter-clear-bg);color:var(--filter-clear-text)" in css
 
 def test_named_search_selects_share_the_detach_cleanup_observer():
     js = read("legacy/js/ui/enhancements.js")
