@@ -236,3 +236,16 @@ def test_manager_history_shortcut_is_moved_from_top_toolbar_to_settings():
     assert "window.openManagerHistory=openPanel" in history
     assert "insertAdjacentElement" not in history
     assert 'groups[3].items.push(["history","السجل التاريخي","openManagerHistory()"])' in settings
+
+
+def test_runtime_error_tracker_uses_bootstrapped_company_context_before_rpc():
+    tracker = _read(LEGACY / "js" / "error-tracker.js")
+    bootstrap = _read(LEGACY / "js" / "auth-bootstrap.js")
+    panel = _read(LEGACY / "js" / "error-log-panel.js")
+    assert "window.__factoryCompany" in tracker
+    assert "window.__factoryMembership" in tracker
+    assert "async function waitForCompanyId()" in tracker
+    assert "payload.p_company_id = id" in tracker
+    assert "window.__factoryCompany = ctx.company" in bootstrap
+    assert "supabase.rpc('log_runtime_error', payload)" in tracker
+    assert "from('runtime_errors').select('*')" in panel
