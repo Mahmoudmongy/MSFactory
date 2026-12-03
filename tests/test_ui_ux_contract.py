@@ -1425,3 +1425,15 @@ def test_mobile_settings_sidebar_icon_has_no_dark_tile_background() -> None:
     mobile_end = css.index("\n}", mobile_start)
     mobile_rules = css[mobile_start:mobile_end]
     assert '#sb .sb-nav-scroll>a[data-nav-id="set"] .nav-icon-tile{background:transparent;border-color:transparent;box-shadow:none}' in mobile_rules
+
+
+def test_item_group_management_exposes_create_edit_delete_through_the_write_bridge() -> None:
+    stock = read("legacy/js/ui/screens/stock.js")
+    bridge = read("legacy/js/write-bridge.js")
+    assert "window.__factoryCreateItemGroup" in stock
+    assert "editStockItemGroup" in stock
+    assert "deleteStockItemGroup" in stock
+    assert "window.__factoryUpdateItemGroup = (payload) => serializeUiMutation" in bridge
+    assert "window.__factoryDeleteItemGroup = (groupId) => serializeUiMutation" in bridge
+    assert "json('/inventory/groups/' + id, 'PATCH'" in bridge
+    assert "json('/inventory/groups/' + id, 'DELETE'" in bridge
