@@ -21,7 +21,7 @@
  *   * Ledger rows carry ``src``/``rid`` so the screens can link a row back to
  *     its document for drill-down.
  */
-import { apiJson, loadBootstrap } from './supabase.js?v=28';
+import { apiJson, loadBootstrap } from './supabase.js?v=29';
 
 /** Account code -> legacy ``k`` tag, so ``ak('inv')`` finds the right account. */
 const KIND_BY_CODE = {
