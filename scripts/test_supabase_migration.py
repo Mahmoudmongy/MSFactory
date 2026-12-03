@@ -5386,6 +5386,10 @@ def main() -> None:
             ).fetchone()[0])
             assert reversed_transfer["id"] > 0
             assert conn.execute(
+                "SELECT private.journal_entry_is_cash_only(%s,%s)",
+                (company_a, reversed_transfer["id"]),
+            ).fetchone()[0], "Cash-transfer reversal lost its cash-only classification"
+            assert conn.execute(
                 "SELECT reversed_by_entry_id IS NOT NULL FROM public.journal_entries WHERE id=%s AND company_id=%s",
                 (cash_transfer["id"], company_a),
             ).fetchone()[0], "Bank-only reversal did not mark the original journal entry"
