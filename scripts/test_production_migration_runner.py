@@ -140,6 +140,10 @@ assert "already_versions" in apply_source
 assert "history_versions = list(dict.fromkeys(" in apply_source
 assert "alias for aliases in VERSION_ALIASES.values()" in apply_source
 assert "has_function_privilege" in verify_source
+normalized_verify = "".join(verify_source.split())
+assert "anon_reverse_journal" in verify_source
+assert "authenticated_reverse_journal" in verify_source
+assert "v_original.source_typeisdistinctfrom'manual'" in normalized_verify
 for deployment in (preview_workflow_source, production_workflow_source):
     assert "group: msfactory-production-schema-and-deploy" in deployment
     assert "SUPABASE_ACCESS_TOKEN" in deployment
