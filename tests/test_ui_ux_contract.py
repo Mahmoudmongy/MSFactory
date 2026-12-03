@@ -1520,10 +1520,10 @@ def test_invoice_date_and_multi_item_editor_use_ltr_date_and_compact_all_line_ro
     end = app.index("function fillIt()", start)
     form = app[start:end]
     assert '<input id="dd" type="date" dir="ltr" style="text-align:left"' in form
-    draw_start = app.index("function drawL()")
-    draw_end = app.index("function pend()", draw_start)
+    draw_start = app.index("drawL = function(){")
+    draw_end = app.index("})();", draw_start)
     draw = app[draw_start:draw_end]
-    assert '<table class="factory-document-lines-table">' in draw
+    assert '<table class="l factory-document-lines-table">' in draw
     assert "U(D.lines,(l,i)=>" in draw
     assert "D.lines.slice" not in draw
     css = read("legacy/css/msfactory-rebuild.css")
@@ -1560,10 +1560,10 @@ def test_invoice_editor_places_discount_before_model_image_in_rtl_and_protects_i
 
 def test_invoice_editor_renders_all_line_items_in_a_compact_table() -> None:
     app = read("legacy/js/app.js")
-    start = app.index("function drawL()")
-    end = app.index("function pend()", start)
+    start = app.index("drawL = function(){")
+    end = app.index("})();", start)
     draw = app[start:end]
-    assert 'class="factory-document-lines-table"' in draw
+    assert 'class="l factory-document-lines-table"' in draw
     assert "U(D.lines,(l,i)=>" in draw
     assert "D.lines.slice" not in draw
     css = read("legacy/css/msfactory-rebuild.css")
