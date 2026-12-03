@@ -2112,3 +2112,14 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
  .factory-party-flags{grid-template-columns:repeat(2,minmax(0,1fr))}
  .factory-party-check{padding:8px}
 }
+
+/* Inventory item group manager. */
+.factory-item-groups-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:230px;overflow:auto;margin:0 0 14px;padding:8px;border:1px solid var(--bd);border-radius:11px;background:var(--bg)}
+.factory-item-group-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:9px 11px;border:1px solid var(--bd);border-radius:9px;background:var(--card);color:var(--tx)}
+.factory-item-group-row span{min-width:0;font-weight:800;overflow-wrap:anywhere}
+.factory-item-group-row small{flex:0 0 auto;color:var(--mu);font-size:11px}
+.factory-item-group-form{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:end}
+.factory-item-group-form>label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;font-weight:800;color:var(--tx)}
+.factory-item-group-form input,.factory-item-group-form select{width:100%;min-width:0;height:42px;padding:8px 10px;border:1px solid var(--bd);border-radius:9px;background:var(--bg);color:var(--tx);font:inherit}
+.factory-item-group-form .fpage-actions{grid-column:1/-1}
+@media(max-width:560px){.factory-item-groups-list{grid-template-columns:1fr}.factory-item-group-form{grid-template-columns:1fr}}
