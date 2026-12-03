@@ -9,7 +9,7 @@ MSFactory is deployed as **Cloudflare Workers Static Assets**. The application s
 - Preview Worker: `msfactory-static-preview`
 - Preview URL: https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/
 
-These are the only two active deployment Workers. The obsolete `msfactory-pr16-preview` Worker is not part of the deployment architecture.
+These are the only two persistent deployment Workers. Feature branches and Pull Requests receive isolated Cloudflare Workers Preview environments under `msfactory-static-preview`; they do not create additional persistent Workers. The obsolete `msfactory-pr16-preview` Worker is not part of the deployment architecture.
 - Verified Cloudflare account: `b104119c82a95a362525a2c1467cf7e0`
 - Connected deployment account: `mahmoud.mongi86@outlook.com`
 
@@ -22,14 +22,14 @@ These are the only two active deployment Workers. The obsolete `msfactory-pr16-p
 
 The build chooses the correct Supabase configuration through `MSFACTORY_ENV`; both browser configurations point to the same Production Supabase project and publishable key. Preview and Production remain separate Workers, not separate data environments. Preview can create, update, and delete Production records according to the authenticated user's RLS policies. Never put a service-role or secret key in either browser bundle.
 
-## The only two deployment paths
+## Deployment paths
 
 | Path | Git ref / trigger | Workflow | Target |
 |---|---|---|---|
 | Preview | Successful CI on the current `preview` SHA after a push | `.github/workflows/ci.yml` then `.github/workflows/deploy-preview.yml` (`workflow_run`) | Production migrations then `msfactory-static-preview` + Production Supabase |
-| Production | Successful CI workflow run caused by a push to `main` only | `.github/workflows/deploy-production.yml` | `msfactory` + Production Supabase |
+| Production | Successful CI workflow run caused by a push to `main` only | `.github/workflows/deploy-production.yml` | `msfactory` + Production Supabase |\n| Branch / PR Preview | Successful CI for internal feature branches and Pull Requests | CI job `deploy-branch-preview` using `wrangler preview` | Isolated Preview under `msfactory-static-preview`; no migrations |
 
-There is no manual production deployment. Promote a tested Preview change by merging it to `main`; successful Main CI then triggers Production. Feature branches and pull requests do not deploy directly. The Preview workflow rejects a branch that does not contain current Main and verifies the Production project URL and publishable key before deployment.
+There is no manual production deployment. Promote a tested change by merging it to `main`; successful Main CI then triggers Production. Feature branches and Pull Requests use isolated Workers Preview environments only after CI passes; they never deploy to the Production Worker and never apply database migrations. The dedicated `preview` branch remains the shared main Preview deployment and its existing workflow verifies the Production project URL and publishable key before deployment.
 
 ## Verified Production deployment
 
