@@ -2714,6 +2714,7 @@ async function runManagerImport(action){
  try{
   const {supabase,getCurrentContext}=await import("./supabase.js?v=29");
   const ctx=await getCurrentContext({fresh:true});
+  if(typeof navigator!=="undefined"&&navigator.onLine===false){if(status)status.textContent="انقطع الاتصال بالإنترنت. لا يمكن تنفيذ استيراد Manager.io أو حفظ نسخة المراجعة حتى عودة الاتصال.";return;}
   const {data,error}=await supabase.functions.invoke("manager-import",{body:{
    action,api_key:apiKey,business,business_name:selected?.name||"",
    company_id:ctx.company.id,
