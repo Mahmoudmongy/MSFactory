@@ -383,3 +383,14 @@
 - الملفات: `legacy/js/app.js`، `legacy/index.html`، `legacy/sw.js`، `tests/test_offline_read_only_contract.py`، `tests/test_shared_module_versions.py`.
 - Commits: `18664ecb`، `364b4404`، `faa7e331`، `4362af6c`، `69d53545`، `79cf4d18`.
 - هذا حارس Offline فقط؛ لم يُشغّل الاختبار أو الحزمة الكاملة بعد. لم تُجرَ أي كتابة على قاعدة البيانات.
+
+## حماية بيئة الاختبار من الوصول إلى Production — 4 ديسمبر 2026
+
+- المراجعة كشفت فجوة حرجة في حواجز الاختبار: `tests/conftest.py` كان يتحقق من لاحقة اسم قاعدة البيانات `_test` فقط، بينما `scripts/test_supabase_migration.py` ينفذ `DROP DATABASE IF EXISTS msfactory_supabase_test` ثم يعيد إنشائها اعتماداً على المضيف الموجود في `MSFACTORY_DATABASE_URL` من دون التحقق أنه محلي. كان من الممكن نظرياً أن يستهدف DSN بعيداً إذا أُعد خطأً.
+- أضيف حارس في `tests/conftest.py` يرفض أي host/hostaddr غير loopback (`localhost` أو `127.0.0.1` أو `::1`) ويرفض أي قاعدة لا تنتهي بـ`_test` قبل استيراد التطبيق/تشغيل `drop_all`.
+- أضيف حارس مستقل في `scripts/test_supabase_migration.py` يرفض أي host بعيد ويرفض أي قاعدة مصدر غير `msfactory_test` قبل الاتصال الإداري أو تنفيذ DROP/CREATE لقاعدة الاختبار.
+- أضيف اختبار عقد في `tests/test_offline_read_only_contract.py` يثبت ترتيب الحواجز قبل العمليات الهدامة.
+- هذا التغيير يمنع توجيه اختبارات إعادة بناء الجداول أو Replay الترحيلات إلى Supabase Production حتى عند تمرير DSN خاطئ. CI الحالي يستخدم PostgreSQL service محلياً باسم `msfactory_test`، لذلك يظل متوافقاً مع الحارس.
+- الملفات: `tests/conftest.py`، `scripts/test_supabase_migration.py`، `tests/test_offline_read_only_contract.py`.
+- Commits: `59601208`، `49b4d9c2`، `443b9270`.
+- لم تُشغّل الاختبارات بعد؛ لم يحدث أي اتصال كتابة أو DROP/CREATE على Production.
