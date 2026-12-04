@@ -193,6 +193,10 @@ def test_pytest_database_guard_rejects_query_string_host_and_database_overrides(
         _validate_local_test_database_url(
             "postgresql://localhost/msfactory_test?service=production"
         )
+    with pytest.raises(RuntimeError, match="empty PostgreSQL database override"):
+        _validate_local_test_database_url(
+            "postgresql://localhost/msfactory_test?dbname="
+        )
 
 
 def test_migration_database_guard_rejects_query_string_overrides():
