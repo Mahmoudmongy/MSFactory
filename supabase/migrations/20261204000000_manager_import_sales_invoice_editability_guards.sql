@@ -70,7 +70,7 @@ AS $function$
       SELECT 1 FROM public.invoices child
       WHERE child.company_id=p_company_id
         AND child.return_of_id=p_invoice_id
-        AND child.status NOT IN ('void','reversed','cancelled')
+        AND child.status<>'void'
     )
     AND NOT EXISTS (
       SELECT 1 FROM public.invoice_lines child_line
