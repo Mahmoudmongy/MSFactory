@@ -75,7 +75,6 @@ AS $function$
     AND NOT EXISTS (
       SELECT 1 FROM public.invoice_lines child_line
       WHERE child_line.company_id=p_company_id
-        AND child_line.invoice_id<>p_invoice_id
         AND child_line.source_line_id IN (
           SELECT source_line.id FROM public.invoice_lines source_line
           WHERE source_line.company_id=p_company_id
