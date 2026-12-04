@@ -26,8 +26,7 @@ def test_invoice_void_blocks_active_payment_allocations_and_returns_before_rpc()
     assert "const hasActivePayment" in body
     assert "(state.vch || []).some(voucher => Number((voucher.alloc || {})[String(invoice.id)] || 0) > 0)" in body
     assert "const hasActiveReturn" in body
-    assert "state.docs || []" in body
-    assert "['void', 'reversed', 'cancelled'].includes(status)" in body
+    assert "window.factoryHasActiveInvoiceReturn(invoice, state)" in body
 
 
 def test_audit_invoice_reversal_is_hidden_while_payments_or_returns_are_active():
@@ -35,8 +34,7 @@ def test_audit_invoice_reversal_is_hidden_while_payments_or_returns_are_active()
     body = AUDIT[start:AUDIT.index("async function loadRows()", start)]
     assert "Number(record.paid||0)>0" in body
     assert "(v.alloc||{})[String(record.id)]" in body
-    assert "item.originalId||0" in body
-    assert "toLowerCase()==='issued'" in body
+    assert "window.factoryHasActiveInvoiceReturn(record,state)" in body
     assert "!hasActivePayment&&!hasActiveReturn" in body
 
 
@@ -293,7 +291,7 @@ def test_invoice_edit_actions_respect_active_returns_and_purchase_allocations():
     start = APP.index("function invoiceEditAction(")
     end = APP.index("function inv(id)", start)
     helper = APP[start:end]
-    assert "const hasActiveReturn=" in helper
+    assert "const hasActiveReturn=factoryHasActiveInvoiceReturn(d,S)" in helper
     assert "const hasActivePayment=" in helper
     assert "!hasActiveReturn" in helper
     assert "!hasActivePayment&&!hasActiveReturn" in helper
@@ -464,3 +462,24 @@ def test_journal_screen_and_edit_entry_flow_hide_source_linked_or_reversed_journ
     assert "previous.source_type !== 'manual' || Number(previous.sourceId || previous.source_id || 0) !== 0" in BRIDGE
     assert 'source_type:"manual",sourceId:0,is_cash_only:false' in APP
     assert 'source_type:"manual",sourceId:0,is_cash_only:true' in APP
+
+
+
+def test_shared_active_return_guard_covers_direct_and_linked_issued_returns():
+    helper_start = APP.index("function factoryHasActiveInvoiceReturn(")
+    helper = APP[helper_start:APP.index("function invoiceEditAction(", helper_start)]
+    assert 'if(status!=="issued")return false;' in helper
+    assert "sourceLineIds" in helper
+    assert "line.sourceLineId??line.source_line_id" in helper
+    assert "window.factoryHasActiveInvoiceReturn=factoryHasActiveInvoiceReturn" in helper
+    assert "window.factoryHasActiveInvoiceReturn(invoice, state)" in BRIDGE
+    assert "window.factoryHasActiveInvoiceReturn(record,state)" in AUDIT
+
+
+def test_timeline_uses_source_specific_safe_actions_and_maps_damage_ledger_source():
+    timeline = (ROOT / "legacy/js/ui/screens/timeline.js").read_text(encoding="utf-8")
+    assert 'x.source==="wo"?"wo"' in timeline
+    assert "partnerStatementActions({actionId:x.id,actionSrc:x.source,record:sourceRow})" in timeline
+    assert 'Number(sourceRow?.st)===0' in timeline
+    assert 'Number(sourceRow?.st)===1' in timeline
+    assert 'x.source!=="wo"&&x.source!=="undo"' not in timeline
