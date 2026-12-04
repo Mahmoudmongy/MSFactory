@@ -483,3 +483,11 @@ def test_timeline_uses_source_specific_safe_actions_and_maps_damage_ledger_sourc
     assert 'Number(sourceRow?.st)===0' in timeline
     assert 'Number(sourceRow?.st)===1' in timeline
     assert 'x.source!=="wo"&&x.source!=="undo"' not in timeline
+
+
+def test_manager_invoice_bootstrap_editability_matches_the_server_return_guard():
+    bootstrap_guard = (ROOT / "supabase/migrations/20261204000000_manager_import_sales_invoice_editability_guards.sql").read_text(encoding="utf-8")
+    server_guard = (ROOT / "supabase/migrations/20261201110000_edit_manager_imported_sales_invoices.sql").read_text(encoding="utf-8")
+    assert "AND child.status<>'void'" in bootstrap_guard
+    assert "AND child.status<>'void'" in server_guard
+    assert "child.status NOT IN ('void','reversed','cancelled')" not in bootstrap_guard
