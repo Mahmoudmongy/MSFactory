@@ -27,7 +27,7 @@ def test_auth_pages_use_the_same_current_stylesheet_as_the_app_shell():
     assert "./css/style.css?v=186" in index
     worker = (LEGACY / "sw.js").read_text(encoding="utf-8")
     assert "'./css/style.css?v=186'" in worker
-    assert "factory-v530" in worker
+    assert "factory-v531" in worker
     auth = (LEGACY / "auth.html").read_text(encoding="utf-8")
     assert "./js/auth.js?v=6" in auth
     assert "./js/auth.js?v=6" in worker
