@@ -161,7 +161,7 @@ def test_error_log_resolve_action_is_blocked_offline_before_direct_update():
 def test_api_json_rechecks_connectivity_after_context_await_before_rpc_write():
     source = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")
     api_start = source.index("export async function apiJson")
-    api_end = source.index("\\nexport ", api_start + 1)
+    api_end = source.index("\nexport ", api_start + 1)
     api = source[api_start:api_end]
     first = api.index("navigator.onLine === false")
     context = api.index("const ctx = await getCurrentContext();")
