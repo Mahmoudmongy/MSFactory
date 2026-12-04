@@ -56,7 +56,7 @@ def test_enhancements_asset_version_matches_the_service_worker_shell():
         "./js/error-tracker.js?v=9",
         "./js/manager-history.js?v=15",
         "./js/manager-local-import.js?v=15",
-        "./js/ui/screens/stock.js?v=10",
+        "./js/ui/screens/stock.js?v=11",
     ):
         assert asset in index
         assert asset in service_worker
