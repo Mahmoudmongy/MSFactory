@@ -1458,12 +1458,32 @@ def test_item_group_management_exposes_create_edit_delete_through_the_write_brid
 
 def test_partner_statement_screen_shows_newest_movements_first_and_closing_total_last() -> None:
     ui = read("legacy/js/ui/enhancements.js")
-    start = ui.index("function factoryDrillPartner(id,from,to)")
+    start = ui.index("function factoryDrillPartner(id,from,to,kind)")
     end = ui.index("\\ndrillPartner=factoryDrillPartner;", start)
     screen = ui[start:end]
     assert "const body=[...statement.rows].reverse().map(row=>" in screen
     assert screen.index("const body=") < screen.index("const closingRow=") < screen.index("const table=")
     assert "+openingRow+closingRow+'</tbody></table></div>' in screen
+
+
+def test_partner_statement_party_kind_controls_due_direction_and_survives_period_actions() -> None:
+    app = read("legacy/js/app.js")
+    ui = read("legacy/js/ui/enhancements.js")
+    assert "dueDirection=sign===1?-1:1" in app
+    assert 'function partnerStatementDueLabel(value,sign=1)' in app
+    assert 'sign===1?"مستحق للطرف":"مستحق من الطرف"' in app
+    assert 'function stmtHtml(pid,from="",to="",kind)' in app
+    assert "partnerStatementSign(pid,kind)" in app
+    assert "stmtHtml(id,from,to,kind)" in app
+    assert "function factoryDrillPartner(id,from,to,kind)" in ui
+    assert 'if(from==="customer"||from==="supplier")' in ui
+    assert 'kind=kind||saved.kind||""' in ui
+    assert 'factoryDrillPartner(id,saved.from||"",saved.to||"",saved.kind||"")' in ui
+    assert 'factoryDrillPartner(id,"","",saved.kind||"")' in ui
+    assert 'jsArg(kind)' in ui
+    parties = read("legacy/js/ui/screens/parties.js")
+    assert "drillPartner(" in parties
+    assert '"customer"' in parties and '"supplier"' in parties
 
 
 def test_financial_zero_balance_toggle_is_compact_on_mobile_and_hides_zero_accounts() -> None:
