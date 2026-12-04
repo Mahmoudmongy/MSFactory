@@ -22,10 +22,10 @@ def test_all_data_readers_share_one_read_bridge_module():
 
 
 def test_all_data_writers_share_one_write_bridge_module():
-    assert versions(r"write-bridge\.js\?v=(\d+)") == {"22"}
+    assert versions(r"write-bridge\.js\?v=(\d+)") == {"23"}
     index = (ROOT / "legacy/index.html").read_text(encoding="utf-8")
     database_first = (ROOT / "legacy/js/database-first.js").read_text(encoding="utf-8")
-    assert "modulepreload" in index and "./js/write-bridge.js?v=22" in index
-    assert "database-first.js?v=18" in index
+    assert "modulepreload" in index and "./js/write-bridge.js?v=23" in index
+    assert "database-first.js?v=19" in index
     assert "installWriteBridge();" in database_first
     assert "installWriteBridge();" not in index
