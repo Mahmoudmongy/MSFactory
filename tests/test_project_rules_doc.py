@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 RULES = REPO_ROOT / "AGENTS.md"
 PR_TEMPLATE = REPO_ROOT / ".github" / "pull_request_template.md"
 
-EXPECTED_VERSION = "2.4"
+EXPECTED_VERSION = "2.5"
 EXPECTED_SECTIONS = set(range(1, 19))
 
 
@@ -43,6 +43,8 @@ def test_large_task_execution_order_is_documented():
     assert "## 18. ترتيب تنفيذ القوائم الكبيرة والاختبارات المجمعة" in text
     assert "لا تشغّل Regression الكامل" in text
     assert "مرحلة التحقق النهائي المجمّع" in text
+    assert "host/hostaddr محلي loopback" in text
+    assert "اسم قاعدة الاختبار ينتهي بـ`_test`" in text
 
 
 def test_rules_pin_canonical_repository_and_branch():
