@@ -394,3 +394,11 @@
 - الملفات: `tests/conftest.py`، `scripts/test_supabase_migration.py`، `tests/test_offline_read_only_contract.py`.
 - Commits: `59601208`، `49b4d9c2`، `443b9270`.
 - لم تُشغّل الاختبارات بعد؛ لم يحدث أي اتصال كتابة أو DROP/CREATE على Production.
+
+## تثبيت قاعدة سلامة الاختبارات في دليل المشروع — 4 ديسمبر 2026
+
+- تم تحديث `AGENTS.md` من الإصدار 2.4 إلى 2.5، وإضافة قاعدة صريحة: كل harness ينفذ DROP/TRUNCATE أو يعيد بناء المخطط يجب أن يتحقق من loopback host/hostaddr واسم قاعدة `_test` قبل الاتصال؛ اسم القاعدة وحده لا يكفي.
+- تم تحديث `tests/test_project_rules_doc.py` ليفرض وجود هذا الشرط ضمن القسم 18، ويمنع حذفه أو إضعافه بصمت.
+- الملفات: `AGENTS.md`، `tests/test_project_rules_doc.py`.
+- Commits: `30c29971`، `4af0aca2`، `1e80dfe3`.
+- لم تُشغّل الاختبارات بعد؛ التحقق من صحة هذا التعديل سيحدث ضمن الحزمة النهائية على PostgreSQL محلي معزول.
