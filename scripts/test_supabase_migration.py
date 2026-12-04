@@ -33,6 +33,22 @@ def unpack_json(value):
 def main() -> None:
     base_url = os.environ["MSFACTORY_DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
     params = conninfo_to_dict(base_url)
+    allowed_hosts = {"localhost", "127.0.0.1", "::1"}
+    test_hosts = [
+        host.strip().lower()
+        for key in ("host", "hostaddr")
+        for host in (params.get(key) or "").split(",")
+        if host.strip()
+    ]
+    if not test_hosts or any(host not in allowed_hosts for host in test_hosts):
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database on a non-local PostgreSQL host."
+        )
+    if params.get("dbname") != "msfactory_test":
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database unless the connection "
+            "database is exactly 'msfactory_test'."
+        )
     params["dbname"] = "postgres"
     admin_url = make_conninfo(**params)
     with psycopg.connect(admin_url, autocommit=True) as admin:
