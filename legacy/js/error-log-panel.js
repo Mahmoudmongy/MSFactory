@@ -16,7 +16,7 @@ const text = (ar, en) => english() ? en : ar;
 
 async function getClient() {
   if (!client) {
-    const module = await import('./supabase.js?v=29');
+    const module = await import('./supabase.js?v=30');
     client = module.supabase;
   }
   return client;
