@@ -656,3 +656,5 @@ def test_clear_filter_button_uses_light_and_dark_pink_tokens():
     assert "--filter-clear-bg:#fce7f3" in css
     assert '--filter-clear-bg:#4a2036' in css
     assert ".filter-card .filter-actions .filter-clear{background:var(--filter-clear-bg" in css
+    legacy = (ROOT / "legacy/css/style.css").read_text(encoding="utf-8")
+    assert ".filter-card .filter-actions .filter-clear{background:#fce8e6" not in legacy
