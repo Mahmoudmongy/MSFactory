@@ -1706,3 +1706,20 @@ def test_partner_statement_and_invoice_editor_share_active_return_guard() -> Non
     assert "sourceLineIds" in helper
     assert "line.sourceLineId??line.source_line_id" in helper
     assert "factoryHasActiveInvoiceReturn(d,S)" in app
+
+
+def test_redundant_responsive_and_print_css_overrides_are_not_reintroduced():
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert "@media(max-width:420px){.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}" not in css
+    stock_rule = css.index(".factory-stock-filter-extra{grid-template-columns:repeat(2,minmax(0,1fr))}")
+    narrow_stock = css.index("@media(max-width:640px){", stock_rule)
+    narrow_stock_end = css.index("\\n}", narrow_stock)
+    assert ".factory-stock-filter-extra{grid-template-columns:repeat(2,minmax(0,1fr))}" not in css[narrow_stock:narrow_stock_end]
+    print_rule = css.index("@media print{", css.index("Printing happens inside scrollable app shells"))
+    print_end = css.index("\\n}", print_rule)
+    assert "#pr tr{break-inside:avoid!important;page-break-inside:avoid!important}" not in css[print_rule:print_end]
+
+    dialogs = read("legacy/css/dialogs.css")
+    narrow_modal = dialogs.index("@media(max-width:420px)")
+    narrow_modal_end = dialogs.index("\\n}", narrow_modal)
+    assert ".factory-modal-backdrop{padding:10px}" not in dialogs[narrow_modal:narrow_modal_end]
