@@ -100,6 +100,7 @@ export function trackError(error, options = {}) {
       // Connectivity may be lost after the event was queued while online.
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       const id = await waitForCompanyId();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       if (!id) {
         console.warn('[error-tracker] company context is unavailable; failure was not stored.');
         return;
