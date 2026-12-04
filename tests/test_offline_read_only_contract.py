@@ -49,3 +49,15 @@ def test_inventory_master_writes_use_one_offline_guarded_bridge_without_duplicat
     assert "saveStockInventoryUnit" in stock
     assert "async function inventoryMastersForm" not in app
     assert "async function saveInventoryGroup" not in app
+
+
+
+def test_geo_add_waits_for_database_confirmation_and_rolls_back_when_offline():
+    source = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+    start = source.index("async function geoAdd")
+    end = source.index("const rdA", start)
+    body = source[start:end]
+    assert "await persistFactoryMutation" in body
+    assert "S.geo=before" in body
+    assert "sv();" not in body
+    assert "تعذر حفظ المحافظة أو المدينة" in body
