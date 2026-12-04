@@ -14,7 +14,7 @@ def versions(pattern: str):
 
 
 def test_all_legacy_modules_share_one_supabase_client_module():
-    assert versions(r"supabase\.js\?v=(\d+)") == {"29"}
+    assert versions(r"supabase\.js\?v=(\d+)") == {"30"}
 
 
 def test_all_data_readers_share_one_read_bridge_module():
@@ -36,7 +36,7 @@ def test_enhancements_asset_version_matches_the_service_worker_shell():
     service_worker = (ROOT / "legacy/sw.js").read_text(encoding="utf-8")
     assert "./js/ui/enhancements.js?v=27" in index
     assert "./js/ui/enhancements.js?v=27" in service_worker
-    assert "factory-v537" in service_worker
+    assert "factory-v538" in service_worker
     assert "./css/msfactory-rebuild.css?v=131" in index
     assert "./css/msfactory-rebuild.css?v=131" in service_worker
     assert "./css/dialogs.css?v=28" in index
