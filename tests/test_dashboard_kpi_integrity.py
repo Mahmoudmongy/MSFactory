@@ -45,3 +45,14 @@ def test_summary_document_metrics_ignore_unposted_invoices_and_respect_both_date
     assert 'const purchases=docsInRange.filter(d=>d.t==="pur")' in source
     assert 'const sumDocs=type=>docsInRange.filter(d=>d.t===type)' in source
     assert 'const saleDocs=docsInRange.filter(d=>d.t==="sale")' in source
+
+
+def test_home_summary_and_dashboard_share_the_same_hierarchical_cash_balance():
+    app = read("legacy/js/app.js")
+    home = read("legacy/js/ui/screens/home.js")
+    dashboard = read("legacy/js/ui/screens/dashboard.js")
+    assert "window.factoryCashBalanceAt = function(to)" in app
+    assert 'accounts.filter(a=>String(a.parentId||"")===key)' in app
+    assert "accounts.filter(a=>a.cash&&!hasCashAncestor(a))" in app
+    assert "window.factoryCashBalanceAt(to)" in home
+    assert "window.factoryCashBalanceAt(to)" in dashboard
