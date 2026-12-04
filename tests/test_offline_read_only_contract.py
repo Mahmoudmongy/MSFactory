@@ -69,7 +69,7 @@ def test_employee_profile_direct_rpc_and_account_creation_stop_before_network_wh
     end = app.index("/* ===== settings ===== */", start)
     body = app[start:end]
     guard = body.index("navigator.onLine===false")
-    network = body.index('await import("./supabase.js?v=29")')
+    network = body.index('await import("./supabase.js?v=30")')
     assert guard < network
     assert "حفظ الموظفين متوقف حتى عودة الاتصال" in body
     assert 'supabase.rpc("update_employee_profile"' in body
@@ -100,7 +100,7 @@ def test_manager_import_staging_stops_before_network_when_offline():
     end = app.index("function periodForm()", start)
     body = app[start:end]
     guard = body.index("navigator.onLine===false")
-    network = body.index('await import("./supabase.js?v=29")')
+    network = body.index('await import("./supabase.js?v=30")')
     assert guard < network
     assert "لا يمكن تنفيذ استيراد Manager.io أو حفظ نسخة المراجعة" in body
     assert 'supabase.functions.invoke("manager-import"' in body
@@ -156,3 +156,15 @@ def test_error_log_resolve_action_is_blocked_offline_before_direct_update():
     assert "function errorLogWriteOnline(status)" in source
     assert resolve.count("errorLogWriteOnline(status)") >= 2
     assert resolve.index("errorLogWriteOnline(status)") < resolve.index(".update({ resolved_at:")
+
+
+def test_api_json_rechecks_connectivity_after_context_await_before_rpc_write():
+    source = (ROOT / "legacy/js/supabase.js").read_text(encoding="utf-8")
+    api_start = source.index("export async function apiJson")
+    api_end = source.index("\\nexport ", api_start + 1)
+    api = source[api_start:api_end]
+    first = api.index("navigator.onLine === false")
+    context = api.index("const ctx = await getCurrentContext();")
+    second = api.index("navigator.onLine === false", first + 1)
+    first_write = api.index("supabase.rpc('create_contact'", context)
+    assert first < context < second < first_write
