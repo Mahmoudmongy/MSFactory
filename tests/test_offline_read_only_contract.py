@@ -1,6 +1,8 @@
 """Offline mode is read-only; no mutation may be queued for later replay."""
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -168,3 +170,44 @@ def test_api_json_rechecks_connectivity_after_context_await_before_rpc_write():
     second = api.index("navigator.onLine === false", first + 1)
     first_write = api.index("supabase.rpc('create_contact'", context)
     assert first < context < second < first_write
+
+
+def test_pytest_database_guard_rejects_query_string_host_and_database_overrides():
+    from conftest import _validate_local_test_database_url
+
+    assert _validate_local_test_database_url(
+        "postgresql://user:pass@localhost:5432/msfactory_test"
+    ).endswith("/msfactory_test")
+    with pytest.raises(RuntimeError, match="non-local PostgreSQL host"):
+        _validate_local_test_database_url(
+            "postgresql://user:pass@localhost:5432/msfactory_test?host=prod.example"
+        )
+    with pytest.raises(RuntimeError, match="database name"):
+        _validate_local_test_database_url(
+            "postgresql://user:pass@localhost:5432/msfactory_test?dbname=production"
+        )
+    with pytest.raises(RuntimeError, match="service definition"):
+        _validate_local_test_database_url(
+            "postgresql://localhost/msfactory_test?service=production"
+        )
+
+
+def test_migration_database_guard_rejects_query_string_overrides():
+    from scripts.test_supabase_migration import validate_migration_test_connection
+
+    valid = validate_migration_test_connection(
+        "postgresql://user:pass@localhost:5432/msfactory_test"
+    )
+    assert valid["dbname"] == "msfactory_test"
+    with pytest.raises(RuntimeError, match="non-local PostgreSQL host"):
+        validate_migration_test_connection(
+            "postgresql://user:pass@localhost:5432/msfactory_test?host=prod.example"
+        )
+    with pytest.raises(RuntimeError, match="database is exactly"):
+        validate_migration_test_connection(
+            "postgresql://user:pass@localhost:5432/msfactory_test?dbname=production"
+        )
+    with pytest.raises(RuntimeError, match="service definition"):
+        validate_migration_test_connection(
+            "postgresql://localhost/msfactory_test?service=production"
+        )
