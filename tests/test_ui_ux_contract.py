@@ -1735,3 +1735,15 @@ def test_shared_filter_toolbar_preserves_left_to_right_action_order_on_every_scr
     css = read("legacy/css/msfactory-rebuild.css")
     assert "#cn main .filter-card .filter-controls>.filter-actions{display:flex!important" in css
     assert "direction:ltr" in css[css.index("#cn main .filter-card .filter-controls>.filter-actions{"):css.index("#cn main .filter-card .filter-controls>.filter-actions button")]
+
+
+def test_partner_statement_excel_export_includes_opening_and_closing_balances():
+    app = read("legacy/js/app.js")
+    enhancer = read("legacy/js/ui/enhancements.js")
+    assert "async function xl(table,rows,fixedRows=[])" in app
+    assert 'row.classList.contains("factory-statement-opening")' in app
+    assert 'row.classList.contains("factory-statement-closing")' in app
+    assert "if(i===6)" in app
+    assert "data.splice(1,0,summaryRow(opening))" in app
+    assert "data.push(summaryRow(closing))" in app
+    assert 'onclick=()=>xl(t,rows,fixed)' in enhancer
