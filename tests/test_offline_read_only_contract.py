@@ -181,6 +181,8 @@ def test_pytest_database_guard_rejects_query_string_host_and_database_overrides(
     assert _validate_local_test_database_url(
         "postgresql://user:pass@localhost:5432/msfactory_test"
     ).endswith("/msfactory_test")
+    with pytest.raises(RuntimeError, match="explicit PostgreSQL URI"):
+        _validate_local_test_database_url("mysql://localhost/msfactory_test")
     with pytest.raises(RuntimeError, match="non-local PostgreSQL host"):
         _validate_local_test_database_url(
             "postgresql://user:pass@localhost:5432/msfactory_test?host=prod.example"
