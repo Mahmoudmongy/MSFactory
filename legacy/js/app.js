@@ -2347,7 +2347,7 @@ function factoryHasActiveInvoiceReturn(invoice,state=S){
  const sourceLineIds=new Set((invoice.lines||[]).map(line=>String(line.id||line.cloudLineId||line.cloud_line_id||"")).filter(Boolean));
  return (state.docs||[]).some(item=>{
   const status=String(item.st??item.status??"").toLowerCase();
-  if(status!=="issued")return false;
+  if(["void","reversed","cancelled"].includes(status))return false;
   const originalId=item.originalId??item.returnOfId??item.return_of_id??0;
   const direct=String(originalId)===String(invoice.id);
   const linked=(item.lines||[]).some(line=>sourceLineIds.has(String(line.sourceLineId??line.source_line_id??"")));
