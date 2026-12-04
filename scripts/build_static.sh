@@ -2,9 +2,9 @@
 # Build output for Cloudflare Workers Static Assets.
 # The active browser application is the Supabase-backed PWA in legacy/. The
 # former FastAPI runtime remains in the repository for tests and migration
-# reference, but it is not part of this static bundle. The API origin is read
-# from api-config.js at runtime; the checked-in file is the testing target and
-# must never be treated as production configuration.
+# reference, but it is not part of this static bundle. Preview and Production
+# Workers intentionally share the verified Production Supabase project. Both
+# browser configs contain only its public publishable key; RLS protects data.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,9 +21,9 @@ cp -r "$root/legacy" "$dist/app"
 # rebuilt from cloudflare/node_modules by scripts/vendor_supabase.sh.
 [ -f "$root/legacy/vendor/supabase-js.mjs" ] || { echo "missing legacy/vendor/supabase-js.mjs — run scripts/vendor_supabase.sh" >&2; exit 1; }
 
-# The checked-in api-config.js targets the testing project. A production build
-# must never inherit it, so MSFACTORY_ENV=production swaps in the production
-# target before the bundle is written. Anything else stays on testing.
+# Select the matching public browser config explicitly for each Worker.
+# Preview and Production are separate deployments but intentionally share the
+# same Production Supabase project; the testing project is never shipped.
 env_name="${MSFACTORY_ENV:-preview}"
 case "$env_name" in
     production) config_src="$root/legacy/api-config.production.js" ;;
