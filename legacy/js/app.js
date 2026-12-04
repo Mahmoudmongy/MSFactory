@@ -1294,6 +1294,7 @@ async function saveE(id){
  const old=id?S.emp.find(x=>x.id==id):null;
  if(!n){$("#er").textContent="اكتب اسم الموظف على الأقل";return;}
  if(!guard())return;
+ if(typeof navigator!=="undefined"&&navigator.onLine===false){$("#er").textContent="انقطع الاتصال بالإنترنت. يمكنك تصفح البيانات، لكن حفظ الموظفين متوقف حتى عودة الاتصال.";return;}
  const screenAccess=readEmployeeScreenAccessForm();
  const selectedScreens=Object.entries(screenAccess).filter(([,mode])=>mode==="read"||mode==="write").map(([screen])=>screen);
  const hasWrite=Object.values(screenAccess).includes("write");
