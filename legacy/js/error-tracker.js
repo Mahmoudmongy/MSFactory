@@ -75,6 +75,8 @@ export function trackError(error, options = {}) {
   try {
     const message = redactText(String(error?.message || error || '').slice(0, 4000).trim());
     if (!message) return;
+    // Offline failures stay in the console; do not enqueue telemetry writes for later replay.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const screen = options.screen || currentScreen();
     const key = seenKey(message, screen);
     if (SENT.has(key) || SENT.size >= MAX_PER_SESSION) return;
@@ -95,6 +97,8 @@ export function trackError(error, options = {}) {
 
     // Serialise writes so a burst of failures cannot open many connections.
     queue = queue.then(async () => {
+      // Connectivity may be lost after the event was queued while online.
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       const id = await waitForCompanyId();
       if (!id) {
         console.warn('[error-tracker] company context is unavailable; failure was not stored.');
