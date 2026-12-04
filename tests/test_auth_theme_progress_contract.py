@@ -27,7 +27,10 @@ def test_auth_pages_use_the_same_current_stylesheet_as_the_app_shell():
     assert "./css/style.css?v=186" in index
     worker = (LEGACY / "sw.js").read_text(encoding="utf-8")
     assert "'./css/style.css?v=186'" in worker
-    assert "factory-v527" in worker
+    assert "factory-v528" in worker
+    auth = (LEGACY / "auth.html").read_text(encoding="utf-8")
+    assert "./js/auth.js?v=6" in auth
+    assert "./js/auth.js?v=6" in worker
 
 
 def test_login_progress_is_plain_text_and_has_no_opening_program_message():
