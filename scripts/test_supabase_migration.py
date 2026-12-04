@@ -4,10 +4,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import urllib.parse
 import uuid
 from datetime import date, timedelta
 from pathlib import Path
-import urllib.parse
 
 import psycopg
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
