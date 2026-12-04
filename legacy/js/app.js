@@ -2219,13 +2219,7 @@ function partnerStatementActions(row){
   const status=String(record.st??record.status??"").toLowerCase();
   const state=window.__factoryGetState?.()||{};
   const hasActivePayment=Number(record.paid||record.amount_paid||record.paid_amount||0)>0||(state.vch||[]).some(v=>Number((v.alloc||{})[String(record.id)]||0)>0);
-  const sourceLineIds=new Set((record.lines||[]).map(line=>Number(line.id||line.cloudLineId)).filter(Boolean));
-  const hasActiveReturn=(state.docs||[]).some(d=>{
-   if(String(d.st||d.status||"").toLowerCase()==="void")return false;
-   const direct=String(d.originalId||d.returnOfId||0)===String(record.id);
-   const linked=(d.lines||[]).some(line=>sourceLineIds.has(Number(line.sourceLineId||line.source_line_id||0)));
-   return direct||linked;
-  });
+  const hasActiveReturn=factoryHasActiveInvoiceReturn(record,state);
   const reversible=status==="issued"&&!hasActivePayment&&!hasActiveReturn;
   if(can("del",permissionScreen)&&!record.manager_read_only&&["sale","pur"].includes(record.t)&&(status==="draft"||reversible))
    actions.push(`<button type="button" class="g factory-icon-action" aria-label="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" title="${status==="draft"?"حذف المسودة":"التراجع عن الفاتورة"}" onclick="delRef('doc',${id},${JSON.stringify(permissionScreen)})">${status==="draft"?"حذف":"تراجع"}</button>`);
@@ -2348,11 +2342,24 @@ function ppage(title,html,extra,partyName){
  sh(`<div class="ph"><h3>${title}</h3></div>${html}${paperBar}${row}`);
 }
 
+function factoryHasActiveInvoiceReturn(invoice,state=S){
+ if(!invoice)return false;
+ const sourceLineIds=new Set((invoice.lines||[]).map(line=>String(line.id||line.cloudLineId||line.cloud_line_id||"")).filter(Boolean));
+ return (state.docs||[]).some(item=>{
+  const status=String(item.st??item.status??"").toLowerCase();
+  if(status!=="issued")return false;
+  const originalId=item.originalId??item.returnOfId??item.return_of_id??0;
+  const direct=String(originalId)===String(invoice.id);
+  const linked=(item.lines||[]).some(line=>sourceLineIds.has(String(line.sourceLineId??line.source_line_id??"")));
+  return direct||linked;
+ });
+}
+window.factoryHasActiveInvoiceReturn=factoryHasActiveInvoiceReturn;
 function invoiceEditAction(d,screenOverride){
  const screen=screenOverride||factoryPermissionScreenForSource("doc",d?.id);
  if(!d||!can("edit",screen)||!["sale","pur"].includes(d.t))return"";
  const status=String(d.status??d.st??"").toLowerCase();
- const hasActiveReturn=(S.docs||[]).some(item=>String(item.originalId||0)===String(d.id)&&String(item.st||item.status||"").toLowerCase()==="issued");
+ const hasActiveReturn=factoryHasActiveInvoiceReturn(d,S);
  const hasActivePayment=(S.vch||[]).some(v=>Number((v.alloc||{})[String(d.id)]||0)>0);
  const managerSalesEditable=d.t==="sale"&&d.manager_read_only===true&&d.manager_editable===true&&["issued","partially_paid","paid"].includes(status)&&!hasActiveReturn;
  const eligible=status==="draft"||status==="0"||managerSalesEditable||
