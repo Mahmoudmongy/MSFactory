@@ -1453,6 +1453,7 @@ def test_item_group_management_exposes_create_edit_delete_through_the_write_brid
     assert "window.__factoryDeleteItemGroup = (groupId) => serializeUiMutation" in bridge
     assert "json('/inventory/groups/' + id, 'PATCH'" in bridge
     assert "json('/inventory/groups/' + id, 'DELETE'" in bridge
+    assert 'name:row.name||cleanName,name_ar:cleanName,code:cleanCode' in stock
 
 
 def test_partner_statement_screen_shows_newest_movements_first_and_closing_total_last() -> None:
