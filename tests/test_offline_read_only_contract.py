@@ -87,7 +87,10 @@ def test_destructive_test_database_harnesses_reject_remote_hosts_before_drop_or_
 
     assert "def _validate_local_test_database_url(url: str)" in conftest
     assert "parts.hostname.lower()" in conftest
-    assert 'get("hostaddr", [])' in conftest
+    assert 'for key in ("host", "hostaddr")' in conftest
+    assert 'query.get(key, [])' in conftest
+    assert 'query.get("dbname", [])' in conftest
+    assert 'query.get("service")' in conftest
     assert "_validate_local_test_database_url(settings.database_url)" in conftest
     assert conftest.index("_validate_local_test_database_url(settings.database_url)") < conftest.index("Base.metadata.drop_all")
 
