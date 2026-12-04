@@ -658,3 +658,9 @@ def test_clear_filter_button_uses_light_and_dark_pink_tokens():
     assert ".filter-card .filter-actions .filter-clear{background:var(--filter-clear-bg" in css
     legacy = (ROOT / "legacy/css/style.css").read_text(encoding="utf-8")
     assert ".filter-card .filter-actions .filter-clear{background:#fce8e6" not in legacy
+
+
+
+def test_dashboard_clear_filter_action_uses_theme_tokens():
+    css = (ROOT / "legacy/css/msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert ".home-period-actions .filter-clear{background:var(--filter-clear-bg);color:var(--filter-clear-text);border:1px solid var(--filter-clear-border)}" in css
