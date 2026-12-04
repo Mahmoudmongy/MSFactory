@@ -237,21 +237,23 @@ function togglePartnerStatementFilters(btn){
 }
 function factoryPartnerStatementKey(id){return "factory-partner-statement-period:"+String(id);}
 function factoryPartnerStatementSaved(id){try{return JSON.parse(sessionStorage.getItem(factoryPartnerStatementKey(id))||"{}")||{};}catch(_){return {};}}
-function rememberPartnerStatementPeriod(id){const from=$("#partner-statement-from")?.value||"",to=$("#partner-statement-to")?.value||"";if(!partnerStatementValidPeriod(from,to)){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية، وتأكد من صحة التاريخين");return false;}try{sessionStorage.setItem(factoryPartnerStatementKey(id),JSON.stringify({from,to}));}catch(_){}return true;}
-function applyPartnerStatementPeriod(id){if(!rememberPartnerStatementPeriod(id))return;const saved=factoryPartnerStatementSaved(id);factorySetStatementFiltersOpen("partner",true);factoryDrillPartner(id,saved.from||"",saved.to||"");}
-function clearPartnerStatementPeriod(id){try{sessionStorage.removeItem(factoryPartnerStatementKey(id));}catch(_){}factoryDrillPartner(id,"","");}
-function factoryDrillPartner(id,from,to){
+function rememberPartnerStatementPeriod(id){const from=$("#partner-statement-from")?.value||"",to=$("#partner-statement-to")?.value||"",saved=factoryPartnerStatementSaved(id);if(!partnerStatementValidPeriod(from,to)){toast("تاريخ البداية يجب ألا يتجاوز تاريخ النهاية، وتأكد من صحة التاريخين");return false;}try{sessionStorage.setItem(factoryPartnerStatementKey(id),JSON.stringify({from,to,kind:saved.kind||""}));}catch(_){}return true;}
+function applyPartnerStatementPeriod(id){if(!rememberPartnerStatementPeriod(id))return;const saved=factoryPartnerStatementSaved(id);factorySetStatementFiltersOpen("partner",true);factoryDrillPartner(id,saved.from||"",saved.to||"",saved.kind||"");}
+function clearPartnerStatementPeriod(id){const saved=factoryPartnerStatementSaved(id);try{sessionStorage.removeItem(factoryPartnerStatementKey(id));}catch(_){}factoryDrillPartner(id,"","",saved.kind||"");}
+function factoryDrillPartner(id,from,to,kind){
+ if(from==="customer"||from==="supplier"){kind=from;from=undefined;to=undefined;}
  const p=S.partners.find(x=>String(x.id)===String(id));if(!p)return;
- const saved=factoryPartnerStatementSaved(id);from=from===undefined?(saved.from||""):String(from||"");to=to===undefined?(saved.to||""):String(to||"");
- const statement=partnerStatementPeriod(partnerStatementRows(id),from,to,partnerStatementSign(id));
- const signLabel=value=>value<-.005?"مستحق للطرف":value>.005?"مستحق من الطرف":"";
- const sign=partnerStatementSign(id);
+ const saved=factoryPartnerStatementSaved(id);kind=kind||saved.kind||"";from=from===undefined?(saved.from||""):String(from||"");to=to===undefined?(saved.to||""):String(to||"");
+ try{sessionStorage.setItem(factoryPartnerStatementKey(id),JSON.stringify({from,to,kind}));}catch(_){}
+ const sign=partnerStatementSign(id,kind);
+ const statement=partnerStatementPeriod(partnerStatementRows(id),from,to,sign);
+ const signLabel=value=>partnerStatementDueLabel(value,sign);
  const body=[...statement.rows].reverse().map(row=>{
   const delta=row.statementDelta,debit=sign===-1?Math.max(0,delta):Math.max(0,-delta),credit=sign===-1?Math.max(0,-delta):Math.max(0,delta);
   return '<tr><td>'+dfm(row.d||(row.ts?lday(new Date(row.ts)):""))+'</td><td>'+factoryEsc(row.ref)+'</td><td>'+factoryEsc(row.type)+'</td><td><div class="factory-partner-statement-description" title="'+factoryEsc(row.detail)+'">'+factoryEsc(row.detail)+'</div></td><td>'+(debit>.005?f(debit):"—")+'</td><td>'+(credit>.005?f(credit):"—")+'</td><td style="'+(row.runningBalance<-.005?"color:#c0392b;":"")+'">'+f(row.runningBalance)+'</td><td>'+rb(row)+'</td></tr>';
  }).join("");
  const periodText=from||to?"الفترة المحددة: "+(from?dfm(from):"البداية")+" إلى "+(to?dfm(to):"آخر حركة"):"كامل الفترة";
- const header='<div class="ph"><h3>كشف حساب '+factoryEsc(pn(id))+'</h3><div class="row"><button type="button" class="g" onclick="stPrint('+Number(id)+','+jsArg(from)+','+jsArg(to)+')">🖨️ طباعة / PDF</button><button type="button" class="g" onclick="stShare('+Number(id)+','+jsArg(from)+','+jsArg(to)+')">مشاركة PDF</button>'+bk+'</div></div>';
+ const header='<div class="ph"><h3>كشف حساب '+factoryEsc(pn(id))+'</h3><div class="row"><button type="button" class="g" onclick="stPrint('+Number(id)+','+jsArg(from)+','+jsArg(to)+','+jsArg(kind)+')">🖨️ طباعة / PDF</button><button type="button" class="g" onclick="stShare('+Number(id)+','+jsArg(from)+','+jsArg(to)+','+jsArg(kind)+')">مشاركة PDF</button>'+bk+'</div></div>';
  // Collapsed by default: the period is already stated, and the date fields
  // only take screen space on a phone until the user asks for them.
  const filtersOpen=factoryStatementFiltersOpen('partner');
