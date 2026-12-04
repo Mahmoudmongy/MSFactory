@@ -507,3 +507,12 @@
 - PR #71 أصبح مغلقاً كـMerged إلى فرع work فقط؛ لم يتم الدمج إلى main أو Production.
 - التحقق من الرسم البياني بعد المزامنة: `main...work` = 991 ahead / 0 behind، و`preview...work` = 653 ahead / 0 behind، و71 ملفاً متغيراً مقابل Preview. أصبح main وPreview كلاهما ضمن ancestry لفرع التكامل.
 - لم يُشغّل CI بعد هذا الدمج على work؛ PR التسليم إلى Preview سيشغّل التحقق على النسخة النهائية. لا نشر حتى نجاح CI ومراجعة diff.
+
+
+## تحقق مستقل من هوية Supabase قبل النشر — 4 ديسمبر 2026
+
+- تمت مراجعة حساب Supabase المرتبط ببريد MSFactory `mahmoud.mongi86@outlook.com` (رابط Outlook). المشروع النشط المسمى **MSFactory** هو `wgdldjvmjrvpzqivauii` في `eu-west-1` وحالته `ACTIVE_HEALTHY`.
+- مشروع الاختبار المنفصل في الحساب نفسه هو **MSFactory-Testing** بالمرجع `lwdoxnetioqtgmkloygp`.
+- إعدادا `legacy/api-config.js` و`legacy/api-config.production.js` يشيران إلى `https://wgdldjvmjrvpzqivauii.supabase.co` ويستخدمان نفس المفتاح العام `sb_publishable` النشط الذي أعاده مشروع MSFactory؛ لا يوجد مفتاح `service_role` أو `sb_secret` في إعدادات المتصفح.
+- يوجد مشروع باسم `ms-factory` بالمرجع `amtorqmzctshfzaoiovz` في حساب Supabase Primary مختلف؛ لم يُستخدم ولم يُخلط مع مشروع MSFactory المرتبط بحساب Outlook.
+- سجل Production الحالي في مشروع MSFactory ينتهي عند migration `20261203060000` (111 migration). migration `20261204000000` الجديدة لم تُطبّق بعد؛ ستُطبّق فقط عبر مسار Preview بعد نجاح CI.
