@@ -1,4 +1,4 @@
-import { supabase, getCurrentContext } from "./supabase.js?v=29";
+import { supabase, getCurrentContext } from "./supabase.js?v=30";
 
 const $ = (s,root=document)=>root.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
