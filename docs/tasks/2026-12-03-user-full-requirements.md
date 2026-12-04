@@ -373,3 +373,13 @@
 - أضيف اختبار عقد على المكوّن المشترك نفسه، وليس شاشة القوائم المالية فقط، للتحقق من ترتيب الفترات واتجاه شريط الأزرار على جميع الشاشات التي تستخدم `fbar`.
 - هذا يعزز AC-01/AC-02 وAC-44، لكنه لا يحل محل الفحص المرئي للأحجام الضيقة.
 - Commit: `ad9aebea` ثم تصحيح صياغة assertion في `2ed2f34b`. لم تُشغّل الاختبارات.
+
+## تدقيق جميع مسارات الكتابة المباشرة — 4 ديسمبر 2026
+
+- مسح ملفات الشاشات `legacy/js/ui/screens/*.js` و`sidebar.js` لم يجد استدعاءات مباشرة لـ`supabase.rpc` أو `supabase.functions.invoke` أو `supabase.storage.from`.
+- ظهر استثناء واحد خارج Write Bridge: حفظ/تعديل الموظف في `legacy/js/app.js::saveE` ينفذ RPCs مباشرة لإنشاء/تعديل الملف والصلاحيات وEdge Function لإنشاء حساب الدخول. هذه المسارات لم تكن تمر بحارس Offline الموجود في `apiJson` أو Write Bridge.
+- أضيف رفض صريح قبل استيراد Supabase أو أي طلب شبكة عندما `navigator.onLine === false`، مع رسالة واضحة بأن حفظ الموظفين متوقف حتى عودة الاتصال. لم تتم إضافة أي طابور بديل أو تخزين محلي.
+- أضيف اختبار في `tests/test_offline_read_only_contract.py` يضمن أن الحارس يسبق استدعاءات RPC وEdge Function، وتم تحديث `app.js?v=1838` وService Worker إلى `factory-v527` مع اختبار تطابق الأصول.
+- الملفات: `legacy/js/app.js`، `legacy/index.html`، `legacy/sw.js`، `tests/test_offline_read_only_contract.py`، `tests/test_shared_module_versions.py`.
+- Commits: `18664ecb`، `364b4404`، `faa7e331`، `4362af6c`، `69d53545`، `79cf4d18`.
+- هذا حارس Offline فقط؛ لم يُشغّل الاختبار أو الحزمة الكاملة بعد. لم تُجرَ أي كتابة على قاعدة البيانات.
