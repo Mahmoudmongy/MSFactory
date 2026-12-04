@@ -36,8 +36,16 @@ def test_all_api_json_writes_are_rejected_before_context_or_network_when_offline
     assert "الحفظ والتعديل والحذف متوقفة حتى عودة الاتصال" in body
 
 
-def test_unused_inventory_write_bridge_wrappers_are_not_kept_beside_api_json_routes():
-    source = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
-    assert "__factoryCreateItemGroup" not in source
-    assert "__factoryUpdateItemGroup" not in source
-    assert "__factoryDeleteItemGroup" not in source
+def test_inventory_master_writes_use_one_offline_guarded_bridge_without_duplicate_ui():
+    bridge = (ROOT / "legacy/js/write-bridge.js").read_text(encoding="utf-8")
+    stock = (ROOT / "legacy/js/ui/screens/stock.js").read_text(encoding="utf-8")
+    app = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+    assert "window.__factoryInventoryMutation" in bridge
+    assert "window.__factoryCreateItemGroup" in bridge
+    assert "window.__factoryUpdateItemGroup" in bridge
+    assert "window.__factoryDeleteItemGroup" in bridge
+    assert "window.__factoryCreateItemGroup" in stock
+    assert "window.__factoryInventoryMutation" in stock
+    assert "saveStockInventoryUnit" in stock
+    assert "async function inventoryMastersForm" not in app
+    assert "async function saveInventoryGroup" not in app
