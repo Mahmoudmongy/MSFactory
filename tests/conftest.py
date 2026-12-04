@@ -43,6 +43,8 @@ def _load_dotenv() -> None:
 def _validate_local_test_database_url(url: str) -> str:
     """Refuse destructive pytest setup unless the database is local and disposable."""
     parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in {"postgres", "postgresql", "postgresql+psycopg"}:
+        raise RuntimeError("Refusing destructive tests without an explicit PostgreSQL URI.")
     query = urllib.parse.parse_qs(parts.query, keep_blank_values=True)
     allowed_hosts = {"localhost", "127.0.0.1", "::1"}
     hosts = []
