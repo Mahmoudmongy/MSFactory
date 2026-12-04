@@ -90,3 +90,15 @@ def test_destructive_test_database_harnesses_reject_remote_hosts_before_drop_or_
     assert 'allowed_hosts = {"localhost", "127.0.0.1", "::1"}' in migration_runner
     assert 'params.get("dbname") != "msfactory_test"' in migration_runner
     assert migration_runner.index('params.get("dbname") != "msfactory_test"') < migration_runner.index('DROP DATABASE IF EXISTS msfactory_supabase_test')
+
+
+def test_manager_import_staging_stops_before_network_when_offline():
+    app = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+    start = app.index("async function runManagerImport(action)")
+    end = app.index("function periodForm()", start)
+    body = app[start:end]
+    guard = body.index("navigator.onLine===false")
+    network = body.index('await import("./supabase.js?v=29")')
+    assert guard < network
+    assert "لا يمكن تنفيذ استيراد Manager.io أو حفظ نسخة المراجعة" in body
+    assert 'supabase.functions.invoke("manager-import"' in body
