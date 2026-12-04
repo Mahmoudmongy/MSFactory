@@ -636,7 +636,7 @@ function wrapDocumentDelete() {
           ? window.factoryHasActiveInvoiceReturn(invoice, state)
           : (state.docs || []).some(row =>
               String(row.originalId || row.returnOfId || row.return_of_id || 0) === String(invoice.id)
-              && String(row.st ?? row.status ?? '').toLowerCase() === 'issued'
+              && !['void', 'reversed', 'cancelled'].includes(String(row.st ?? row.status ?? '').toLowerCase())
             );
         if (hasActiveReturn) {
           return notify('لا يمكن إلغاء الفاتورة قبل عكس أو تصحيح المرتجع النشط.');
