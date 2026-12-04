@@ -1698,7 +1698,7 @@ def test_partner_statement_and_invoice_editor_share_active_return_guard() -> Non
     start = app.index("function factoryHasActiveInvoiceReturn(")
     end = app.index("function invoiceEditAction(", start)
     helper = app[start:end]
-    assert 'if(status!=="issued")return false;' in helper
+    assert 'if(["void","reversed","cancelled"].includes(status))return false;' in helper
     assert "sourceLineIds" in helper
     assert "line.sourceLineId??line.source_line_id" in helper
     assert "factoryHasActiveInvoiceReturn(d,S)" in app
