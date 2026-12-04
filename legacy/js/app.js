@@ -116,6 +116,31 @@ function ledgerByAccount(){
  return idx;
 }
 const bal=(id,fr,to)=>(ledgerByAccount().get(String(id))||[]).filter(l=>(!fr||l.d>=fr)&&(!to||l.d<=to)).reduce((s,l)=>s+l.dr-l.cr,0)*nat(ac_(id));
+window.factoryCashBalanceAt = function(to){
+ const accounts=S.accts||[];
+ const subtree=(id,seen)=>{
+  seen=seen||new Set();
+  const key=String(id);
+  if(seen.has(key))return 0;
+  seen.add(key);
+  const own=bal(id,"",to);
+  const children=accounts.filter(a=>String(a.parentId||"")===key);
+  return own+children.reduce((sum,a)=>sum+subtree(a.id,seen),0);
+ };
+ const hasCashAncestor=(account)=>{
+  let parent=account.parentId;
+  const seen=new Set();
+  while(parent){
+   const node=accounts.find(a=>String(a.id)===String(parent));
+   if(!node||seen.has(String(node.id)))return false;
+   if(node.cash)return true;
+   seen.add(String(node.id));
+   parent=node.parentId;
+  }
+  return false;
+ };
+ return accounts.filter(a=>a.cash&&!hasCashAncestor(a)).reduce((sum,a)=>sum+subtree(a.id),0);
+};
 function factoryHasAccountMovement(id,from,to){
  return (ledgerByAccount().get(String(id))||[]).some(l=>
   (!from||l.d>=from)&&(!to||l.d<=to)&&
