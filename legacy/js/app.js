@@ -778,17 +778,24 @@ function gvChg(cityValue){
  else if(city&&city.value&&!cities.some(value=>String(value).toLocaleLowerCase("ar")===city.value.trim().toLocaleLowerCase("ar")))city.value="";
  updateGeoAddButton();
 }
-function geoAdd(){
+async function geoAdd(){
  const gov=$("#gv")?.value.trim()||"",city=$("#ct2")?.value.trim()||"";
  if(!gov){toast("اكتب المحافظة أولاً");return;}
- const existed=Object.prototype.hasOwnProperty.call(S.geo||{},gov);
+ S.geo=S.geo&&typeof S.geo==="object"?S.geo:{};
+ const before=JSON.parse(JSON.stringify(S.geo));
+ const existed=Object.prototype.hasOwnProperty.call(S.geo,gov);
  if(!existed)S.geo[gov]=[];
  const cityExists=(S.geo[gov]||[]).some(value=>String(value).trim().toLocaleLowerCase("ar")===city.toLocaleLowerCase("ar"));
- if(!existed||city&&!cityExists){
-  if(city&&!cityExists)S.geo[gov].push(city);
-  sv();gvChg(city);
-  toast(existed?"تمت إضافة المدينة":"تمت إضافة المحافظة"+(city?" والمدينة":""));
+ if(existed&&(!city||cityExists)){updateGeoAddButton();return;}
+ if(city&&!cityExists)S.geo[gov].push(city);
+ const saved=await persistFactoryMutation(()=>{S.geo=before;});
+ if(!saved){
+  gvChg(city);
+  toast("تعذر حفظ المحافظة أو المدينة. لم يتم اعتماد التغيير؛ تحقق من الاتصال ثم أعد المحاولة.");
+  return;
  }
+ gvChg(city);
+ toast(existed?"تمت إضافة المدينة":"تمت إضافة المحافظة"+(city?" والمدينة":""));
  updateGeoAddButton();
 }
 const rdA=()=>({gov:$("#gv").value.trim(),city:$("#ct2").value.trim(),adr:$("#adr").value.trim()});
