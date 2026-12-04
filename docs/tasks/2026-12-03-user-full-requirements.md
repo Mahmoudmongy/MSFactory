@@ -322,3 +322,15 @@
 - قيود التحقق الخارجي كما هي: الشاشات الداخلية تتطلب جلسة مصادقة مصرحاً بها، وإضافة المتصفح لا تملك Host permission لـPreview، وDesktop Commander Offline. لذلك AC-50/H4 يبقيان PARTIAL، وG3/G5 يبقيان BLOCKED/PARTIAL إلى حين قياس الأداء الحقيقي.
 
 - **مزامنة تاريخ Main قبل التسليم:** أُضيفت أحدث نسخة `main` (SHA `f911110598b0e1d035a5da4189599db3ebb250e2`) كوالد ثانٍ لفرع التنفيذ عبر merge commit `e682322ed0bfa820ed7652d1f705c370fcaba652`، ثم حُرّك ref بتحديث fast-forward مع expected SHA؛ لم يُستخدم Force Push ولم تتغير شجرة الملفات. بذلك يصبح شرط `merge-base --is-ancestor origin/main` في Workflow المعاينة محققاً بعد دمج PR إلى `preview`.
+
+## متابعة التنفيذ — 4 ديسمبر 2026 (تثبيت كشف الحساب ومراجعة رأس الفرع)
+
+- رأس فرع التنفيذ بعد إصلاح كشف الحساب: `4e139a2acca9be78af2a87522b1d70618ea173f6`.
+- المقارنة المحدثة مع `preview` عند SHA `51197a6bb46d58560436faf30e2cfd59ff5b983f`: 474 commit ahead / 0 behind، و61 ملفاً في فرق المحتوى. رقم commits يتضمن تاريخ الفرع ولا يساوي عدد التغييرات المنفردة.
+- **AC-24 — IMPLEMENTED / UNVERIFIED:** كشفت مراجعة مسار الفرز العام أن صفّي الرصيد الافتتاحي والختامي في كشف حساب العميل/المورد كانا يدخلان ضمن صفوف الحركات القابلة للفرز، لأن كلاً منهما يحتوي خلية TD واحدة. تم تعديل `factoryEnh()` لاستثنائهما من مجموعة الفرز وإعادتهما بعد الحركات، مع الحفاظ على ترتيب الافتتاحي ثم الختامي. أضيفت assertions في `test_partner_statement_ui_has_debit_credit_document_columns_and_closing_row_last`.
+- **Cache:** تم تحديث `legacy/index.html` و`legacy/sw.js` إلى `enhancements.js?v=26`، ورفع Service Worker من `factory-v523` إلى `factory-v524`. أضيف اختبار توافق إصدار الأصل بين HTML وService Worker.
+- الملفات في هذه الشريحة: `legacy/js/ui/enhancements.js`، `legacy/index.html`، `legacy/sw.js`، `tests/test_ui_ux_contract.py`، `tests/test_shared_module_versions.py`.
+- Commits الشريحة: `8aabe9b7`، `f54c18fc`، `5f25a3d4`، `6ad2e1a0`، `4e139a2a`.
+- لم تُشغّل أي اختبارات أو Build أو CI على SHA الحالي. الإضافة إلى الاختبارات لا تعني نجاحها حتى تشغيل الحزمة النهائية.
+- لا يوجد PR نهائي أو دمج أو نشر جديد. لم تُنفذ كتابة CRUD أو Migrations على قاعدة Production.
+- تبقى القيود المفتوحة كما هي: قياس الأداء قبل/بعد يتطلب Browser Performance/Network trace، وفحص الشاشات الداخلية يتطلب جلسة مصادقة صالحة وصلاحية متصفح للنطاق؛ ولا يجوز استبدال هذه الأدلة بتخمينات أو بصور صفحة الدخول.
