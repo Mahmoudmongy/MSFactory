@@ -75,6 +75,8 @@ def test_employee_profile_direct_rpc_and_account_creation_stop_before_network_wh
     assert 'supabase.rpc("update_employee_profile"' in body
     assert 'supabase.rpc("create_employee_profile"' in body
     assert 'supabase.functions.invoke("create-employee-account"' in body
+    assert body.count("assertEmployeeWriteOnline();") >= 6
+    assert body.index("assertEmployeeWriteOnline();") < body.index('supabase.rpc("update_employee_profile"')
 
 
 def test_destructive_test_database_harnesses_reject_remote_hosts_before_drop_or_truncate():
@@ -102,6 +104,8 @@ def test_manager_import_staging_stops_before_network_when_offline():
     assert guard < network
     assert "لا يمكن تنفيذ استيراد Manager.io أو حفظ نسخة المراجعة" in body
     assert 'supabase.functions.invoke("manager-import"' in body
+    assert body.count("navigator.onLine===false") >= 2
+    assert body.rindex("navigator.onLine===false") < body.index('supabase.functions.invoke("manager-import"')
 
 
 def test_manager_history_mutations_stop_before_rpc_when_offline():
