@@ -648,3 +648,11 @@ def test_production_screen_applies_the_selected_warehouse_filter():
 def test_item_catalog_restores_the_saved_default_warehouse():
     read_bridge = (ROOT / "legacy" / "js" / "read-bridge.js").read_text(encoding="utf-8")
     assert "wh: row.default_warehouse_id ?? 0" in read_bridge
+
+
+
+def test_clear_filter_button_uses_light_and_dark_pink_tokens():
+    css = (ROOT / "legacy/css/msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert "--filter-clear-bg:#fce7f3" in css
+    assert '--filter-clear-bg:#4a2036' in css
+    assert ".filter-card .filter-actions .filter-clear{background:var(--filter-clear-bg" in css
