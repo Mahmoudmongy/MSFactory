@@ -75,3 +75,18 @@ def test_employee_profile_direct_rpc_and_account_creation_stop_before_network_wh
     assert 'supabase.rpc("update_employee_profile"' in body
     assert 'supabase.rpc("create_employee_profile"' in body
     assert 'supabase.functions.invoke("create-employee-account"' in body
+
+
+def test_destructive_test_database_harnesses_reject_remote_hosts_before_drop_or_truncate():
+    conftest = (ROOT / "tests/conftest.py").read_text(encoding="utf-8")
+    migration_runner = (ROOT / "scripts/test_supabase_migration.py").read_text(encoding="utf-8")
+
+    assert "def _validate_local_test_database_url(url: str)" in conftest
+    assert "parts.hostname.lower()" in conftest
+    assert 'get("hostaddr", [])' in conftest
+    assert "_validate_local_test_database_url(settings.database_url)" in conftest
+    assert conftest.index("_validate_local_test_database_url(settings.database_url)") < conftest.index("Base.metadata.drop_all")
+
+    assert 'allowed_hosts = {"localhost", "127.0.0.1", "::1"}' in migration_runner
+    assert 'params.get("dbname") != "msfactory_test"' in migration_runner
+    assert migration_runner.index('params.get("dbname") != "msfactory_test"') < migration_runner.index('DROP DATABASE IF EXISTS msfactory_supabase_test')
