@@ -72,7 +72,8 @@ def test_dashboard_chart_drilldown_totals_match_posted_documents_and_return_sign
     assert "function docTotal(type, from, to)" in source
     doc_total = source[source.index("function docTotal(type, from, to)"):source.index("function childrenOf", source.index("function docTotal(type, from, to)"))]
     bucket_docs = source[source.index("function bucketDocuments(kind, from, to)"):source.index("function bucketMovements", source.index("function bucketDocuments(kind, from, to)"))]
-    series = source[source.index("function salesPurchasesSeries()"):source.index("function purchasesByWarehouseClass", source.index("function salesPurchasesSeries()"))]
+    series_start = source.index("salesPurchasesSeries() {")
+    series = source[series_start:source.index("function purchasesByWarehouseClass", series_start)]
     drilldown = source[source.index("function bucketDrillHtml"):source.index("function openBucketDrill", source.index("function bucketDrillHtml"))]
     assert "return postedDocs()" in doc_total
     assert "d.date >= from" in doc_total and "d.date <= to" in doc_total
