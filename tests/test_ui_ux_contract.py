@@ -1663,6 +1663,10 @@ def test_partner_statement_ui_has_debit_credit_document_columns_and_closing_row_
     assert 'class="factory-partner-statement-table"' in screen
     assert '<tr class="factory-statement-closing">' in screen
     assert "+openingRow+closingRow+'</tbody></table></div>'" in screen
+    enhancer = ui[ui.index("function factoryEnh()"):]
+    assert 'fixed=all.filter(r=>r!==hd&&r.matches?.(".factory-statement-opening,.factory-statement-closing"))' in enhancer
+    assert '!fixed.includes(r)' in enhancer
+    assert 'fixed.includes(r)' in enhancer
     css = read("legacy/css/msfactory-rebuild.css")
     assert ".factory-partner-statement-table{width:100%;min-width:940px;table-layout:auto}" in css
 
