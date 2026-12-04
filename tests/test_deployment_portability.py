@@ -29,8 +29,8 @@ def test_api_config_is_served_at_the_root(client):
 
 def test_api_config_points_to_a_valid_supabase_project(client):
     body = client.get("/api-config.js").text
-    # The same static bundle is deployed to isolated preview and production
-    # environments, each with its own Supabase project URL and public key.
+    # Preview and Production are separate Workers but intentionally share the
+    # verified Production Supabase project and publishable browser key.
     match = re.search(
         r"MSFACTORY_SUPABASE_URL\s*=\s*['\"]https://([a-z0-9-]+)\.supabase\.co['\"]",
         body,
@@ -661,3 +661,20 @@ def test_ci_push_trigger_includes_feat_branch_pattern():
     source = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "'feat/**'" in source
 
+
+
+def test_preview_and_production_static_configs_both_target_verified_production_supabase():
+    root = Path(__file__).resolve().parents[1]
+    preview = (root / "legacy" / "api-config.js").read_text(encoding="utf-8")
+    production = (root / "legacy" / "api-config.production.js").read_text(encoding="utf-8")
+    build = (root / "scripts" / "build_static.sh").read_text(encoding="utf-8")
+
+    expected_url = "https://wgdldjvmjrvpzqivauii.supabase.co"
+    expected_key = "sb_publishable_oZVoq2ST0dE46uMseGPY6g_wsXDb-zG"
+    for config in (preview, production):
+        assert expected_url in config
+        assert expected_key in config
+        assert "service_role" not in config
+        assert "sb_secret_" not in config
+    assert 'preview) config_src="$root/legacy/api-config.js"' in build
+    assert 'production) config_src="$root/legacy/api-config.production.js"' in build
