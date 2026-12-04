@@ -60,3 +60,22 @@ def test_enhancements_asset_version_matches_the_service_worker_shell():
     ):
         assert asset in index
         assert asset in service_worker
+
+    assert "./js/supabase.js?v=30" in service_worker
+    for module in (
+        "app.js",
+        "write-bridge.js",
+        "read-bridge.js",
+        "manager-history.js",
+        "manager-local-import.js",
+        "error-log-panel.js",
+        "audit-trail.js",
+        "auth-bootstrap.js",
+        "auth.js",
+        "change-password.js",
+        "error-tracker.js",
+        "lifecycle.js",
+    ):
+        source = (ROOT / "legacy" / "js" / module).read_text(encoding="utf-8")
+        assert "supabase.js?v=30" in source, module
+
