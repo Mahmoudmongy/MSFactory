@@ -1716,7 +1716,7 @@ def test_redundant_responsive_and_print_css_overrides_are_not_reintroduced():
     narrow_stock_end = css.index("\n}", narrow_stock)
     assert ".factory-stock-filter-extra{grid-template-columns:repeat(2,minmax(0,1fr))}" not in css[narrow_stock:narrow_stock_end]
     print_rule = css.index("@media print{", css.index("Printing happens inside scrollable app shells"))
-    print_end = css.index("\\n}", print_rule)
+    print_end = css.index("\n}", print_rule)
     assert "#pr tr{break-inside:avoid!important;page-break-inside:avoid!important}" not in css[print_rule:print_end]
 
     dialogs = read("legacy/css/dialogs.css")
