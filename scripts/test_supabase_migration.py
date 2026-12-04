@@ -3972,6 +3972,56 @@ def main() -> None:
             except _ManagerEditabilityProbeRollback:
                 pass
 
+            # A balanced imported invoice that was edited through a valid reversal
+            # remains editable, but an unbalanced current journal must be hidden and
+            # rejected by the write RPC before it can be changed again.
+            try:
+                with conn.transaction():
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    current_manager_journal_id=conn.execute(
+                        "SELECT journal_entry_id FROM public.invoices WHERE id=%s AND company_id=%s",
+                        (manager_edit_invoice_id,company_a),
+                    ).fetchone()[0]
+                    changed_journal_line=conn.execute("""
+                        UPDATE public.journal_lines
+                        SET debit=debit+1
+                        WHERE id=(
+                          SELECT id FROM public.journal_lines
+                          WHERE company_id=%s AND entry_id=%s AND debit>0
+                          ORDER BY id LIMIT 1
+                        )
+                        RETURNING id
+                    """,(company_a,current_manager_journal_id)).fetchone()
+                    assert changed_journal_line is not None, "The imported invoice journal must have a debit line"
+                    unbalanced_bootstrap=unpack_json(conn.execute(
+                        "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                    ).fetchone()[0])
+                    unbalanced_invoice=next(
+                        invoice for invoice in unbalanced_bootstrap["invoices"]
+                        if int(invoice["id"])==int(manager_edit_invoice_id)
+                    )
+                    assert unbalanced_invoice["manager_editable"] is False, (
+                        "An imported invoice with an unbalanced current journal was advertised as editable"
+                    )
+                    unbalanced_payload=dict(manager_edit_payload)
+                    unbalanced_payload["idempotency_key"]="manager-editability-unbalanced-journal-rpc-block"
+                    try:
+                        conn.execute(
+                            "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                            (company_a,manager_edit_invoice_id,json.dumps(unbalanced_payload)),
+                        )
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate=="55000", (exc.sqlstate,exc.diag.message_primary)
+                        assert "not balanced" in (exc.diag.message_primary or "")
+                    else:
+                        raise AssertionError(
+                            "The server accepted editing an imported invoice with an unbalanced current journal"
+                        )
+                    raise _ManagerEditabilityProbeRollback()
+            except _ManagerEditabilityProbeRollback:
+                pass
+
             # Clean up only the isolated regression fixture.
             with conn.transaction():
                 conn.execute("RESET ROLE")
