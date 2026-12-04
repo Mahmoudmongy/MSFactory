@@ -402,3 +402,14 @@
 - الملفات: `AGENTS.md`، `tests/test_project_rules_doc.py`.
 - Commits: `30c29971`، `4af0aca2`، `1e80dfe3`.
 - لم تُشغّل الاختبارات بعد؛ التحقق من صحة هذا التعديل سيحدث ضمن الحزمة النهائية على PostgreSQL محلي معزول.
+
+## تدقيق نسخ الأصول والتكرار البرمجي — 4 ديسمبر 2026
+
+- مقارنة روابط الأصول بين Preview وفرع العمل على 37 ملف JS/CSS متغيراً: كل أصل له query version تغيّر عن Preview. الاستثناء الوحيد `write-bridge-queue.mjs` لا يستخدم query version؛ وهو ضمن CORE في Service Worker الذي تغير cache key الخاص به.
+- ظهرت أثناء المقارنة حالتان لم تكن أرقام النسخ قد تغيرت رغم تعديل المحتوى: `ui/dialogs.js` و`ui/screens/settings.js`. تم رفعهما إلى `v18` و`v10`، وتحديث Service Worker إلى `factory-v528`، وإضافة assertions إلى اختبارات تطابق الأصول.
+- كان اختبار شاشة الدخول يتوقع `style.css?v=185` و`factory-v510` رغم أن الصفحات والـWorker يستخدمون `v186` و`factory-v528`. تم تصحيح التوقعات وإضافة تحقق من نسخة `auth.js?v=6`.
+- فحص static لجميع ملفات JS المتغيرة وعددها 31 لم يجد تكراراً في أسماء function declarations داخل أي ملف. هذا لا يغني عن فحص diff أو اختبارات runtime.
+- الملفات الإضافية في هذه الشريحة: `legacy/index.html`، `legacy/sw.js`، `tests/test_shared_module_versions.py`، `tests/test_auth_theme_progress_contract.py`.
+- Commits: `d233d1c4`، `a8a4545a`، `945cd0ac`، `9311939a`.
+- رأس الفرع `9311939a64bda11d760b97df4e63d743f3715361`؛ المقارنة مع Preview: 513 ahead / 0 behind، و67 ملفاً في فرق المحتوى.
+- لم تُشغّل اختبارات أو Build أو CI حتى الآن.
