@@ -29,3 +29,11 @@ def test_all_data_writers_share_one_write_bridge_module():
     assert "database-first.js?v=22" in index
     assert "installWriteBridge();" in database_first
     assert "installWriteBridge();" not in index
+
+
+def test_enhancements_asset_version_matches_the_service_worker_shell():
+    index = (ROOT / "legacy/index.html").read_text(encoding="utf-8")
+    service_worker = (ROOT / "legacy/sw.js").read_text(encoding="utf-8")
+    assert "./js/ui/enhancements.js?v=26" in index
+    assert "./js/ui/enhancements.js?v=26" in service_worker
+    assert "factory-v524" in service_worker
