@@ -310,7 +310,7 @@ function auditActions(row) {
       ? window.factoryHasActiveInvoiceReturn(record,state)
       : (state.docs||[]).some(item=>
           String(item.originalId||item.returnOfId||item.return_of_id||0)===String(record.id)
-          &&!['void','reversed','cancelled'].includes(String(item.st??item.status??'').toLowerCase())
+          &&String(item.st??item.status??'').toLowerCase()!=='void'
         )
   );
   const posted=source==='doc'?!draft&&!returnInvoice&&!hasActivePayment&&!hasActiveReturn
