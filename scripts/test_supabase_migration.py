@@ -3881,6 +3881,46 @@ def main() -> None:
             except _ManagerEditabilityProbeRollback:
                 pass
 
+            # A self-referencing source_line_id is malformed but must still
+            # be rejected by the bootstrap helper exactly as the write RPC does.
+            try:
+                with conn.transaction():
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    conn.execute(
+                        """UPDATE public.invoice_lines SET source_line_id=id
+                           WHERE company_id=%s AND id=%s""",
+                        (company_a,manager_edit_line_id),
+                    )
+                    self_link_bootstrap=unpack_json(conn.execute(
+                        "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                    ).fetchone()[0])
+                    self_link_invoice=next(
+                        invoice for invoice in self_link_bootstrap["invoices"]
+                        if int(invoice["id"])==int(manager_edit_invoice_id)
+                    )
+                    assert self_link_invoice["manager_editable"] is False, (
+                        "An imported sales invoice with a self-referencing source line was advertised as editable"
+                    )
+                    self_link_payload=dict(manager_edit_payload)
+                    self_link_payload["idempotency_key"]="manager-editability-self-link-rpc-block"
+                    try:
+                        with conn.transaction():
+                            conn.execute(
+                                "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                                (company_a,manager_edit_invoice_id,json.dumps(self_link_payload)),
+                            )
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate=="55000", (exc.sqlstate,exc.diag.message_primary)
+                        assert "linked returns" in (exc.diag.message_primary or "")
+                    else:
+                        raise AssertionError(
+                            "The server accepted editing an imported invoice with a self-referencing source line"
+                        )
+                    raise _ManagerEditabilityProbeRollback()
+            except _ManagerEditabilityProbeRollback:
+                pass
+
             # Clean up only the isolated regression fixture.
             with conn.transaction():
                 conn.execute("RESET ROLE")
