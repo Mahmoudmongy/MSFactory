@@ -218,3 +218,11 @@ def test_migration_database_guard_rejects_query_string_overrides():
         validate_migration_test_connection(
             "postgresql://localhost/msfactory_test?service=production"
         )
+    with pytest.raises(RuntimeError, match="ambiguous or empty database overrides"):
+        validate_migration_test_connection(
+            "postgresql://localhost/msfactory_test?dbname=msfactory_test&dbname=production"
+        )
+    with pytest.raises(RuntimeError, match="non-local PostgreSQL host"):
+        validate_migration_test_connection(
+            "postgresql://localhost/msfactory_test?host=localhost&host=prod.example"
+        )
