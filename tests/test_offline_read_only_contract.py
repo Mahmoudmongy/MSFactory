@@ -66,7 +66,7 @@ def test_geo_add_waits_for_database_confirmation_and_rolls_back_when_offline():
 def test_employee_profile_direct_rpc_and_account_creation_stop_before_network_when_offline():
     app = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
     start = app.index("async function saveE(id)")
-    end = app.index("\\n}\\n", start) + 3
+    end = app.index("/* ===== settings ===== */", start)
     body = app[start:end]
     guard = body.index("navigator.onLine===false")
     network = body.index('await import("./supabase.js?v=29")')
