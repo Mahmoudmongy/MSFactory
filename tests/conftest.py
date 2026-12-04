@@ -66,6 +66,10 @@ def _validate_local_test_database_url(url: str) -> str:
         raise RuntimeError(
             "Refusing to run destructive tests through a PostgreSQL service definition."
         )
+    if "dbname" in query and any(not value for value in query["dbname"]):
+        raise RuntimeError(
+            "Refusing to run destructive tests with an empty PostgreSQL database override."
+        )
     databases = [
         urllib.parse.unquote(value)
         for value in [parts.path.lstrip("/"), *query.get("dbname", [])]
