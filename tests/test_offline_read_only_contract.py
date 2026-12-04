@@ -148,3 +148,11 @@ def test_error_telemetry_does_not_queue_writes_while_offline_or_replay_after_dis
     queued = source[source.index("queue = queue.then"):source.index("}).catch(() => {});", source.index("queue = queue.then"))]
     assert "navigator.onLine === false) return;" in source
     assert "navigator.onLine === false) return;" in queued
+
+
+def test_error_log_resolve_action_is_blocked_offline_before_direct_update():
+    source = (ROOT / "legacy/js/error-log-panel.js").read_text(encoding="utf-8")
+    resolve = source[source.index("async function resolveOne"):source.index("function ensureUi")]
+    assert "function errorLogWriteOnline(status)" in source
+    assert resolve.count("errorLogWriteOnline(status)") >= 2
+    assert resolve.index("errorLogWriteOnline(status)") < resolve.index(".update({ resolved_at:")
