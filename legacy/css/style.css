@@ -401,7 +401,7 @@ html[dir="ltr"] #tabs .tb-close{order:0;margin-inline:0 4px}
 .filter-card>.filter-controls>.filter-value-field,.filter-card>.filter-controls>.filter-date-field{min-width:0!important;width:100%;margin:0}
 .filter-card>.filter-controls .filter-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px;min-width:0}
 .filter-card .filter-actions button{white-space:nowrap;min-height:36px;padding:6px 10px;font-size:13px}
-.filter-card .filter-actions .filter-clear{background:#fce8e6;color:#a52714;border:1px solid #f2c4bf}
+
 .filter-card .filter-actions .filter-date-toggle{background:var(--pr2);color:var(--pr);border:1px solid var(--bd)}
 
 
