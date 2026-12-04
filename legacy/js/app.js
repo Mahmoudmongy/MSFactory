@@ -1078,7 +1078,7 @@ async function saveManualStockMove(){
  if(button)button.disabled=true;
  if(errorNode)errorNode.textContent="جارٍ ترحيل الحركة والتحقق من الرصيد...";
  try{
-  const {apiJson}=await import("./supabase.js?v=29");
+  const {apiJson}=await import("./supabase.js?v=30");
   const {hydrateLegacyState}=await import("./read-bridge.js?v=17");
   const payload={kind,item_id:Number(item.cloudId||item.id),variant_id:variantId,warehouse_id:warehouseId,
    to_warehouse_id:kind==="transfer"?toWarehouseId:null,quantity:kind==="count"?null:quantity,
@@ -1126,7 +1126,7 @@ async function saveWh(id){
  if(S.wh.some(x=>String(x.id)!==String(id)&&String(x.name||"").trim()===n)){toast("اسم المخزن موجود بالفعل");return}
  if(!guard())return;
  try{
-  const {apiJson}=await import("./supabase.js?v=29");
+  const {apiJson}=await import("./supabase.js?v=30");
   const {data,error}=await apiJson("/inventory/warehouses/"+Number(w.cloudId||w.id),{
    method:"PATCH",body:JSON.stringify({name:n,name_ar:n})
   });
@@ -1348,7 +1348,7 @@ async function saveE(id){
  let employeeProfileId=old?.id||null;
  let imagePath=old?.idImagePath||"";
  try{
-  const {supabase,getCurrentContext}=await import("./supabase.js?v=29");
+  const {supabase,getCurrentContext}=await import("./supabase.js?v=30");
   const ctx=await getCurrentContext();
   assertEmployeeWriteOnline();
   const companyId=ctx.company.id;
@@ -1512,7 +1512,7 @@ async function loadSqlReport(key){
  if(key==="bs")query.set("as_of",R.to||td());
  if(key==="sv"&&R.wh)query.set("warehouse_id",String(R.wh));
  try{
-  const {apiJson}=await import("./supabase.js?v=29");
+  const {apiJson}=await import("./supabase.js?v=30");
   const {data,error}=await apiJson("/reports/"+route+"?"+query.toString());
   if(error)throw error;
   const labels={tb:"ميزان المراجعة — قاعدة البيانات",is:"قائمة الدخل — قاعدة البيانات",bs:"المركز المالي — قاعدة البيانات",sv:"تقييم المخزون — قاعدة البيانات"};
@@ -2703,7 +2703,7 @@ async function loadManagerBusinesses(){
  if(!apiKey){if(status)status.textContent="أدخل مفتاح Manager API أولًا.";return}
  if(status)status.textContent="جارٍ الاتصال بـ Manager Cloud...";
  try{
-  const {supabase}=await import("./supabase.js?v=29");
+  const {supabase}=await import("./supabase.js?v=30");
   const {data,error}=await supabase.functions.invoke("manager-import",{body:{action:"businesses",api_key:apiKey}});
   if(error)throw error;
   if(!data?.success)throw new Error(data?.error||"تعذر جلب الشركات");
@@ -2722,7 +2722,7 @@ async function runManagerImport(action){
  const selected=managerImportState.businesses.find(b=>b.key===business);
  if(status)status.textContent=action==="stage"?"جارٍ جلب البيانات وحفظ نسخة المراجعة...":"جارٍ قراءة أعداد السجلات وعينات منها...";
  try{
-  const {supabase,getCurrentContext}=await import("./supabase.js?v=29");
+  const {supabase,getCurrentContext}=await import("./supabase.js?v=30");
   const ctx=await getCurrentContext({fresh:true});
   if(typeof navigator!=="undefined"&&navigator.onLine===false){if(status)status.textContent="انقطع الاتصال بالإنترنت. لا يمكن تنفيذ استيراد Manager.io أو حفظ نسخة المراجعة حتى عودة الاتصال.";return;}
   const {data,error}=await supabase.functions.invoke("manager-import",{body:{
@@ -2753,7 +2753,7 @@ async function setFiscalPeriodFromForm(status){
 async function setFiscalPeriodStatus(year,month,status){
  if(!["open","closed"].includes(status))return;
  try{
-  const {apiJson}=await import("./supabase.js?v=29");
+  const {apiJson}=await import("./supabase.js?v=30");
   const {data,error}=await apiJson(`/fiscal-periods/${year}/${month}`,{method:"POST",body:{status}});
   if(error)throw error;
   const row=data||{};
@@ -3256,7 +3256,7 @@ async function signOutNow(skipConfirm=false){
  if(typeof HOME_PERIOD_OVERRIDE!=="undefined")HOME_PERIOD_OVERRIDE=null;
  if(typeof HOME_PERIOD_PENDING!=="undefined")HOME_PERIOD_PENDING=null;
  if(typeof R!=="undefined"){R.from=td().slice(0,4)+"-01-01";R.to=td();}
- try{const {supabase}=await import("./supabase.js?v=29");if(supabase)await supabase.auth.signOut();}
+ try{const {supabase}=await import("./supabase.js?v=30");if(supabase)await supabase.auth.signOut();}
  catch(e){console.error("Sign out failed",e)}
  location.replace("auth.html")
 }
