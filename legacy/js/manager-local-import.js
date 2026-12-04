@@ -42,7 +42,8 @@ async function archiveImportCopy(jobId,button){
   const {data:sourceFiles,error:sourceError}=await supabase.from("manager_import_source_files").select("storage_path").eq("job_id",Number(jobId));
   if(sourceError)throw sourceError;
   const paths=(sourceFiles||[]).map(file=>file.storage_path).filter(Boolean);
-  if(paths.length){const {error:storageError}=await supabase.storage.from("manager-import-source").remove(paths);if(storageError)throw new Error("لم تكتمل إزالة ملفات المصدر من التخزين، ولم تُحذف بيانات المراجعة. "+storageError.message);}
+  if(paths.length){if(!ensureManagerLocalImportOnline($("#manager-local-status"))){if(button)button.disabled=false;return;}const {error:storageError}=await supabase.storage.from("manager-import-source").remove(paths);if(storageError)throw new Error("لم تكتمل إزالة ملفات المصدر من التخزين، ولم تُحذف بيانات المراجعة. "+storageError.message);}
+  if(!ensureManagerLocalImportOnline($("#manager-local-status"))){if(button)button.disabled=false;return;}
   const {data,error}=await supabase.rpc("archive_manager_import_copy",{p_job_id:Number(jobId)});
   if(error)throw error;
   if(!data?.success)throw new Error(window.arError(data, "تعذر حذف نسخة الاستيراد."));
@@ -83,6 +84,7 @@ async function uploadFiles(){
   const {data:{session},error:sessionError}=await supabase.auth.getSession();if(sessionError)throw sessionError;if(!session?.access_token)throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
   const form=new FormData();form.append("manager_file",db);form.append("workbook_file",xlsx);form.append("company_id",String(ctx.company.id));
   const config=window.MSFACTORY_CONFIG||{};
+  if(!ensureManagerLocalImportOnline(status)){button.disabled=false;return;}
   const response=await fetch(config.supabaseUrl+"/functions/v1/manager-local-file-import",{method:"POST",headers:{apikey:config.supabasePublishableKey,Authorization:"Bearer "+session.access_token},body:form});
   const payload=await response.json().catch(()=>({error:"استجابة غير مفهومة من خادم الاستيراد."}));
   if(!response.ok||!payload.success)throw new Error(payload.error||"فشل رفع الملفات.");
@@ -147,6 +149,7 @@ async function runManagerFinancialImport(jobId,button,container){
  try{
   for(const [label,rpc] of steps){
    status.textContent=label+"...";
+   if(!ensureManagerLocalImportOnline(status))throw new Error(MANAGER_IMPORT_OFFLINE_MESSAGE);
    const {data,error}=await supabase.rpc(rpc,{p_job_id:Number(jobId)});
    if(error)throw error;
    if(!data?.success)throw new Error(window.arError(data, "لم تكتمل خطوة: ")+label);
@@ -222,6 +225,7 @@ async function refreshLastJob(){
 window.__factorySaveManagerJournalContact=async function(entryId,lineId,contactId){
  if(!ensureManagerLocalImportOnline())throw new Error(MANAGER_IMPORT_OFFLINE_MESSAGE);
  ctx=ctx||await getCurrentContext();
+ if(!ensureManagerLocalImportOnline())throw new Error(MANAGER_IMPORT_OFFLINE_MESSAGE);
  const {data,error}=await supabase.rpc("update_manager_import_journal_line_contact",{
   p_entry_id:Number(entryId),p_line_id:Number(lineId),p_contact_id:contactId==null?null:Number(contactId)
  });
@@ -265,6 +269,7 @@ async function saveAccountMappings(){
  const mappings=selects.map(el=>({source_name:el.dataset.managerMapSource,account_id:Number(el.value)}));
  save.disabled=true;status.textContent="جارٍ حفظ المطابقة وإعادة ربط القيود والسندات...";
  try{
+  if(!ensureManagerLocalImportOnline(status)){save.disabled=false;return;}
   const {data,error}=await supabase.rpc("save_manager_import_account_maps",{p_job_id:Number(lastJob),p_mappings:mappings});
   if(error)throw error;
   if(!data?.success)throw new Error(window.arError(data, "لم تكتمل إعادة المطابقة."));
@@ -304,6 +309,7 @@ function renderApprovalButton(container,jobId,approved=false){
   button.disabled=true;
   status.textContent="جارٍ الاعتماد...";
   try{
+   if(!ensureManagerLocalImportOnline(status)){button.disabled=false;return;}
    const {data,error}=await supabase.rpc("approve_manager_import",{p_job_id:Number(jobId)});
    if(error)throw error;
    if(!data?.success)throw new Error(window.arError(data, "لم يكتمل الاعتماد."));
