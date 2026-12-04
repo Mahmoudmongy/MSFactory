@@ -124,10 +124,13 @@ def test_all_manager_local_import_writes_stop_before_network_when_offline():
     approval = source[source.index("function renderApprovalButton"):]
     assert "ensureManagerLocalImportOnline" in archive
     assert archive.index("ensureManagerLocalImportOnline") < archive.index('supabase.storage.from("manager-import-source").remove')
+    assert archive.count("ensureManagerLocalImportOnline") >= 3
     assert "ensureManagerLocalImportOnline" in upload
     assert upload.index("ensureManagerLocalImportOnline") < upload.index("await fetch(config.supabaseUrl")
+    assert upload.count("ensureManagerLocalImportOnline") >= 2
     assert "ensureManagerLocalImportOnline" in financial
     assert financial.index("ensureManagerLocalImportOnline") < financial.index("supabase.rpc(rpc")
+    assert "if(!ensureManagerLocalImportOnline(status))throw new Error(MANAGER_IMPORT_OFFLINE_MESSAGE);" in financial
     assert "ensureManagerLocalImportOnline" in contact
     assert contact.index("ensureManagerLocalImportOnline") < contact.index('supabase.rpc("update_manager_import_journal_line_contact"')
     assert "ensureManagerLocalImportOnline" in mappings
