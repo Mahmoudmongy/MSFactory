@@ -102,3 +102,42 @@ def test_manager_import_staging_stops_before_network_when_offline():
     assert guard < network
     assert "لا يمكن تنفيذ استيراد Manager.io أو حفظ نسخة المراجعة" in body
     assert 'supabase.functions.invoke("manager-import"' in body
+
+
+def test_manager_history_mutations_stop_before_rpc_when_offline():
+    source = (ROOT / "legacy/js/manager-history.js").read_text(encoding="utf-8")
+    save = source[source.index("async function saveSourceObject"):source.index("async function openSourceObjectHistory")]
+    apply = source[source.index("async function applySourceObject"):source.index("function renderSourceArchive")]
+    assert "ensureManagerHistoryOnline();" in save
+    assert save.index("ensureManagerHistoryOnline();") < save.index('supabase.rpc("update_manager_import_source_object"')
+    assert "ensureManagerHistoryOnline();" in apply
+    assert apply.index("ensureManagerHistoryOnline();") < apply.index('supabase.rpc("apply_manager_import_source_object"')
+
+
+def test_all_manager_local_import_writes_stop_before_network_when_offline():
+    source = (ROOT / "legacy/js/manager-local-import.js").read_text(encoding="utf-8")
+    archive = source[source.index("async function archiveImportCopy"):source.index("function ensurePanel")]
+    upload = source[source.index("async function uploadFiles"):source.index("function populateEntities")]
+    financial = source[source.index("async function runManagerFinancialImport"):source.index("function renderFinancialImportButton")]
+    contact = source[source.index("window.__factorySaveManagerJournalContact"):source.index("async function loadAccountMappings")]
+    mappings = source[source.index("async function saveAccountMappings"):source.index("async function loadRows")]
+    approval = source[source.index("function renderApprovalButton"):]
+    assert "ensureManagerLocalImportOnline" in archive
+    assert archive.index("ensureManagerLocalImportOnline") < archive.index('supabase.storage.from("manager-import-source").remove')
+    assert "ensureManagerLocalImportOnline" in upload
+    assert upload.index("ensureManagerLocalImportOnline") < upload.index("await fetch(config.supabaseUrl")
+    assert "ensureManagerLocalImportOnline" in financial
+    assert financial.index("ensureManagerLocalImportOnline") < financial.index("supabase.rpc(rpc")
+    assert "ensureManagerLocalImportOnline" in contact
+    assert contact.index("ensureManagerLocalImportOnline") < contact.index('supabase.rpc("update_manager_import_journal_line_contact"')
+    assert "ensureManagerLocalImportOnline" in mappings
+    assert mappings.index("ensureManagerLocalImportOnline") < mappings.index('supabase.rpc("save_manager_import_account_maps"')
+    assert "ensureManagerLocalImportOnline" in approval
+    assert approval.index("ensureManagerLocalImportOnline") < approval.index('supabase.rpc("approve_manager_import"')
+
+
+def test_error_telemetry_does_not_queue_writes_while_offline_or_replay_after_disconnect():
+    source = (ROOT / "legacy/js/error-tracker.js").read_text(encoding="utf-8")
+    queued = source[source.index("queue = queue.then"):source.index("}).catch(() => {});", source.index("queue = queue.then"))]
+    assert "navigator.onLine === false) return;" in source
+    assert "navigator.onLine === false) return;" in queued
