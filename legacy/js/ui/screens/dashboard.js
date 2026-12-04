@@ -189,6 +189,7 @@
   }
 
   function cashAt(to) {
+    if (typeof window.factoryCashBalanceAt === 'function') return window.factoryCashBalanceAt(to);
     return accts()
       .filter((a) => a.cash && !hasCashAncestor(a))
       .reduce((s, a) => s + subtree(a.id, '', to), 0);
