@@ -29,8 +29,8 @@ def test_api_config_is_served_at_the_root(client):
 
 def test_api_config_points_to_a_valid_supabase_project(client):
     body = client.get("/api-config.js").text
-    # Preview and Production are separate Workers but intentionally share the
-    # verified Production Supabase project and publishable browser key.
+    # This compatibility endpoint exposes only a project-specific public
+    # Supabase URL/key; static Worker config parity is asserted separately below.
     match = re.search(
         r"MSFACTORY_SUPABASE_URL\s*=\s*['\"]https://([a-z0-9-]+)\.supabase\.co['\"]",
         body,
