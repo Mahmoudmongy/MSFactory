@@ -1328,6 +1328,9 @@ function toggleAllEmployeePermissions(btn){
  screens.forEach(screen=>setEmployeeScreenAccess(screen,"read",!all));
  if(btn)btn.textContent=all?"تحديد الكل":"إلغاء تحديد الكل";
 }
+function assertEmployeeWriteOnline(){
+ if(typeof navigator!=="undefined"&&navigator.onLine===false)throw new Error("انقطع الاتصال بالإنترنت. يمكنك تصفح البيانات، لكن حفظ الموظفين متوقف حتى عودة الاتصال.");
+}
 async function saveE(id){
  if(id&&!can("edit"))return;
  const n=$("#e1").value.trim(),a=$("#e2").value.trim(),b=$("#e3").value.trim();
@@ -1347,6 +1350,7 @@ async function saveE(id){
  try{
   const {supabase,getCurrentContext}=await import("./supabase.js?v=29");
   const ctx=await getCurrentContext();
+  assertEmployeeWriteOnline();
   const companyId=ctx.company.id;
   const employeePayload={
    full_name:n,username,phone1:a,phone2:b,governorate:data.gov||"",
@@ -1361,6 +1365,7 @@ async function saveE(id){
    if(!/^[a-z0-9._-]{3,40}$/.test(username)){$("#er").textContent="اسم المستخدم من 3 إلى 40 حرفًا إنجليزيًا أو رقمًا أو . _ -";return;}
    if(password.length<10||password.length>128){$("#er").textContent="كلمة المرور يجب أن تكون من 10 إلى 128 حرفًا";return;}
    if(password!==passwordConfirm){$("#er").textContent="كلمتا المرور غير متطابقتين";return;}
+   assertEmployeeWriteOnline();
    const {data:created,error}=await supabase.functions.invoke("create-employee-account",{
     body:{company_id:companyId,username,password,full_name:n,permissions,
      profile:{phone1:a,phone2:b,governorate:data.gov||"",city:data.city||"",address:data.adr||""}}
@@ -1368,17 +1373,20 @@ async function saveE(id){
    authUserId=created.user_id;
    employeeProfileId=Number(created.employee_profile_id);
   }else if(old){
+   assertEmployeeWriteOnline();
    const {error:profileError}=await supabase.rpc("update_employee_profile",{
     p_company_id:companyId,p_employee_id:old.id,p_payload:employeePayload
    });
    if(profileError)throw profileError;
    if(old.authUserId){
+    assertEmployeeWriteOnline();
     const {error:permissionError}=await supabase.rpc("update_employee_permissions",{
      p_company_id:companyId,p_employee_id:old.authUserId,p_permissions:permissions
     });
     if(permissionError)throw permissionError;
    }
   }else{
+   assertEmployeeWriteOnline();
    const {data:created,error}=await supabase.rpc("create_employee_profile",{
     p_company_id:companyId,p_payload:employeePayload
    });
@@ -1392,8 +1400,10 @@ async function saveE(id){
     const blob=await (await fetch(idImg)).blob();
     const ext=blob.type==="image/png"?"png":blob.type==="image/webp"?"webp":"jpg";
     imagePath=companyId+"/"+employeeProfileId+"/id-card."+ext;
+    assertEmployeeWriteOnline();
     const {error:uploadError}=await supabase.storage.from("employee-documents").upload(imagePath,blob,{upsert:true,contentType:blob.type});
     if(uploadError)throw uploadError;
+    assertEmployeeWriteOnline();
     const {error:pathError}=await supabase.rpc("update_employee_profile",{
      p_company_id:companyId,p_employee_id:employeeProfileId,p_payload:{id_image_path:imagePath}
     });
