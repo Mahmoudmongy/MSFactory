@@ -1684,3 +1684,10 @@ def test_partner_statement_long_details_do_not_force_tall_rows() -> None:
     css = read("legacy/css/msfactory-rebuild.css")
     assert ".factory-partner-statement-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;" in css
     assert "max-height:2.7em" in css
+
+
+
+def test_row_action_icon_enhancement_maps_account_activation_to_toggle_icon():
+    source = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
+    assert "toggle:'<path d=\"M12 2v10\"/>" in source
+    assert "/تفعيل|إيقاف|تعطيل|activate|deactivate|enable|disable/" in source
