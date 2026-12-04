@@ -1744,7 +1744,7 @@ def test_partner_statement_excel_export_includes_opening_and_closing_balances():
     assert 'row.classList.contains("factory-statement-opening")' in app
     assert 'row.classList.contains("factory-statement-closing")' in app
     assert "if(i===6)" in app
-    assert "data.splice(1,0,summaryRow(opening))" in app
+    assert "data.push(summaryRow(opening))" in app
     assert "data.push(summaryRow(closing))" in app
     assert 'onclick=()=>xl(t,rows,fixed)' in enhancer
     assert 'fixed=all.filter(r=>r!==hd&&r.matches?.(".factory-statement-opening,.factory-statement-closing"))' in enhancer
