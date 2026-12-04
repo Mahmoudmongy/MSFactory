@@ -632,10 +632,12 @@ function wrapDocumentDelete() {
         if (hasActivePayment) {
           return notify('اعكس سندات القبض أو الدفع المخصصة لهذه الفاتورة أولاً، ثم أعد الإلغاء.');
         }
-        const hasActiveReturn = (state.docs || []).some(row =>
-          String(row.originalId || 0) === String(invoice.id)
-          && String(row.st || row.status || '').toLowerCase() === 'issued'
-        );
+        const hasActiveReturn = typeof window.factoryHasActiveInvoiceReturn === 'function'
+          ? window.factoryHasActiveInvoiceReturn(invoice, state)
+          : (state.docs || []).some(row =>
+              String(row.originalId || row.returnOfId || row.return_of_id || 0) === String(invoice.id)
+              && String(row.st ?? row.status ?? '').toLowerCase() === 'issued'
+            );
         if (hasActiveReturn) {
           return notify('لا يمكن إلغاء الفاتورة قبل عكس أو تصحيح المرتجع النشط.');
         }
