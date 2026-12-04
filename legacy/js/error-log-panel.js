@@ -83,16 +83,26 @@ async function load() {
   }
 }
 
+function errorLogWriteOnline(status) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (status) status.textContent = text('لا يمكن تعديل سجل الأخطاء دون اتصال بالإنترنت.','The error log cannot be changed while offline.');
+    return false;
+  }
+  return true;
+}
+
 async function resolveOne(id) {
+  const status = panel?.querySelector('#factory-errors-status');
+  if (!errorLogWriteOnline(status)) return;
   try {
     const supabase = await getClient();
+    if (!errorLogWriteOnline(status)) return;
     const { error } = await supabase.from('runtime_errors')
       .update({ resolved_at: new Date().toISOString() }).eq('id', Number(id));
     if (error) throw error;
     rows = rows.filter(row => String(row.id) !== String(id));
     render();
   } catch (error) {
-    const status = panel?.querySelector('#factory-errors-status');
     if (status) status.textContent = window.arError?.(error, text('تعذر تحديث الخطأ.','Could not update the error.')) || error.message;
   }
 }
