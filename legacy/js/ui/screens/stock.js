@@ -4,7 +4,8 @@ function itemGroupForm(){
  const groups=Array.isArray(S.itemGroups)?S.itemGroups:[];
  const options='<option value="">بدون مجموعة رئيسية</option>'+U(groups,g=>'<option value="'+g.id+'">'+factoryEsc(g.name_ar||g.name||"")+'</option>').join("");
  const list=groups.map(g=>{const id=Number(g.id);return '<div class="factory-item-group-row"><div class="factory-item-group-copy"><span>'+factoryEsc(g.name_ar||g.name||"")+'</span><small>'+(g.parent_id?'مجموعة فرعية':'مجموعة رئيسية')+'</small></div><div class="factory-item-group-actions"><button type="button" class="g" onclick="editStockItemGroup('+id+')">تعديل</button><button type="button" class="g danger" onclick="deleteStockItemGroup('+id+')">حذف</button></div></div>';}).join("")||'<p class="muted">لا توجد مجموعات أصناف حتى الآن.</p>';
- sh('<h3>إدارة مجموعات الأصناف</h3><div class="factory-item-groups-list">'+list+'</div><div class="factory-item-group-form"><label>اسم المجموعة<input id="factory-item-group-name" maxlength="120" placeholder="مثال: أقمشة"></label><label>المجموعة الرئيسية<select id="factory-item-group-parent">'+options+'</select></label><div class="row fpage-actions"><button type="button" onclick="saveItemGroup()">إضافة المجموعة</button>'+bk+'</div></div>');
+ const units=(Array.isArray(S.units)?S.units:[]).map(unit=>'<div class="factory-item-group-row"><div class="factory-item-group-copy"><span>'+factoryEsc(unit.name_ar||unit.name||"")+'</span><small dir="ltr">'+factoryEsc(unit.code||"")+(unit.is_active===false?' · موقوفة':'')+'</small></div><div class="factory-item-group-actions"><button type="button" class="g" onclick="editStockInventoryUnit('+Number(unit.id)+')">تعديل</button><button type="button" class="g" onclick="toggleStockInventoryUnit('+Number(unit.id)+','+(unit.is_active===false?'true':'false')+')">'+(unit.is_active===false?'تفعيل':'إيقاف')+'</button></div></div>').join("")||'<p class="muted">لا توجد وحدات قياس حتى الآن.</p>';
+ sh('<h3>إدارة مجموعات الأصناف ووحدات القياس</h3><div class="factory-item-groups-list">'+list+'</div><div class="factory-item-group-form"><label>اسم المجموعة<input id="factory-item-group-name" maxlength="120" placeholder="مثال: أقمشة"></label><label>المجموعة الرئيسية<select id="factory-item-group-parent">'+options+'</select></label><div class="row fpage-actions"><button type="button" onclick="saveItemGroup()">إضافة المجموعة</button></div></div><section class="factory-item-units"><h4>وحدات القياس</h4><div class="factory-item-groups-list">'+units+'</div><div class="factory-item-group-form"><label>كود الوحدة<input id="factory-unit-code" dir="ltr" maxlength="24" placeholder="PCS"></label><label>اسم الوحدة بالعربية<input id="factory-unit-name" maxlength="80" placeholder="قطعة"></label><label>الاسم بالإنجليزية (اختياري)<input id="factory-unit-name-en" maxlength="80" placeholder="Piece"></label><div class="row fpage-actions"><button type="button" onclick="saveStockInventoryUnit()">إضافة الوحدة</button>'+bk+'</div></div></section>');
  $("#factory-item-group-name")?.focus();
 }
 async function editStockItemGroup(id){
@@ -67,6 +68,52 @@ async function saveItemGroup(){
   if(button)button.disabled=false;
  }
 }
+
+async function saveStockInventoryUnit(){
+ if(!(window.factoryCanManageItemGroups?.()??can("edit")))return;
+ const code=$("#factory-unit-code")?.value.trim().toUpperCase()||"",name=$("#factory-unit-name")?.value.trim()||"",nameEn=$("#factory-unit-name-en")?.value.trim()||name;
+ if(!code||!name){toast("أدخل كود الوحدة واسمها");return;}
+ if((S.units||[]).some(unit=>String(unit.code||"").toUpperCase()===code)){toast("كود الوحدة موجود بالفعل");return;}
+ try{
+  if(typeof window.__factoryInventoryMutation!=="function")throw new Error("خدمة إدارة وحدات القياس غير جاهزة");
+  const result=await window.__factoryInventoryMutation("/inventory/units","POST",{code,name:nameEn,name_ar:name});
+  if(result===false)return;
+  await refreshInventoryMasters();
+  itemGroupForm();
+  toast("تمت إضافة وحدة القياس");
+ }catch(error){toast(error?.message||"تعذر حفظ وحدة القياس");}
+}
+async function editStockInventoryUnit(id){
+ if(!(window.factoryCanManageItemGroups?.()??can("edit")))return;
+ const row=(S.units||[]).find(unit=>Number(unit.id)===Number(id));if(!row)return;
+ const name=prompt("اسم الوحدة بالعربية",row.name_ar||row.name||"");if(name===null)return;
+ const code=prompt("كود الوحدة",row.code||"");if(code===null)return;
+ const cleanName=String(name).trim(),cleanCode=String(code).trim().toUpperCase();
+ if(!cleanName||!cleanCode){toast("اسم الوحدة وكودها مطلوبان");return;}
+ if((S.units||[]).some(unit=>Number(unit.id)!==Number(id)&&String(unit.code||"").toUpperCase()===cleanCode)){toast("كود الوحدة مستخدم بالفعل");return;}
+ try{
+  if(typeof window.__factoryInventoryMutation!=="function")throw new Error("خدمة إدارة وحدات القياس غير جاهزة");
+  const result=await window.__factoryInventoryMutation("/inventory/units/"+Number(id),"PATCH",{name:cleanName,name_ar:cleanName,code:cleanCode});
+  if(result===false)return;
+  await refreshInventoryMasters();
+  itemGroupForm();
+  toast("تم تعديل وحدة القياس");
+ }catch(error){toast(error?.message||"تعذر تعديل وحدة القياس");}
+}
+async function toggleStockInventoryUnit(id,active){
+ if(!(window.factoryCanManageItemGroups?.()??can("edit")))return;
+ try{
+  if(typeof window.__factoryInventoryMutation!=="function")throw new Error("خدمة إدارة وحدات القياس غير جاهزة");
+  const result=await window.__factoryInventoryMutation("/inventory/units/"+Number(id),"PATCH",{is_active:!!active});
+  if(result===false)return;
+  await refreshInventoryMasters();
+  itemGroupForm();
+  toast(active?"تم تفعيل وحدة القياس":"تم إيقاف وحدة القياس");
+ }catch(error){toast(error?.message||"تعذر تغيير حالة وحدة القياس");}
+}
+window.editStockInventoryUnit=editStockInventoryUnit;
+window.toggleStockInventoryUnit=toggleStockInventoryUnit;
+window.saveStockInventoryUnit=saveStockInventoryUnit;
 
 window.itemGroupForm=itemGroupForm;
 window.saveItemGroup=saveItemGroup;
