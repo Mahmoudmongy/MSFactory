@@ -176,7 +176,7 @@ def test_api_json_rechecks_connectivity_after_context_await_before_rpc_write():
 
 
 def test_pytest_database_guard_rejects_query_string_host_and_database_overrides():
-    from conftest import _validate_local_test_database_url
+    from tests.conftest import _validate_local_test_database_url
 
     assert _validate_local_test_database_url(
         "postgresql://user:pass@localhost:5432/msfactory_test"
