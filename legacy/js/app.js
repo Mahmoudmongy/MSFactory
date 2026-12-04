@@ -460,7 +460,8 @@ async function xl(table,rows,fixedRows=[]){
  const data=csvRowsForTable(table,rows);
  if(fixedRows.length){
   const headers=[...table.querySelector("tr").children];
-  const split=headers.map((_,i)=>rows.some(row=>exportCurrencyCell(row.children[i]?.textContent).currency));
+  const visibleRows=rows.filter(row=>!row.hidden&&getComputedStyle(row).display!=="none");
+  const split=headers.map((_,i)=>visibleRows.some(row=>exportCurrencyCell(row.children[i]?.textContent).currency));
   const summaryRow=row=>headers.flatMap((_,i)=>{
    if(i===0)return [row.cells[0]?.textContent||""];
    if(i===6){const cell=exportCurrencyCell(row.cells[1]?.textContent||"");return split[i]?[cell.value,cell.currency]:[cell.value];}
