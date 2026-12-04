@@ -5,6 +5,12 @@ let context=null, jobs=[], activeJob=null, stagedRows=[], stagedRowsById=new Map
 let sourceTypes=[],sourceObjects=[],sourceImages=[],sourceTypeFilter="",sourceSearch="",sourceOffset=0,sourceArchiveVisible=false,sourceEditor=null;
 const rowSearchCache = new WeakMap();
 
+function ensureManagerHistoryOnline(){
+ if(typeof navigator!=="undefined"&&navigator.onLine===false){
+  throw new Error("انقطع الاتصال بالإنترنت. تعديل وتطبيق بيانات Manager.io متوقفان حتى عودة الاتصال.");
+ }
+}
+
 function esc(value){
  return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 }
@@ -274,6 +280,7 @@ async function saveSourceObject(row,modal){
  const button=modal.querySelector("[data-source-save]"),status=modal.querySelector("[data-source-save-status]");
  const payload={...(row.payload||{})};
  try{
+  ensureManagerHistoryOnline();
   for(const field of modal.querySelectorAll("[data-source-field]")){
    const key=field.dataset.sourceField,kind=field.dataset.kind;
    if(kind==="boolean")payload[key]=field.checked;
@@ -333,6 +340,7 @@ async function applySourceObject(key){
  const confirmed=window.confirm("سيتم تطبيق الإصدار "+row.version+" من بيانات Manager على "+target+" المرتبط داخل MSFactory. لن يتم تعديل القيود أو الأرصدة أو حركات المخزون. هل تريد المتابعة؟");
  if(!confirmed)return;
  try{
+  ensureManagerHistoryOnline();
   const {data,error}=await supabase.rpc("apply_manager_import_source_object",{
    p_company_id:Number(context.company.id),p_job_id:Number(activeJob.id),
    p_source_object_key:row.source_object_key,p_expected_version:Number(row.version)
