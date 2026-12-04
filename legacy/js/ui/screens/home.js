@@ -42,7 +42,7 @@ function factoryRenderHomeScreen(){
  const sumType=(type)=> (S.accts||[]).filter(a=>a.t===type).reduce((n,a)=>n+bal(a.id,from,to),0);
  const sales=(S.accts||[]).filter(a=>a.k==="sales").reduce((n,a)=>n+bal(a.id,from,to),0);
  const income=sumType("I"),expenses=sumType("X"),profit=income-expenses;
- const cash=(S.accts||[]).filter(a=>a.cash).reduce((n,a)=>n+bal(a.id,"",to),0);
+ const cash=typeof window.factoryCashBalanceAt==="function"?window.factoryCashBalanceAt(to):(S.accts||[]).filter(a=>a.cash).reduce((n,a)=>n+bal(a.id,"",to),0);
  const receivables=(S.partners||[]).filter(p=>p.c).reduce((n,p)=>n+Math.max(0,pbal(p.id)),0);
  const payables=(S.partners||[]).filter(p=>p.s).reduce((n,p)=>n+Math.max(0,-pbal(p.id)),0);
  /* Purchases post to inventory, not to a "purchases" expense account, so the
