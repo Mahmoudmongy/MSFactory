@@ -3972,6 +3972,22 @@ def main() -> None:
             except _ManagerEditabilityProbeRollback:
                 pass
 
+            # A valid prior edit leaves a linked source-reversal/current-invoice pair;
+            # the read-only editability flag must continue to allow that safe state.
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                valid_edit_bootstrap=unpack_json(conn.execute(
+                    "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                ).fetchone()[0])
+                valid_edit_invoice=next(
+                    invoice for invoice in valid_edit_bootstrap["invoices"]
+                    if int(invoice["id"])==int(manager_edit_invoice_id)
+                )
+                assert valid_edit_invoice["manager_editable"] is True, (
+                    "A validly edited Manager.io invoice was incorrectly hidden from the edit action"
+                )
+
             # A balanced imported invoice that was edited through a valid reversal
             # remains editable, but an unbalanced current journal must be hidden and
             # rejected by the write RPC before it can be changed again.
