@@ -1747,6 +1747,10 @@ def test_partner_statement_and_invoice_editor_share_active_return_guard() -> Non
     assert "reversal.source_type='invoice_reversal'" in migration
     assert "round(COALESCE(sum(jl.debit),0),2)" in migration
     assert "a.code NOT IN" in migration
+    audit = read("legacy/js/audit-trail.js")
+    write_bridge = read("legacy/js/write-bridge.js")
+    assert "String(item.st??item.status??'').toLowerCase()!=='void'" in audit
+    assert "String(row.st ?? row.status ?? '').toLowerCase() !== 'void'" in write_bridge
 
 
 def test_redundant_responsive_and_print_css_overrides_are_not_reintroduced():
