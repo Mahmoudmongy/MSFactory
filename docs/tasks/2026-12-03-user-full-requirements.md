@@ -352,3 +352,17 @@
 - راجعت `.github/workflows/deploy-preview.yml`: لا يبدأ النشر إلا بعد نجاح CI على حدث push إلى فرع `preview`، ويتحقق من أن SHA المختبر ما زال رأس الفرع وأنه يحتوي أحدث `main`، ثم يطبق المهاجرات الناقصة ويتحقق من الصلاحيات قبل نشر Worker Preview.
 - **تنبيه تشغيلي:** هذا المسار يطبق migration على قاعدة Production المشتركة مع Preview. لن يُسمح بتشغيله قبل نجاح SQL/Regression/Build/CI على قاعدة PostgreSQL اختبارية معزولة ومراجعة diff النهائية.
 - لم تُشغّل اختبارات أو Build أو CI، ولم يُفتح PR نهائي أو يُحدّث فرع `preview` أو يُنشر Worker في هذه المرحلة.
+
+## مراجعة التكرار في CSS وتحديث الأصول — 4 ديسمبر 2026
+
+- أظهر فحص CSS أوسع من الفحص السابق تكرارات ناتجة عن قواعد responsive/print متطابقة داخل media queries أضيق، وليست كلها تعارضات حقيقية. راجعت سياق كل قاعدة، وحذفت فقط القواعد التي لا تضيف سلوكاً جديداً:
+  - تكرار `.factory-accent-choices` عند 420px لأن قاعدة 760px تغطيه بالقيمة نفسها.
+  - تكرار عمودين لـ`.factory-stock-filter-extra` داخل 640px لأن قاعدة 760px تغطيه بالفعل؛ مع الإبقاء على تحويله إلى عمود واحد عند 420px.
+  - تكرار `#pr tr` داخل print لأن القاعدة العامة نفسها تنطبق أثناء الطباعة.
+  - تكرار padding لخلفية modal عند 420px لأن قاعدة 760px تغطيه.
+- فحص ثابت بعد التعديل عبر 8 ملفات CSS: لا توجد قواعد متطابقة تماماً داخل سياق media نفسه. لم يُستخدم هذا الفحص بديلاً عن التحقق المرئي.
+- تحديث أصول الواجهة: `msfactory-rebuild.css?v=131`، `dialogs.css?v=28`، وService Worker `factory-v526`. أضيفت assertions لمطابقة إصدارات CSS في HTML وService Worker، واختبار يمنع عودة التكرارات المحددة.
+- الملفات: `legacy/css/msfactory-rebuild.css`، `legacy/css/dialogs.css`، `legacy/index.html`، `legacy/sw.js`، `tests/test_shared_module_versions.py`، `tests/test_ui_ux_contract.py`.
+- Commits: `2032392d`، `b5ce33ba`، `4babd2c3`، `c1c96e31`، `7e19fbd4`، `438409bd`، `810edf1b`، `79c158aa`، `9e135888`.
+- رأس الفرع الحالي `9e1358884cdc4322c8ea8b9e13968cb353edf8a4`؛ المقارنة مع Preview: 489 ahead / 0 behind، و66 ملفاً في فرق المحتوى.
+- لم تُشغّل اختبارات أو Build أو CI. هذا تنظيف static source review فقط.
