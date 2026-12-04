@@ -56,3 +56,9 @@ def test_home_summary_and_dashboard_share_the_same_hierarchical_cash_balance():
     assert "accounts.filter(a=>a.cash&&!hasCashAncestor(a))" in app
     assert "window.factoryCashBalanceAt(to)" in home
     assert "window.factoryCashBalanceAt(to)" in dashboard
+    assert 'const inventory=(S.items||[]).reduce((n,item)=>n+(Number(item.val)||0),0)' in home
+    assert 'const stockValue = items().reduce((n, it) => n + (Number(it.val) || 0), 0)' in dashboard
+    assert "pbal(p.id)" in home
+    assert "pbal(p.id)" in dashboard
+    assert "const profit=income-expenses" in home
+    assert "const netProfit = income - expense" in dashboard
