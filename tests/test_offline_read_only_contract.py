@@ -61,3 +61,17 @@ def test_geo_add_waits_for_database_confirmation_and_rolls_back_when_offline():
     assert "S.geo=before" in body
     assert "sv();" not in body
     assert "تعذر حفظ المحافظة أو المدينة" in body
+
+
+def test_employee_profile_direct_rpc_and_account_creation_stop_before_network_when_offline():
+    app = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+    start = app.index("async function saveE(id)")
+    end = app.index("\\n}\\n", start) + 3
+    body = app[start:end]
+    guard = body.index("navigator.onLine===false")
+    network = body.index('await import("./supabase.js?v=29")')
+    assert guard < network
+    assert "حفظ الموظفين متوقف حتى عودة الاتصال" in body
+    assert 'supabase.rpc("update_employee_profile"' in body
+    assert 'supabase.rpc("create_employee_profile"' in body
+    assert 'supabase.functions.invoke("create-employee-account"' in body
