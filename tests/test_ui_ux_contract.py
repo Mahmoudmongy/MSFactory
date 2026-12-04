@@ -1703,10 +1703,14 @@ def test_partner_statement_and_invoice_editor_share_active_return_guard() -> Non
     start = app.index("function factoryHasActiveInvoiceReturn(")
     end = app.index("function invoiceEditAction(", start)
     helper = app[start:end]
-    assert 'if(["void","reversed","cancelled"].includes(status))return false;' in helper
+    assert 'if(status==="void")return false;' in helper
+    assert 'if(["void","reversed","cancelled"].includes(status))return false;' not in helper
     assert "sourceLineIds" in helper
     assert "line.sourceLineId??line.source_line_id" in helper
     assert "factoryHasActiveInvoiceReturn(d,S)" in app
+    migration = read("supabase/migrations/20261204000000_manager_import_sales_invoice_editability_guards.sql")
+    assert "AND child.status<>'void'" in migration
+    assert "child_line.source_line_id IN" in migration
 
 
 def test_redundant_responsive_and_print_css_overrides_are_not_reintroduced():
