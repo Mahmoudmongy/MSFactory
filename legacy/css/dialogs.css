@@ -119,7 +119,6 @@ body.factory-modal-active #tabs{display:none!important}
 }
 @media(max-width:420px){
 
- .factory-modal-backdrop{padding:10px}
  .factory-modal-panel{width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}
  .factory-modal-panel>.fpage{padding-inline:6px}
 }
