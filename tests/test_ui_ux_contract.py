@@ -1723,3 +1723,15 @@ def test_redundant_responsive_and_print_css_overrides_are_not_reintroduced():
     narrow_modal = dialogs.index("@media(max-width:420px)")
     narrow_modal_end = dialogs.index("\n}", narrow_modal)
     assert ".factory-modal-backdrop{padding:10px}" not in dialogs[narrow_modal:narrow_modal_end]
+
+
+def test_shared_filter_toolbar_preserves_left_to_right_action_order_on_every_screen():
+    app = read("legacy/js/app.js")
+    start = app.index("function factoryFbar(k,cfg)")
+    end = app.index("function filterAdvancedToggle", start)
+    shared = app[start:end]
+    assert "const actions=exportButton+clearButton+dateToggle+periods;" in shared
+    assert "const periods=hasD?[[\\"y\\",\\"السنة\\"],[\\"m\\",\\"الشهر\\"],[\\"w\\",\\"الأسبوع\\"],[\\"d\\",\\"اليوم\\"]]" in shared
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert "#cn main .filter-card .filter-controls>.filter-actions{display:flex!important" in css
+    assert "direction:ltr" in css[css.index("#cn main .filter-card .filter-controls>.filter-actions{"):css.index("#cn main .filter-card .filter-controls>.filter-actions button")]
