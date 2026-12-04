@@ -70,6 +70,7 @@ table.l tr:last-child td{border-bottom:0}
 .filter-card .filter-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3,8px);min-width:0}
 .filter-card .filter-actions{display:flex;align-items:center;justify-content:flex-start;flex-direction:row;gap:5px;flex-wrap:wrap;min-height:38px;min-width:0;direction:ltr}
 .filter-card .filter-actions .filter-clear{background:var(--filter-clear-bg,#fce7f3);color:var(--filter-clear-text,#9d174d);border:1px solid var(--filter-clear-border,#f9a8d4)}
+.home-period-actions .filter-clear{background:var(--filter-clear-bg);color:var(--filter-clear-text);border:1px solid var(--filter-clear-border)}
 
 /* One authoritative audit filter layout: controls stay LTR while labels remain RTL. */
 .factory-audit-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;min-width:0;padding:12px}
