@@ -463,3 +463,15 @@
 - **Cloudflare — قراءة فقط:** الحساب المرتبط بـMSFactory يعرض Worker Preview باسم `msfactory-static-preview` وآخر نشر له في 2026-12-03 15:15:48 UTC (version `53faead5-c57f-44f7-ba1f-98477a5389ee`). Worker الإنتاج `msfactory` آخر نشر له 2026-12-03 20:57:07 UTC؛ لم يتم تغييره في هذه الجولة. نطاق Workers.dev هو `mahmoud-mongi86`، ورابط Preview المتوقع بعد النشر هو `https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/`.
 - **Supabase — قراءة فقط:** المشروع الفعلي `wgdldjvmjrvpzqivauii` باسم MSFactory، وآخر Migration مسجلة حالياً `20261203060000`. Migration `20261204000000_manager_import_sales_invoice_editability_guards` غير مطبقة على Production حتى الآن؛ تحتوي فهارس وحارس دالة فقط، وستُطبق عبر مسار Preview بعد اجتياز الاختبارات. لم يتم تنفيذ أي SQL كتابة أو Migration على Production.
 - **التحقق الحالي:** لم تُشغّل الاختبارات النهائية أو Build على الرأس الحالي؛ لا دمج أو نشر جديد. PR #70 ما زال مغلقاً مؤقتاً. لا تزال مراجعة diff الكاملة، ومزامنة main، والفحص البصري للشاشات الداخلية/الطباعة، وقياسات الأداء الفعلية، واختبارات CI والنشر إلى Preview خطوات مفتوحة.
+
+
+## تحديث متابعة التنفيذ — 4 ديسمبر 2026 (تقوية حواجز قاعدة الاختبار)
+
+- أثناء مراجعة السلامة اكتُشف أن حارس `tests/conftest.py` كان يفحص Host authority و`hostaddr` فقط، ولا يغطي كل قيم `host` و`dbname` في query string. تم إصلاحه ليفحص جميع قيم `host/hostaddr`، ويشترط تطابق أسماء قواعد البيانات الصريحة في URI path وquery وأن تنتهي بـ`_test`، ويرفض القيم الفارغة و`service/servicefile`.
+- تم فصل حارس `scripts/test_supabase_migration.py` في `validate_migration_test_connection`، وأصبح يراجع URI صريحاً، وكل قيم host/dbname قبل أي `DROP DATABASE`، ويرفض التكرار/التعارض و`service/servicefile`، ثم يتحقق من القيم الفعلية التي يعيدها `psycopg.conninfo_to_dict`.
+- أضيفت اختبارات عقد تغطي Host وdbname في query string، وتكرار القيم المتعارضة، وservice definitions، وdbname الفارغ. هذه اختبارات مضافة فقط ولم تُشغّل بعد.
+- تم تحديث قواعد المشروع إلى **AGENTS v2.6** وتحديث دليل سير العمل العربي واختبار وثيقة القواعد ليُلزموا بهذه الحماية.
+- **آخر SHA للكود قبل تحديث هذا السجل:** `f8adb8e1cb33e08f8ef36672a41a7c09d68bf983`. لا يوجد تشغيل CI على هذه التغييرات حتى الآن.
+- PR #70 مغلق وغير مدمج، كما أن رأسه المسجل قديم (`563f953ad3027058a4c1d8a2b968b4ca770c9c0f)) ولا يعكس آخر تحديثات الفرع؛ لن يُستخدم كدليل على الحالة الحالية. سيُفتح PR تسليم جديد بعد استكمال التنفيذ والمراجعة.
+- ما زالت مقارنة الفرع الحالي مع `main` تُظهر أنه متأخر بمقدار commitين (رأس main: `06115ec18b7aa3cedac49e349a32fa2bc6a0c326`، merge-base: `f911110598b0e1d035a5da4189599db3ebb250e2)). يجب تحديث خط Preview من main قبل PR التسليم النهائي حتى ينجح شرط ancestry في Workflow.
+- لا تزال الحالة: لا اختبارات نهائية، لا دمج، لا نشر. يجب تنفيذ فحص diff كامل وCI على SHA النهائي، ثم نشر Preview فقط والتحقق منه دون أي عمليات كتابة على قاعدة Production.
