@@ -1489,6 +1489,52 @@ function wrapScreenVisibilitySave() {
     window[name] = wrapped;
   }
 }
+  window.__factoryInventoryMutation = (path, method, payload = {}) => serializeUiMutation(async () => {
+    const { data, error } = await json(path, method, payload);
+    if (error) throw error;
+    return data;
+  });
+
+  window.__factoryCreateItemGroup = async (payload) => {
+    const data = await window.__factoryInventoryMutation('/inventory/groups', 'POST', payload);
+    if (data === false) return false;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row?.id) throw new Error('لم يتم استلام المجموعة الجديدة من قاعدة البيانات');
+    const state = window.__factoryGetState?.() || {};
+    state.itemGroups = Array.isArray(state.itemGroups) ? state.itemGroups : [];
+    if (!state.itemGroups.some((group) => Number(group.id) === Number(row.id))) state.itemGroups.push(row);
+    return row;
+  };
+
+  window.__factoryUpdateItemGroup = async (payload) => {
+    const id = Number(payload?.id);
+    if (!id) throw new Error('معرّف المجموعة غير صحيح');
+    const data = await window.__factoryInventoryMutation('/inventory/groups/' + id, 'PATCH', {
+      name: String(payload?.name || '').trim(),
+      parent_id: payload?.parent_id ? Number(payload.parent_id) : null,
+    });
+    if (data === false) return false;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row?.id) throw new Error('لم يتم تأكيد تعديل المجموعة من قاعدة البيانات');
+    const state = window.__factoryGetState?.() || {};
+    state.itemGroups = Array.isArray(state.itemGroups) ? state.itemGroups : [];
+    const index = state.itemGroups.findIndex((group) => Number(group.id) === id);
+    if (index >= 0) state.itemGroups[index] = row;
+    else state.itemGroups.push(row);
+    return row;
+  };
+
+  window.__factoryDeleteItemGroup = async (groupId) => {
+    const id = Number(groupId);
+    if (!id) throw new Error('معرّف المجموعة غير صحيح');
+    const data = await window.__factoryInventoryMutation('/inventory/groups/' + id, 'DELETE', {});
+    if (data === false) return false;
+    const state = window.__factoryGetState?.() || {};
+    state.itemGroups = (Array.isArray(state.itemGroups) ? state.itemGroups : [])
+      .filter((group) => Number(group.id) !== id);
+    return { id, deleted: true };
+  };
+
   wrapBizSave();
   wrapProfitMarginSave();
   wrapScreenVisibilitySave();
