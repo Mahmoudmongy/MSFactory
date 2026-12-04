@@ -413,3 +413,15 @@
 - Commits: `d233d1c4`، `a8a4545a`، `945cd0ac`، `9311939a`.
 - رأس الفرع `9311939a64bda11d760b97df4e63d743f3715361`؛ المقارنة مع Preview: 513 ahead / 0 behind، و67 ملفاً في فرق المحتوى.
 - لم تُشغّل اختبارات أو Build أو CI حتى الآن.
+
+## توحيد قيمة النقدية بين الملخص والرسوم — 4 ديسمبر 2026
+
+- مراجعة مصدر أرقام الملخص والـDashboard كشفت اختلافاً: ملخص Home كان يجمع أرصدة الحسابات المعلّمة نقدية مباشرة، بينما الرسوم كانت تجمع الحساب النقدي الرئيسي مع كل حساباته الفرعية. قد ينتج عن ذلك اختلاف في قيمة النقدية عند وجود حسابات فرعية غير معلّمة نقدية بشكل مستقل.
+- أضيف `window.factoryCashBalanceAt(to)` في `app.js` لحساب رصيد الحساب النقدي الرئيسي وكل فروعه مرة واحدة، مع حماية من دورات شجرة الحسابات واستخدام نفس sign normalization والـledger date cutoff.
+- أصبح Home Summary وDashboard Charts يستخدمان نفس الدالة؛ واحتُفظ بالمسار الاحتياطي القديم فقط عند غياب الدالة.
+- أضيف اختبار عقد في `tests/test_dashboard_kpi_integrity.py` يثبت استخدام الدالة المشتركة في الموضعين.
+- تحديث الأصول: `app.js?v=1839`، `home.js?v=23`، `dashboard.js?v=25`، Service Worker `factory-v529`. أضيفت assertions للأصول.
+- الملفات: `legacy/js/app.js`، `legacy/js/ui/screens/home.js`، `legacy/js/ui/screens/dashboard.js`، `legacy/index.html`، `legacy/sw.js`، `tests/test_dashboard_kpi_integrity.py`، `tests/test_shared_module_versions.py`، `tests/test_auth_theme_progress_contract.py`.
+- Commits: `227d7bd7`، `257f66b5`، `c9364e0d`، `d646e545`، `15ce3579`، `c2c1e848`، `e15979d7`، `f1ca0d24`.
+- رأس الفرع `f1ca0d24abf2ab57a57cc621d4449ec525056db4`؛ المقارنة مع Preview: 522 ahead / 0 behind، و68 ملفاً في فرق المحتوى.
+- لم تُشغّل الاختبارات أو Build أو CI بعد.
