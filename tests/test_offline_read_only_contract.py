@@ -210,7 +210,7 @@ def test_migration_database_guard_rejects_query_string_overrides():
         validate_migration_test_connection(
             "postgresql://user:pass@localhost:5432/msfactory_test?host=prod.example"
         )
-    with pytest.raises(RuntimeError, match="database is exactly"):
+    with pytest.raises(RuntimeError, match="every explicit database name"):
         validate_migration_test_connection(
             "postgresql://user:pass@localhost:5432/msfactory_test?dbname=production"
         )
