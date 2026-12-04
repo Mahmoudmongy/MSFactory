@@ -365,6 +365,10 @@ export async function apiJson(path, options = {}) {
       return fail(new Error('انقطع الاتصال بالإنترنت. يمكنك تصفح البيانات، لكن الحفظ والتعديل والحذف متوقفة حتى عودة الاتصال.'));
     }
     const ctx = await getCurrentContext();
+    if (!['GET','HEAD','OPTIONS'].includes(method) &&
+        typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return fail(new Error('انقطع الاتصال بالإنترنت. يمكنك تصفح البيانات، لكن الحفظ والتعديل والحذف متوقفة حتى عودة الاتصال.'));
+    }
     const companyId = ctx.company.id;
     const body = parseBody(options);
     let match;
