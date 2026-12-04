@@ -1,7 +1,7 @@
 # سجل تنفيذ القائمة الشاملة — MSFactory
 
 **الحالة:** IN_PROGRESS  
-**فرع التنفيذ الحالي:** `work/full-user-requirements-20261203` (لتجنب تشغيل CI الخاص بـPR62 على كل Push أثناء التنفيذ)
+**فرع التنفيذ الحالي:** `work/full-user-requirements-20261203` (PR #70 مغلق مؤقتاً دون دمج أثناء استكمال التنفيذ؛ سيعاد فتحه بعد اكتمال التعديلات والاختبارات النهائية)
 **PR التنفيذ المؤقت:** #69 أُغلق دون دمج؛ سيُفتح PR نهائي واحد بعد اكتمال القائمة  
 **الفرع الهدف:** `preview`  
 **Baseline Preview:** `51197a6bb46d58560436faf30e2cfd59ff5b983f`  
@@ -258,18 +258,18 @@
 | E7 | IN_PROGRESS / UNVERIFIED | opening balance, simultaneous movements, returns, and dual-role customer/supplier require final integrated SQL/runtime evidence |
 | F1 | IMPLEMENTED / UNVERIFIED جزئياً | dashboard chart range/month labels tests; actual chart values vs reports still need verification |
 | F2 | IMPLEMENTED / UNVERIFIED | test_dashboard_chart_range_and_month_labels_follow_filter؛ chart monthly axis uses selected date range |
-| F3 | IN_PROGRESS / UNVERIFIED | responsive chart label sizing exists; no completed visual proof of all donut labels/tooltip overlap cases |
-| F4 | IN_PROGRESS / UNVERIFIED | dashboard accounting contract exists; cross-check of every chart total against reports/source docs remains pending |
+| F3 | IN_PROGRESS / UNVERIFIED | أضيف test_dashboard_donut_percent_labels_stay_inside_the_ring_and_skip_short_arcs لفحص حدود النص داخل الحلقة وتخطي القطاعات القصيرة، مع قواعد Mobile؛ المعاينة المرئية لكل الحالات ما زالت مطلوبة |
+| F4 | IN_PROGRESS / UNVERIFIED | أضيف test_dashboard_chart_drilldown_totals_match_posted_documents_and_return_signs للتحقق من تطابق مصدر الأشرطة والتفاصيل وإشارات المرتجعات؛ مطابقة التقارير Runtime الشاملة ما زالت مطلوبة |
 | G1 | IMPLEMENTED / UNVERIFIED جزئياً | test_print_resets_all_ancestor_clipping_for_full_document؛ print template tests |
 | G2 | IN_PROGRESS / UNVERIFIED | CSS and print contracts exist; actual A4 multipage RTL Preview print has not been visually verified |
-| G3 | BLOCKED / PARTIAL | no authenticated browser performance trace; only public login shell is measurable from Browser Run |
+| G3 | BLOCKED / PARTIAL | لا يوجد Browser Host permission لجلسة Preview المصادق عليها؛ توجد قياسات مراحل session restore/auth/bootstrap RPC/storage signing/legacy mapping/hydration في console، لكن لا يوجد CPU/Network trace Desktop/Mobile أو قياس قبل/بعد على SHA الحالي |
 | G4 | IMPLEMENTED / UNVERIFIED جزئياً | duplicate CSS/JS scans and exact duplicate cleanup done; full cascade/asset payload review remains open |
-| G5 | BLOCKED / PARTIAL | no authenticated before/after production-representative bootstrap/network metrics yet |
+| G5 | BLOCKED / PARTIAL | instrumentation يسجل أزمنة bootstrap والتحميل، لكن لا توجد جلسة مصادق عليها أو قياسات قبل/بعد ممثلة لحجم Production؛ لا تُستخدم أحجام المصدر بديلاً عن زمن النقل والتنفيذ |
 | H1 | IMPLEMENTED / UNVERIFIED | tests updated, including SQL editability probes and migration runner list; no suite run on final SHA yet |
-| H2 | NOT RUN on current SHA | previous CI run is stale; full CI is deferred until all implementation and diff review are complete |
+| H2 | NOT RUN on current SHA | تشغيل PR #70 السابق عند merge SHA `e939be6` كشف فشل عقد واحد بسبب اسم شاشة قديم؛ تم إصلاحه في `scripts/test_write_bridge_queue.mjs`، لكن لا توجد إعادة تشغيل بعد الإصلاح أو على الرأس الحالي. CI النهائي مؤجل حتى اكتمال التنفيذ والمراجعة |
 | H3 | IN_PROGRESS | branch/tree and major source paths reviewed; complete line-by-line diff review remains pending |
 | H4 | PARTIAL | public login page screenshot verified at 1280×800 and 390×844; internal authenticated screens, Dark, 320/430/768 and print remain unverified |
-| H5 | IMPLEMENTED / UNVERIFIED | task ledger, Arabic workflow guide, AGENTS v2.4 and branch audit updated; final evidence links pending |
+| H5 | IMPLEMENTED / UNVERIFIED | task ledger, Arabic workflow guide, AGENTS v2.5 and branch audit updated; final evidence links pending |
 | H6 | PARTIAL | PR57 merged and Preview Worker deployed; Production Worker later deployed from main SHA f911... (separate event), so old no-Production condition was not maintained |
 | H7 | PARTIAL | Cloudflare Preview Worker deployment and login smoke screenshot observed; exact source SHA correlation and authenticated smoke tests still pending |
 
@@ -433,3 +433,21 @@
 - Commit: `99e8607f`.
 - رأس الفرع `99e8607f65dcfbaaafe3bae180fd42f2956a8043`؛ المقارنة مع Preview: 524 ahead / 0 behind، و68 ملفاً في فرق المحتوى.
 - لم تُشغّل الاختبارات بعد.
+
+
+## تحديث متابعة التنفيذ — 4 ديسمبر 2026 (حواجز Offline ومراجعة الرسوم)
+
+- **رأس فرع العمل الحالي:** `ee3f25e80f26ee94c70fe7bd736c87f0219a63f1`.
+- **المقارنة الحالية مع Preview:** `preview...work/full-user-requirements-20261203` = 563 commits ahead / 0 behind، و68 ملفاً في فرق المحتوى. رقم commits يشمل التاريخ المشترك ولا يمثل عدد التغييرات المنفردة. Merge-base يساوي رأس Preview `51197a6bb46d58560436faf30e2cfd59ff5b983f`.
+- **PR #70:** أُغلق مؤقتاً عند 2026-12-04 01:12 UTC، ولم يُدمج. الهدف إيقاف تشغيل CI على كل تحديث أثناء التنفيذ؛ سيُعاد فتحه بعد اكتمال التنفيذ والمراجعة النهائية.
+- **CI السابق على PR #70:** التشغيل `47236398040` على merge SHA `e939be6f75e69facd8995d0f531db9c9fa65a83b` فشل في اختبار واحد داخل مجموعة `scripts/test_write_bridge_queue.mjs` لأن الاختبار كان يبحث عن `inventoryMastersForm` داخل `app.js` بعد نقل الشاشة إلى `legacy/js/ui/screens/stock.js::itemGroupForm`. تم تحديث الاختبار ليتحقق من مكان التنفيذ الحالي، مع إبقاء اختبار `editItemVariant`. المجموعة الظاهرة في السجل كانت 31 ناجحاً و1 فاشلاً. هذا تشغيل سابق على SHA غير الحالي، وليس نتيجة الحزمة النهائية.
+- **AC-26 — توسيع التدقيق:** المسح الأول اقتصر على الشاشات، ثم كشف المسح الكامل لوحدات JavaScript عن كتابات مباشرة خارج Write Bridge في `manager-history.js` و`manager-local-import.js` و`error-tracker.js` بالإضافة إلى Manager Cloud staging. أضيفت حواجز Offline قبل وبعد نقاط الانتظار وقبل RPC/Storage/Edge Function في:
+  - تعديل/تطبيق سجلات Manager History.
+  - رفع ملفات Manager المحلية، أرشفة النسخة، اعتماد البيانات، ترحيل الحركات، تعديل طرف سطر اليومية، وحفظ خرائط الحسابات.
+  - استيراد Manager Cloud وكتابة ملف الموظف/الصلاحيات/صورة البطاقة.
+  - تسجيل الأخطاء: لا تُضاف telemetry إلى طابور أثناء Offline، ويعاد فحص الاتصال قبل الإرسال إذا انقطع بعد إدراجها في الطابور.
+- أضيفت اختبارات عقد تغطي المسارات السابقة في `tests/test_offline_read_only_contract.py`. لم تُشغّل بعد.
+- **AC-43/44/48:** تمت إضافة اختبارات مصدر جديدة لتطابق قيم أعمدة المبيعات/المشتريات مع تفاصيلها، وإشارات المرتجعات، وحدود تسميات النسب داخل حلقات Donut وتخطي القطاعات القصيرة، مع قواعد العرض الضيق. هذه اختبارات مصدر/عقد؛ لا تمثل اختبار رسم مرئي أو مقارنة تقارير Runtime.
+- **إصدارات الأصول بعد آخر تغييرات Offline:** `app.js?v=1844`، `manager-history.js?v=15`، `manager-local-import.js?v=15`، `error-tracker.js?v=9`، وService Worker `factory-v535`. تمت مطابقة أرقام HTML وService Worker مصدرًا.
+- **حالة الاختبارات:** لم تُشغّل Regression أو Python/JS/SQL/RLS/RPC أو Build بعد آخر التعديلات. تشغيل CI السابق لا يثبت نجاح SHA الحالي. لا يوجد دمج إلى Preview أو نشر جديد.
+- **قيد المعاينة والأداء:** Browser connector ما زال يرفض الوصول إلى نطاق Preview لغياب Host permission، ولا توجد جلسة مصادق عليها متاحة لفحص الشاشات الداخلية. لذلك تظل معاينة الشاشات والطباعة الفعلية وقياسات CPU/Network قبل/بعد غير متحققة. توجد بالفعل مؤشرات زمنية للمراحل داخل التطبيق، لكن استخراجها يتطلب جلسة Preview مصادقاً عليها.
