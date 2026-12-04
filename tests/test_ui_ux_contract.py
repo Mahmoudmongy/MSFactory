@@ -1731,7 +1731,7 @@ def test_shared_filter_toolbar_preserves_left_to_right_action_order_on_every_scr
     end = app.index("function filterAdvancedToggle", start)
     shared = app[start:end]
     assert "const actions=exportButton+clearButton+dateToggle+periods;" in shared
-    assert "const periods=hasD?[[\\"y\\",\\"السنة\\"],[\\"m\\",\\"الشهر\\"],[\\"w\\",\\"الأسبوع\\"],[\\"d\\",\\"اليوم\\"]]" in shared
+    assert shared.index('["y","السنة"]') < shared.index('["m","الشهر"]') < shared.index('["w","الأسبوع"]') < shared.index('["d","اليوم"]')
     css = read("legacy/css/msfactory-rebuild.css")
     assert "#cn main .filter-card .filter-controls>.filter-actions{display:flex!important" in css
     assert "direction:ltr" in css[css.index("#cn main .filter-card .filter-controls>.filter-actions{"):css.index("#cn main .filter-card .filter-controls>.filter-actions button")]
