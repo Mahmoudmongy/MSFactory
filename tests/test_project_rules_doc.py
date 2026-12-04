@@ -45,6 +45,8 @@ def test_large_task_execution_order_is_documented():
     assert "مرحلة التحقق النهائي المجمّع" in text
     assert "host/hostaddr محلي loopback" in text
     assert "اسم قاعدة الاختبار ينتهي بـ`_test`" in text
+    assert "query string" in text or "query" in text
+    assert "service/servicefile" in text
 
 
 def test_rules_pin_canonical_repository_and_branch():
