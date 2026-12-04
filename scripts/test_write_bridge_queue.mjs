@@ -429,9 +429,11 @@ test('manual stock movement UI and API use the atomic company-scoped RPC', async
 test('item groups, units and variants are maintained through audited tenant-scoped RPCs', async () => {
   const { readFile } = await import('node:fs/promises');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  const stock = await readFile(new URL('../legacy/js/ui/screens/stock.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../supabase/migrations/20261122135031_202611220024_item_groups_units_variants_maintenance.sql', import.meta.url), 'utf8');
-  assert.match(app, /inventoryMastersForm/);
+  // The inventory masters screen was extracted from app.js into stock.js.
+  assert.match(stock, /function itemGroupForm/);
   assert.match(app, /editItemVariant/);
   assert.match(client, /rpc\('create_item_group'/);
   assert.match(client, /rpc\('create_unit'/);
