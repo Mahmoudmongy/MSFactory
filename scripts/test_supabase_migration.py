@@ -30,8 +30,8 @@ def unpack_json(value):
     return json.loads(value) if isinstance(value, str) else value
 
 
-def main() -> None:
-    base_url = os.environ["MSFACTORY_DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
+def validate_migration_test_connection(base_url: str) -> dict[str, str]:
+    """Return explicit local disposable connection params or refuse destructive setup."""
     params = conninfo_to_dict(base_url)
     allowed_hosts = {"localhost", "127.0.0.1", "::1"}
     test_hosts = [
@@ -44,11 +44,21 @@ def main() -> None:
         raise RuntimeError(
             "Refusing to drop/create the migration test database on a non-local PostgreSQL host."
         )
+    if params.get("service") or params.get("servicefile"):
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database through a PostgreSQL service definition."
+        )
     if params.get("dbname") != "msfactory_test":
         raise RuntimeError(
             "Refusing to drop/create the migration test database unless the connection "
             "database is exactly 'msfactory_test'."
         )
+    return params
+
+
+def main() -> None:
+    base_url = os.environ["MSFACTORY_DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
+    params = validate_migration_test_connection(base_url)
     params["dbname"] = "postgres"
     admin_url = make_conninfo(**params)
     with psycopg.connect(admin_url, autocommit=True) as admin:
