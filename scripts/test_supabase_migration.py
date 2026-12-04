@@ -3977,8 +3977,7 @@ def main() -> None:
             # rejected by the write RPC before it can be changed again.
             try:
                 with conn.transaction():
-                    conn.execute("SET LOCAL ROLE authenticated")
-                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    conn.execute("RESET ROLE")
                     current_manager_journal_id=conn.execute(
                         "SELECT journal_entry_id FROM public.invoices WHERE id=%s AND company_id=%s",
                         (manager_edit_invoice_id,company_a),
@@ -3994,6 +3993,8 @@ def main() -> None:
                         RETURNING id
                     """,(company_a,current_manager_journal_id)).fetchone()
                     assert changed_journal_line is not None, "The imported invoice journal must have a debit line"
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
                     unbalanced_bootstrap=unpack_json(conn.execute(
                         "SELECT public.factory_load_bootstrap(%s)",(company_a,)
                     ).fetchone()[0])
