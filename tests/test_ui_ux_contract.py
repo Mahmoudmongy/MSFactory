@@ -1645,8 +1645,7 @@ def test_partner_statement_hides_invoice_reversal_with_allocations_or_active_ret
     actions = app[start:end]
     assert "const hasActivePayment=" in actions
     assert "const hasActiveReturn=" in actions
-    assert "const sourceLineIds=new Set((record.lines||[]).map(line=>Number(line.id||line.cloudLineId)).filter(Boolean));" in actions
-    assert "line.sourceLineId||line.source_line_id" in actions
+    assert "factoryHasActiveInvoiceReturn(record,state)" in actions
     assert 'const reversible=status==="issued"&&!hasActivePayment&&!hasActiveReturn;' in actions
     assert 'const reversed=!!(record.reversed_at||record.reversedAt||record.reversed_by_payment_id||record.reversedByPaymentId);' in actions
     assert "if(!reversed&&can(\"del\",permissionScreen))" in actions
@@ -1691,3 +1690,15 @@ def test_row_action_icon_enhancement_maps_account_activation_to_toggle_icon():
     source = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
     assert "toggle:'<path d=\"M12 2v10\"/>" in source
     assert "/تفعيل|إيقاف|تعطيل|activate|deactivate|enable|disable/" in source
+
+
+
+def test_partner_statement_and_invoice_editor_share_active_return_guard() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function factoryHasActiveInvoiceReturn(")
+    end = app.index("function invoiceEditAction(", start)
+    helper = app[start:end]
+    assert 'if(status!=="issued")return false;' in helper
+    assert "sourceLineIds" in helper
+    assert "line.sourceLineId??line.source_line_id" in helper
+    assert "factoryHasActiveInvoiceReturn(d,S)" in app
