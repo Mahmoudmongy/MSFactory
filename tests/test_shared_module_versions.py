@@ -51,3 +51,11 @@ def test_enhancements_asset_version_matches_the_service_worker_shell():
     assert "./js/ui/dialogs.js?v=18" in service_worker
     assert "./js/ui/screens/settings.js?v=10" in index
     assert "./js/ui/screens/settings.js?v=10" in service_worker
+    for asset in (
+        "./js/error-tracker.js?v=9",
+        "./js/manager-history.js?v=15",
+        "./js/manager-local-import.js?v=15",
+        "./js/ui/screens/stock.js?v=10",
+    ):
+        assert asset in index
+        assert asset in service_worker
