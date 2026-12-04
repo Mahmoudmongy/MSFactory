@@ -93,7 +93,7 @@ async function editStockInventoryUnit(id){
  if((S.units||[]).some(unit=>Number(unit.id)!==Number(id)&&String(unit.code||"").toUpperCase()===cleanCode)){toast("كود الوحدة مستخدم بالفعل");return;}
  try{
   if(typeof window.__factoryInventoryMutation!=="function")throw new Error("خدمة إدارة وحدات القياس غير جاهزة");
-  const result=await window.__factoryInventoryMutation("/inventory/units/"+Number(id),"PATCH",{name:cleanName,name_ar:cleanName,code:cleanCode});
+  const result=await window.__factoryInventoryMutation("/inventory/units/"+Number(id),"PATCH",{name:row.name||cleanName,name_ar:cleanName,code:cleanCode});
   if(result===false)return;
   await refreshInventoryMasters();
   itemGroupForm();
