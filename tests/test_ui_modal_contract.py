@@ -60,7 +60,19 @@ def test_modal_state_hides_tabs_and_restores_workspace_after_close():
     assert 'document.body.classList.toggle("factory-modal-active",t.kind==="page")' in act
     close = _function(APP, "closeTab", "tryClose")
     assert "if(wasCur)" in close
-    assert "actTab(n,1)" in close
+    assert "actTab(n,1,{skipReset:" in close
+
+
+def test_modal_close_releases_global_listeners_without_rebuilding_the_underlying_screen():
+    close = _function(APP, "closeTab", "tryClose")
+    assert "t.modalCleanup?.();" in close
+    modal = DIALOGS[DIALOGS.index("function sh("):]
+    assert 'document.addEventListener("pointerdown",t.modalOutsideClose,true)' in modal
+    assert 'document.removeEventListener("pointerdown",t.modalOutsideClose,true)' in modal
+    assert 'document.removeEventListener("keydown",onKey,true)' in modal
+    cleanup = modal[modal.index("t.modalCleanup=()=>"):modal.index("factoryPrepareModalFields", modal.index("t.modalCleanup=()=>"))]
+    assert "removeEventListener" in cleanup
+    assert "skipRender:!needsRender" in close
 
 
 def test_customer_details_are_opened_in_the_same_dialog_system():
@@ -91,3 +103,14 @@ def test_dialog_styles_are_loaded_and_responsive():
     assert ".factory-modal-close" in DIALOG_CSS
     assert "left:10px" in DIALOG_CSS
     assert "@media(max-width:760px)" in DIALOG_CSS
+
+
+def test_unchanged_dialog_close_does_not_rebuild_the_underlying_screen():
+    app = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+    dialogs = (ROOT / "legacy/js/ui/dialogs.js").read_text(encoding="utf-8")
+    assert 'window.__factoryNeedsRenderOnModalClose=true' in app
+    assert 'skipReset:true,skipRender:!needsRender' in app
+    assert 'if(t.kind=="screen"&&!options.skipRender)render()' in app
+    assert 'const needsRender=window.__factoryNeedsRenderOnModalClose===true' in app
+    assert 'skipRender:!needsRender' in app
+    assert 'window.__factoryNeedsRenderOnModalClose=false' in dialogs

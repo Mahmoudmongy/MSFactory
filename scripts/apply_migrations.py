@@ -45,6 +45,7 @@ MIGRATIONS = [
     "supabase/migrations/20261203040000_classify_cash_transfer_reversal.sql",
     "supabase/migrations/20261203050000_restore_item_master_fields_in_bootstrap.sql",
     "supabase/migrations/20261203060000_restrict_generic_journal_reversal_to_manual_entries.sql",
+    "supabase/migrations/20261204000000_manager_import_sales_invoice_editability_guards.sql",
 ]
 
 

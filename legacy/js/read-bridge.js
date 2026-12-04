@@ -21,7 +21,7 @@
  *   * Ledger rows carry ``src``/``rid`` so the screens can link a row back to
  *     its document for drill-down.
  */
-import { apiJson, loadBootstrap } from './supabase.js?v=28';
+import { apiJson, loadBootstrap } from './supabase.js?v=30';
 
 /** Account code -> legacy ``k`` tag, so ``ak('inv')`` finds the right account. */
 const KIND_BY_CODE = {
@@ -103,6 +103,7 @@ function mapItems(rows, stock, units) {
       id: row.id,
       name: txt(row.name_ar || row.name),
       sku: row.code,
+      itemType: txt(row.item_type || "product"),
       groupId: row.item_group_id ?? null,
       unit: unitName.get(row.base_unit_id) || 'قطعة',
       wh: row.default_warehouse_id ?? 0,
@@ -129,6 +130,7 @@ function mapItems(rows, stock, units) {
         id: row.item_id,
         name: txt(row.item_name_ar || row.item_name),
         sku: row.item_code,
+        itemType: txt(row.item_type || "product"),
         unit: row.unit,
         wh: 0,
         buy: num(row.unit_cost),

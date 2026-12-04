@@ -57,13 +57,13 @@ def test_rebuild_stylesheet_preserves_responsive_and_accessible_controls():
 
 def test_all_screens_share_dashboard_and_summary_layout_primitives():
     """List, form, filter and panel screens inherit the same visual grammar."""
-    assert re.search(r"\.filter-card \.filter-controls\{display:grid;", CSS)
+    assert re.search(r"\.filter-card \.filter-controls\{display:flex;flex-wrap:wrap;align-items:center", CSS)
     assert ".filter-card .filter-actions" in CSS
     assert ".factory-panel-head" in CSS
     assert ".tabs button.on" in CSS
     assert "var(--card-radius,12px)" in CSS
     assert re.search(
-        r"@media\(max-width:760px\)[\s\S]*?\.filter-controls\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)",
+        r"@media\(max-width:760px\)[\s\S]*?\.filter-controls>:not\(\.filter-actions\)\{flex:1 1 calc\(50% - 8px\)\}",
         CSS,
     )
 
@@ -276,9 +276,14 @@ def test_account_tree_and_trial_balance_keep_mobile_actions_readable():
 def test_filter_clear_buttons_share_period_button_contract_and_all_screens_use_shared_clear_action():
     timeline = (ROOT / "legacy" / "js" / "ui" / "screens" / "timeline.js").read_text(encoding="utf-8")
     app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
-    assert 'class="g filter-clear"' in timeline
-    assert "clearFactoryFilters" in timeline
+    assert "fbar(key," in timeline
+    assert 'const clearButton=\'<button type="button" class="g filter-clear"' in app
     assert "function clearFactoryFilters(k)" in app
+    assert "const actions=exportButton+clearButton+dateToggle+periods;" in app
+    assert '[["y","السنة"],["m","الشهر"],["w","الأسبوع"],["d","اليوم"]]' in app
+    assert ".filter-card .filter-actions{direction:ltr;flex-direction:row;justify-content:flex-start}" in CSS
+    assert ".filter-card .filter-controls>.filter-actions{flex:0 1 auto;max-width:100%;margin-inline-start:0}" in CSS
+    assert "'+actions+clearButton</div>" not in app
     assert ".filter-card .filter-actions .filter-clear" in CSS
     assert ".home-period-card .home-period-actions .filter-clear" in CSS
     assert "min-height:38px;height:38px" in CSS
@@ -298,7 +303,7 @@ def test_brand_palette_choices_are_persisted_and_accessible_in_light_and_dark_mo
 
 
 def test_preview_filter_grid_recent_activity_mobile_rows_and_sidebar_are_palette_independent():
-    assert '#m .filter-card .filter-controls{\n  display:grid!important' in CSS
+    assert '#m .filter-card .filter-controls{\n  display:flex!important;flex-wrap:wrap!important' in CSS
     assert '#m .mf-home-recent .factory-table-scroll>table.l>tbody>tr{\n    display:grid!important' in CSS
     assert 'content:attr(data-label)' in CSS
     assert '#m .filter-card .filter-value-field' in CSS
@@ -306,7 +311,7 @@ def test_preview_filter_grid_recent_activity_mobile_rows_and_sidebar_are_palette
     assert '#m .mf-home-recent .dash-table th:nth-child(1)' in CSS
     assert ':root[data-accent="white"]' in CSS
     assert ':root[data-accent="green"]{--pr-fill:#15803d;--on-pr:#fff}' in CSS
-    assert ':root[data-theme="dark"][data-accent="purple"]{--pr-fill:#5b21b6;--on-pr:#fff}' in CSS
+    assert ':root[data-theme="dark"][data-accent="purple"]{--pr-fill:#6b33c3;--on-pr:#fff}' in CSS
     assert '@media(prefers-color-scheme:dark)' in CSS
     assert ':root:not([data-theme="light"])[data-accent]{' in CSS
     assert '#sb a.on{' in CSS
@@ -505,7 +510,7 @@ def test_week_quick_filter_uses_the_short_label_everywhere():
     home = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
     dashboard = (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
     assert '["w","الأسبوع"]' in app
-    assert 'week:"الأسبوع"' in home
+    assert 'week:' in home and 'الأسبوع' in home
     assert "ar: 'الأسبوع'" in dashboard
     assert "هذا الأسبوع" not in app + home + dashboard
 
@@ -580,11 +585,13 @@ def test_remaining_screen_families_use_the_shared_tokenized_foundation():
 def test_filter_order_print_overflow_and_desktop_settings_compaction():
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
     # Filter toolbars share the summary-period action group's physical alignment.
-    assert ".filter-card .filter-actions{direction:ltr;flex-direction:row-reverse;justify-content:flex-end}" in css
-    assert "justify-content:flex-end!important;flex-direction:row-reverse!important" in css
+    assert "direction:ltr;flex-direction:row;justify-content:flex-start" in css
+    assert "flex-direction:row-reverse" not in css
     assert "direction:ltr}" in css
     assert "#app,#cn,main,#m,#tabs,#top{height:auto!important" in css
-    assert ".factory-settings-groups{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}" in css
+    assert ".factory-settings-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;align-content:start;direction:rtl}" in css
+    assert "border-radius:14px;background:var(--card);box-shadow:var(--shadow-sm)" in css
+    assert "color:var(--icon-color,var(--brand-ink))" in css
 
 
 def test_issued_invoice_edit_is_not_issued_twice_by_write_bridge():
@@ -636,8 +643,24 @@ def test_production_screen_applies_the_selected_warehouse_filter():
     production = (ROOT / "legacy" / "js" / "ui" / "screens" / "production.js").read_text(encoding="utf-8")
     assert '["wh","sel","المخزن"' in production
     assert '(!fv(key,"wh")||String(o.wh)===String(fv(key,"wh")))' in production
-    assert '...(S.wh||[]).filter(w=>!w.isGroup).map(w=>[String(w.id),whPath(w.id)+(w.active===false?" (غير نشط)":"")])' in production
+    assert '...(S.wh||[]).filter(w=>!w.isGroup).map(w=>[String(w.id),whName(w.id)+(w.active===false?" (غير نشط)":"")])' in production
 
 def test_item_catalog_restores_the_saved_default_warehouse():
     read_bridge = (ROOT / "legacy" / "js" / "read-bridge.js").read_text(encoding="utf-8")
     assert "wh: row.default_warehouse_id ?? 0" in read_bridge
+
+
+
+def test_clear_filter_button_uses_light_and_dark_pink_tokens():
+    css = (ROOT / "legacy/css/msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert "--filter-clear-bg:#fce7f3" in css
+    assert '--filter-clear-bg:#4a2036' in css
+    assert ".filter-card .filter-actions .filter-clear{background:var(--filter-clear-bg" in css
+    legacy = (ROOT / "legacy/css/style.css").read_text(encoding="utf-8")
+    assert ".filter-card .filter-actions .filter-clear{background:#fce8e6" not in legacy
+
+
+
+def test_dashboard_clear_filter_action_uses_theme_tokens():
+    css = (ROOT / "legacy/css/msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert ".home-period-actions .filter-clear{background:var(--filter-clear-bg);color:var(--filter-clear-text);border:1px solid var(--filter-clear-border)}" in css

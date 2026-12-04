@@ -118,9 +118,9 @@
 :root[data-theme="dark"]{
   --brand:#7db4ff;
   --brand-ink:#7db4ff;
-  --brand-soft:#12263f;
+  --brand-soft:#2a4052;
   --pr:#7db4ff;
-  --pr-fill:#1c5fa8;
+  --pr-fill:#236fb8;
   --on-pr:#ffffff;
 }
 

@@ -1,9 +1,15 @@
-import { supabase, getCurrentContext } from "./supabase.js?v=28";
+import { supabase, getCurrentContext } from "./supabase.js?v=30";
 
 const $ = (selector, root=document) => root.querySelector(selector);
 let context=null, jobs=[], activeJob=null, stagedRows=[], stagedRowsById=new Map(), searchText="", mounted=false, payloadSearchLoadPromise=null;
 let sourceTypes=[],sourceObjects=[],sourceImages=[],sourceTypeFilter="",sourceSearch="",sourceOffset=0,sourceArchiveVisible=false,sourceEditor=null;
 const rowSearchCache = new WeakMap();
+
+function ensureManagerHistoryOnline(){
+ if(typeof navigator!=="undefined"&&navigator.onLine===false){
+  throw new Error("انقطع الاتصال بالإنترنت. تعديل وتطبيق بيانات Manager.io متوقفان حتى عودة الاتصال.");
+ }
+}
 
 function esc(value){
  return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -97,28 +103,8 @@ function ensurePanel(){
  $("#manager-history-close",panel).addEventListener("click",closePanel);
 }
 function mountButton(){
- if(mounted||!jobs.length)return;
- const misplaced=$("#top #manager-history-open");if(misplaced)misplaced.remove();
- const button=document.createElement("button");
- button.id="manager-history-open";button.type="button";button.className="g factory-history-icon";
- button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
- button.title="السجل التاريخي Manager.io";
- button.setAttribute("aria-label",button.title);
- button.style.cssText="white-space:normal;min-height:28px;width:30px;min-width:30px;height:28px;padding:3px";
- button.addEventListener("click",openPanel);
- const auditButton=$("#factory-audit-open");
- const launcher=$("#factory-audit-launcher");
- if(auditButton?.parentNode) auditButton.insertAdjacentElement("afterend",button);
- else if(launcher) launcher.appendChild(button);
- else {
-  const tabs=$("#tabs");
-  if(!tabs?.parentNode)return;
-  const row=document.createElement("div");
-  row.id="factory-history-toolbar";row.className="factory-history-toolbar";
-  row.style.cssText="display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:3px 10px;min-height:34px";
-  row.appendChild(button);tabs.parentNode.insertBefore(row,tabs);
- }
- mounted=true;
+ window.openManagerHistory=openPanel;
+ window.__canManageManagerImport=canManageManagerImport;
 }
 function closePanel(){closeSourceEditor();const p=$("#manager-history-panel");if(p)p.style.display="none";document.body.style.overflow="";}
 function jobReport(job){
@@ -294,6 +280,7 @@ async function saveSourceObject(row,modal){
  const button=modal.querySelector("[data-source-save]"),status=modal.querySelector("[data-source-save-status]");
  const payload={...(row.payload||{})};
  try{
+  ensureManagerHistoryOnline();
   for(const field of modal.querySelectorAll("[data-source-field]")){
    const key=field.dataset.sourceField,kind=field.dataset.kind;
    if(kind==="boolean")payload[key]=field.checked;
@@ -353,6 +340,7 @@ async function applySourceObject(key){
  const confirmed=window.confirm("سيتم تطبيق الإصدار "+row.version+" من بيانات Manager على "+target+" المرتبط داخل MSFactory. لن يتم تعديل القيود أو الأرصدة أو حركات المخزون. هل تريد المتابعة؟");
  if(!confirmed)return;
  try{
+  ensureManagerHistoryOnline();
   const {data,error}=await supabase.rpc("apply_manager_import_source_object",{
    p_company_id:Number(context.company.id),p_job_id:Number(activeJob.id),
    p_source_object_key:row.source_object_key,p_expected_version:Number(row.version)

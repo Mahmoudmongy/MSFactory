@@ -13,9 +13,10 @@
 <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
 <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
-<link rel="stylesheet" href="./css/fonts.css?v=1">
-<link rel="stylesheet" href="./css/design-tokens.css?v=4">
-<link rel="stylesheet" href="./css/style.css?v=182">
+<script src="./js/auth-appearance.js?v=1"></script>
+<link rel="stylesheet" href="./css/fonts.css?v=2">
+<link rel="stylesheet" href="./css/design-tokens.css?v=5">
+<link rel="stylesheet" href="./css/style.css?v=186">
 <style>
   /* Dedicated login layout: isolated from the legacy application's global rules. */
   body:has(.auth-page) {
@@ -225,6 +226,10 @@
     line-height: 1.65;
     overflow-wrap: anywhere;
   }
+  .auth-page #auth-status.auth-status{display:block;width:auto;margin:0 0 14px;padding:0;border:0;border-radius:0;background:transparent;color:var(--mu);font-size:13.5px;line-height:1.65;text-align:center;overflow-wrap:anywhere}
+  .auth-status.is-error{color:var(--err);font-weight:700}
+  .auth-page #auth-status.auth-status.is-error{color:var(--rd);font-weight:700}
+  .auth-status[hidden]{display:none!important}
   .auth-note[hidden] { display: none !important; }
   .auth-note__title { display: block; font-weight: 700; }
   .auth-note__hint { display: block; margin-top: 3px; opacity: .88; }
@@ -268,9 +273,7 @@
       <p>سجّل الدخول للمتابعة إلى حسابك</p>
     </header>
 
-    <div id="auth-status" class="auth-note" role="status" aria-live="polite" hidden>
-      <span class="auth-note__title"></span>
-    </div>
+    <p id="auth-status" class="auth-status" role="status" aria-live="polite" hidden></p>
     <div id="auth-msg" class="auth-note is-error" role="alert" aria-live="assertive" hidden>
       <span class="auth-note__title"></span>
       <span class="auth-note__hint"></span>
@@ -314,7 +317,7 @@
 </dialog>
 <script src="./api-config.js"></script>
 <script src="./js/config.js"></script>
-<script type="module" src="./js/auth.js?v=4"></script>
+<script type="module" src="./js/auth.js?v=6"></script>
 <script>
 /* Chrome only offers installation on a page that itself has a service worker,
    and an unauthenticated visit lands here rather than on index.html. */

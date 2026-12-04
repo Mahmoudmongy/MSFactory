@@ -33,7 +33,7 @@
 .dash-track i{display:block;height:100%;background:var(--pr);border-radius:99px;min-width:3px}
 .dash-empty{margin:0;padding:14px 4px;color:var(--mu);font-size:13px;text-align:center}
 
-/* Dedicated dashboard screen. */
+
 
 .dash-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:12px}
 
@@ -89,7 +89,7 @@ button.dash-kpi:hover{border-color:var(--pr)}
 .dash-card,.dash-kpi{min-width:0;max-width:100%}
 .dash-svg,.dash-hbars,.dash-alerts,.dash-facts{min-width:0;max-width:100%}
 
-/* Charts scale with the card instead of being locked to a 340px viewBox. */
+
 .dash-svg{width:100%;height:auto;display:block}
 .dash-donut{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
 
@@ -174,7 +174,7 @@ body.factory-sheet-open{overflow:hidden}
 .factory-sheet-open{
   grid-area:open;display:inline-flex;align-items:center;gap:4px;margin-top:7px;
   font-size:12px;font-weight:700;color:var(--pr)}
-/* 44px touch targets and a taller scroll area on phones. */
+
 @media(max-width:860px){
   .factory-sheet-panel{max-height:88vh}
   .factory-sheet-body{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
@@ -183,7 +183,7 @@ body.factory-sheet-open{overflow:hidden}
 }
 
 
-/* Dashboard date fields use the same neutral native focus treatment. */
+
 main .dash-period-field input[type="date"],
 main .dash-period-field input[type="date"]:focus,
 main .dash-period-field input[type="date"]:focus-visible {
@@ -217,7 +217,7 @@ main .dash-period-field input[type="date"]:focus-visible {
 }
 
 
-/* Dashboard period controls: quick presets stay visible when the date panel is closed. */
+
 
 .dash-period-bar.dash-period-bar{display:flex;flex-direction:column;align-items:stretch;
 
@@ -235,7 +235,7 @@ main .dash-period-field input[type="date"]:focus-visible {
 .dash-negative{color:var(--rd,#c0392b)}
 
 
-/* Dashboard period controls mirror the shared screen-filter order. */
+
 
 .dash-period-actions{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px;
   direction:ltr;flex-direction:row;margin-top:9px}
@@ -273,7 +273,7 @@ main .dash-period-field input[type="date"]:focus-visible {
     display:flex!important;align-items:baseline;gap:5px;
     padding:1px 0!important;border-bottom:0!important;
     font-size:12px!important;min-height:0!important;
-    /* Naskh needs a line box taller than its glyphs or the tails get cut. */
+    
     line-height:1.45!important;min-width:0;
   }
   .dash-card .factory-table-scroll>table.dash-table>tbody>tr>td::before{
@@ -285,7 +285,7 @@ main .dash-period-field input[type="date"]:focus-visible {
   .dash-card .factory-table-scroll>table.dash-table>tbody>tr>td:last-child::before{font-weight:400}
 }
 
-/* SVG chart labels scale with the chart card width, not the viewport. */
+
 .dash-card{container-type:inline-size}
 .dash-tick{font-size:clamp(8px,3cqw,12px)}
 .dash-val{font-size:clamp(8px,2.6cqw,10px)}

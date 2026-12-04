@@ -47,6 +47,29 @@ test('failed refresh blocks later writes until a successful reconciliation', asy
   assert.equal(queue.needsReconciliation, false);
 });
 
+test('offline writes are rejected before queueing and never replay on reconnect', async () => {
+  const events = [];
+  let online = false;
+  const queue = createWriteQueue({
+    refresh: async () => { events.push('refresh'); return true; },
+    notify: (message) => events.push(message),
+    onError: () => {},
+    isOnline: () => online,
+  });
+
+  await assert.rejects(
+    queue.enqueue('offline', [], async () => events.push('offline-write')),
+    /انقطع الاتصال بالإنترنت/,
+  );
+  assert.equal(events.some((event) => event === 'offline-write'), false);
+  assert.equal(events.some((event) => event === 'refresh'), false);
+
+  online = true;
+  await queue.enqueue('online', [], async () => events.push('online-write'));
+  assert.deepEqual(events.slice(-1), ['online-write']);
+  assert.equal(events.includes('offline-write'), false);
+});
+
 test('legacy save handlers including company settings use the reconciled queue', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../legacy/js/write-bridge.js', import.meta.url), 'utf8');
@@ -406,9 +429,11 @@ test('manual stock movement UI and API use the atomic company-scoped RPC', async
 test('item groups, units and variants are maintained through audited tenant-scoped RPCs', async () => {
   const { readFile } = await import('node:fs/promises');
   const app = await readFile(new URL('../legacy/js/app.js', import.meta.url), 'utf8');
+  const stock = await readFile(new URL('../legacy/js/ui/screens/stock.js', import.meta.url), 'utf8');
   const client = await readFile(new URL('../legacy/js/supabase.js', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../supabase/migrations/20261122135031_202611220024_item_groups_units_variants_maintenance.sql', import.meta.url), 'utf8');
-  assert.match(app, /inventoryMastersForm/);
+  // The inventory masters screen was extracted from app.js into stock.js.
+  assert.match(stock, /function itemGroupForm/);
   assert.match(app, /editItemVariant/);
   assert.match(client, /rpc\('create_item_group'/);
   assert.match(client, /rpc\('create_unit'/);

@@ -1,10 +1,15 @@
-import { supabase, getCurrentContext } from "./supabase.js?v=28";
+import { supabase, getCurrentContext } from "./supabase.js?v=30";
 
 const $ = (s,root=document)=>root.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>Number(v||0).toLocaleString("en-US",{maximumFractionDigits:2});
 let ctx=null,lastJob=null,rows=[],entity="transaction",query="",offset=0;
 const pageSize=100;
+const MANAGER_IMPORT_OFFLINE_MESSAGE="انقطع الاتصال بالإنترنت. عمليات استيراد Manager.io وحفظها وأرشفتها متوقفة حتى عودة الاتصال.";
+function ensureManagerLocalImportOnline(status){
+ if(typeof navigator!=="undefined"&&navigator.onLine===false){if(status)status.textContent=MANAGER_IMPORT_OFFLINE_MESSAGE;return false;}
+ return true;
+}
 const entityLabels={transaction:"المعاملات المجمعة",transaction_line:"سطور الحركات",customer:"العملاء",supplier:"الموردون",item:"الأصناف",account:"الحسابات",cash_account:"الحسابات النقدية والبنكية",balance_sheet_account:"حسابات الميزانية",profit_loss_account:"حسابات الأرباح والخسائر"};
 
 const ENTITY_DETAIL_FIELDS={transaction:["date","operation","reference","line_count","debit_total","credit_total","balanced"],transaction_line:["التاريخ","العملية","المرجع","العميل","المورد","البيان","البند","الحساب","الكمية","سعر الوحدة","مدين","دائن","المبلغ"],customer:["source_name"],supplier:["source_name"],item:["source_name"],account:["source_name"],cash_account:["source_name"],balance_sheet_account:["source_name"],profit_loss_account:["source_name"]};
@@ -13,6 +18,7 @@ function detailLabel(key){return DETAIL_LABELS[String(key).toLowerCase()]||Strin
 function detailValue(value,key=""){if(value===null||value===undefined||value==="")return '<span class="mu">—</span>';if(typeof value==="boolean")return value?"نعم":"لا";if(typeof value==="number"){const formatted=money(value);return /amount|total|debit|credit|price|cost|balance/i.test(key)?'<b>'+esc(formatted)+' ج.م</b>':esc(formatted);}if(typeof value==="string"){if(/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(value)){const d=new Date(value);if(!Number.isNaN(d.getTime()))return esc(d.toLocaleString("ar-EG"));}return esc(value);}return esc(value);}
 function renderSourceDetails(payload,entityName){const allowed=ENTITY_DETAIL_FIELDS[entityName]||[];const entries=allowed.map(key=>[key,payload?.[key]]).filter(([,value])=>value!==undefined&&value!==null&&value!=="");if(!entries.length)return '<div class="manager-local-details"><span class="mu">لا توجد بيانات إضافية لهذا العنصر.</span></div>';return '<div class="manager-local-details"><dl class="manager-local-fields">'+entries.map(([key,value])=>'<div><dt>'+esc(detailLabel(key))+'</dt><dd>'+detailValue(value,key)+'</dd></div>').join("")+'</dl></div>';}
 async function archiveImportCopy(jobId,button){
+ if(!ensureManagerLocalImportOnline($("#manager-local-status")))return;
  try{
   const {data:job,error:jobError}=await supabase.from("import_jobs").select("report").eq("id",Number(jobId)).maybeSingle();
   if(jobError)throw jobError;
@@ -36,7 +42,8 @@ async function archiveImportCopy(jobId,button){
   const {data:sourceFiles,error:sourceError}=await supabase.from("manager_import_source_files").select("storage_path").eq("job_id",Number(jobId));
   if(sourceError)throw sourceError;
   const paths=(sourceFiles||[]).map(file=>file.storage_path).filter(Boolean);
-  if(paths.length){const {error:storageError}=await supabase.storage.from("manager-import-source").remove(paths);if(storageError)throw new Error("لم تكتمل إزالة ملفات المصدر من التخزين، ولم تُحذف بيانات المراجعة. "+storageError.message);}
+  if(paths.length){if(!ensureManagerLocalImportOnline($("#manager-local-status"))){if(button)button.disabled=false;return;}const {error:storageError}=await supabase.storage.from("manager-import-source").remove(paths);if(storageError)throw new Error("لم تكتمل إزالة ملفات المصدر من التخزين، ولم تُحذف بيانات المراجعة. "+storageError.message);}
+  if(!ensureManagerLocalImportOnline($("#manager-local-status"))){if(button)button.disabled=false;return;}
   const {data,error}=await supabase.rpc("archive_manager_import_copy",{p_job_id:Number(jobId)});
   if(error)throw error;
   if(!data?.success)throw new Error(window.arError(data, "تعذر حذف نسخة الاستيراد."));
@@ -71,12 +78,13 @@ async function uploadFiles(){
  const db=$("#manager-local-db").files?.[0],xlsx=$("#manager-local-xlsx").files?.[0],status=$("#manager-local-status"),result=$("#manager-local-result");
  if(!db||!xlsx){status.textContent="اختر الملفين أولاً.";return;}
  if(!xlsx.name.toLowerCase().endsWith(".xlsx")){status.textContent="ملف الحركات يجب أن يكون XLSX.";return;}
- const button=$("#manager-local-upload");button.disabled=true;status.textContent="جارٍ رفع الملفات وتحليل Excel...";result.innerHTML="";
+ const button=$("#manager-local-upload");if(!ensureManagerLocalImportOnline(status))return;button.disabled=true;status.textContent="جارٍ رفع الملفات وتحليل Excel...";result.innerHTML="";
  try{
   ctx=ctx||await getCurrentContext();
   const {data:{session},error:sessionError}=await supabase.auth.getSession();if(sessionError)throw sessionError;if(!session?.access_token)throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
   const form=new FormData();form.append("manager_file",db);form.append("workbook_file",xlsx);form.append("company_id",String(ctx.company.id));
   const config=window.MSFACTORY_CONFIG||{};
+  if(!ensureManagerLocalImportOnline(status)){button.disabled=false;return;}
   const response=await fetch(config.supabaseUrl+"/functions/v1/manager-local-file-import",{method:"POST",headers:{apikey:config.supabasePublishableKey,Authorization:"Bearer "+session.access_token},body:form});
   const payload=await response.json().catch(()=>({error:"استجابة غير مفهومة من خادم الاستيراد."}));
   if(!response.ok||!payload.success)throw new Error(payload.error||"فشل رفع الملفات.");
@@ -127,9 +135,10 @@ function renderOperationalLinks(container){
  container.appendChild(box);
 }
 async function runManagerFinancialImport(jobId,button,container){
+ const status=container.querySelector("[data-import-status]");
+ if(!ensureManagerLocalImportOnline(status))return;
  if(!confirm("سيتم إنشاء الفواتير والسندات والقيود وأوامر الإنتاج وحركات المخزون داخل شاشات MSFactory، مع ربط كل حركة بسجل Manager الأصلي. هل تريد المتابعة؟"))return;
  button.disabled=true;
- const status=container.querySelector("[data-import-status]");
  status.textContent="بدء ترحيل الحركات...";
  const steps=[
   ["ترحيل الفواتير والقيود والسندات وأوامر الإنتاج والمخزون","import_manager_transactions"],
@@ -140,6 +149,7 @@ async function runManagerFinancialImport(jobId,button,container){
  try{
   for(const [label,rpc] of steps){
    status.textContent=label+"...";
+   if(!ensureManagerLocalImportOnline(status))throw new Error(MANAGER_IMPORT_OFFLINE_MESSAGE);
    const {data,error}=await supabase.rpc(rpc,{p_job_id:Number(jobId)});
    if(error)throw error;
    if(!data?.success)throw new Error(window.arError(data, "لم تكتمل خطوة: ")+label);
@@ -213,7 +223,9 @@ async function refreshLastJob(){
  }catch(e){console.warn("تعذر تحميل آخر عملية استيراد محلية",e);}
 }
 window.__factorySaveManagerJournalContact=async function(entryId,lineId,contactId){
+ if(!ensureManagerLocalImportOnline())throw new Error(MANAGER_IMPORT_OFFLINE_MESSAGE);
  ctx=ctx||await getCurrentContext();
+ if(!ensureManagerLocalImportOnline())throw new Error(MANAGER_IMPORT_OFFLINE_MESSAGE);
  const {data,error}=await supabase.rpc("update_manager_import_journal_line_contact",{
   p_entry_id:Number(entryId),p_line_id:Number(lineId),p_contact_id:contactId==null?null:Number(contactId)
  });
@@ -251,11 +263,13 @@ async function loadAccountMappings(){
 }
 async function saveAccountMappings(){
  const save=$("#manager-local-map-save"),status=$("#manager-local-map-status");
+ if(!ensureManagerLocalImportOnline(status))return;
  const selects=[...document.querySelectorAll("#manager-local-account-maps [data-manager-map-source]")];
  if(!lastJob||!selects.length){status.textContent="لا توجد مطابقة لحفظها.";return;}
  const mappings=selects.map(el=>({source_name:el.dataset.managerMapSource,account_id:Number(el.value)}));
  save.disabled=true;status.textContent="جارٍ حفظ المطابقة وإعادة ربط القيود والسندات...";
  try{
+  if(!ensureManagerLocalImportOnline(status)){save.disabled=false;return;}
   const {data,error}=await supabase.rpc("save_manager_import_account_maps",{p_job_id:Number(lastJob),p_mappings:mappings});
   if(error)throw error;
   if(!data?.success)throw new Error(window.arError(data, "لم تكتمل إعادة المطابقة."));
@@ -289,11 +303,13 @@ function renderApprovalButton(container,jobId,approved=false){
  const button=$("#manager-local-approve",box);
  if(approved){$("#manager-local-approve-status",box).textContent="هذه العملية معتمدة بالفعل.";}
  button?.addEventListener("click",async()=>{
+  const status=$("#manager-local-approve-status",box);
+  if(!ensureManagerLocalImportOnline(status))return;
   if(!confirm("تأكيد اعتماد العملاء والموردين والأصناف التعريفية؟ لن يتم ترحيل الحركات المالية أو تغيير الأرصدة."))return;
   button.disabled=true;
-  const status=$("#manager-local-approve-status",box);
   status.textContent="جارٍ الاعتماد...";
   try{
+   if(!ensureManagerLocalImportOnline(status)){button.disabled=false;return;}
    const {data,error}=await supabase.rpc("approve_manager_import",{p_job_id:Number(jobId)});
    if(error)throw error;
    if(!data?.success)throw new Error(window.arError(data, "لم يكتمل الاعتماد."));

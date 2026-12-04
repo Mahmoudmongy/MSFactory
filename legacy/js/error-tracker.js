@@ -28,9 +28,29 @@ function currentScreen() {
 function companyId() {
   try {
     const profile = window.__factoryAuthProfile;
-    const id = Number(profile?.company_id ?? profile?.companyId);
-    return Number.isFinite(id) && id > 0 ? id : null;
+    const company = window.__factoryCompany;
+    const membership = window.__factoryMembership;
+    const id = Number(
+      profile?.company_id ?? profile?.companyId ??
+      company?.id ?? company?.company_id ??
+      membership?.company_id ?? membership?.companyId
+    );
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
   } catch { return null; }
+}
+
+async function waitForCompanyId() {
+  let id = companyId();
+  for (let attempt = 0; !id && attempt < 20; attempt += 1) {
+    const ready = window.__factoryAuthPromise;
+    if (ready && typeof ready.then === 'function') {
+      await Promise.race([ready.catch(() => {}), new Promise(resolve => setTimeout(resolve, 250))]);
+    } else {
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    id = companyId();
+  }
+  return id;
 }
 
 function translate(error, fallback) {
@@ -44,7 +64,7 @@ function translate(error, fallback) {
 async function getClient() {
   if (client) return client;
   try {
-    const module = await import('./supabase.js?v=28');
+    const module = await import('./supabase.js?v=30');
     client = module.supabase;
   } catch { client = null; }
   return client;
@@ -55,6 +75,8 @@ export function trackError(error, options = {}) {
   try {
     const message = redactText(String(error?.message || error || '').slice(0, 4000).trim());
     if (!message) return;
+    // Offline failures stay in the console; do not enqueue telemetry writes for later replay.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const screen = options.screen || currentScreen();
     const key = seenKey(message, screen);
     if (SENT.has(key) || SENT.size >= MAX_PER_SESSION) return;
@@ -75,6 +97,15 @@ export function trackError(error, options = {}) {
 
     // Serialise writes so a burst of failures cannot open many connections.
     queue = queue.then(async () => {
+      // Connectivity may be lost after the event was queued while online.
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const id = await waitForCompanyId();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (!id) {
+        console.warn('[error-tracker] company context is unavailable; failure was not stored.');
+        return;
+      }
+      payload.p_company_id = id;
       const supabase = await getClient();
       if (!supabase) return;
       const { error: rpcError } = await supabase.rpc('log_runtime_error', payload);
@@ -108,10 +139,22 @@ function install() {
   const originalFetch = window.fetch;
   if (typeof originalFetch === 'function') {
     window.fetch = function patchedFetch(...args) {
-      return originalFetch.apply(this, args).catch(error => {
+      const request = args[0];
+      const method = String(args[1]?.method || request?.method || 'GET').toUpperCase();
+      const requestUrl = String(request?.url || request || '').slice(0, 300);
+      return originalFetch.apply(this, args).then(response => {
+        if (response.status >= 500 || response.status === 429) {
+          trackError(new Error('HTTP ' + response.status + ' ' + String(response.statusText || '').slice(0, 120)), {
+            severity: response.status >= 500 ? 'error' : 'warning',
+            fallback: response.status === 429 ? 'الخادم يطلب تقليل عدد الطلبات.' : 'أعاد الخادم خطأ أثناء معالجة الطلب.',
+            context: { request: requestUrl, method, status: response.status },
+          });
+        }
+        return response;
+      }).catch(error => {
         trackError(error, {
           fallback: 'تعذر الاتصال بالخادم.',
-          context: { request: String(args[0]?.url || args[0] || '').slice(0, 300) },
+          context: { request: requestUrl, method },
         });
         throw error;
       });

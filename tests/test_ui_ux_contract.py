@@ -1033,7 +1033,7 @@ def test_settings_screen_uses_compact_content_driven_groups():
     screen = read("legacy/js/ui/screens/settings.js")
     assert "factory-settings-groups" in screen
     assert ".factory-settings-groups{display:grid" in css
-    assert ".factory-settings-group{min-width:0;min-height:0" in css
+    assert ".factory-settings-group{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0" in css
     assert "align-content:start" in css
 
 
@@ -1108,9 +1108,9 @@ def test_filter_row_order_actions_and_session_period_visibility():
     assert 'if(typeof FL[k]._dateOpen!=="boolean")FL[k]._dateOpen=false;' in fbar
     assert "dateOpen=!!FL[k]._dateOpen" in fbar
     assert 'mainCfg.filter(c=>c[1]!=="date"' in fbar
-    assert 'search+fields+\'<div class="filter-actions">\'+actions+clearButton' in fbar
+    assert 'search+fields+\'<div class="filter-actions">\'+actions+\'</div>' in fbar
     assert 'class="row filter-controls">' in fbar
-    assert "filter-actions" in fbar and "periods+dateToggle" in fbar
+    assert "filter-actions" in fbar and "dateToggle+periods" in fbar
     assert 'class="g filter-clear"' in fbar
     assert "clearFactoryFilters" in fbar
     assert "commitFilterDateGroup" in fbar
@@ -1118,7 +1118,8 @@ def test_filter_row_order_actions_and_session_period_visibility():
     assert "persistFilterDateUi(key,open);" in app
     assert "FILTER_DATE_UI_KEY" not in app
     assert ".filter-card .filter-actions" in css
-    assert "grid-column:1/-1!important;align-items:center!important" in css
+    assert "flex:1 1 100%!important;width:100%!important;margin-inline-start:0!important" in css
+    assert ".filter-card .filter-controls{grid-template-columns" not in css
     assert "grid-column:span 2!important;align-items:flex-end!important" not in css
     assert ".filter-value-field.factory-global-search::before" in css
     assert "height:38px!important" in css
@@ -1144,7 +1145,9 @@ def test_shared_filter_renderer_offers_year_preset_for_every_screen() -> None:
     start = app.index("function factoryFbar(k,cfg)")
     end = app.index("function filterAdvancedToggle", start)
     renderer = app[start:end]
-    assert '[["d","اليوم"],["w","الأسبوع"],["m","الشهر"],["y","السنة"]]' in renderer
+    assert '[["y","السنة"],["m","الشهر"],["w","الأسبوع"],["d","اليوم"]]' in renderer
+    assert 'const actions=exportButton+clearButton+dateToggle+periods;' in renderer
+    assert "filter-export" in renderer
     assert 'const offset=(k==="d"||k==="w"||k==="m"||k==="y")' in app
     assert 'if(k==="y")' in app
 
@@ -1255,38 +1258,50 @@ def test_named_search_dropdown_shows_all_choices_when_opened():
     assert "draw(input.value)" not in body[open_start:open_end]
 
 
-def test_summary_period_actions_follow_requested_rtl_order_and_migrate_legacy_preferences():
+def test_summary_period_actions_follow_exact_requested_left_to_right_order():
     home = read("legacy/js/ui/screens/home.js")
-    titles = home.split("const HOME_ACTION_TITLES={", 1)[1].split("};", 1)[0]
-    assert 'export:"تصدير (Excel)",period:"تحديد الفترة",clear:"مسح الفلاتر",' in titles
-    assert 'year:"السنة",month:"الشهر",week:"الأسبوع",today:"اليوم"' in titles
-    assert 'const legacyDefault=["today","week","month","period","clear","export"];' in home
-    assert 'const legacyDefaultWithYear=["today","week","month","year","period","clear","export"];' in home
-    assert 'const legacyRequested=["export","period","clear","month","week","today"];' in home
-    assert 'order=["export","period","clear","year","month","week","today"]' in home
+    assert 'return [html.export,html.clear,html.period,html.year,html.month,html.week,html.today].join("");' in home
+    assert 'order=["export","period","clear"' not in home
+    assert 'const prefs=readHomePrefs(),saved=(prefs.actionOrder||[])' not in home
 
     css = read("legacy/css/msfactory-rebuild.css")
-    assert "direction:ltr;flex-direction:row-reverse" in css
+    assert ".home-period-card .home-period-actions" in css
+    assert "justify-content:flex-start;direction:ltr;flex-direction:row" in css
+    assert "--filter-clear-bg:#fce7f3" in css
+    assert "--filter-clear-bg:#4a2036" in css
 
 
-def test_dashboard_period_actions_match_the_summary_rtl_reading_order():
+def test_dashboard_period_actions_match_exact_left_to_right_order():
     dashboard = read("legacy/js/ui/screens/dashboard.js")
     start = dashboard.index("function periodBar()")
     end = dashboard.index("function wirePeriodBar()", start)
     period = dashboard[start:end]
     positions = [
         period.index("data-period-export"),
-        period.index("data-period-toggle"),
         period.index("data-period-reset"),
-        period.index("dash-period-presets"),
+        period.index("data-period-toggle"),
+        period.index('["year","month","week","today"]'),
     ]
     assert positions == sorted(positions)
-    assert '["today","week","month","year"]' in period
 
     css = read("legacy/css/msfactory-rebuild.css")
-    assert ".home-period-card .home-period-actions" in css
-    assert "flex-direction:row-reverse" in css
+    assert "flex-direction:row-reverse" not in css
+    assert "flex-direction:row-reverse" not in read("legacy/css/style.css")
 
+
+def test_generic_filter_toolbar_has_exact_order_and_shares_one_row_when_space_allows():
+    app = read("legacy/js/app.js")
+    start = app.index("function factoryFbar(k,cfg)")
+    end = app.index("function filterAdvancedToggle", start)
+    renderer = app[start:end]
+    assert '[["y","السنة"],["m","الشهر"],["w","الأسبوع"],["d","اليوم"]]' in renderer
+    assert 'const actions=exportButton+clearButton+dateToggle+periods;' in renderer
+    assert "filter-export" in renderer
+
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".filter-card .filter-controls{display:flex;flex-wrap:wrap;align-items:center" in css
+    assert ".filter-card .filter-controls>.filter-actions{flex:0 1 auto" in css
+    assert "background:var(--filter-clear-bg);color:var(--filter-clear-text)" in css
 
 def test_named_search_selects_share_the_detach_cleanup_observer():
     js = read("legacy/js/ui/enhancements.js")
@@ -1297,3 +1312,484 @@ def test_named_search_selects_share_the_detach_cleanup_observer():
     assert "factoryUnregisterComboCleanup(cleanupIfDetached);" in enhancer
     assert "new MutationObserver" not in enhancer
     assert "cleanupObserver" not in enhancer
+
+
+def test_dark_theme_surfaces_and_primary_buttons_have_clear_contrast():
+    style = read("legacy/css/style.css")
+    rebuild = read("legacy/css/msfactory-rebuild.css")
+    tokens = read("legacy/css/design-tokens.css")
+    assert "--bg:#1a2936;--card:#243440" in style
+    assert "--bd:#40515f" in style
+    assert "--bg:#1a2936;--card:#243440" in rebuild
+    assert "--brand-soft:#2a4052" in rebuild
+    assert "--brand-soft:#2a4052" in tokens
+    assert ":root:not([data-theme=\"light\"]) button:not(.g):not(.factory-icon-action)" in rebuild
+    assert "box-shadow:0 2px 6px rgba(0,0,0,.28)" in rebuild
+
+
+def test_audit_filter_toolbar_keeps_the_required_left_to_right_order() -> None:
+    audit = read("legacy/js/audit-trail.js")
+    css = read("legacy/css/msfactory-rebuild.css")
+    start = audit.index("'<div class=\"factory-audit-filter-actions\">")
+    end = audit.index("'<div class=\"factory-audit-date-panel\"", start)
+    toolbar = audit[start:end]
+    controls = [
+        'id="factory-audit-export"',
+        'id="factory-audit-clear"',
+        'id="factory-audit-period-toggle"',
+        'data-audit-period="y"',
+        'data-audit-period="m"',
+        'data-audit-period="w"',
+        'data-audit-period="d"',
+    ]
+    positions = [toolbar.index(control) for control in controls]
+    assert positions == sorted(positions)
+    action_start = css.index(".factory-audit-filter-actions{")
+    action_end = css.index("}", action_start)
+    assert "direction:ltr" in css[action_start:action_end]
+    assert ".factory-audit-filter-actions>.filter-clear{" in css
+    assert "var(--filter-clear-bg" in css
+
+
+def test_shared_filter_bars_keep_ltr_order_and_clear_to_the_accounting_period() -> None:
+    app = read("legacy/js/app.js")
+    home = read("legacy/js/ui/screens/home.js")
+    css = read("legacy/css/msfactory-rebuild.css")
+
+    start = app.index("function factoryFbar(k,cfg)")
+    end = app.index("function filterAdvancedToggle", start)
+    builder = app[start:end]
+    assert "const actions=exportButton+clearButton+dateToggle+periods;" in builder
+
+    assert 'return [html.export,html.clear,html.period,html.year,html.month,html.week,html.today].join("");' in home
+    assert ".filter-card .filter-actions{display:flex" in css
+    assert "direction:ltr" in css
+    assert ".home-period-card .home-period-actions{display:flex" in css
+    assert "--filter-clear-bg:#fce7f3" in css
+    assert "--filter-clear-bg:#4a2036" in css
+
+    clear_start = app.index("function clearFactoryFilters(k)")
+    clear_end = app.index("function factoryFbar(k,cfg)", clear_start)
+    clear_logic = app[clear_start:clear_end]
+    assert "const period=factoryReportingPeriod()" in clear_logic
+    assert "FL[k]={from:period.from,to:period.to" in clear_logic
+    reset_start = app.index("function factoryResetAllPeriodOverrides()")
+    reset_end = app.index("function clearHomeFilters()", reset_start)
+    reset_logic = app[reset_start:reset_end]
+    for fragment in (
+        "delete FL[key].from",
+        "delete FL[key].to",
+        "TL={...TL,from:period.from,to:period.to}",
+        "R={...R,from:period.from,to:period.to}",
+        "window.factoryResetDashboardPeriod()",
+        "window.factoryResetAuditPeriod()",
+    ):
+        assert fragment in reset_logic
+
+    statements_start = app.index("function updateStatements(options={})")
+    statements_end = app.index("function factorySetReportingPeriodPreset", statements_start)
+    assert "factoryResetAllPeriodOverrides();" in app[statements_start:statements_end]
+
+
+def test_dashboard_month_axis_uses_compact_mmm_yy_labels_in_ltr() -> None:
+    dashboard = read("legacy/js/ui/screens/dashboard.js")
+    assert "const monthsShortAr = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس']" in dashboard
+    assert "monthShortName(first.getMonth())+'-'+String(first.getFullYear()).slice(-2)" in dashboard
+    assert dashboard.count('class="dash-tick" direction="ltr"') >= 5
+
+
+def test_audit_filter_css_has_one_authoritative_toolbar_definition() -> None:
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert css.count(".factory-audit-filter-actions{display:flex") == 1
+    assert css.count(".factory-audit-filters{display:flex") == 1
+    assert ".factory-audit-filter-fields>input[type=search]" in css
+    assert ".factory-audit-filter-fields>select" in css
+    assert "@media(max-width:680px){.factory-audit-filter-fields" not in css
+
+
+def test_warehouse_filter_dropdown_shows_only_the_warehouse_name() -> None:
+    app = read("legacy/js/app.js")
+    assert "S.wh.map(w=>[w.id,whName(w.id)])" in app
+    assert "S.wh.map(w=>[w.id,whPath(w.id)])" not in app
+
+
+def test_production_order_details_show_the_warehouse_name_not_its_path() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function poRows(o)")
+    end = app.index("const poHead", start)
+    rows = app[start:end]
+    assert "type:whName(o.wh)" in rows
+    assert "type:whn(o.wh)" not in rows
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-production-detail .factory-table-scroll{display:block;width:max-content;max-width:100%;overflow:auto}" in css
+    assert ".factory-production-detail .factory-table-scroll table{width:max-content!important;min-width:0!important;table-layout:auto}" in css
+
+
+def test_mobile_sidebar_expanded_state_matches_the_actual_drawer_state() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function applySidebarVisibility()")
+    end = app.index("function toggleSidebarVisibility()", start)
+    visibility = app[start:end]
+    assert 'const expanded=mobile?Boolean($g("#sb")?.classList.contains("open")):!hidden;' in visibility
+    assert 'button.setAttribute("aria-expanded",String(expanded))' in visibility
+    assert 'button.setAttribute("aria-expanded",String(!hidden))' not in visibility
+
+
+def test_mobile_settings_sidebar_icon_has_no_dark_tile_background() -> None:
+    css = read("legacy/css/msfactory-rebuild.css")
+    mobile_start = css.index("@media(max-width:760px){\n #app")
+    mobile_end = css.index("\n}", mobile_start)
+    mobile_rules = css[mobile_start:mobile_end]
+    assert '#sb .sb-nav-scroll>a[data-nav-id="set"] .nav-icon-tile{background:transparent;border-color:transparent;box-shadow:none}' in mobile_rules
+
+
+def test_item_group_management_exposes_create_edit_delete_through_the_write_bridge() -> None:
+    stock = read("legacy/js/ui/screens/stock.js")
+    bridge = read("legacy/js/write-bridge.js")
+    assert "window.__factoryCreateItemGroup" in stock
+    assert "editStockItemGroup" in stock
+    assert "deleteStockItemGroup" in stock
+    assert "window.__factoryUpdateItemGroup = (payload) => serializeUiMutation" in bridge
+    assert "window.__factoryDeleteItemGroup = (groupId) => serializeUiMutation" in bridge
+    assert "json('/inventory/groups/' + id, 'PATCH'" in bridge
+    assert "json('/inventory/groups/' + id, 'DELETE'" in bridge
+    assert 'name:row.name||cleanName,name_ar:cleanName,code:cleanCode' in stock
+    assert 'const groupManagerButton=(window.factoryCanManageItemGroups?.()??can("edit"))?' in stock
+    assert "return ph(N.stock,groupManagerButton+editActions+" in stock
+    migration = read("supabase/migrations/20261122135031_202611220024_item_groups_units_variants_maintenance.sql")
+    assert "private.has_permission(p_company_id,'item:manage')" in migration
+
+
+def test_partner_statement_screen_shows_newest_movements_first_and_closing_total_last() -> None:
+    ui = read("legacy/js/ui/enhancements.js")
+    start = ui.index("function factoryDrillPartner(id,from,to,kind)")
+    end = ui.index("\\ndrillPartner=factoryDrillPartner;", start)
+    screen = ui[start:end]
+    assert "const body=[...statement.rows].reverse().map(row=>" in screen
+    assert screen.index("const body=") < screen.index("const closingRow=") < screen.index("const table=")
+    assert "+openingRow+closingRow+'</tbody></table></div>' in screen
+
+
+def test_partner_statement_party_kind_controls_due_direction_and_survives_period_actions() -> None:
+    app = read("legacy/js/app.js")
+    ui = read("legacy/js/ui/enhancements.js")
+    assert "dueDirection=sign===1?-1:1" in app
+    assert "dueFromParty=Math.max(0,running*dueDirection)" in app
+    assert "dueToParty=Math.max(0,-running*dueDirection)" in app
+    assert 'function partnerStatementDueLabel(value,sign=1)' in app
+    assert 'sign===1?"مستحق للطرف":"مستحق من الطرف"' in app
+    assert 'function stmtHtml(pid,from="",to="",kind)' in app
+    assert "partnerStatementSign(pid,kind)" in app
+    assert "stmtHtml(id,from,to,kind)" in app
+    assert "function factoryDrillPartner(id,from,to,kind)" in ui
+    assert 'if(from==="customer"||from==="supplier")' in ui
+    assert 'kind=kind||saved.kind||""' in ui
+    assert 'factoryDrillPartner(id,saved.from||"",saved.to||"",saved.kind||"")' in ui
+    assert 'factoryDrillPartner(id,"","",saved.kind||"")' in ui
+    assert 'jsArg(kind)' in ui
+    parties = read("legacy/js/ui/screens/parties.js")
+    assert "drillPartner(" in parties
+    assert '"customer"' in parties and '"supplier"' in parties
+
+
+def test_financial_zero_balance_toggle_is_compact_on_mobile_and_hides_zero_accounts() -> None:
+    app = read("legacy/js/app.js")
+    assert "function factoryStatementAccountVisible(account,balance,from,to)" in app
+    assert "return factoryShowZeroAccounts()||Math.abs(Number(balance)||0)>1e-9;" in app
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert "@media(max-width:700px){.factory-zero-account-toggle{width:max-content;max-width:100%;margin:4px 0 0;padding:5px 8px;gap:6px;font-size:11.5px;justify-self:start}" in css
+
+
+def test_chart_of_accounts_mobile_tree_uses_compact_hierarchical_rows() -> None:
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert '@media(max-width:700px){\n .factory-coa-section .factory-table-scroll{overflow-x:hidden}' in css
+    assert '.factory-coa-section .factory-table-scroll table.l{width:100%;min-width:0!important;table-layout:fixed}' in css
+    assert '.factory-coa-section .factory-table-scroll table.l tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name name" "currency balance" "actions actions";' in css
+    assert '.factory-coa-section .account-tree-toggle{flex:0 0 28px}' in css
+
+
+def test_receipt_and_payment_forms_use_scoped_compact_responsive_layout() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function vForm(dir,p)")
+    end = app.index("/* ---------- voucher draft", start)
+    form = app[start:end]
+    assert 'class="factory-voucher-form"' in form
+    assert form.count("</div>`);") == 1
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-voucher-form .doc-row-amount{grid-template-columns:repeat(4,minmax(0,1fr))}" in css
+    assert "@media(max-width:620px){\n .factory-voucher-form .doc-row-amount{grid-template-columns:repeat(2,minmax(0,1fr))}" in css
+    assert ".factory-voucher-form input:not([type=checkbox]),.factory-voucher-form select{width:100%;min-width:0;height:36px;min-height:36px;" in css
+
+
+def test_journal_view_and_edit_actions_use_the_correct_source_and_permission_route() -> None:
+    journal = read("legacy/js/ui/screens/journal.js")
+    app = read("legacy/js/app.js")
+    assert 'onclick="openRef(' in journal and 'jsArg("je")' in journal
+    assert 'onclick="editRef(' in journal and 'jsArg("je")' in journal
+    start = app.index("function editRef(src,id,screenOverride)")
+    end = app.index("// Ledger rows carry", start)
+    edit_route = app[start:end]
+    assert "const targetScreen=screenOverride||factoryPermissionScreenForSource(src,id);" in edit_route
+    assert 'if(!can("edit",targetScreen))return;' in edit_route
+    assert 'else if(src=="je"||src=="manager_import")editJ(id)' in edit_route
+
+
+def test_customer_supplier_form_ratios_and_mobile_flags_match_requested_layout() -> None:
+    parties = read("legacy/js/ui/screens/parties.js")
+    assert "factory-party-row factory-party-primary" in parties
+    assert "factory-party-row factory-party-address" in parties
+    assert "factory-party-row factory-party-flags" in parties
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-party-primary{grid-template-columns:minmax(0,3fr) minmax(0,2fr) minmax(0,1fr)}" in css
+    assert ".factory-party-address{grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto}" in css
+    assert ".factory-party-flags{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}" in css
+    assert ".factory-party-check{justify-content:center;gap:3px;padding:5px 2px;font-size:11px;white-space:nowrap}" in css
+
+
+def test_customer_supplier_location_add_button_is_enabled_only_for_new_values() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function updateGeoAddButton()")
+    end = app.index("function gvChg(", start)
+    logic = app[start:end]
+    assert "const hasGov=Object.prototype.hasOwnProperty.call(S.geo||{},gov);" in logic
+    assert "const hasCity=hasGov&&(S.geo[gov]||[]).some(" in logic
+    assert "const canAdd=!!gov&&(!hasGov||(!!city&&!hasCity));" in logic
+    assert "button.disabled=!canAdd;" in logic
+
+
+def test_invoice_date_and_multi_item_editor_use_ltr_date_and_compact_all_line_rows() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function docForm(t,p)")
+    end = app.index("function fillIt()", start)
+    form = app[start:end]
+    assert '<input id="dd" type="date" dir="ltr" style="text-align:left"' in form
+    draw_start = app.index("drawL = function(){")
+    draw_end = app.index("})();", draw_start)
+    draw = app[draw_start:draw_end]
+    assert '<table class="l factory-document-lines-table">' in draw
+    assert "U(D.lines,(l,i)=>" in draw
+    assert "D.lines.slice" not in draw
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-document-lines{width:100%;max-width:100%;min-width:0;overflow-x:auto;" in css
+    assert ".factory-document-lines-table{width:100%;min-width:620px;table-layout:fixed;" in css
+
+
+def test_invoice_item_selection_populates_category_warehouse_unit_and_barcode() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function unitSet()")
+    end = app.index("function addBc()", start)
+    selection = app[start:end]
+    assert 'const itemType=String(i.itemType||"product").toLowerCase();' in selection
+    assert 'if(tab&&$("#ct"))$("#ct").value=tab;' in selection
+    assert 'if(i.wh&&$("#ty")' in selection
+    assert 'const barcode=variantRow?.barcode||stockCode||i.sku||"";' in selection
+    assert 'u.value=i.unit;u.disabled=true;' in selection
+
+
+def test_invoice_editor_places_discount_before_model_image_in_rtl_and_protects_imported_purchases() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function docForm(t,p)")
+    end = app.index("function fillIt()", start)
+    form = app[start:end]
+    media = form.split('class="row doc-row doc-row-media')[1].split('<div id="ls"')[0]
+    assert media.index("خصم مبيعات") < media.index("صورة الموديل")
+    assert 'dir="ltr" style="text-align:left"' in form
+    edit_start = app.index("function editDoc(id)")
+    edit_end = app.index("function docForm(t,p)", edit_start)
+    edit = app[edit_start:edit_end]
+    assert "if(d.manager_read_only&&!d.manager_editable)" in edit
+    assert "هذه الفاتورة المستوردة لا تستوفي شروط التعديل الآمن" in edit
+
+
+def test_invoice_editor_renders_all_line_items_in_a_compact_table() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("drawL = function(){")
+    end = app.index("})();", start)
+    draw = app[start:end]
+    assert 'class="l factory-document-lines-table"' in draw
+    assert "U(D.lines,(l,i)=>" in draw
+    assert "D.lines.slice" not in draw
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-document-lines-table th,.factory-document-lines-table td{padding:5px 6px;line-height:1.25;" in css
+
+
+def test_production_editing_is_limited_to_unstarted_orders_and_start_checks_stock_by_warehouse_and_variant() -> None:
+    app = read("legacy/js/app.js")
+    edit_start = app.index("function editPO(id)")
+    edit_end = app.index("function poForm(pre)", edit_start)
+    edit = app[edit_start:edit_end]
+    assert "if(o.manager_read_only)" in edit
+    assert "if(Number(o.st)!==0)" in edit
+    form_start = app.index("function poForm(pre)")
+    form_end = app.index("const sp_=", form_start)
+    assert "الأمر مبدوء/مسلّم" not in app[form_start:form_end]
+    start = app.index("async function adv(id)")
+    end = app.index("function xForm(id)", start)
+    advance = app[start:end]
+    assert "const requestedByWarehouse=new Map();" in advance
+    assert "const available=stockAt(entry.item,entry.warehouseId);" in advance
+    assert "entry.qty>available+.000001" in advance
+    assert "const variants=new Map();" in advance
+    assert "const candidates=[...variants.entries()].filter(([,qty])=>qty>.000001).sort((a,b)=>b[1]-a[1]);" in advance
+    assert "materialEffects.forEach(m=>stk(d,m.i,m.v,-m.qty,-m.cost" in advance
+
+
+def test_dashboard_manufacturing_chart_drilldown_opens_the_source_stock_movement() -> None:
+    dashboard = read("legacy/js/ui/screens/dashboard.js")
+    assert 'data-dash-open="mv" data-dash-open-id="' in dashboard
+    assert "const movementId = m.id ?? m.cloudId ?? '';" in dashboard
+    assert "if (source === 'mv' && typeof viewStockMovement === 'function') viewStockMovement(id);" in dashboard
+    assert "openBucketDrill(" in dashboard
+    assert "data-dash-bucket" in dashboard
+
+
+def test_runtime_error_tracker_records_http_failures_with_method_status_and_redacted_context() -> None:
+    tracker = read("legacy/js/error-tracker.js")
+    assert "response.status >= 500 || response.status === 429" in tracker
+    assert "severity: response.status >= 500 ? 'error' : 'warning'" in tracker
+    assert "context: { request: requestUrl, method, status: response.status }" in tracker
+    assert "context: { request: requestUrl, method }" in tracker
+    assert "sanitizeContext(options.context || {})" in tracker
+    assert "redactUrl(location.href)" in tracker
+    redaction = read("legacy/js/error-redaction.mjs")
+    assert "export function sanitizeContext(value, depth = 0)" in redaction
+    assert "SENSITIVE_KEYS.test(key) ? '[REDACTED]'" in redaction
+
+
+def test_filter_clear_action_has_theme_aware_hover_focus_and_disabled_states() -> None:
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ":root{--filter-clear-bg:#fce7f3" in css
+    assert ':root[data-theme="dark"]{--filter-clear-bg:#4a2036' in css
+    assert ".filter-card .filter-actions .filter-clear:hover:not(:disabled)" in css
+    assert ".filter-card .filter-actions .filter-clear:focus-visible" in css
+    assert ".filter-card .filter-actions .filter-clear:disabled" in css
+
+
+def test_partner_statement_hides_invoice_reversal_with_allocations_or_active_returns_and_reversed_vouchers() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function partnerStatementActions(row)")
+    end = app.index("function partnerStatementSign", start)
+    actions = app[start:end]
+    assert "const hasActivePayment=" in actions
+    assert "const hasActiveReturn=" in actions
+    assert "factoryHasActiveInvoiceReturn(record,state)" in actions
+    assert 'const reversible=status==="issued"&&!hasActivePayment&&!hasActiveReturn;' in actions
+    assert 'const reversed=!!(record.reversed_at||record.reversedAt||record.reversed_by_payment_id||record.reversedByPaymentId);' in actions
+    assert "if(!reversed&&can(\"del\",permissionScreen))" in actions
+    assert "delRef('doc'," in actions and "delRef('vch'," in actions
+
+
+def test_partner_statement_ui_has_debit_credit_document_columns_and_closing_row_last() -> None:
+    ui = read("legacy/js/ui/enhancements.js")
+    start = ui.index("function factoryDrillPartner(id,from,to)")
+    end = ui.index("\\ndrillPartner=factoryDrillPartner;", start)
+    screen = ui[start:end]
+    assert "const sign=partnerStatementSign(id);" in screen
+    assert "<th>رقم المستند</th><th>نوع الحركة</th>" in screen
+    assert "<th>مدين</th><th>دائن</th><th>الرصيد الجاري</th>" in screen
+    assert 'class="factory-partner-statement-table"' in screen
+    assert '<tr class="factory-statement-closing">' in screen
+    assert "+openingRow+closingRow+'</tbody></table></div>'" in screen
+    enhancer = ui[ui.index("function factoryEnh()"):]
+    assert 'fixed=all.filter(r=>r!==hd&&r.matches?.(".factory-statement-opening,.factory-statement-closing"))' in enhancer
+    assert '!fixed.includes(r)' in enhancer
+    assert 'fixed.includes(r)' in enhancer
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-partner-statement-table{width:100%;min-width:940px;table-layout:auto}" in css
+
+
+def test_partner_statement_includes_payment_allocation_invoice_references() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function partnerStatementRows(pid)")
+    end = app.index("function partnerStatementActions(row)", start)
+    rows = app[start:end]
+    assert "const allocationDetail=voucher?Object.entries(voucher.alloc||{})" in rows
+    assert "const linked=(S.docs||[]).find(item=>String(item.id)===String(invoiceId))" in rows
+    assert 'allocationDetail?"تخصيصات: "+allocationDetail:""' in rows
+
+
+def test_partner_statement_long_details_do_not_force_tall_rows() -> None:
+    ui = read("legacy/js/ui/enhancements.js")
+    assert 'class="factory-partner-statement-description" title="'+ ' in ui
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert ".factory-partner-statement-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;" in css
+    assert "max-height:2.7em" in css
+
+
+
+def test_row_action_icon_enhancement_maps_account_activation_to_toggle_icon():
+    source = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
+    assert "toggle:'<path d=\"M12 2v10\"/>" in source
+    assert "/تفعيل|إيقاف|تعطيل|activate|deactivate|enable|disable/" in source
+
+
+
+def test_partner_statement_and_invoice_editor_share_active_return_guard() -> None:
+    app = read("legacy/js/app.js")
+    start = app.index("function factoryHasActiveInvoiceReturn(")
+    end = app.index("function invoiceEditAction(", start)
+    helper = app[start:end]
+    assert 'if(status==="void")return false;' in helper
+    assert 'if(["void","reversed","cancelled"].includes(status))return false;' not in helper
+    assert "sourceLineIds" in helper
+    assert "line.sourceLineId??line.source_line_id" in helper
+    assert "factoryHasActiveInvoiceReturn(d,S)" in app
+    migration = read("supabase/migrations/20261204000000_manager_import_sales_invoice_editability_guards.sql")
+    assert "AND child.status<>'void'" in migration
+    assert "child_line.source_line_id IN" in migration
+    assert "current_journal.reversed_by_entry_id IS NULL" in migration
+    assert "current_journal.reverses_entry_id IS NULL" in migration
+    assert "current_journal.entry_date=i.issue_date" in migration
+    assert "current_journal.source_type='manager_import'" in migration
+    assert "current_journal.source_type='invoice'" in migration
+    assert "source_journal.reversed_by_entry_id IS NULL" in migration
+    assert "source_journal.reversed_by_entry_id IS NOT NULL" in migration
+    assert "reversal.source_type='invoice_reversal'" in migration
+    assert "round(COALESCE(sum(jl.debit),0),2)" in migration
+    assert "a.code NOT IN" in migration
+    audit = read("legacy/js/audit-trail.js")
+    write_bridge = read("legacy/js/write-bridge.js")
+    assert "String(item.st??item.status??'').toLowerCase()!=='void'" in audit
+    assert "String(row.st ?? row.status ?? '').toLowerCase() !== 'void'" in write_bridge
+
+
+def test_redundant_responsive_and_print_css_overrides_are_not_reintroduced():
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert "@media(max-width:420px){.factory-accent-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}" not in css
+    stock_rule = css.index(".factory-stock-filter-extra{grid-template-columns:repeat(2,minmax(0,1fr))}")
+    narrow_stock = css.index("@media(max-width:640px){", stock_rule)
+    narrow_stock_end = css.index("\n}", narrow_stock)
+    assert ".factory-stock-filter-extra{grid-template-columns:repeat(2,minmax(0,1fr))}" not in css[narrow_stock:narrow_stock_end]
+    print_rule = css.index("@media print{", css.index("Printing happens inside scrollable app shells"))
+    print_end = css.index("\n}", print_rule)
+    assert "#pr tr{break-inside:avoid!important;page-break-inside:avoid!important}" not in css[print_rule:print_end]
+
+    dialogs = read("legacy/css/dialogs.css")
+    narrow_modal = dialogs.index("@media(max-width:420px)")
+    narrow_modal_end = dialogs.index("\n}", narrow_modal)
+    assert ".factory-modal-backdrop{padding:10px}" not in dialogs[narrow_modal:narrow_modal_end]
+
+
+def test_shared_filter_toolbar_preserves_left_to_right_action_order_on_every_screen():
+    app = read("legacy/js/app.js")
+    start = app.index("function factoryFbar(k,cfg)")
+    end = app.index("function filterAdvancedToggle", start)
+    shared = app[start:end]
+    assert "const actions=exportButton+clearButton+dateToggle+periods;" in shared
+    assert shared.index('["y","السنة"]') < shared.index('["m","الشهر"]') < shared.index('["w","الأسبوع"]') < shared.index('["d","اليوم"]')
+    css = read("legacy/css/msfactory-rebuild.css")
+    assert "#cn main .filter-card .filter-controls>.filter-actions{display:flex!important" in css
+    assert "direction:ltr" in css[css.index("#cn main .filter-card .filter-controls>.filter-actions{"):css.index("#cn main .filter-card .filter-controls>.filter-actions button")]
+
+
+def test_partner_statement_excel_export_includes_opening_and_closing_balances():
+    app = read("legacy/js/app.js")
+    enhancer = read("legacy/js/ui/enhancements.js")
+    assert "async function xl(table,rows,fixedRows=[])" in app
+    assert 'row.classList.contains("factory-statement-opening")' in app
+    assert 'row.classList.contains("factory-statement-closing")' in app
+    assert "if(i===6)" in app
+    assert "data.push(summaryRow(opening))" in app
+    assert "data.push(summaryRow(closing))" in app
+    assert 'onclick=()=>xl(t,rows,fixed)' in enhancer
+    assert 'fixed=all.filter(r=>r!==hd&&r.matches?.(".factory-statement-opening,.factory-statement-closing"))' in enhancer
