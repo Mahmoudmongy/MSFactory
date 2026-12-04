@@ -456,8 +456,22 @@ function csvRowsForTable(table,rows){
  return [outHead,...data];
 }
 function csvEscapeCell(value){return '"'+String(value??"").replace(/"/g,'""')+'"';}
-async function xl(table,rows){
- const csv=csvRowsForTable(table,rows).map(row=>row.map(csvEscapeCell).join(",")).join("\n");
+async function xl(table,rows,fixedRows=[]){
+ const data=csvRowsForTable(table,rows);
+ if(fixedRows.length){
+  const headers=[...table.querySelector("tr").children];
+  const split=headers.map((_,i)=>rows.some(row=>exportCurrencyCell(row.children[i]?.textContent).currency));
+  const summaryRow=row=>headers.flatMap((_,i)=>{
+   if(i===0)return [row.cells[0]?.textContent||""];
+   if(i===6){const cell=exportCurrencyCell(row.cells[1]?.textContent||"");return split[i]?[cell.value,cell.currency]:[cell.value];}
+   return split[i]?["",""]:[ "" ];
+  });
+  const opening=fixedRows.find(row=>row.classList.contains("factory-statement-opening"));
+  const closing=fixedRows.find(row=>row.classList.contains("factory-statement-closing"));
+  if(opening)data.splice(1,0,summaryRow(opening));
+  if(closing)data.push(summaryRow(closing));
+ }
+ const csv=data.map(row=>row.map(csvEscapeCell).join(",")).join("\n");
  try{await saveFile((N[tab]||"export")+".csv","\uFEFF"+csv);toast("تم التصدير — المبلغ والعملة في خليتين منفصلتين")}catch(e){toast("تم إلغاء التصدير")}
 }
 async function xlMany(entries,filename){
