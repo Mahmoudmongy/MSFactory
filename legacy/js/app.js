@@ -423,13 +423,29 @@ function exportCurrencyCell(value){
  const numeric=text.replace(/,/g,"");if(/^-?\d+(?:\.\d+)?$/.test(numeric))return {value:numeric,currency:""};
  return {value:text,currency:""};
 }
-async function xl(t,rows){
- const headers=[...t.querySelector("tr").children].map(c=>c.textContent.trim()),visible=rows.filter(r=>!r.hidden&&r.style.display!=="none");
- const split=headers.map((_,i)=>visible.some(r=>exportCurrencyCell(r.children[i]?.textContent).currency));
- const outHead=headers.flatMap((h,i)=>split[i]?[h+" (قيمة)","العملة"]:[h]);
- const data=visible.map(r=>headers.flatMap((_,i)=>{const x=exportCurrencyCell(r.children[i]?.textContent);return split[i]?[x.value,x.currency]:[x.value]}));
- const ce=v=>'"'+String(v??"").replace(/"/g,'""')+'"',csv=[outHead,...data].map(row=>row.map(ce).join(",")).join("\n");
+function csvRowsForTable(table,rows){
+ const headers=[...table.querySelector("tr").children].map(cell=>cell.textContent.trim()),visible=rows.filter(row=>!row.hidden&&row.style.display!=="none");
+ const split=headers.map((_,i)=>visible.some(row=>exportCurrencyCell(row.children[i]?.textContent).currency));
+ const outHead=headers.flatMap((header,i)=>split[i]?[header+" (قيمة)","العملة"]:[header]);
+ const data=visible.map(row=>headers.flatMap((_,i)=>{const cell=exportCurrencyCell(row.children[i]?.textContent);return split[i]?[cell.value,cell.currency]:[cell.value]}));
+ return [outHead,...data];
+}
+function csvEscapeCell(value){return '"'+String(value??"").replace(/"/g,'""')+'"';}
+async function xl(table,rows){
+ const csv=csvRowsForTable(table,rows).map(row=>row.map(csvEscapeCell).join(",")).join("\n");
  try{await saveFile((N[tab]||"export")+".csv","\uFEFF"+csv);toast("تم التصدير — المبلغ والعملة في خليتين منفصلتين")}catch(e){toast("تم إلغاء التصدير")}
+}
+async function xlMany(entries,filename){
+ const output=[];
+ for(const entry of entries){
+  const table=entry.table,body=[...table.querySelectorAll("tbody tr")],rows=body.length?body:[...table.querySelectorAll("tr")].slice(1);
+  const visible=rows.filter(row=>!row.hidden&&row.style.display!=="none");
+  if(!visible.length)continue;
+  output.push([entry.title||"قائمة"],...csvRowsForTable(table,visible),[]);
+ }
+ if(!output.length){toast("لا توجد بيانات لتصديرها");return;}
+ const csv=output.map(row=>row.map(csvEscapeCell).join(",")).join("\n");
+ try{await saveFile(filename||"financial_statements.csv","\uFEFF"+csv);toast("تم تصدير القائمتين الماليتين في ملف واحد")}catch(e){toast("تم إلغاء التصدير")}
 }
 async function factoryExportCurrentScreenExcel(){
  const root=ACT||document,table=[...root.querySelectorAll("table.l")].find(node=>!node.closest("#pr"));
@@ -3525,6 +3541,11 @@ function openStockMovement(){const id=Number($("#stock-movement-item")?.value);i
 function exportActiveTable(selector){const table=(ACT||document).querySelector(selector||"table.l");if(!table){toast("لا يوجد جدول لتصديره");return;}xl(table,[...table.querySelectorAll("tr")].filter(row=>row.querySelector("td")));}
 function factoryExportFilterTable(key){
  const screen=String(key||"");
+ if(screen==="statements"){
+  const root=ACT||document,tables=[...root.querySelectorAll(".factory-statements-grid section table.l")];
+  if(!tables.length){toast("لا توجد قوائم لتصديرها");return;}
+  return xlMany(tables.map((table,index)=>({table,title:table.closest("section")?.querySelector("h3")?.textContent||("قائمة "+(index+1))})),"financial_statements.csv");
+ }
  if(screen==="cust"||screen==="supp"){
   if(typeof exportPartnerTable==="function")return exportPartnerTable();
  }
