@@ -2285,6 +2285,7 @@ function partnerStatementActions(row){
  return '<div class="factory-row-actions">'+actions.join("")+'</div>';
 }
 function partnerStatementSign(pid,kind){const p=S.partners.find(x=>String(x.id)===String(pid));if(kind==="supplier")return 1;if(kind==="customer")return -1;return p&&p.s&&(tab==="supp"||!p.c)?1:-1;}
+function partnerStatementDueLabel(value,sign=1){if(value>.005)return sign===1?"مستحق للطرف":"مستحق من الطرف";if(value<-.005)return sign===1?"مستحق من الطرف":"مستحق للطرف";return "";}
 function partnerStatementPdfPartyLabel(id,from="",to=""){const range=[from||"البداية",to||"آخر_حركة"];return "كشف_حساب_"+pn(id)+"_"+range.join("_");}
 function partnerStatementValidPeriod(from,to){
  const validDate=value=>{if(!value)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const [year,month,day]=value.split("-").map(Number),date=new Date(Date.UTC(year,month-1,day));return date.getUTCFullYear()===year&&date.getUTCMonth()===month-1&&date.getUTCDate()===day;};
@@ -2298,11 +2299,11 @@ function partnerStatementPeriod(rows,from,to,sign=1){
  const selected=ordered.filter(row=>{if(!from&&!to)return true;if(!row._statementDate)return false;return (!from||row._statementDate>=from)&&(!to||row._statementDate<=to);});
  const opening=before.reduce((sum,row)=>sum+(Number(row.delta)||0)*sign,0);let running=opening;
  const movements=selected.map(row=>{const delta=(Number(row.delta)||0)*sign;running+=delta;return {...row,statementDelta:delta,runningBalance:running};});
- const movementTotal=movements.reduce((sum,row)=>sum+row.statementDelta,0),dueFromParty=movements.reduce((sum,row)=>sum+Math.max(0,row.statementDelta),0),dueToParty=movements.reduce((sum,row)=>sum+Math.max(0,-row.statementDelta),0);return {opening,rows:movements,movementTotal,dueFromParty,dueToParty,closing:running};
+ const movementTotal=movements.reduce((sum,row)=>sum+row.statementDelta,0),dueDirection=sign===1?-1:1,dueFromParty=movements.reduce((sum,row)=>sum+Math.max(0,row.statementDelta*dueDirection),0),dueToParty=movements.reduce((sum,row)=>sum+Math.max(0,-row.statementDelta*dueDirection),0);return {opening,rows:movements,movementTotal,dueFromParty,dueToParty,closing:running};
 }
-function stmtHtml(pid,from="",to=""){
- const statement=partnerStatementPeriod(partnerStatementRows(pid),from,to,partnerStatementSign(pid));
- const sign=partnerStatementSign(pid);
+function stmtHtml(pid,from="",to="",kind){
+ const sign=partnerStatementSign(pid,kind);
+ const statement=partnerStatementPeriod(partnerStatementRows(pid),from,to,sign);
  const periodLabel=from||to?"من "+(from?dfm(from):"البداية")+" إلى "+(to?dfm(to):"آخر حركة"):"كامل الفترة";
  const body=[...statement.rows].reverse().map(row=>{
   const delta=row.statementDelta,debit=sign===-1?Math.max(0,delta):Math.max(0,-delta),credit=sign===-1?Math.max(0,-delta):Math.max(0,delta);
@@ -2310,8 +2311,8 @@ function stmtHtml(pid,from="",to=""){
  }).join("");
  const debitTotal=statement.rows.reduce((sum,row)=>sum+(sign===-1?Math.max(0,row.statementDelta):Math.max(0,-row.statementDelta)),0);
  const creditTotal=statement.rows.reduce((sum,row)=>sum+(sign===-1?Math.max(0,-row.statementDelta):Math.max(0,row.statementDelta)),0);
- const openingLabel=statement.opening<-.005?"(مستحق للطرف)":statement.opening>.005?"(مستحق من الطرف)":"";
- const closingLabel=statement.closing<-.005?"(مستحق للطرف)":statement.closing>.005?"(مستحق من الطرف)":"";
+ const openingText=partnerStatementDueLabel(statement.opening,sign),closingText=partnerStatementDueLabel(statement.closing,sign);
+ const openingLabel=openingText?"("+openingText+")":"",closingLabel=closingText?"("+closingText+")":"";
  return pw("stmt","كشف حساب",pn(pid),"<div>الفترة: "+periodLabel+"</div><table><thead><tr><th>التاريخ</th><th>رقم المستند</th><th>النوع</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>"+(body||"<tr><td colspan=\"7\">لا توجد حركات في الفترة المحددة</td></tr>")+"</tbody><tfoot><tr><td colspan=\"4\"><b>رصيد بداية الفترة "+openingLabel+"</b></td><td colspan=\"3\"><b>"+f(statement.opening)+"</b></td></tr><tr><td colspan=\"4\"><b>الإجمالي</b></td><td><b>"+f(debitTotal)+"</b></td><td><b>"+f(creditTotal)+"</b></td><td><b>"+f(statement.closing)+"</b></td></tr></tfoot></table><div>إجمالي المدين: "+f(debitTotal)+" ج.م — إجمالي الدائن: "+f(creditTotal)+" ج.م — صافي حركة الفترة: "+f(statement.movementTotal)+" ج.م</div><h3>الرصيد الختامي: "+f(statement.closing)+" ج.م "+closingLabel+"</h3>");
 }
 function sampleHtml(k){if(k=="sale"||k=="pur"){const d=[...S.docs].reverse().find(x=>k=="sale"?(x.t=="sale"||x.t=="sret"):(x.t=="pur"||x.t=="pret"))||{t:k,no:(k=="sale"?"SA":"PU")+"-0001",date:td(),ts:Date.now(),pid:(S.partners[1]||S.partners[0]||{id:0}).id,lines:[{name:"تيشيرت قطن",v:"أبيض / M",unit:"قطعة",qty:2,price:250,note:"مثال"}],disc:0,total:500,note:"ملاحظات",img:""};return docPrintHtml(d)}
@@ -2448,8 +2449,8 @@ function cloneDoc(id){
 }
 function vPrint(id){const v=S.vch.find(x=>x.id==id);ppage(`${v.title} ${v.no}`,vchPrintHtml(v),"",v.who||pn(v.pid))}
 function poPrint(id){const o=S.po.find(x=>x.id==id);ppage(`أمر إنتاج ${o.no}`,poPrintHtml(o))}
-function stPrint(id,from="",to=""){if(!partnerStatementValidPeriod(from,to)){toast("تعذر إنشاء الكشف: راجع فترة التاريخ المحددة");return;}ppage("كشف حساب "+pn(id),stmtHtml(id,from,to),"",partnerStatementPdfPartyLabel(id,from,to));}
-async function stShare(id,from="",to=""){if(!partnerStatementValidPeriod(from,to)){toast("تعذر إنشاء الكشف: راجع فترة التاريخ المحددة");return;}ppage("كشف حساب "+pn(id),stmtHtml(id,from,to),"",partnerStatementPdfPartyLabel(id,from,to));await sharePdf();}
+function stPrint(id,from="",to="",kind){if(!partnerStatementValidPeriod(from,to)){toast("تعذر إنشاء الكشف: راجع فترة التاريخ المحددة");return;}ppage("كشف حساب "+pn(id),stmtHtml(id,from,to,kind),"",partnerStatementPdfPartyLabel(id,from,to));}
+async function stShare(id,from="",to="",kind){if(!partnerStatementValidPeriod(from,to)){toast("تعذر إنشاء الكشف: راجع فترة التاريخ المحددة");return;}ppage("كشف حساب "+pn(id),stmtHtml(id,from,to,kind),"",partnerStatementPdfPartyLabel(id,from,to));await sharePdf();}
 function repPrint(){const t=(RL.find(r=>r[0]==R.rep)||[])[1]||"تقرير",tb=[...ACT.querySelectorAll("table.l")].map(x=>x.outerHTML.replace('class="l"',"")).join("<br>");ppage(t,pw("rep",t,"",`<div>من ${R.from?dfm(R.from):"البداية"} إلى ${R.to?dfm(R.to):dfm(td())}</div>${tb}`))}
 const ld=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("load"));document.head.appendChild(s)});
 // Keep text readable while numeric cells remain on a single line in exported PDFs.
