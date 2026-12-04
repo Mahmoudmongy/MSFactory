@@ -469,7 +469,7 @@ async function xl(table,rows,fixedRows=[]){
   });
   const opening=fixedRows.find(row=>row.classList.contains("factory-statement-opening"));
   const closing=fixedRows.find(row=>row.classList.contains("factory-statement-closing"));
-  if(opening)data.splice(1,0,summaryRow(opening));
+  if(opening)data.push(summaryRow(opening));
   if(closing)data.push(summaryRow(closing));
  }
  const csv=data.map(row=>row.map(csvEscapeCell).join(",")).join("\n");
