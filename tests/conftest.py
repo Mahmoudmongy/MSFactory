@@ -43,25 +43,42 @@ def _load_dotenv() -> None:
 def _validate_local_test_database_url(url: str) -> str:
     """Refuse destructive pytest setup unless the database is local and disposable."""
     parts = urllib.parse.urlsplit(url)
+    query = urllib.parse.parse_qs(parts.query, keep_blank_values=True)
     allowed_hosts = {"localhost", "127.0.0.1", "::1"}
     hosts = []
     if parts.hostname:
         hosts.append(parts.hostname.lower())
-    hosts.extend(
-        host.strip().lower()
-        for host in urllib.parse.parse_qs(parts.query).get("hostaddr", [])
-        if host.strip()
-    )
+    for key in ("host", "hostaddr"):
+        for value in query.get(key, []):
+            hosts.extend(
+                host.strip().lower()
+                for host in value.split(",")
+                if host.strip()
+            )
     if not hosts or any(host not in allowed_hosts for host in hosts):
         raise RuntimeError(
             "Refusing to run destructive tests against a non-local PostgreSQL host. "
             "Use a disposable loopback PostgreSQL database."
         )
-    database = urllib.parse.unquote(parts.path.lstrip("/"))
-    if not database.endswith("_test"):
+    # Service files can inject host/database values that are not visible in the
+    # URI itself. Destructive test harnesses deliberately require explicit DSNs.
+    if query.get("service") or query.get("servicefile"):
         raise RuntimeError(
-            f"Refusing to run destructive tests against database '{database}'; "
-            "the database name must end in '_test'."
+            "Refusing to run destructive tests through a PostgreSQL service definition."
+        )
+    databases = [
+        urllib.parse.unquote(value)
+        for value in [parts.path.lstrip("/"), *query.get("dbname", [])]
+        if value
+    ]
+    if (
+        not databases
+        or any(not database.endswith("_test") for database in databases)
+        or len(set(databases)) != 1
+    ):
+        raise RuntimeError(
+            "Refusing to run destructive tests unless every explicit database name "
+            "is identical and ends in '_test'."
         )
     return url
 
