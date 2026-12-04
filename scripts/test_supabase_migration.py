@@ -35,7 +35,9 @@ def validate_migration_test_connection(base_url: str) -> dict[str, str]:
     """Return explicit local disposable connection params or refuse destructive setup."""
     parts = urllib.parse.urlsplit(base_url)
     if parts.scheme not in {"postgres", "postgresql"}:
-        raise RuntimeError("Refusing to rebuild the migration test database without an explicit PostgreSQL URI.")
+        raise RuntimeError(
+            "Refusing to rebuild the migration test database without an explicit PostgreSQL URI."
+        )
     query = urllib.parse.parse_qs(parts.query, keep_blank_values=True)
     allowed_hosts = {"localhost", "127.0.0.1", "::1"}
     uri_hosts = []
@@ -78,14 +80,13 @@ def validate_migration_test_connection(base_url: str) -> dict[str, str]:
             "is identical and ends in '_test'."
         )
     params = conninfo_to_dict(base_url)
-    allowed_params = {"localhost", "127.0.0.1", "::1"}
     test_hosts = [
         host.strip().lower()
         for key in ("host", "hostaddr")
         for host in (params.get(key) or "").split(",")
         if host.strip()
     ]
-    if not test_hosts or any(host not in allowed_params for host in test_hosts):
+    if not test_hosts or any(host not in allowed_hosts for host in test_hosts):
         raise RuntimeError(
             "Refusing to drop/create the migration test database on a non-local PostgreSQL host."
         )
