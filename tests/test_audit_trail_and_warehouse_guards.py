@@ -468,7 +468,7 @@ def test_journal_screen_and_edit_entry_flow_hide_source_linked_or_reversed_journ
 def test_shared_active_return_guard_covers_direct_and_linked_issued_returns():
     helper_start = APP.index("function factoryHasActiveInvoiceReturn(")
     helper = APP[helper_start:APP.index("function invoiceEditAction(", helper_start)]
-    assert 'if(status!=="issued")return false;' in helper
+    assert 'if(["void","reversed","cancelled"].includes(status))return false;' in helper
     assert "sourceLineIds" in helper
     assert "line.sourceLineId??line.source_line_id" in helper
     assert "window.factoryHasActiveInvoiceReturn=factoryHasActiveInvoiceReturn" in helper
