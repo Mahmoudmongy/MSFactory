@@ -305,8 +305,13 @@ function auditActions(row) {
     Number(record.paid||0)>0||
     (state.vch||[]).some(v=>Number((v.alloc||{})[String(record.id)]||0)>0)
   );
-  const hasActiveReturn=source==='doc'&&(state.docs||[]).some(item=>
-    String(item.originalId||0)===String(record.id)&&String(item.st||item.status||'').toLowerCase()==='issued'
+  const hasActiveReturn=source==='doc'&&(
+    typeof window.factoryHasActiveInvoiceReturn==='function'
+      ? window.factoryHasActiveInvoiceReturn(record,state)
+      : (state.docs||[]).some(item=>
+          String(item.originalId||item.returnOfId||item.return_of_id||0)===String(record.id)
+          &&String(item.st??item.status??'').toLowerCase()==='issued'
+        )
   );
   const posted=source==='doc'?!draft&&!returnInvoice&&!hasActivePayment&&!hasActiveReturn
     :source==='po'?Number(record.st)===1
