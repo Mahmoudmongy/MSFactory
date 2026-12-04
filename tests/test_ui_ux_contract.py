@@ -1470,6 +1470,8 @@ def test_partner_statement_party_kind_controls_due_direction_and_survives_period
     app = read("legacy/js/app.js")
     ui = read("legacy/js/ui/enhancements.js")
     assert "dueDirection=sign===1?-1:1" in app
+    assert "dueFromParty=Math.max(0,running*dueDirection)" in app
+    assert "dueToParty=Math.max(0,-running*dueDirection)" in app
     assert 'function partnerStatementDueLabel(value,sign=1)' in app
     assert 'sign===1?"مستحق للطرف":"مستحق من الطرف"' in app
     assert 'function stmtHtml(pid,from="",to="",kind)' in app
