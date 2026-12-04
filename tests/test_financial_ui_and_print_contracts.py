@@ -80,3 +80,13 @@ def test_statements_master_period_toolbar_uses_the_shared_left_to_right_order():
     assert 'factoryCyclePeriod("statements",kind)' in app
     assert 'updateStatements({preserveCycle:true})' in app
     assert 'btn.textContent=open?"إخفاء الفترة":"تحديد الفترة"' in app
+
+
+
+def test_financial_statements_export_includes_both_statement_tables():
+    app = (ROOT / "legacy/js/app.js").read_text(encoding="utf-8")
+    screen = (ROOT / "legacy/js/ui/screens/statements.js").read_text(encoding="utf-8")
+    assert 'if(screen==="statements")' in app
+    assert 'querySelectorAll(".factory-statements-grid section table.l")' in app
+    assert "xlMany(" in app
+    assert "factoryExportFilterTable(\\'statements\\')" in screen
