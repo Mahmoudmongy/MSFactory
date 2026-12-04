@@ -34,15 +34,15 @@ def test_all_data_writers_share_one_write_bridge_module():
 def test_enhancements_asset_version_matches_the_service_worker_shell():
     index = (ROOT / "legacy/index.html").read_text(encoding="utf-8")
     service_worker = (ROOT / "legacy/sw.js").read_text(encoding="utf-8")
-    assert "./js/ui/enhancements.js?v=26" in index
-    assert "./js/ui/enhancements.js?v=26" in service_worker
-    assert "factory-v529" in service_worker
+    assert "./js/ui/enhancements.js?v=27" in index
+    assert "./js/ui/enhancements.js?v=27" in service_worker
+    assert "factory-v530" in service_worker
     assert "./css/msfactory-rebuild.css?v=131" in index
     assert "./css/msfactory-rebuild.css?v=131" in service_worker
     assert "./css/dialogs.css?v=28" in index
     assert "./css/dialogs.css?v=28" in service_worker
-    assert "./js/app.js?v=1839" in index
-    assert "./js/app.js?v=1839" in service_worker
+    assert "./js/app.js?v=1840" in index
+    assert "./js/app.js?v=1840" in service_worker
     assert "./js/ui/screens/home.js?v=23" in index
     assert "./js/ui/screens/home.js?v=23" in service_worker
     assert "./js/ui/screens/dashboard.js?v=25" in index
