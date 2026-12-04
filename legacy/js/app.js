@@ -2705,7 +2705,9 @@ async function loadManagerBusinesses(){
 }
 async function runManagerImport(action){
  if(!canManageManagerImport())return;
- const status=$("#manager-import-status"),apiKey=$("#manager-api-key")?.value.trim(),business=$("#manager-business")?.value;
+ const status=$("#manager-import-status");
+ if(typeof navigator!=="undefined"&&navigator.onLine===false){if(status)status.textContent="انقطع الاتصال بالإنترنت. لا يمكن تنفيذ استيراد Manager.io أو حفظ نسخة المراجعة حتى عودة الاتصال.";return;}
+ const apiKey=$("#manager-api-key")?.value.trim(),business=$("#manager-business")?.value;
  if(!apiKey||!business){if(status)status.textContent="أدخل المفتاح واختر الشركة المصدر.";return}
  const selected=managerImportState.businesses.find(b=>b.key===business);
  if(status)status.textContent=action==="stage"?"جارٍ جلب البيانات وحفظ نسخة المراجعة...":"جارٍ قراءة أعداد السجلات وعينات منها...";
