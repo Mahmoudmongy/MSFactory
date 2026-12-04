@@ -7,6 +7,7 @@ import os
 import uuid
 from datetime import date, timedelta
 from pathlib import Path
+import urllib.parse
 
 import psycopg
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
@@ -32,29 +33,68 @@ def unpack_json(value):
 
 def validate_migration_test_connection(base_url: str) -> dict[str, str]:
     """Return explicit local disposable connection params or refuse destructive setup."""
-    params = conninfo_to_dict(base_url)
+    parts = urllib.parse.urlsplit(base_url)
+    if parts.scheme not in {"postgres", "postgresql"}:
+        raise RuntimeError("Refusing to rebuild the migration test database without an explicit PostgreSQL URI.")
+    query = urllib.parse.parse_qs(parts.query, keep_blank_values=True)
     allowed_hosts = {"localhost", "127.0.0.1", "::1"}
+    uri_hosts = []
+    if parts.hostname:
+        uri_hosts.append(parts.hostname.lower())
+    for key in ("host", "hostaddr"):
+        for value in query.get(key, []):
+            uri_hosts.extend(
+                host.strip().lower()
+                for host in value.split(",")
+                if host.strip()
+            )
+    if not uri_hosts or any(host not in allowed_hosts for host in uri_hosts):
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database on a non-local PostgreSQL host."
+        )
+    if query.get("service") or query.get("servicefile"):
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database through a PostgreSQL service definition."
+        )
+    if "dbname" in query and (
+        any(not value for value in query["dbname"])
+        or len(query["dbname"]) != 1
+    ):
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database with ambiguous or empty database overrides."
+        )
+    databases = [
+        urllib.parse.unquote(value)
+        for value in [parts.path.lstrip("/"), *query.get("dbname", [])]
+        if value
+    ]
+    if (
+        not databases
+        or any(not database.endswith("_test") for database in databases)
+        or len(set(databases)) != 1
+    ):
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database unless every explicit database name "
+            "is identical and ends in '_test'."
+        )
+    params = conninfo_to_dict(base_url)
+    allowed_params = {"localhost", "127.0.0.1", "::1"}
     test_hosts = [
         host.strip().lower()
         for key in ("host", "hostaddr")
         for host in (params.get(key) or "").split(",")
         if host.strip()
     ]
-    if not test_hosts or any(host not in allowed_hosts for host in test_hosts):
+    if not test_hosts or any(host not in allowed_params for host in test_hosts):
         raise RuntimeError(
             "Refusing to drop/create the migration test database on a non-local PostgreSQL host."
         )
-    if params.get("service") or params.get("servicefile"):
+    if params.get("service") or params.get("servicefile") or params.get("dbname") != "msfactory_test":
         raise RuntimeError(
-            "Refusing to drop/create the migration test database through a PostgreSQL service definition."
-        )
-    if params.get("dbname") != "msfactory_test":
-        raise RuntimeError(
-            "Refusing to drop/create the migration test database unless the connection "
-            "database is exactly 'msfactory_test'."
+            "Refusing to drop/create the migration test database unless it resolves to the explicit "
+            "local 'msfactory_test' database without a service definition."
         )
     return params
-
 
 def main() -> None:
     base_url = os.environ["MSFACTORY_DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
