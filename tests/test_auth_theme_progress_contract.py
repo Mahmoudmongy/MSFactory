@@ -39,3 +39,11 @@ def test_login_progress_is_plain_text_and_has_no_opening_program_message():
     assert "setStatus('جارٍ تسجيل الدخول...')" in js
     assert "جارٍ فتح البرنامج" not in js
     assert "تم تسجيل الدخول بنجاح. جارٍ فتح البرنامج" not in js
+
+
+
+def test_main_app_applies_saved_theme_before_stylesheets():
+    index = (ROOT / "legacy/index.html").read_text(encoding="utf-8")
+    script = index.index('auth-appearance.js?v=1')
+    stylesheet = index.index('rel="stylesheet"')
+    assert script < stylesheet
