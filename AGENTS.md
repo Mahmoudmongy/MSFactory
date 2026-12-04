@@ -1,4 +1,4 @@
-<!-- msfactory-rules: version=2.4 canonical=true -->
+<!-- msfactory-rules: version=2.5 canonical=true -->
 # AGENTS.md — الدليل الشامل لقواعد العمل والتطوير – MSFactory
 
 **الإصدار: 2.4**
