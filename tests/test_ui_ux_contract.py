@@ -1711,6 +1711,16 @@ def test_partner_statement_and_invoice_editor_share_active_return_guard() -> Non
     migration = read("supabase/migrations/20261204000000_manager_import_sales_invoice_editability_guards.sql")
     assert "AND child.status<>'void'" in migration
     assert "child_line.source_line_id IN" in migration
+    assert "current_journal.reversed_by_entry_id IS NULL" in migration
+    assert "current_journal.reverses_entry_id IS NULL" in migration
+    assert "current_journal.entry_date=i.issue_date" in migration
+    assert "current_journal.source_type='manager_import'" in migration
+    assert "current_journal.source_type='invoice'" in migration
+    assert "source_journal.reversed_by_entry_id IS NULL" in migration
+    assert "source_journal.reversed_by_entry_id IS NOT NULL" in migration
+    assert "reversal.source_type='invoice_reversal'" in migration
+    assert "round(COALESCE(sum(jl.debit),0),2)" in migration
+    assert "a.code NOT IN" in migration
 
 
 def test_redundant_responsive_and_print_css_overrides_are_not_reintroduced():
