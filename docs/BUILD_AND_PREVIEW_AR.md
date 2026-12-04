@@ -26,6 +26,8 @@
 المعاينة المنشورة هي Worker مستقل بواجهة منفصلة، لكنه متصل مباشرة بقاعدة Supabase Production نفسها مثل التطبيق الرئيسي:
 https://msfactory-static-preview.mahmoud-mongi86.workers.dev/app/
 
+- عنوان `workers.dev` نفسه قابل للوصول العام؛ الدخول إلى بيانات الشركة يظل مشروطاً بتسجيل الدخول إلى Supabase وصلاحيات RLS. لا تعتبر رابط المعاينة حاجز وصول بحد ذاته.
+
 يبدأ النشر بعد اكتمال Workflow `CI` بنجاح لحدث Push على الفرع `preview`، عبر `workflow_run` في `.github/workflows/deploy-preview.yml` الموجود على الفرع الافتراضي `main`. وجود ملف النشر على `preview` وحده لا يكفي لتفعيل `workflow_run`.
 
 قبل النشر يتحقق المسار من أن SHA الذي اجتاز CI ما زال رأس `preview`، وأنه يحتوي أحدث `main`، وأن إعدادات Supabase وCloudflare صحيحة. يبني نسخة Preview، ثم يطبق ويراجع الـMigrations المعلقة على قاعدة Production، وبعدها ينشر Worker المعاينة المستقل. يوجد قفل تزامن يمنع تشغيل ترحيلات قاعدة البيانات بالتوازي مع نشر Production. لا ينشر هذا المسار Worker الإنتاج.
