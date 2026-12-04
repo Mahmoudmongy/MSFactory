@@ -86,7 +86,7 @@ def test_dashboard_chart_drilldown_totals_match_posted_documents_and_return_sign
 
 def test_dashboard_donut_percent_labels_stay_inside_the_ring_and_skip_short_arcs():
     source = DASHBOARD.read_text(encoding="utf-8")
-    css = (DASHBOARD.parents[2] / "css/screens/dashboard.css").read_text(encoding="utf-8")
+    css = (DASHBOARD.parents[3] / "css/screens/dashboard.css").read_text(encoding="utf-8")
     donut = source[source.index("function donutChart"):source.index("function agingChart", source.index("function donutChart"))]
 
     assert "const SIZE = 168, cx = SIZE / 2, cy = SIZE / 2, R = 74, r0 = 42;" in donut
