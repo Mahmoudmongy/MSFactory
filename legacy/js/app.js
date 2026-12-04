@@ -2299,7 +2299,7 @@ function partnerStatementPeriod(rows,from,to,sign=1){
  const selected=ordered.filter(row=>{if(!from&&!to)return true;if(!row._statementDate)return false;return (!from||row._statementDate>=from)&&(!to||row._statementDate<=to);});
  const opening=before.reduce((sum,row)=>sum+(Number(row.delta)||0)*sign,0);let running=opening;
  const movements=selected.map(row=>{const delta=(Number(row.delta)||0)*sign;running+=delta;return {...row,statementDelta:delta,runningBalance:running};});
- const movementTotal=movements.reduce((sum,row)=>sum+row.statementDelta,0),dueDirection=sign===1?-1:1,dueFromParty=movements.reduce((sum,row)=>sum+Math.max(0,row.statementDelta*dueDirection),0),dueToParty=movements.reduce((sum,row)=>sum+Math.max(0,-row.statementDelta*dueDirection),0);return {opening,rows:movements,movementTotal,dueFromParty,dueToParty,closing:running};
+ const movementTotal=movements.reduce((sum,row)=>sum+row.statementDelta,0),dueDirection=sign===1?-1:1,dueFromParty=Math.max(0,running*dueDirection),dueToParty=Math.max(0,-running*dueDirection);return {opening,rows:movements,movementTotal,dueFromParty,dueToParty,closing:running};
 }
 function stmtHtml(pid,from="",to="",kind){
  const sign=partnerStatementSign(pid,kind);
