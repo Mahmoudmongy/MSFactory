@@ -2422,16 +2422,16 @@ def main() -> None:
                   (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
                    source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
                    created_by_id,created_at,company_id)
-                VALUES (%s,'receipt',%s,NULL,%s,5,100,500,'test',NULL,
+                VALUES (%s,'receipt',%s,%s,%s,5,100,500,'test',NULL,
                         'PUR-RETURN-OTHER-WH','',NULL,NULL,%s,now(),%s)
                 RETURNING id
-            """,(date.today()-timedelta(days=10),return_wh_item_id,fg_wh,profile_a,company_a)).fetchone()[0]
+            """,(date.today()-timedelta(days=10),return_wh_item_id,return_wh_variant_id,fg_wh,profile_a,company_a)).fetchone()[0]
             conn.execute("""
                 INSERT INTO public.stock_layers
                   (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
                    warehouse_id,movement_id,source_type,source_id,created_at,company_id)
-                VALUES (%s,NULL,%s,5,5,100,%s,%s,'test',NULL,now(),%s)
-            """,(return_wh_item_id,date.today()-timedelta(days=10),fg_wh,other_wh_receipt_id,company_a))
+                VALUES (%s,%s,%s,5,5,100,%s,%s,'test',NULL,now(),%s)
+            """,(return_wh_item_id,return_wh_variant_id,date.today()-timedelta(days=10),fg_wh,other_wh_receipt_id,company_a))
 
         with conn.transaction():
             conn.execute("SET LOCAL ROLE authenticated")
