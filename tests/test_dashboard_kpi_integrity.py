@@ -1,6 +1,11 @@
 from pathlib import Path
 
-DASHBOARD = Path(__file__).resolve().parents[1] / "legacy/js/ui/screens/dashboard.js"
+ROOT = Path(__file__).resolve().parents[1]
+DASHBOARD = ROOT / "legacy/js/ui/screens/dashboard.js"
+
+
+def read(relative_path: str) -> str:
+    return (ROOT / relative_path).read_text(encoding="utf-8")
 
 
 def test_dashboard_kpis_use_accounting_scoped_sources():
