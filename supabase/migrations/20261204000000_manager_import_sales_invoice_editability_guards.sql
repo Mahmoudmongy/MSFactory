@@ -432,7 +432,8 @@ BEGIN
           END IF;
           SELECT COALESCE(sum(quantity_remaining),0) INTO v_available
           FROM public.stock_layers
-          WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id IS NOT DISTINCT FROM v_variant_id;
+          WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id IS NOT DISTINCT FROM v_variant_id
+            AND warehouse_id=v_warehouse_id;
           IF v_available<v_qty THEN
             RAISE EXCEPTION 'Insufficient FIFO layers for purchase return' USING ERRCODE='23514';
           END IF;
@@ -448,12 +449,13 @@ BEGIN
             SELECT (sum(quantity_remaining*unit_cost)/NULLIF(sum(quantity_remaining),0))::numeric(18,6)
             INTO v_average FROM public.stock_layers
             WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id IS NOT DISTINCT FROM v_variant_id
-              AND quantity_remaining>0;
+              AND warehouse_id=v_warehouse_id AND quantity_remaining>0;
           END IF;
           FOR v_layer IN
             SELECT id,quantity_remaining,unit_cost FROM public.stock_layers
             WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id IS NOT DISTINCT FROM v_variant_id
-              AND quantity_remaining>0 ORDER BY received_at,id FOR UPDATE
+              AND warehouse_id=v_warehouse_id AND quantity_remaining>0
+            ORDER BY received_at,id FOR UPDATE
           LOOP
             EXIT WHEN v_left<=0;
             v_take:=LEAST(v_left,v_layer.quantity_remaining);
@@ -470,7 +472,7 @@ BEGIN
           IF v_cost_method='weighted_average' THEN
             UPDATE public.stock_layers SET unit_cost=v_average
             WHERE company_id=p_company_id AND item_id=v_item.id AND variant_id IS NOT DISTINCT FROM v_variant_id
-              AND quantity_remaining>0;
+              AND warehouse_id=v_warehouse_id AND quantity_remaining>0;
           END IF;
           UPDATE public.stock_movements SET total_cost=COALESCE((
             SELECT sum(total_cost) FROM public.stock_consumptions WHERE movement_id=v_movement_id
