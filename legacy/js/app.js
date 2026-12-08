@@ -71,7 +71,20 @@ window.__factoryReplaceArrays=(data)=>{if(!data||typeof data!=="object")return;f
  // A session that predates the master reporting period keeps the date it was
  // already showing, so splitting ``per`` and ``rep`` is not a visible change.
  if(!S.rep&&S.per&&(S.per.from||S.per.to))S.rep={from:S.per.from||"",to:S.per.to||""};
- cachePublicFactoryBranding();try{render()}catch(e){}};
+ cachePublicFactoryBranding();
+ try{
+  const logo=brandLogo();
+  const topLogo=document.getElementById("top-brand-logo");
+  if(topLogo&&topLogo.getAttribute("src")!==logo)topLogo.src=logo;
+  document.querySelectorAll("#sb .br img").forEach(img=>{if(img.getAttribute("src")!==logo)img.src=logo;});
+  const topName=document.getElementById("top-brand-name");
+  if(topName)topName.textContent=S.name||"MS Factory";
+  const topSubtitle=document.getElementById("top-brand-subtitle");
+  if(topSubtitle)topSubtitle.textContent=LANGEN?"Factory management":"نظام إدارة المصنع";
+  document.title=S.name||"MS Factory";
+  syncBrandIcons();
+ }catch(brandError){console.warn("Company branding UI sync skipped:",brandError);}
+ try{render()}catch(e){}};
 const sv=()=>{try{
  if(window.__factoryDatabaseFirstFailed){alert("تعذر الاتصال بقاعدة البيانات. لم يتم تأكيد حفظ العملية؛ أعد الاتصال ثم حاول مرة أخرى.");return Promise.resolve(false);}
  if(window.__factoryDatabaseFirstReady&&typeof window.__factoryPersistState==="function"){
