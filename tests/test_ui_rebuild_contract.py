@@ -75,6 +75,15 @@ def test_rebuild_stylesheet_is_app_only_and_authentication_pages_keep_their_own_
     assert 'content="#1877f2"' in AUTH
     assert 'content="#1877f2"' in CHANGE
 
+def test_dashboard_kpis_follow_the_reference_responsive_card_grid():
+    dashboard_css = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
+    assert ".dash-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in dashboard_css
+    assert ".dash-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px" in dashboard_css
+    assert "min-height:143px;padding:17px" in dashboard_css
+    assert "min-height:118px" in dashboard_css
+    assert "#cn main .dash-kpi-note{display:block" in dashboard_css
+
+
 def test_manifest_uses_the_navy_header_and_light_application_surface():
     assert '"theme_color": "#14213d"' in MANIFEST
     assert '"background_color": "#f4f6f8"' in MANIFEST
