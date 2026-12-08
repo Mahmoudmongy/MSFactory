@@ -23,6 +23,12 @@ function factoryRenderSidebar(){
  document.title=S.name;
  cachePublicFactoryBranding();
  syncBrandIcons();
+ const topBrandLogo=$g("#top-brand-logo");
+ if(topBrandLogo)topBrandLogo.src=brandLogo();
+ const topBrandName=$g("#top-brand-name");
+ if(topBrandName)topBrandName.textContent=S.name||"MS Factory";
+ const topBrandSubtitle=$g("#top-brand-subtitle");
+ if(topBrandSubtitle)topBrandSubtitle.textContent=LANGEN?"Factory management":"نظام إدارة المصنع";
  const cp=cloudProfile();
  if(cp&&!cp.is_admin){$g("#who").innerHTML='<option value="0">حساب الموظف</option>';$g("#who").disabled=true;}
  else{$g("#who").disabled=false;$g("#who").innerHTML=`<option value="0">الأدمن / Admin</option>`+U(S.emp,e=>`<option value="${e.id}" ${who==e.id?"selected":""}>${e.name}</option>`);}
