@@ -87,9 +87,10 @@ def test_dashboard_kpis_fit_two_rows_and_match_the_summary_tiles() -> None:
     """
     css = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
 
-    assert "grid-template-columns:repeat(5,minmax(0,1fr))" in css, (
-        "ten KPI tiles must lay out in five columns / two rows"
-    )
+    assert ".dash-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in css
+    assert ".dash-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px" in css
+    assert "min-height:143px;padding:17px" in css
+    assert "min-height:118px" in css
     # A fixed 132px tile floor forced the extra rows this layout removes.
     assert "min-height:132px" not in css
     assert "min-height:120px" not in css
@@ -241,11 +242,10 @@ def test_floating_dialog_preserves_the_scroll_position_behind_it() -> None:
 
 
 def test_desktop_reuses_the_phone_tile_layout_instead_of_widening_it() -> None:
-    """Desktop must show the same two-row shape, only scaled up.
+    """Dashboard metrics follow the reference's four-column desktop grid.
 
-    Three wide columns put nine tiles in three rows of 353px-wide cards, which
-    read as scattered boxes rather than a metric strip. The grid is five columns
-    at every width; the desktop query only enlarges the type and spacing.
+    The summary remains a separate five-column strip; the dashboard uses four
+    desktop columns and two mobile columns so each metric remains readable.
     """
     rebuild = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
     dash = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
@@ -262,10 +262,10 @@ def test_desktop_reuses_the_phone_tile_layout_instead_of_widening_it() -> None:
             assert cols.group(1) in allowed, rule
 
     desktop = dash[dash.index("@media(min-width:760px){"):]
-    assert "repeat(5,minmax(0,1fr))" in desktop
-    # The desktop step enlarges the tiles rather than reflowing them.
-    assert "min-height:96px" in desktop
-    assert "font-size:22px" in desktop
+    assert "repeat(4,minmax(0,1fr))" in desktop
+    assert "repeat(5,minmax(0,1fr))" not in desktop
+    assert "min-height:143px" in desktop
+    assert "font-size:27px" in desktop
 
 
 def test_search_and_excel_share_one_row_with_matching_corners() -> None:
@@ -408,7 +408,11 @@ def test_period_buttons_use_the_requested_left_to_right_order_and_sit_on_the_lef
     app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'dateOpen?"إخفاء الفترة":"تحديد الفترة"' in app
     assert "⌃ إخفاء الفترة" not in app and "⌄ تحديد الفترة" not in app
-    assert "direction:ltr;flex-direction:row;justify-content:flex-start" in css
+    filter_start = css.index(".filter-card .filter-actions{")
+    filter_rule = css[filter_start:css.index("}", filter_start)]
+    assert "direction:ltr" in filter_rule
+    assert "flex-direction:row" in filter_rule
+    assert "justify-content:flex-start" in filter_rule
 
 
 def test_same_function_buttons_share_one_size_on_both_screens() -> None:
