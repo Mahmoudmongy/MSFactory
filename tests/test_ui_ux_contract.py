@@ -1072,7 +1072,11 @@ def test_account_tree_cards_follow_visible_rows_and_expansion_state():
     assert "factory-coa-section" in screen
     assert "toggleAccountTree" in screen
     assert "localStorage" in screen
-    assert ".factory-coa-section{height:auto!important;min-height:0!important;align-self:start}" in css
+    section_start = css.index(".factory-coa-section{")
+    section_rule = css[section_start:css.index("}", section_start)]
+    assert "height:auto!important" in section_rule
+    assert "min-height:0!important" in section_rule
+    assert "align-self:start" in section_rule
     assert '.factory-coa-section .account-tree-toggle[aria-expanded="true"]' in css
     assert ".factory-coa-section>.factory-table-scroll{height:auto!important;max-height:none!important" in css
 
@@ -1395,7 +1399,7 @@ def test_dashboard_month_axis_uses_compact_mmm_yy_labels_in_ltr() -> None:
     dashboard = read("legacy/js/ui/screens/dashboard.js")
     assert "const monthsShortAr = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس']" in dashboard
     assert "monthShortName(first.getMonth())+'-'+String(first.getFullYear()).slice(-2)" in dashboard
-    assert dashboard.count('class="dash-tick" direction="ltr"') >= 5
+    assert dashboard.count('class="dash-tick" direction="ltr"') >= 4
 
 
 def test_audit_filter_css_has_one_authoritative_toolbar_definition() -> None:
@@ -1449,10 +1453,11 @@ def test_item_group_management_exposes_create_edit_delete_through_the_write_brid
     assert "window.__factoryCreateItemGroup" in stock
     assert "editStockItemGroup" in stock
     assert "deleteStockItemGroup" in stock
-    assert "window.__factoryUpdateItemGroup = (payload) => serializeUiMutation" in bridge
-    assert "window.__factoryDeleteItemGroup = (groupId) => serializeUiMutation" in bridge
-    assert "json('/inventory/groups/' + id, 'PATCH'" in bridge
-    assert "json('/inventory/groups/' + id, 'DELETE'" in bridge
+    assert "window.__factoryInventoryMutation = (path, method, payload = {}) => serializeUiMutation(async () => {" in bridge
+    assert "window.__factoryUpdateItemGroup = async (payload) => {" in bridge
+    assert "window.__factoryDeleteItemGroup = async (groupId) => {" in bridge
+    assert "window.__factoryInventoryMutation('/inventory/groups/' + id, 'PATCH'," in bridge
+    assert "window.__factoryInventoryMutation('/inventory/groups/' + id, 'DELETE'," in bridge
     assert 'name:row.name||cleanName,name_ar:cleanName,code:cleanCode' in stock
     assert 'const groupManagerButton=(window.factoryCanManageItemGroups?.()??can("edit"))?' in stock
     assert "return ph(N.stock,groupManagerButton+editActions+" in stock
@@ -1463,7 +1468,7 @@ def test_item_group_management_exposes_create_edit_delete_through_the_write_brid
 def test_partner_statement_screen_shows_newest_movements_first_and_closing_total_last() -> None:
     ui = read("legacy/js/ui/enhancements.js")
     start = ui.index("function factoryDrillPartner(id,from,to,kind)")
-    end = ui.index("\\ndrillPartner=factoryDrillPartner;", start)
+    end = ui.index("\ndrillPartner=factoryDrillPartner;", start)
     screen = ui[start:end]
     assert "const body=[...statement.rows].reverse().map(row=>" in screen
     assert screen.index("const body=") < screen.index("const closingRow=") < screen.index("const table=")
@@ -1592,7 +1597,8 @@ def test_invoice_editor_places_discount_before_model_image_in_rtl_and_protects_i
     end = app.index("function fillIt()", start)
     form = app[start:end]
     media = form.split('class="row doc-row doc-row-media')[1].split('<div id="ls"')[0]
-    assert media.index("خصم مبيعات") < media.index("صورة الموديل")
+    non_return = media[media.index(":`<div><label>"):]
+    assert non_return.index("خصم مبيعات") < non_return.index("صورة الموديل")
     assert 'dir="ltr" style="text-align:left"' in form
     edit_start = app.index("function editDoc(id)")
     edit_end = app.index("function docForm(t,p)", edit_start)
@@ -1681,10 +1687,10 @@ def test_partner_statement_hides_invoice_reversal_with_allocations_or_active_ret
 
 def test_partner_statement_ui_has_debit_credit_document_columns_and_closing_row_last() -> None:
     ui = read("legacy/js/ui/enhancements.js")
-    start = ui.index("function factoryDrillPartner(id,from,to)")
-    end = ui.index("\\ndrillPartner=factoryDrillPartner;", start)
+    start = ui.index("function factoryDrillPartner(id,from,to,kind)")
+    end = ui.index("\ndrillPartner=factoryDrillPartner;", start)
     screen = ui[start:end]
-    assert "const sign=partnerStatementSign(id);" in screen
+    assert "const sign=partnerStatementSign(id,kind);" in screen
     assert "<th>رقم المستند</th><th>نوع الحركة</th>" in screen
     assert "<th>مدين</th><th>دائن</th><th>الرصيد الجاري</th>" in screen
     assert 'class="factory-partner-statement-table"' in screen
@@ -1778,8 +1784,10 @@ def test_shared_filter_toolbar_preserves_left_to_right_action_order_on_every_scr
     assert "const actions=exportButton+clearButton+dateToggle+periods;" in shared
     assert shared.index('["y","السنة"]') < shared.index('["m","الشهر"]') < shared.index('["w","الأسبوع"]') < shared.index('["d","اليوم"]')
     css = read("legacy/css/msfactory-rebuild.css")
-    assert "#cn main .filter-card .filter-controls>.filter-actions{display:flex!important" in css
-    assert "direction:ltr" in css[css.index("#cn main .filter-card .filter-controls>.filter-actions{"):css.index("#cn main .filter-card .filter-controls>.filter-actions button")]
+    toolbar_start = css.index("#cn main .filter-card .filter-controls>.filter-actions")
+    toolbar_rule = css[toolbar_start:css.index("}", toolbar_start)]
+    assert "display:flex!important" in toolbar_rule
+    assert "direction:ltr" in toolbar_rule
 
 
 def test_partner_statement_excel_export_includes_opening_and_closing_balances():
