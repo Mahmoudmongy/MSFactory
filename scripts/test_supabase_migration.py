@@ -2407,9 +2407,16 @@ def main() -> None:
                    has_variants,purchase_price,sale_price,tax_code_id,reorder_level,default_warehouse_id,
                    image_url,notes,is_active,company_id)
                 VALUES ('PUR-RETURN-WH-TEST','Purchase return warehouse test','اختبار مخزن المرتجع','',
-                        'purchased',NULL,%s,TRUE,FALSE,12,15,NULL,0,%s,'','',TRUE,%s)
+                        'purchased',NULL,%s,TRUE,TRUE,12,15,NULL,0,%s,'','',TRUE,%s)
                 RETURNING id
             """,(unit_id,raw_wh,company_a)).fetchone()[0]
+            return_wh_variant_id = conn.execute("""
+                INSERT INTO public.item_variants
+                  (item_id,code,colour,size,attributes,barcode,is_active,company_id)
+                VALUES (%s,'PUR-RETURN-WH-TEST-V1','أزرق','M','{}'::jsonb,
+                        'PUR-RETURN-WH-TEST-V1',TRUE,%s)
+                RETURNING id
+            """,(return_wh_item_id,company_a)).fetchone()[0]
             other_wh_receipt_id = conn.execute("""
                 INSERT INTO public.stock_movements
                   (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
@@ -2443,10 +2450,10 @@ def main() -> None:
                 "lines":[
                     {"description":"طبقة مخزن خامات أولى","quantity":1,"unit_price":10,
                      "discount_rate":0,"tax_rate":0,"item_id":return_wh_item_id,
-                     "variant_id":None,"warehouse_id":raw_wh},
+                     "variant_id":return_wh_variant_id,"warehouse_id":raw_wh},
                     {"description":"طبقة مخزن خامات ثانية","quantity":1,"unit_price":14,
                      "discount_rate":0,"tax_rate":0,"item_id":return_wh_item_id,
-                     "variant_id":None,"warehouse_id":raw_wh}
+                     "variant_id":return_wh_variant_id,"warehouse_id":raw_wh}
                 ]
             }
             return_purchase_draft = unpack_json(conn.execute(
