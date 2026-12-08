@@ -920,18 +920,17 @@ button.factory-icon-action{
 .factory-save-icon svg{display:block;width:16px;height:16px}
 
 
-/* Sidebar inherits the selected brand tint; the white palette remains pure white. */
+/* Sidebar tint follows the selected accent; the white palette remains pure white. */
 :root[data-accent]{
   --side:color-mix(in srgb,var(--brand) 9%,var(--card));
   --side-base:color-mix(in srgb,var(--brand) 9%,var(--card));
   --side-tx:var(--tx);
-  --side-active:var(--on-pr,#fff);
+  --side-active:var(--brand-ink);
 }
-:root[data-accent="white"]{--side:#fff;--side-base:#fff;--side-tx:#44515f;--side-active:#fff}
-:root[data-theme="dark"][data-accent="white"]{--side:#fff;--side-base:#fff;--side-tx:#44515f;--side-active:#fff}
+:root[data-accent="white"]{--side:#fff;--side-base:#fff;--side-tx:#44515f;--side-active:#1565c0}
+:root[data-theme="dark"][data-accent="white"]{--side:#fff;--side-base:#fff;--side-tx:#44515f;--side-active:#1565c0}
 #sb{transition:background-color .18s ease}
 #sb a,#sb a:hover{transition:background .16s,color .16s,border-color .16s}
-#sb a.on{background:var(--pr-fill,var(--brand-ink))!important;color:var(--on-pr,#fff)!important;border-inline-start-color:var(--pr-fill,var(--brand-ink))!important}
 #sb a:hover:not(.on){background:color-mix(in srgb,var(--brand) 16%,var(--side-base))!important;color:var(--brand-ink)!important}
 
 /* The old table stylesheet has a more specific flex rule for filter rows.
