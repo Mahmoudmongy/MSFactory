@@ -1693,7 +1693,7 @@ def test_partner_statement_ui_has_debit_credit_document_columns_and_closing_row_
     assert "const sign=partnerStatementSign(id,kind);" in screen
     assert "<th>رقم المستند</th><th>نوع الحركة</th>" in screen
     assert "<th>مدين</th><th>دائن</th><th>الرصيد الجاري</th>" in screen
-    assert 'class="factory-partner-statement-table"' in screen
+    assert 'class="l factory-partner-statement-table"' in screen
     assert '<tr class="factory-statement-closing">' in screen
     assert "+openingRow+closingRow+'</tbody></table></div>'" in screen
     enhancer = ui[ui.index("function factoryEnh()"):]
