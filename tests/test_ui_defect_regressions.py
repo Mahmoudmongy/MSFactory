@@ -195,7 +195,7 @@ def test_invoice_discount_is_right_of_model_image_and_item_rows_are_compact():
     style = _read(LEGACY / "css" / "style.css")
     rebuild = _read(LEGACY / "css" / "msfactory-rebuild.css")
     start = app.index('<div class="row doc-row doc-row-media')
-    end = app.index('<div id="ls"></div>', start)
+    end = app.index('</div><div id="ls"', start)
     media = app[start:end]
     discount_layout = media[media.index(":`<div><label>"):]
     assert discount_layout.index("خصم مبيعات") < discount_layout.index('class="doc-media-field"')
@@ -229,7 +229,7 @@ def test_audit_log_uses_summary_style_period_filters_and_excel_export():
     assert "window.factoryCyclePeriod('audit',kind)" in audit
     assert "resetAuditPeriod();" in audit
     assert ".factory-audit-filter-actions{display:flex;flex:0 1 auto" in css
-    assert ".factory-audit-filter-actions>.filter-clear{background:var(--filter-clear-bg)" in css
+    assert ".factory-audit-filter-actions>.filter-clear{background:var(--filter-clear-bg,#fce7f3)" in css
 
 
 def test_manager_history_shortcut_is_moved_from_top_toolbar_to_settings():
