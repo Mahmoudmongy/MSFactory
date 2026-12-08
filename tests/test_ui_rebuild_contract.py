@@ -88,6 +88,7 @@ def test_reference_header_uses_the_live_company_logo_and_preserves_screen_title(
     assert 'topBrandName.textContent=S.name||"MS Factory"' in sidebar
     assert 'id="ttl"' in INDEX
     assert "background:linear-gradient(112deg,#14213d 0%,#192b4c 100%)" in CSS
+    assert 'class="sb-caption">${LANGEN?"MAIN MENU":"القائمة الرئيسية"}' in sidebar
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert re.search(r'factory-v\d+', SW)
@@ -532,8 +533,8 @@ def test_shared_screen_foundation_reads_the_design_tokens():
     assert "#cn main,#m{padding:var(--sp-7) 10px 28px}" in css
 
 
-def test_filled_active_controls_keep_contrast_safe_blue_and_white_in_both_themes():
-    """Filled controls must use the dedicated surface/text token pair."""
+def test_reference_active_navigation_uses_a_soft_brand_surface_and_filled_controls_keep_contrast():
+    """Navigation follows the reference light-blue active state; primary actions remain filled."""
     assert "--pr-fill:#1565c0" in TOKENS
     assert "--pr-fill:#1c5fa8" in TOKENS
     assert "--on-pr:#ffffff" in TOKENS
@@ -551,7 +552,11 @@ def test_filled_active_controls_keep_contrast_safe_blue_and_white_in_both_themes
             or "border:1px solid var(--pr-fill" in block
         )
 
-    assert_fill_and_text(rule(r"#sb a\.on\{([^}]*)\}"))
+    active_nav = rule(r"#sb a\.on\{([^}]*)\}")
+    assert "background:var(--brand-soft)" in active_nav
+    assert "border-color:var(--info-bd)" in active_nav
+    assert "color:var(--brand-ink)" in active_nav
+    assert "box-shadow:none" in active_nav
     assert_fill_and_text(
         rule(r"(?m)^button\{(?=[^}]*background:var\(--pr-fill\))([^}]*)\}")
     )
