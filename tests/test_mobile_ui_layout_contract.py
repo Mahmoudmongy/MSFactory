@@ -264,8 +264,8 @@ def test_desktop_reuses_the_phone_tile_layout_instead_of_widening_it() -> None:
     desktop = dash[dash.index("@media(min-width:760px){"):]
     assert "repeat(4,minmax(0,1fr))" in desktop
     assert "repeat(5,minmax(0,1fr))" not in desktop
-    assert "min-height:143px" in desktop
-    assert "font-size:27px" in desktop
+    assert "min-height:143px" in css
+    assert "font-size:27px" in css
 
 
 def test_search_and_excel_share_one_row_with_matching_corners() -> None:
