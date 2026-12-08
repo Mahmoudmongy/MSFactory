@@ -1,6 +1,4 @@
-/* MSFactory interface rebuild — visual system v1.
-   Reference direction: MSFactory's established blue brand, RTL layout, and compact business interface.
-   Compatibility layer for existing screen renderers during staged migration. */
+
 :root{--filter-clear-bg:#fce7f3;--filter-clear-border:#f9a8d4;--filter-clear-text:#9d174d;--brand:#1877f2;--brand-ink:#1565c0;--brand-dark:#0f4d94;--brand-soft:#e7f0fe;--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mu:#5c6b7a;--accent:#1565c0;--pr:#1565c0;--pr2:#e7f0fe;--bd:#dde3e9;--rd:#b42318;--ok:#1f7a3d;--ok-bg:#e6f4ea;--ok-bd:#b9dfc4;--warn:#b45309;--warn-bg:#fef3e2;--warn-bd:#f3d9a8;--err:#b42318;--err-bg:#fdecea;--err-bd:#f5c2c0;--info:#1565c0;--info-bg:#e7f0fe;--info-bd:#b8d4cd;--side:#fff;--side-base:#fff;--side-tx:#44515f;--side-bd:#cdd7e0;--side-btn:#eef2f6;--side-active:#fff;--shadow-sm:0 1px 2px rgba(28,36,48,.06);--shadow-md:0 8px 24px rgba(28,36,48,.08);--shadow-lg:0 24px 60px -30px rgba(28,36,48,.35);--overlay:rgba(28,36,48,.45);--font:"Noto Naskh Arabic","Times New Roman",Times,serif;--logout-bg:#fdecea;--logout-bd:#e8a9a3;--logout-tx:#b42318;--logout-bg-h:#fbdcd9;--logout-bd-h:#c0392b;--logout-tx-h:#8d1a11;--logout-bg-a:#f7c9c5;}
 :root[data-theme="dark"]{--filter-clear-bg:#4a2036;--filter-clear-border:#9d4c73;--filter-clear-text:#fbcfe8;--bg:#1a2936;--card:#243440;--tx:#e8eef3;--mu:#a6b6c4;--accent:#7db4ff;--pr:#7db4ff;--pr2:#2a4052;--bd:#40515f;--brand:#7db4ff;--brand-ink:#7db4ff;--brand-soft:#2a4052;--side:color-mix(in srgb,var(--brand) 14%,var(--card));--side-base:color-mix(in srgb,var(--brand) 14%,var(--card));--side-tx:var(--tx);--side-active:var(--on-pr,#fff);--info:#7db4ff;--info-bg:#2a4052;--ok:#6ee7a8;--ok-bg:#12301f;--ok-bd:#1e4a31;--warn:#fcd34d;--warn-bg:#33290f;--warn-bd:#5e4a20;--err:#ffb4aa;--err-bg:#3a1d1b;--err-bd:#5e2b27;--overlay:rgba(0,0,0,.62);--logout-bg:rgba(198,40,40,.26);--logout-bd:rgba(255,150,140,.55);--logout-tx:#fff;--logout-bg-h:rgba(198,40,40,.44);--logout-bd-h:rgba(255,170,160,.85);--logout-tx-h:#fff;--logout-bg-a:rgba(198,40,40,.55);}
 *{box-sizing:border-box}
@@ -256,16 +254,10 @@ table.l tr:last-child td{border-bottom:0}
 main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!important;
   height:26px!important;padding:2px 9px!important;font-size:11.5px!important;
   line-height:1.5!important}
-/* Phone: the metric block must never exceed two rows, so the nine tiles sit in
-   five columns (5 + 4). Three columns produced three rows and pushed "أحدث
-   الحركات" a full screen down; two rows keeps the figures visible and the
-   list reachable with one short scroll. */
+
 @media(max-width:760px){
  .mf-home-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:var(--sp-4) 0}
- /* Every tile must show its figure on the same baseline. Labels differ in
-    length (one or two lines), which used to push some numbers up and others
-    down, so the label reserves a fixed two-line box and the value is pinned to
-    the bottom with margin-top:auto. */
+ 
  .mf-home-card{min-height:0;padding:6px 3px;gap:2px;border-radius:9px;align-items:center;
    text-align:center;overflow:hidden;justify-content:flex-start}
  .mf-home-card .mf-home-label{flex:0 0 auto;min-height:calc(2 * 1.35em);display:flex;
@@ -296,29 +288,20 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 
 .home-period-card .home-period-heading{flex-wrap:wrap;gap:6px;justify-content:flex-start}
 
-/* The card itself is a flex row, so its children shrink to their content and
-   the heading stopped short of the card's left edge — which is what made the
-   buttons look centred. Stretch the heading across the card, then let the
-   action bar take the free space and start at the left. */
+
 .home-period-card{display:block}
 .home-period-card .home-period-heading{width:100%}
 .home-period-card .home-period-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center;
   justify-content:flex-start;direction:ltr;flex-direction:row;width:100%;flex:1 1 auto;min-width:0}
 .home-period-card .home-period-actions>*{direction:rtl}
-/* These are the same controls the dashboard renders, so they take the
-   dashboard's geometry verbatim: 32px tall, 5px/10px padding, 12.5px label,
-   ​8px corners. The pill-shaped tinted style was specific to this screen and
-   made one job look like two different buttons. */
+
 .home-period-card .home-period-actions .g,
 .home-period-card .home-period-actions button{box-sizing:border-box;
   min-height:32px;height:32px;padding:5px 10px;font-size:12.5px;
   border-radius:8px;font-weight:600;white-space:nowrap;
   /* Naskh needs the extra leading or the descenders clip inside the chip. */
   line-height:1.5}
-/* Colour split copied from the dashboard: the four quick presets are plain
-   white chips, while the three actions (set / clear / export) carry the tinted
-   brand fill. Making all seven white erased the difference between "pick a
-   period" and "do something with it". */
+
 .home-period-card .home-period-actions .filter-quick-period{
   background:var(--card,#fff);color:var(--tx);border:1px solid var(--bd)}
 .home-period-card .home-period-actions .home-period-toggle,
@@ -330,16 +313,7 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
   background:var(--info,#1565c0);color:var(--on-pr,#fff);border-color:var(--info,#1565c0);
   box-shadow:0 0 0 2px color-mix(in srgb,var(--info,#1565c0) 17%,transparent)}
 .home-period-card .home-period-actions .home-period-export{font-weight:700}
-/* ---- Shared period editor ------------------------------------------------
-   One definition for both the summary card and the dashboard bar. They used to
-   carry separate rules in three files, which drifted: the dashboard row was
-   LTR-packed (leaving a large empty gap on the left), the summary was a 2-up
-   grid with the apply button on its own full-width row, and the two buttons had
-   different heights.
 
-   Reading order is right to left, matching the page: "from", "to", apply — one
-   row at every width. The date boxes are capped so they sit together, and the
-   apply button hugs them instead of floating away from the fields. */
 .home-period-fields,
 .dash-period-fields{
   display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;
@@ -350,12 +324,7 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 .home-period-fields>div,
 .dash-period-fields .dash-period-field{
   display:flex;flex-direction:column;gap:4px;flex:0 1 168px;min-width:0;direction:rtl}
-/* The apply button's wrapper is a child too, but it holds a button rather than
-   a field, so it must not take the date box's width or column layout.
-   width:0 plus the card rule's width:100% is why this needs to win: the card
-   sets width:100% on .home-period-actions for the heading's action bar, and the
-   same class is reused here as a field-row child. Left at 100% the wrapper
-   filled the row and pushed apply onto a second line. */
+
 .home-period-fields>.home-period-actions,
 .dash-period-fields>.dash-period-actions{
   flex:0 0 auto;display:block;width:auto!important;min-width:0;align-self:flex-end}
@@ -372,9 +341,7 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 .home-period-fields input[type=date],
 .dash-period-fields input[type=date]{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 
-/* The apply button has no label above it, so it lines up with the inputs'
-   bottom edge. #m button:not(...) in tables.css forces 34px with six class
-   tokens in its :not() chain — nothing sane outranks it, hence !important. */
+
 #m .home-period-fields .home-period-apply,
 #m .dash-period-fields .dash-period-apply{
   flex:0 0 auto;align-self:flex-end;min-height:42px!important;height:42px!important;
@@ -496,11 +463,7 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 .factory-account-name-cell{min-width:220px;white-space:normal!important;overflow-wrap:break-word}
 .factory-account-code{display:inline-block;margin-inline-end:7px;color:var(--mu);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .factory-coa-section .factory-table-scroll{width:100%;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain}
-/* ---- Display order (ترتيب العرض) --------------------------------------
-   Two levels of disclosure keep the screen short: each group is a collapsible
-   card, and inside it every row is one line (name + switch + arrow) with the
-   reorder controls opening on demand. 22 expanded rows needed four screens of
-   scrolling; this needs about one. */
+
 .factory-layout-group{margin:0 0 12px;padding:0;background:var(--card);border:1px solid var(--bd);
   border-radius:12px;box-shadow:var(--shadow-sm);overflow:hidden}
 .factory-layout-group-head{display:block;padding:12px 14px;cursor:pointer;list-style:none;
@@ -682,17 +645,7 @@ main .mf-home-recent .factory-panel-head>button{flex:0 0 auto;min-height:26px!im
 /* Body copy must never drop below the 12px floor that keeps Arabic legible. */
 #m small,#m .mu,#m .mf-home-open,#m .mf-home-label{font-size:max(12px,.75rem)}
 
-/* ===========================================================================
-   Application top bar.
 
-   The single definition of the header. Every earlier `#top` rule — spread
-   across style.css, tables.css and this file, some 190 of them, many pinned
-   with !important — has been deleted rather than overridden, so this block is
-   the only place the bar's layout lives and it needs no !important.
-
-   DOM order is the visual order, right to left:
-     [☰] [◀ ▶] title .............. [connection] [account] [theme] [logout]
-   =========================================================================== */
 /* Application header — navy brand bar, white content controls, and the live company logo. */
 #top{
   display:flex;align-items:center;gap:12px;height:76px;min-height:76px;box-sizing:border-box;
@@ -977,9 +930,7 @@ button.factory-icon-action{
   width:100%;
 }
 
-/* The recent-activity rows are cards on small screens, not table cells that
-   depend on the legacy preview-only body class. Each label/value pair has a
-   fixed reading order and the amount gets its own full-width line. */
+
 #m .mf-home-recent .dash-table{width:100%;table-layout:fixed}
 #m .mf-home-recent .dash-table th,
 #m .mf-home-recent .dash-table td{overflow-wrap:anywhere;white-space:normal}
@@ -1055,12 +1006,7 @@ button.factory-icon-action{
   flex-wrap:wrap;
   gap:8px;
 }
-/* Every form's action row is the same control group, so it gets one height.
-   Forms without the `doc-actions` modifier (item, party, account, warehouse)
-   were left at the 34px blanket button height while the document forms sat at
-   44px, so Save looked like a different class of control from screen to
-   screen. `!important` is required because the blanket `#m button:not(...)`
-   rule in tables.css carries seven :not() clauses and outranks this selector. */
+
 #m .fpage .row.fpage-actions>button{direction:rtl;flex:0 0 auto;min-width:96px;height:44px!important;min-height:44px!important}
 :root[data-accent="white"]{
   --brand:#1877f2;--brand-ink:#1565c0;--brand-dark:#0f4d94;
@@ -1204,9 +1150,7 @@ body.msfactory-production-readonly #cn::before{
 :root[data-theme="dark"][data-accent="white"]{--pr-fill:#236fb8;--on-pr:#fff}
 
 
-/* Match the operating-system dark theme as carefully as the explicit toggle.
-   Palette fills remain dark enough for white labels, and the sidebar follows
-   its neutral light/dark surface without inheriting the chosen accent. */
+
 @media(prefers-color-scheme:dark){
   :root:not([data-theme="light"])[data-accent]{
     --side:color-mix(in srgb,var(--brand) 14%,var(--card));--side-base:color-mix(in srgb,var(--brand) 14%,var(--card));--side-tx:var(--tx);--side-active:var(--on-pr,#fff);
@@ -1346,13 +1290,7 @@ body.msfactory-production-readonly #cn::before{
   min-height:38px!important;
   box-sizing:border-box;
 }
-/* The searchable picker is declared `flex:1 1 180px` in style.css, where 180px
-   is a width: it shares a horizontal row with its neighbours there. Inside a
-   form field group the container is a column, so that same basis became a
-   height and won over the 38px height above — the item picker in an invoice
-   measured 180px tall and stretched its row to 205px while the two pickers
-   beside it stayed at 63px. In a column the picker must not grow on the main
-   axis at all. */
+
 #cn main .fpage .row>div>.factory-search-select,
 #cn main .fpage .field-pair>.factory-search-select,
 #cn main .fpage .fc>.factory-search-select,
@@ -1424,9 +1362,7 @@ body.msfactory-production-readonly #cn::before{
   #m .fpage .row>div>.factory-date-box>input,
   #m .fpage .row:not(.fpage-actions)>button,
   #m .fpage .row:not(.fpage-actions)>div>button{
-    /* 44px, not 40: the WCAG touch-target block above pins every form control
-       to a 44px minimum, so a 40px value here only ever applied to the text
-       inputs and left the date and the select 4px taller on the same line. */
+    
     height:44px!important;
     min-height:44px!important;
   }
@@ -1529,10 +1465,7 @@ body.msfactory-production-readonly #cn::before{
 table.l th[hidden],table.l td[hidden]{display:none!important}
 
 
-/* ---- Screen-family foundation -------------------------------------------
-   Screen renderers keep their business logic and markup. This shared layer
-   supplies the same token-driven surfaces, spacing and responsive grids to
-   the remaining screen families (inventory, statements and assistant). */
+
 .factory-stock-filter,
 .factory-stock-table-card,
 .factory-statements-grid>section,
@@ -1697,33 +1630,18 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-stock-table td.factory-action-column{min-width:136px}.factory-production-table td.factory-action-column{min-width:232px}
 .factory-stock-table td.factory-action-column .factory-row-actions,.factory-production-table td.factory-action-column .factory-row-actions{gap:5px}
 
-/* Aligned date, input and select controls in document forms.
-   The template below is only the default for rows that carry no semantic
-   modifier. `doc-row-head`, `-triad`, `-barcode`, `-line`, `-media` and the
-   rest declare their own tracks in style.css; because this rule is scoped to
-   #m it outranked every one of them and flattened them all to equal 210px
-   tracks, so the date, the item picker and the numeric fields all ended up
-   the same width and the buttons took a full track each. */
+
 #m .row.doc-row{display:grid;align-items:end;gap:var(--sp-4);min-width:0}
 #m .row.doc-row:not([class*="doc-row-"]){grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
 #m .row.doc-row>div{min-width:0;display:flex;flex-direction:column;align-self:end}
 #m .row.doc-row>div>label{display:block;min-height:1.55em;margin:0 0 var(--sp-2);line-height:var(--lh-base)}
-/* Checkboxes and radios keep their intrinsic size: the sizing rule below is a
-   descendant selector, so without this exclusion a checkbox inside a document
-   row was stretched to the full track (823px wide, 34px tall) instead of
-   rendering as a 16px box. */
+
 #m .row.doc-row input:not([type=checkbox]):not([type=radio]),
 #m .row.doc-row select,
 #m .row.doc-row input[type=date]{width:100%;min-width:0;max-width:100%;height:var(--ctl-h,42px);min-height:var(--ctl-h,42px);margin:0;padding-inline:var(--sp-3);border-radius:var(--ctl-radius);font:inherit}
 #m .row.doc-row input[type=date]{direction:ltr;text-align:left}
 
-/* Vertical rhythm inside a document form.
-   `.fpage` is `display:block`, so nothing spaces its children: every gap came
-   from a different source (a 12px margin on the empty `p#bmsg`, a 3px margin on
-   the free-line caption, a 16px margin on the action row). The same visual
-   distance between two rows therefore measured 0, 12, 23 and 41px down the
-   form. Give the page a single flex column with one gap, and strip the stray
-   margins that used to add to it. */
+
 #m .fpage:has(> .doc-row){display:flex;flex-direction:column;gap:var(--doc-gap,12px)}
 #m .fpage>h3{margin:0}
 #m .fpage>.row.doc-row,
@@ -1732,61 +1650,36 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
    Inside the form column that margin added to the 12px gap and pushed the first
    row 26px away while every other row sat at 12px. */
 #m .fpage>.factory-return-source{margin-bottom:0}
-/* `#bmsg` and `#info` are filled on demand. While empty they still carry a
-   12px top and bottom margin, which opened a 24px hole under the barcode row;
-   once filled, that margin added to the column gap and doubled it. The column
-   gap owns the spacing in both states. */
+
 #m .fpage>p.mu:empty,
 #m .fpage>div:empty{margin-block:0;display:none}
 #m .fpage>p.mu{margin-block:0}
-/* The free-line caption is a bare label between two rows, so it is not inside a
-   `.doc-row` and missed the shared `min-height`/margin that every other caption
-   gets. It measured 19.5px against 18.6px with a 3px gap instead of 6px. The
-   caption's own 6px bottom margin then added to the 12px column gap, so the row
-   under it sat 18px away while every other row sat 12px away. Fold that margin
-   into the gap instead of adding to it. */
+
 #m .fpage>.row.doc-row+label{display:block;min-height:1.55em;margin:0;line-height:var(--lh-base);font-size:12px;font-weight:600;color:var(--mu)}
 
-/* A field group inside a form row must not carry its own vertical margin.
-   `.fc` ships with `margin:3px 0 7px` for standalone use; inside a row that
-   already spaces its children with `gap`, that margin pushed the picker 2px
-   below the plain input beside it, so two fields on one line did not share a
-   baseline. The height is left alone: these groups are flex containers, so
-   stretching them would drag their inner input to the row height. */
+
 #m .fpage .row>.fc,
 #m .fpage .row>div>.fc,
 #m .fpage .row>.factory-search-select,
 #m .fpage .row>div>.factory-search-select{margin-block:0}
 
-/* The generic `input,select,textarea` rule at the top of this file adds
-   `margin:3px 0 8px` to every field. Inside a date box that margin is added to
-   the box's own height, so the wrapper measured 49px for a 38px input and the
-   whole date line sat 5.5px below the field beside it. */
+
 #cn main .fpage .factory-date-box,
 #m .fpage .factory-date-box{margin-block:0}
 #cn main .fpage .factory-date-box>input,
 #m .fpage .factory-date-box>input{margin:0}
 
-/* A button that shares a row with fields is a peer of those fields: it takes
-   only the width its label needs instead of a full grid track (a one-character
-   "+" was getting 238px). Its height comes from the shared field-height rules
-   below, which now list it alongside the inputs. */
+
 #m .fpage .row:not(.fpage-actions)>button,
 #m .fpage .row:not(.fpage-actions)>div>button{
   width:auto;max-width:100%;flex:0 0 auto;
   justify-self:start;align-self:end;
   padding:0 var(--sp-5);
 }
-/* The phone control height is owned by the shared field-height block further up
-   this file (44px, applied to inputs, selects, pickers and field-row buttons).
-   Repeating a second value here for document rows made the date and the select
-   taller than the text field beside them on the same line. */
+
 @media(max-width:760px){#m .row.doc-row:not([class*="doc-row-"]){grid-template-columns:repeat(2,minmax(0,1fr))}#m .row.doc-row{gap:var(--sp-3)}}
 @media(max-width:480px){#m .row.doc-row:not([class*="doc-row-"]){grid-template-columns:minmax(0,1fr)}.factory-table-scroll table.factory-production-table td.factory-action-column{min-width:190px}}
-/* The field-row button rule above pins buttons to `justify-self:start` so a
-   one-character "+" keeps its intrinsic width beside its fields. Once the row
-   wraps the button onto a line of its own, that same pin leaves it as a 30px
-   square floating at the edge, so on a phone it spans the row instead. */
+
 @media(max-width:560px){
   #m .fpage .row.doc-row-line>button,
   #m .fpage .row.doc-row-barcode>button{grid-column:1/-1;width:100%;justify-self:stretch}
@@ -1843,9 +1736,7 @@ table.l th[hidden],table.l td[hidden]{display:none!important}
 .factory-party-statement .factory-row-actions button{min-width:28px;min-height:28px;padding:3px 5px}
 @media(max-width:760px){.factory-party-statement-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.factory-party-statement-summary>div:last-child{grid-column:1/-1}}
 
-/* Invoice line items must remain a real table at every row count. The legacy
-   global table rule used display:block for scrolling, which can collapse table
-   row groups and hide the header/footer in short one- and two-line invoices. */
+
 .factory-doc-lines{display:block!important;width:100%;min-width:0;max-width:100%;height:auto!important;max-height:none!important;overflow-x:auto!important;overflow-y:visible!important}
 .factory-doc-lines>table.l{display:table!important;width:100%!important;min-width:720px!important;max-width:none!important;table-layout:auto!important;overflow:visible!important;border-collapse:separate!important}
 .factory-doc-lines>table.l>thead{display:table-header-group!important}
