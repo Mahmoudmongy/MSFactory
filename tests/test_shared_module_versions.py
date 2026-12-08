@@ -38,7 +38,7 @@ def test_enhancements_asset_version_matches_the_service_worker_shell():
     assert "./js/ui/enhancements.js?v=27" in service_worker
     assert "factory-v547" in service_worker
     assert "./css/msfactory-rebuild.css?v=134" in index
-    assert "./css/msfactory-rebuild.css?v=132" in service_worker
+    assert "./css/msfactory-rebuild.css?v=134" in service_worker
     assert "./css/screens/dashboard.css?v=67" in index
     assert "./css/screens/dashboard.css?v=67" in service_worker
     assert "./css/dialogs.css?v=28" in index
