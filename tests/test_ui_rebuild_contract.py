@@ -82,11 +82,11 @@ def test_manifest_uses_the_navy_header_and_light_application_surface():
 
 def test_reference_header_uses_the_live_company_logo_and_preserves_screen_title():
     sidebar = (ROOT / "legacy" / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
-    assert '"id="top-brand-logo"' in INDEX
-    assert '"id="top-brand-name"' in INDEX
+    assert 'id="top-brand-logo"' in INDEX
+    assert 'id="top-brand-name"' in INDEX
     assert 'topBrandLogo.src=brandLogo()' in sidebar
     assert 'topBrandName.textContent=S.name||"MS Factory"' in sidebar
-    assert '"id="ttl"' in INDEX
+    assert 'id="ttl"' in INDEX
     assert "background:linear-gradient(112deg,#14213d 0%,#192b4c 100%)" in CSS
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
