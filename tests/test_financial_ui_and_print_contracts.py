@@ -35,7 +35,9 @@ def test_dashboard_chart_range_and_month_labels_follow_filter():
     css = read("legacy/css/screens/dashboard.css")
     assert "knownDates[0]" in dashboard
     assert "days <= 90 ? 'week' : 'month'" in dashboard
-    assert "start.getFullYear()!==end.getFullYear()" in dashboard
+    assert 'const start=new Date((fromValue||fallbackStart)+"T12:00:00")' in dashboard
+    assert 'const end=new Date(endValue+"T12:00:00")' in dashboard
+    assert "const label=monthShortName(first.getMonth())+'-'+String(first.getFullYear()).slice(-2)" in dashboard
     assert "grid-template-columns:10px minmax(0,1fr) auto" in css
     assert "overflow-wrap:anywhere" in css
 
