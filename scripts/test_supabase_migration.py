@@ -3898,11 +3898,16 @@ def main() -> None:
                         "SELECT public.create_invoice_draft(%s,%s::jsonb)",
                         (company_a,json.dumps(dependent_probe_payload)),
                     ).fetchone()[0])
+                    # This direct linkage is test-fixture setup, not an application
+                    # write; perform it as the migration owner, then restore the
+                    # authenticated role before exercising the public RPC.
+                    conn.execute("RESET ROLE")
                     conn.execute(
                         """UPDATE public.invoice_lines SET source_line_id=%s
                            WHERE company_id=%s AND invoice_id=%s""",
                         (manager_edit_line_id,company_a,dependent_probe["id"]),
                     )
+                    conn.execute("SET LOCAL ROLE authenticated")
                     dependent_probe_bootstrap=unpack_json(conn.execute(
                         "SELECT public.factory_load_bootstrap(%s)",(company_a,)
                     ).fetchone()[0])
