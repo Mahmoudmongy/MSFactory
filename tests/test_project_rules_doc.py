@@ -44,7 +44,7 @@ def test_large_task_execution_order_is_documented():
     assert "لا تشغّل Regression الكامل" in text
     assert "مرحلة التحقق النهائي المجمّع" in text
     assert "host/hostaddr محلي loopback" in text
-    assert "اسم قاعدة الاختبار ينتهي بـ`_test`" in text
+    assert "تنتهي بـ`_test`" in text
     assert "query string" in text or "query" in text
     assert "service/servicefile" in text
 
