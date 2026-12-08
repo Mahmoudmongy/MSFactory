@@ -75,9 +75,19 @@ def test_rebuild_stylesheet_is_app_only_and_authentication_pages_keep_their_own_
     assert 'content="#1877f2"' in AUTH
     assert 'content="#1877f2"' in CHANGE
 
-def test_manifest_uses_the_rebuilt_brand_color():
-    assert '"theme_color": "#1877f2"' in MANIFEST
-    assert '"background_color": "#1877f2"' in MANIFEST
+def test_manifest_uses_the_navy_header_and_light_application_surface():
+    assert '"theme_color": "#14213d"' in MANIFEST
+    assert '"background_color": "#f4f6f8"' in MANIFEST
+
+
+def test_reference_header_uses_the_live_company_logo_and_preserves_screen_title():
+    sidebar = (ROOT / "legacy" / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
+    assert '"id="top-brand-logo"' in INDEX
+    assert '"id="top-brand-name"' in INDEX
+    assert 'topBrandLogo.src=brandLogo()' in sidebar
+    assert 'topBrandName.textContent=S.name||"MS Factory"' in sidebar
+    assert '"id="ttl"' in INDEX
+    assert "background:linear-gradient(112deg,#14213d 0%,#192b4c 100%)" in CSS
 
 def test_rebuild_stylesheet_is_included_in_the_pwa_cache_generation():
     assert re.search(r'factory-v\d+', SW)
