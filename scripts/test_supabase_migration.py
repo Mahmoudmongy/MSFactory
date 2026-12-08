@@ -3943,11 +3943,15 @@ def main() -> None:
                 with conn.transaction():
                     conn.execute("SET LOCAL ROLE authenticated")
                     conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    # Set up the malformed self-link as the migration owner;
+                    # restore authenticated before the bootstrap and RPC checks.
+                    conn.execute("RESET ROLE")
                     conn.execute(
                         """UPDATE public.invoice_lines SET source_line_id=id
                            WHERE company_id=%s AND id=%s""",
                         (company_a,manager_edit_line_id),
                     )
+                    conn.execute("SET LOCAL ROLE authenticated")
                     self_link_bootstrap=unpack_json(conn.execute(
                         "SELECT public.factory_load_bootstrap(%s)",(company_a,)
                     ).fetchone()[0])
