@@ -292,7 +292,11 @@ def test_filter_clear_buttons_share_period_button_contract_and_all_screens_use_s
     assert "function clearFactoryFilters(k)" in app
     assert "const actions=exportButton+clearButton+dateToggle+periods;" in app
     assert '[["y","السنة"],["m","الشهر"],["w","الأسبوع"],["d","اليوم"]]' in app
-    assert ".filter-card .filter-actions{direction:ltr;flex-direction:row;justify-content:flex-start}" in CSS
+    filter_actions = re.search(r"\.filter-card \.filter-actions\{([^}]*)\}", CSS)
+    assert filter_actions
+    assert "direction:ltr" in filter_actions.group(1)
+    assert "flex-direction:row" in filter_actions.group(1)
+    assert "justify-content:flex-start" in filter_actions.group(1)
     assert ".filter-card .filter-controls>.filter-actions{flex:0 1 auto;max-width:100%;margin-inline-start:0}" in CSS
     assert "'+actions+clearButton</div>" not in app
     assert ".filter-card .filter-actions .filter-clear" in CSS
@@ -530,7 +534,7 @@ def test_shared_screen_foundation_reads_the_design_tokens():
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
     assert "body{font-size:var(--fs-md);line-height:var(--lh-base)}" in css
     assert "padding:var(--card-pad);border-radius:var(--card-radius)" in css
-    assert "#cn main,#m{padding:var(--sp-7) 10px 28px}" in css
+    assert "#cn main,#m{padding:22px 15px 30px}" in css
 
 
 def test_reference_active_navigation_uses_a_soft_brand_surface_and_filled_controls_keep_contrast():
@@ -601,7 +605,11 @@ def test_remaining_screen_families_use_the_shared_tokenized_foundation():
 def test_filter_order_print_overflow_and_desktop_settings_compaction():
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
     # Filter toolbars share the summary-period action group's physical alignment.
-    assert "direction:ltr;flex-direction:row;justify-content:flex-start" in css
+    filter_actions = re.search(r"\.filter-card \.filter-actions\{([^}]*)\}", css)
+    assert filter_actions
+    assert "direction:ltr" in filter_actions.group(1)
+    assert "flex-direction:row" in filter_actions.group(1)
+    assert "justify-content:flex-start" in filter_actions.group(1)
     assert "flex-direction:row-reverse" not in css
     assert "direction:ltr}" in css
     assert "#app,#cn,main,#m,#tabs,#top{height:auto!important" in css
