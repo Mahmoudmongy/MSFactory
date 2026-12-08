@@ -11,7 +11,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #app{display:flex;min-height:100vh;min-height:100dvh;background:var(--bg)}
 #sb{width:256px;flex:0 0 256px;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 14px;background:var(--side);color:var(--tx);border-inline-end:1px solid var(--bd);box-shadow:none;z-index:30}
 #sb .br{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px 8px 14px;min-height:0;color:var(--tx);font-size:16px;line-height:1.4;text-align:center;border-bottom:1px solid var(--bd);margin-bottom:10px}
-#sb .br img{width:160px;height:76px;max-width:calc(100% - 12px);object-fit:contain;display:block;margin:0;background:transparent;border-radius:0;padding:0;flex:none}#sb.icons-only .br{padding:10px 4px;font-size:0}#sb.icons-only .br img{width:58px;height:46px}
+#sb .br img{width:112px;height:54px;max-width:calc(100% - 12px);max-height:54px;object-fit:contain;display:block;margin:0 auto 5px;background:transparent;border-radius:0;padding:0;flex:none}#sb.icons-only .br{padding:10px 4px;font-size:0}#sb.icons-only .br img{width:58px;height:46px}
 #sb .sb-caption{padding:0 12px 13px;color:var(--mu);font-size:11px;font-weight:700;letter-spacing:.5px;line-height:1.4}
 #sb a{display:flex;align-items:center;gap:12px;min-height:44px;margin:3px 0;padding:9px 12px;border:1px solid transparent;border-radius:8px;color:var(--side-tx);font-size:14px;line-height:1.35;text-decoration:none;transition:background .14s,color .14s,border-color .14s}
 #sb a:hover{background:var(--brand-soft);color:var(--brand-ink)}
