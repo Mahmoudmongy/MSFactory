@@ -1801,3 +1801,12 @@ def test_partner_statement_excel_export_includes_opening_and_closing_balances():
     assert "data.push(summaryRow(closing))" in app
     assert 'onclick=()=>xl(t,rows,fixed)' in enhancer
     assert 'fixed=all.filter(r=>r!==hd&&r.matches?.(".factory-statement-opening,.factory-statement-closing"))' in enhancer
+
+
+def test_company_branding_updates_visible_shell_after_database_hydration() -> None:
+    replace = LEGACY_JS.split("window.__factoryReplaceArrays=", 1)[1].split("const sv=", 1)[0]
+    assert "brandLogo()" in replace
+    assert 'getElementById("top-brand-logo")' in replace
+    assert 'querySelectorAll("#sb .br img")' in replace
+    assert "syncBrandIcons()" in replace
+    assert 'getElementById("top-brand-name")' in replace
