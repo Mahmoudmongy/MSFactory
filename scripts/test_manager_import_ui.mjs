@@ -153,6 +153,7 @@ test("Imported Manager sales invoices use the controlled edit path while other i
   assert.match(guardMigration, /child\.return_of_id=p_invoice_id/);
   assert.match(guardMigration, /child_line\.source_line_id IN/);
   assert.match(guardMigration, /COALESCE\(v_item\.has_variants,FALSE\)/);
+  assert.match(guardMigration, /IF v_variant_id IS NULL THEN[\\s\\S]*COALESCE\\(v_item\\.has_variants,FALSE\\)[\\s\\S]*ELSIF NOT EXISTS/);
   assert.match(guardMigration, /variant_id IS NOT DISTINCT FROM v_variant_id/);
   assert.match(protectionMigration, /Manager.io-imported invoices are protected from deletion/);
   assert.match(protectionMigration, /Manager.io-imported invoices are protected from voiding/);
