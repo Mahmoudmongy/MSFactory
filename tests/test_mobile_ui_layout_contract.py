@@ -677,18 +677,15 @@ def test_sidebar_uses_per_screen_icon_colors_and_a_larger_company_logo():
     assert "#sb .br img{width:160px;height:76px" in css
 
 
-def test_top_brand_logo_is_compact_and_cannot_expand_from_intrinsic_image_size() -> None:
+def test_application_header_has_no_company_logo_and_sidebar_keeps_branding() -> None:
+    index = (ROOT / "legacy" / "index.html").read_text(encoding="utf-8")
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
-    base_at = css.index("#top #top-brand-logo{")
-    base = css[base_at:css.index("}", base_at) + 1]
-    assert "width:30px" in base and "height:30px" in base
-    assert "max-width:30px" in base and "max-height:30px" in base
-    assert "object-fit:contain" in base
+    sidebar = (ROOT / "legacy" / "js" / "ui" / "sidebar.js").read_text(encoding="utf-8")
 
-    mobile_at = css.index("#top #top-brand-logo{", base_at + 1)
-    mobile = css[mobile_at:css.index("}", mobile_at) + 1]
-    assert "width:28px" in mobile and "height:28px" in mobile
-
-    narrow_at = css.index("#top #top-brand-logo{", mobile_at + 1)
-    narrow = css[narrow_at:css.index("}", narrow_at) + 1]
-    assert "width:26px" in narrow and "height:26px" in narrow
+    # The company logo belongs only in the sidebar; the application header
+    # must not render a second, intrinsically-sized copy.
+    assert 'id="top-brand"' not in index
+    assert 'id="top-brand-logo"' not in index
+    assert "#top #top-brand-logo{" not in css
+    assert "#top .top-brand{" not in css
+    assert 'class="br"' in sidebar and "brandLogo()" in sidebar
