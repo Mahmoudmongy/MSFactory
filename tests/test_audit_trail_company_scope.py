@@ -19,3 +19,10 @@ def test_audit_log_does_not_offer_unsupported_generic_undo():
     assert "Reversal is type-specific" in AUDIT
     assert "safe compensating operation" in AUDIT
     assert "deletion is limited to unposted drafts" in AUDIT
+
+
+def test_audit_default_period_is_synced_after_database_hydration():
+    assert "function syncAuditPeriodAfterHydration()" in AUDIT
+    assert "window.__factoryDatabaseFirstReady === true" in AUDIT
+    assert "window.addEventListener('factory-database-ready', syncAuditPeriodAfterHydration, { once: true })" in AUDIT
+    assert "if (panel && panel.style.display !== 'block') resetAuditPeriod()" in AUDIT
