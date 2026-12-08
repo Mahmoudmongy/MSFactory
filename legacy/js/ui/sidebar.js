@@ -23,8 +23,10 @@ function factoryRenderSidebar(){
  document.title=S.name;
  cachePublicFactoryBranding();
  syncBrandIcons();
+ const topBrand=$g("#top-brand");
+ if(topBrand)topBrand.setAttribute("aria-label",LANGEN?"Company identity":"هوية الشركة");
  const topBrandLogo=$g("#top-brand-logo");
- if(topBrandLogo)topBrandLogo.src=brandLogo();
+ if(topBrandLogo){topBrandLogo.src=brandLogo();topBrandLogo.alt=LANGEN?"Company logo":"شعار الشركة";}
  const topBrandName=$g("#top-brand-name");
  if(topBrandName)topBrandName.textContent=S.name||"MS Factory";
  const topBrandSubtitle=$g("#top-brand-subtitle");
