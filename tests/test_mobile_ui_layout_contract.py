@@ -674,7 +674,7 @@ def test_sidebar_uses_per_screen_icon_colors_and_a_larger_company_logo():
     assert 'style="--nav-icon-color:${iconColor}"' in sidebar
     assert "#sb .sb-nav-scroll>a .nav-icon-tile .nav-ico{color:var(--icon-color,var(--nav-icon-color))!important" in css
     assert "#sb .sb-nav-scroll>a.on .nav-icon-tile{background:color-mix(in srgb,var(--nav-icon-color) 24%" in css
-    assert "#sb .br img{width:112px;height:54px" in css
+    assert "#sb .br img{width:160px;height:76px" in css
 
 
 def test_top_brand_logo_is_compact_and_cannot_expand_from_intrinsic_image_size() -> None:
