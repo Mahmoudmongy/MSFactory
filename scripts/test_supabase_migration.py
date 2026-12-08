@@ -2393,6 +2393,116 @@ def main() -> None:
             else:
                 raise AssertionError("Viewer without item:manage created an item")
 
+        # Purchase returns must consume and revalue layers in the source warehouse only.
+        # A cheaper/older layer in another warehouse must never satisfy this return.
+        with conn.transaction():
+            conn.execute("""
+                INSERT INTO public.company_settings(company_id,key,value)
+                VALUES (%s,'costing_method','weighted_average')
+                ON CONFLICT(company_id,key) DO UPDATE SET value=EXCLUDED.value
+            """,(company_a,))
+            return_wh_item_id = conn.execute("""
+                INSERT INTO public.items
+                  (code,name,name_ar,description,item_type,item_group_id,base_unit_id,track_inventory,
+                   has_variants,purchase_price,sale_price,tax_code_id,reorder_level,default_warehouse_id,
+                   image_url,notes,is_active,company_id)
+                VALUES ('PUR-RETURN-WH-TEST','Purchase return warehouse test','اختبار مخزن المرتجع','',
+                        'purchased',NULL,%s,TRUE,FALSE,12,15,NULL,0,%s,'','',TRUE,%s)
+                RETURNING id
+            """,(unit_id,raw_wh,company_a)).fetchone()[0]
+            other_wh_receipt_id = conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                   created_by_id,created_at,company_id)
+                VALUES (%s,'receipt',%s,NULL,%s,5,100,500,'test',NULL,
+                        'PUR-RETURN-OTHER-WH','',NULL,NULL,%s,now(),%s)
+                RETURNING id
+            """,(date.today()-timedelta(days=10),return_wh_item_id,fg_wh,profile_a,company_a)).fetchone()[0]
+            conn.execute("""
+                INSERT INTO public.stock_layers
+                  (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+                   warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+                VALUES (%s,NULL,%s,5,5,100,%s,%s,'test',NULL,now(),%s)
+            """,(return_wh_item_id,date.today()-timedelta(days=10),fg_wh,other_wh_receipt_id,company_a))
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            return_supplier = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "name":"مورد مرتجع المخازن","kind":"supplier","phone":"01010000003",
+                    "address":"اختبار","governorate":"البحيرة","city":"دمنهور"
+                }))
+            ).fetchone()[0])
+            return_purchase_payload = {
+                "kind":"purchase","contact_id":return_supplier["id"],
+                "issue_date":date.today().isoformat(),
+                "idempotency_key":"purchase-return-warehouse-create-0001",
+                "lines":[
+                    {"description":"طبقة مخزن خامات أولى","quantity":1,"unit_price":10,
+                     "discount_rate":0,"tax_rate":0,"item_id":return_wh_item_id,
+                     "variant_id":None,"warehouse_id":raw_wh},
+                    {"description":"طبقة مخزن خامات ثانية","quantity":1,"unit_price":14,
+                     "discount_rate":0,"tax_rate":0,"item_id":return_wh_item_id,
+                     "variant_id":None,"warehouse_id":raw_wh}
+                ]
+            }
+            return_purchase_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                (company_a,json.dumps(return_purchase_payload))
+            ).fetchone()[0])
+            conn.execute(
+                "SELECT public.issue_invoice(%s,%s)",
+                (company_a,return_purchase_draft["id"])
+            )
+            return_source_line_id = conn.execute(
+                "SELECT id FROM public.invoice_lines WHERE invoice_id=%s ORDER BY id LIMIT 1",
+                (return_purchase_draft["id"],)
+            ).fetchone()[0]
+            warehouse_return = unpack_json(conn.execute(
+                "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "original_invoice_id":return_purchase_draft["id"],
+                    "issue_date":date.today().isoformat(),
+                    "notes":"اختبار عزل تكلفة المرتجع حسب المخزن",
+                    "idempotency_key":"purchase-return-warehouse-return-0001",
+                    "lines":[{"source_line_id":return_source_line_id,"quantity":1}]
+                }))
+            ).fetchone()[0])
+            return_movement = conn.execute("""
+                SELECT id,warehouse_id,quantity,total_cost
+                FROM public.stock_movements
+                WHERE company_id=%s AND source_type='invoice_return' AND source_id=%s
+            """,(company_a,warehouse_return["id"])).fetchone()
+            assert return_movement[1]==raw_wh
+            assert float(return_movement[2])==-1
+            assert abs(float(return_movement[3])-12.0)<0.0001, return_movement
+            return_consumption = conn.execute("""
+                SELECT layer.warehouse_id,consumption.quantity,
+                       consumption.unit_cost,consumption.total_cost
+                FROM public.stock_consumptions consumption
+                JOIN public.stock_layers layer ON layer.id=consumption.layer_id
+                WHERE consumption.movement_id=%s
+            """,(return_movement[0],)).fetchone()
+            assert return_consumption[0]==raw_wh, return_consumption
+            assert float(return_consumption[1])==1
+            assert abs(float(return_consumption[2])-12.0)<0.0001
+            assert abs(float(return_consumption[3])-12.0)<0.0001
+            remaining_by_warehouse = {
+                row[0]:(float(row[1]),float(row[2]))
+                for row in conn.execute("""
+                    SELECT warehouse_id,sum(quantity_remaining),
+                           sum(quantity_remaining*unit_cost)
+                    FROM public.stock_layers
+                    WHERE company_id=%s AND item_id=%s AND quantity_remaining>0
+                    GROUP BY warehouse_id
+                """,(company_a,return_wh_item_id)).fetchall()
+            }
+            assert remaining_by_warehouse[raw_wh]==(1.0,12.0), remaining_by_warehouse
+            assert remaining_by_warehouse[fg_wh]==(5.0,500.0), remaining_by_warehouse
+
         # Restore FIFO for the independent invoice-issue regression below.
         with conn.transaction():
             conn.execute("""
