@@ -370,12 +370,12 @@ BEGIN
       IF NOT FOUND THEN RAISE EXCEPTION 'Return item is unavailable' USING ERRCODE='23503'; END IF;
       IF v_item.track_inventory THEN
         v_variant_id:=v_source.variant_id;
-        IF COALESCE(v_item.has_variants,FALSE) THEN
-          IF v_variant_id IS NULL OR NOT EXISTS(SELECT 1 FROM public.item_variants
-            WHERE id=v_variant_id AND item_id=v_item.id AND company_id=p_company_id AND is_active) THEN
+        IF v_variant_id IS NULL THEN
+          IF COALESCE(v_item.has_variants,FALSE) THEN
             RAISE EXCEPTION 'Return source has an invalid item variant' USING ERRCODE='23503';
           END IF;
-        ELSIF v_variant_id IS NOT NULL THEN
+        ELSIF NOT EXISTS(SELECT 1 FROM public.item_variants
+          WHERE id=v_variant_id AND item_id=v_item.id AND company_id=p_company_id AND is_active) THEN
           RAISE EXCEPTION 'Return source has an invalid item variant' USING ERRCODE='23503';
         END IF;
         v_warehouse_id:=COALESCE(v_source.warehouse_id,v_item.default_warehouse_id);
