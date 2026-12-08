@@ -500,6 +500,17 @@ function applyLanguage() {
 }
 
 ensureUi();
+// The module is evaluated before the asynchronous Supabase bootstrap finishes.
+// Reapply the shared accounting period after hydration so the first audit view
+// never inherits the empty shell's temporary date range.
+function syncAuditPeriodAfterHydration() {
+  if (panel && panel.style.display !== 'block') resetAuditPeriod();
+}
+if (window.__factoryDatabaseFirstReady === true) {
+  syncAuditPeriodAfterHydration();
+} else {
+  window.addEventListener('factory-database-ready', syncAuditPeriodAfterHydration, { once: true });
+}
 let lastEnglish = english();
 window.addEventListener('factory-language-changed', applyLanguage);
 new MutationObserver(() => {
