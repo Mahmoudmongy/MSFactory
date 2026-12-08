@@ -37,6 +37,7 @@ function rememberScroll(){
 function sh(h,ti){
  const match=h.match(/<h3[^>]*>([\s\S]*?)<\/h3>/),title=ti||(match?match[1].replace(/<[^>]+>/g,"").trim():"صفحة");
  const safeTitle=String(title).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ if(!CUR||CUR.kind==="screen")window.__factoryNeedsRenderOnModalClose=false;
  const t=newTab("page",0,title);t.form=/(?:onclick|onsubmit)=["'][^"']*(?:save|add|create|confirm|post|issue|commit|submit|apply)/i.test(h)||/(?:جديد|جديدة|إضافة|تعديل|إنشاء|new|edit|create)/i.test(String(title||""));t.el.className="factory-modal-page";
  t.el.innerHTML=`<div class="factory-modal-backdrop"><section class="factory-modal-panel" role="dialog" aria-modal="true" aria-label="${safeTitle}" tabindex="-1"><button type="button" class="factory-modal-close" aria-label="إغلاق" title="إغلاق" onclick="closeFactoryModal(${t.id})">×</button><div class="fpage">${h}</div></section></div>`;
  /* Dismiss on the first tap outside the panel.

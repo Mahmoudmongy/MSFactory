@@ -20,7 +20,9 @@
   };
   const monthsAr = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthsShortAr = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
   const monthName = (i) => (typeof LANGEN !== 'undefined' && LANGEN ? monthsEn[i] : monthsAr[i]);
+  const monthShortName = (i) => (typeof LANGEN !== 'undefined' && LANGEN ? monthsEn[i] : monthsShortAr[i]);
   const DASH_PREF_KEY = 'ms-factory-dashboard-v1';
   const readDashPrefs = () => {
     try {
@@ -107,7 +109,7 @@
         const bucketFrom=fromValue&&fromValue>isoDay(first)?new Date(fromValue+"T12:00:00"):first;
         const lastDay=isoDay(last),bucketTo=endValue<lastDay?end:new Date(lastDay+"T12:00:00");
         const name=monthName(first.getMonth());
-        const label=start.getFullYear()!==end.getFullYear()?name+' '+first.getFullYear():name;
+        const label=monthShortName(first.getMonth())+'-'+String(first.getFullYear()).slice(-2);
         out.push({key,label,year:first.getFullYear(),tip:name+' '+first.getFullYear(),
           from:isoDay(bucketFrom),to:isoDay(bucketTo)});
         cursor.setMonth(cursor.getMonth()+1);
@@ -187,6 +189,7 @@
   }
 
   function cashAt(to) {
+    if (typeof window.factoryCashBalanceAt === 'function') return window.factoryCashBalanceAt(to);
     return accts()
       .filter((a) => a.cash && !hasCashAncestor(a))
       .reduce((s, a) => s + subtree(a.id, '', to), 0);
@@ -288,7 +291,7 @@
         }
       });
       if (ticksToShow.has(bi)) {
-        bars += `<text x="${tickX(groupX, W).toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(b.label)}</text>`;
+        bars += `<text x="${tickX(groupX, W).toFixed(1)}" y="${H - 8}" class="dash-tick" direction="ltr" text-anchor="middle">${esc(b.label)}</text>`;
       }
     });
 
@@ -334,7 +337,7 @@
     const ticks = tickIndices(buckets.length)
       .map((i) => {
         const [x] = point(nums[i], i);
-        return `<text x="${tickX(x, W).toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(buckets[i].label)}</text>`;
+        return `<text x="${tickX(x, W).toFixed(1)}" y="${H - 8}" class="dash-tick" direction="ltr" text-anchor="middle">${esc(buckets[i].label)}</text>`;
       })
       .join('');
 
@@ -405,7 +408,7 @@
     });
 
     const ticks = tickIndices(buckets.length)
-      .map((i) => `<text x="${tickX(xAt(i), W).toFixed(1)}" y="${H - 8}" class="dash-tick" text-anchor="middle">${esc(buckets[i].label)}</text>`)
+      .map((i) => `<text x="${tickX(xAt(i), W).toFixed(1)}" y="${H - 8}" class="dash-tick" direction="ltr" text-anchor="middle">${esc(buckets[i].label)}</text>`)
       .join('');
 
     return (
@@ -523,7 +526,7 @@
       if (v > 0.005) {
         bars += `<text x="${groupX.toFixed(1)}" y="${(y - 4).toFixed(1)}" class="dash-val" text-anchor="middle">${esc(hideNumbers() ? '—' : short(v))}</text>`;
       }
-      bars += `<text x="${groupX.toFixed(1)}" y="${H - 9}" class="dash-tick" text-anchor="middle">${esc(row.short || row.label)}</text>`;
+      bars += `<text x="${groupX.toFixed(1)}" y="${H - 9}" class="dash-tick" direction="ltr" text-anchor="middle">${esc(row.short || row.label)}</text>`;
     });
 
     return (
@@ -609,12 +612,16 @@
 
     const body = kind === 'manufacturing'
       ? mvRows.length
-        ? '<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>الصنف</th><th>الكمية</th><th>القيمة</th></tr>' +
+        ? '<table class="l"><tr><th>التاريخ</th><th>المرجع</th><th>الصنف</th><th>الكمية</th><th>القيمة</th><th></th></tr>' +
           mvRows.map((m) => {
             const item = typeof it_ === 'function' ? safeCall(() => it_(m.iid), null) : null;
+            const movementId = m.id ?? m.cloudId ?? '';
+            const action = movementId
+              ? `<button class="g" type="button" data-dash-open="mv" data-dash-open-id="${esc(movementId)}">${esc(L('عرض', 'Open'))}</button>`
+              : '—';
             return `<tr><td>${esc(m.d || '')}</td><td>${esc(m.ref || '')}</td>` +
               `<td>${esc((item && item.name) || '')}</td>` +
-              `<td>${esc(nf(m.q))}</td><td>${esc(mf(Math.abs(Number(m.val) || 0)))}</td></tr>`;
+              `<td>${esc(nf(m.q))}</td><td>${esc(mf(Math.abs(Number(m.val) || 0)))}</td><td>${action}</td></tr>`;
           }).join('') +
           '</table>'
         : `<p class="dash-empty">${esc(L('لا توجد حركات تصنيع في هذا الشهر.', 'No manufacturing movements in this month.'))}</p>`
@@ -860,9 +867,9 @@
       '<span class="mu">'+esc(L("الفترة الحالية","Current period"))+': '+esc(dayFmt(from||L("البداية","Start")))+' '+esc(L("إلى","to"))+' '+esc(dayFmt(to))+'</span>'+
       '<div class="home-period-actions">'+
       '<button type="button" class="g home-period-export" data-period-export>'+esc(L("تصدير (Excel)","Export (Excel)"))+'</button>'+
-      '<button type="button" class="g home-period-toggle filter-date-toggle" data-period-toggle aria-expanded="'+String(open)+'">'+esc(L(open?"إخفاء الفترة":"تحديد الفترة",open?"Hide period":"Set period"))+'</button>'+
       '<button type="button" class="g filter-clear" data-period-reset>'+esc(L("مسح الفلاتر","Clear filters"))+'</button>'+
-      '<div class="dash-period-presets">'+["today","week","month","year"].map(id=>PRESETS.find(p=>p.id===id)).filter(Boolean).map(chip).join("")+'</div>'+
+      '<button type="button" class="g home-period-toggle filter-date-toggle" data-period-toggle aria-expanded="'+String(open)+'">'+esc(L(open?"إخفاء الفترة":"تحديد الفترة",open?"Hide period":"Set period"))+'</button>'+
+      '<div class="dash-period-presets">'+["year","month","week","today"].map(id=>PRESETS.find(p=>p.id===id)).filter(Boolean).map(chip).join("")+'</div>'+
       '</div></div>'+
       '<div class="home-period-fields dash-period-fields" data-period-fields'+(open?"":" hidden")+'>'+
       '<div class="dash-period-field"><label>'+esc(L("من تاريخ","From"))+'</label><input type="date" data-period-from value="'+esc(from)+'"></div>'+
@@ -1776,7 +1783,10 @@
       const opener = e.target.closest?.('[data-dash-open]');
       if (opener) {
         e.preventDefault();
-        if (typeof openRef === 'function') openRef(opener.dataset.dashOpen, coerceRowId(opener.dataset.dashOpenId));
+        const source = opener.dataset.dashOpen;
+        const id = coerceRowId(opener.dataset.dashOpenId);
+        if (source === 'mv' && typeof viewStockMovement === 'function') viewStockMovement(id);
+        else if (typeof openRef === 'function') openRef(source, id);
         return;
       }
       if (e.target.closest?.('[data-dash-back]')) {

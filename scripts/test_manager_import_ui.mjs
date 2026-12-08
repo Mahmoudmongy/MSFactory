@@ -136,6 +136,7 @@ test("Imported Manager sales invoices use the controlled edit path while other i
   const editMigration = await readFile(new URL("../supabase/migrations/20261201110000_edit_manager_imported_sales_invoices.sql", import.meta.url), "utf8");
   const protectionMigration = await readFile(new URL("../supabase/migrations/20261130180000_protect_manager_imported_documents.sql", import.meta.url), "utf8");
   const bootstrapMigration = await readFile(new URL("../supabase/migrations/20261203000000_bootstrap_manager_sales_editability.sql", import.meta.url), "utf8");
+  const guardMigration = await readFile(new URL("../supabase/migrations/20261204000000_manager_import_sales_invoice_editability_guards.sql", import.meta.url), "utf8");
   assert.match(editMigration, /private\.update_manager_import_sales_invoice_internal/);
   assert.match(editMigration, /private\.rebuild_manager_import_stock_layers/);
   assert.match(editMigration, /p_edited_staging_id bigint/);
@@ -149,6 +150,12 @@ test("Imported Manager sales invoices use the controlled edit path while other i
   assert.match(bootstrapMigration, /CREATE OR REPLACE FUNCTION private\.manager_import_sales_invoice_editable/);
   assert.match(bootstrapMigration, /i\.kind='sales'/);
   assert.match(bootstrapMigration, /manager_editable',private\.manager_import_sales_invoice_editable\(p_company_id,i\.id\)/);
+  assert.match(guardMigration, /child\.return_of_id=p_invoice_id/);
+  assert.match(guardMigration, /child_line\.source_line_id IN/);
+  assert.match(guardMigration, /COALESCE\(v_item\.has_variants,FALSE\)/);
+  assert.ok(guardMigration.includes("IF v_variant_id IS NULL THEN"));
+  assert.ok(guardMigration.includes("ELSIF NOT EXISTS(SELECT 1 FROM public.item_variants"));
+  assert.match(guardMigration, /variant_id IS NOT DISTINCT FROM v_variant_id/);
   assert.match(protectionMigration, /Manager.io-imported invoices are protected from deletion/);
   assert.match(protectionMigration, /Manager.io-imported invoices are protected from voiding/);
 });

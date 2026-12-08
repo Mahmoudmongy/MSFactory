@@ -80,16 +80,17 @@ def test_home_summary_fits_two_rows_on_standard_phones() -> None:
 
 
 def test_dashboard_kpis_fit_two_rows_and_match_the_summary_tiles() -> None:
-    """The dashboard opens on data: ten figures in two rows, not four.
+    """Dashboard metrics follow the reference's two-column mobile / four-column desktop grid.
 
-    Tiles must also share the summary screen's metrics so both screens read as
-    one design rather than two densities.
+    Tiles also share the summary screen's typography and metric treatment while
+    retaining the dashboard's denser, responsive layout.
     """
     css = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
 
-    assert "grid-template-columns:repeat(5,minmax(0,1fr))" in css, (
-        "ten KPI tiles must lay out in five columns / two rows"
-    )
+    assert ".dash-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in css
+    assert ".dash-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px" in css
+    assert "min-height:143px;padding:17px" in css
+    assert "min-height:118px" in css
     # A fixed 132px tile floor forced the extra rows this layout removes.
     assert "min-height:132px" not in css
     assert "min-height:120px" not in css
@@ -165,8 +166,8 @@ def test_tile_figures_share_one_baseline_and_survive_large_amounts() -> None:
 
     # Pin the figure to the bottom of the tile.
     assert ".mf-home-card strong{margin-top:auto" in rebuild
-    base = dash.rindex("#cn main .dash-kpi-value{")
-    assert "margin-top:auto" in dash[base:dash.index("}", base) + 1]
+    value_rules = re.findall(r"#cn main \.dash-kpi-value\{([^}]*)\}", dash)
+    assert any("margin-top:auto" in rule for rule in value_rules)
 
     # Reserve a fixed two-line label box so rows line up.
     assert "min-height:calc(2 * 1.35em)" in rebuild
@@ -241,11 +242,10 @@ def test_floating_dialog_preserves_the_scroll_position_behind_it() -> None:
 
 
 def test_desktop_reuses_the_phone_tile_layout_instead_of_widening_it() -> None:
-    """Desktop must show the same two-row shape, only scaled up.
+    """Dashboard metrics follow the reference's four-column desktop grid.
 
-    Three wide columns put nine tiles in three rows of 353px-wide cards, which
-    read as scattered boxes rather than a metric strip. The grid is five columns
-    at every width; the desktop query only enlarges the type and spacing.
+    The summary remains a separate five-column strip; the dashboard uses four
+    desktop columns and two mobile columns so each metric remains readable.
     """
     rebuild = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
     dash = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
@@ -262,10 +262,10 @@ def test_desktop_reuses_the_phone_tile_layout_instead_of_widening_it() -> None:
             assert cols.group(1) in allowed, rule
 
     desktop = dash[dash.index("@media(min-width:760px){"):]
-    assert "repeat(5,minmax(0,1fr))" in desktop
-    # The desktop step enlarges the tiles rather than reflowing them.
-    assert "min-height:96px" in desktop
-    assert "font-size:22px" in desktop
+    assert "repeat(4,minmax(0,1fr))" in desktop
+    assert "repeat(5,minmax(0,1fr))" not in desktop
+    assert "min-height:143px" in dash
+    assert "font-size:27px" in dash
 
 
 def test_search_and_excel_share_one_row_with_matching_corners() -> None:
@@ -371,38 +371,48 @@ def test_arabic_text_never_gets_a_line_box_shorter_than_its_glyphs() -> None:
     assert "overflow:hidden" in label
 
 
-def test_period_buttons_read_right_to_left_and_sit_on_the_left_edge() -> None:
-    """One canonical period row: today, week, month, set, clear, export.
-
-    The reading order is right to left while the group hugs the left edge. RTL
-    plus flex-start would start at the right, so the container is LTR with
-    row-reverse. The toggle carries no chevron: the label alone says what it
-    does, and the arrow pushed the row onto a second line.
-    """
+def test_period_buttons_use_the_requested_left_to_right_order_and_sit_on_the_left_edge() -> None:
+    """Every screen uses export, clear, period, year, month, week, today."""
     css = (ROOT / "legacy" / "css" / "msfactory-rebuild.css").read_text(encoding="utf-8")
     at = css.index(".home-period-card .home-period-actions{")
     row = css[at:css.index("}", at) + 1]
-    assert "flex-direction:row-reverse" in row
+    assert "flex-direction:row" in row
     assert "direction:ltr" in row
-    assert "justify-content:flex-end" in row
+    assert "justify-content:flex-start" in row
     assert "width:100%" in row
 
-    js = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
+    home = (ROOT / "legacy" / "js" / "ui" / "screens" / "home.js").read_text(encoding="utf-8")
     order = [
-        js.index('>اليوم<'),
-        js.index('>الأسبوع<'),
-        js.index('>الشهر<'),
-        js.index("تحديد الفترة"),
-        js.index('>مسح الفلاتر<'),
-        js.index('>تصدير (Excel)<'),
+        home.index('>تصدير (Excel)<'),
+        home.index('>مسح الفلاتر<'),
+        home.index("تحديد الفترة"),
+        home.index('>السنة<'),
+        home.index('>الشهر<'),
+        home.index('>الأسبوع<'),
+        home.index('>اليوم<'),
     ]
-    assert order == sorted(order), "period buttons must be emitted in reading order"
+    assert order == sorted(order), "summary actions must be emitted in the exact requested order"
 
-    # No chevron glyphs in either screen's period toggle.
     dash = (ROOT / "legacy" / "js" / "ui" / "screens" / "dashboard.js").read_text(encoding="utf-8")
-    for source in (js, dash):
-        assert "\u2323" not in source and "\u2304" not in source
-        assert "⌃" not in source and "⌄" not in source
+    start = dash.index("function periodBar()")
+    end = dash.index("function wirePeriodBar()", start)
+    period = dash[start:end]
+    positions = [
+        period.index("data-period-export"),
+        period.index("data-period-reset"),
+        period.index("data-period-toggle"),
+        period.index('["year","month","week","today"]'),
+    ]
+    assert positions == sorted(positions)
+
+    app = (ROOT / "legacy" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'dateOpen?"إخفاء الفترة":"تحديد الفترة"' in app
+    assert "⌃ إخفاء الفترة" not in app and "⌄ تحديد الفترة" not in app
+    filter_start = css.index(".filter-card .filter-actions{")
+    filter_rule = css[filter_start:css.index("}", filter_start)]
+    assert "direction:ltr" in filter_rule
+    assert "flex-direction:row" in filter_rule
+    assert "justify-content:flex-start" in filter_rule
 
 
 def test_same_function_buttons_share_one_size_on_both_screens() -> None:
@@ -647,7 +657,7 @@ def test_portalled_dropdowns_track_and_cleanup_mobile_visual_viewport_events():
 
 def test_completed_or_manager_production_orders_do_not_show_unsupported_actions():
     production = (ROOT / "legacy/js/ui/screens/production.js").read_text(encoding="utf-8")
-    assert "o.st===0&&!o.manager_read_only" in production
+    assert "Number(o.st)===0&&!o.manager_read_only" in production
     assert 'can("del")&&Number(o.st)<2&&!o.manager_read_only' in production
 
 
@@ -655,3 +665,13 @@ def test_searchable_dropdowns_measure_available_space_from_visual_viewport():
     source = (ROOT / "legacy/js/ui/enhancements.js").read_text(encoding="utf-8")
     assert "viewport?.height||window.innerHeight" in source
     assert "viewport?.width||window.innerWidth" in source
+
+
+def test_sidebar_uses_per_screen_icon_colors_and_a_larger_company_logo():
+    sidebar = (ROOT / "legacy/js/ui/sidebar.js").read_text(encoding="utf-8")
+    css = (ROOT / "legacy/css/msfactory-rebuild.css").read_text(encoding="utf-8")
+    assert 'const iconColor=t[1].match(/--icon-color:' in sidebar
+    assert 'style="--nav-icon-color:${iconColor}"' in sidebar
+    assert "#sb .sb-nav-scroll>a .nav-icon-tile .nav-ico{color:var(--icon-color,var(--nav-icon-color))!important" in css
+    assert "#sb .sb-nav-scroll>a.on .nav-icon-tile{background:color-mix(in srgb,var(--nav-icon-color) 24%" in css
+    assert "#sb .br img{width:160px;height:76px" in css

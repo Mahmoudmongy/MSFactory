@@ -137,7 +137,7 @@ def test_screen_actions_are_accessible_without_a_legacy_iconizer() -> None:
 def test_model_image_and_discount_share_one_row() -> None:
     """The image and the discount sit side by side; the note gets its own line."""
     form = _doc_form()
-    media = form.split('class="row doc-row doc-row-media"')[1].split('<div id="ls">')[0]
+    media = form.split('class="row doc-row doc-row-media ')[1].split('<div id="ls">')[0]
     assert "صورة الموديل" in media
     assert 'id="dsc"' in media
     assert form.index("doc-row-media") < form.index('id="dn"')

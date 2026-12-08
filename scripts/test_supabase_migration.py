@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import urllib.parse
 import uuid
 from datetime import date, timedelta
 from pathlib import Path
@@ -30,9 +31,75 @@ def unpack_json(value):
     return json.loads(value) if isinstance(value, str) else value
 
 
+def validate_migration_test_connection(base_url: str) -> dict[str, str]:
+    """Return explicit local disposable connection params or refuse destructive setup."""
+    parts = urllib.parse.urlsplit(base_url)
+    if parts.scheme not in {"postgres", "postgresql"}:
+        raise RuntimeError(
+            "Refusing to rebuild the migration test database without an explicit PostgreSQL URI."
+        )
+    query = urllib.parse.parse_qs(parts.query, keep_blank_values=True)
+    allowed_hosts = {"localhost", "127.0.0.1", "::1"}
+    uri_hosts = []
+    if parts.hostname:
+        uri_hosts.append(parts.hostname.lower())
+    for key in ("host", "hostaddr"):
+        for value in query.get(key, []):
+            uri_hosts.extend(
+                host.strip().lower()
+                for host in value.split(",")
+                if host.strip()
+            )
+    if not uri_hosts or any(host not in allowed_hosts for host in uri_hosts):
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database on a non-local PostgreSQL host."
+        )
+    if query.get("service") or query.get("servicefile"):
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database through a PostgreSQL service definition."
+        )
+    if "dbname" in query and (
+        any(not value for value in query["dbname"])
+        or len(query["dbname"]) != 1
+    ):
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database with ambiguous or empty database overrides."
+        )
+    databases = [
+        urllib.parse.unquote(value)
+        for value in [parts.path.lstrip("/"), *query.get("dbname", [])]
+        if value
+    ]
+    if (
+        not databases
+        or any(not database.endswith("_test") for database in databases)
+        or len(set(databases)) != 1
+    ):
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database unless every explicit database name "
+            "is identical and ends in '_test'."
+        )
+    params = conninfo_to_dict(base_url)
+    test_hosts = [
+        host.strip().lower()
+        for key in ("host", "hostaddr")
+        for host in (params.get(key) or "").split(",")
+        if host.strip()
+    ]
+    if not test_hosts or any(host not in allowed_hosts for host in test_hosts):
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database on a non-local PostgreSQL host."
+        )
+    if params.get("service") or params.get("servicefile") or params.get("dbname") != "msfactory_test":
+        raise RuntimeError(
+            "Refusing to drop/create the migration test database unless it resolves to the explicit "
+            "local 'msfactory_test' database without a service definition."
+        )
+    return params
+
 def main() -> None:
     base_url = os.environ["MSFACTORY_DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
-    params = conninfo_to_dict(base_url)
+    params = validate_migration_test_connection(base_url)
     params["dbname"] = "postgres"
     admin_url = make_conninfo(**params)
     with psycopg.connect(admin_url, autocommit=True) as admin:
@@ -147,6 +214,25 @@ def main() -> None:
                     "GREATEST((SELECT COALESCE(MAX(id),1) FROM public.companies),1),TRUE)"
                 )
         conn.commit()
+
+        required_editability_indexes = {
+            "ix_invoice_lines_company_source_line_id",
+            "ix_manager_import_postings_company_record",
+            "ix_manager_import_postings_company_job_staging_type",
+        }
+        actual_editability_indexes = {
+            row[0] for row in conn.execute(
+                """SELECT indexname FROM pg_indexes
+                   WHERE schemaname='public'
+                     AND indexname = ANY(%s)""",
+                (list(required_editability_indexes),),
+            ).fetchall()
+        }
+        if actual_editability_indexes != required_editability_indexes:
+            raise RuntimeError(
+                "Manager invoice editability indexes are missing: "
+                f"{required_editability_indexes - actual_editability_indexes}"
+            )
 
         if not os.environ.get("MSFACTORY_RECOVERY_ONLY"):
             # Consolidated SELECT policies must preserve the original read OR
@@ -2307,6 +2393,123 @@ def main() -> None:
             else:
                 raise AssertionError("Viewer without item:manage created an item")
 
+        # Purchase returns must consume and revalue layers in the source warehouse only.
+        # A cheaper/older layer in another warehouse must never satisfy this return.
+        with conn.transaction():
+            conn.execute("""
+                INSERT INTO public.company_settings(company_id,key,value)
+                VALUES (%s,'costing_method','weighted_average')
+                ON CONFLICT(company_id,key) DO UPDATE SET value=EXCLUDED.value
+            """,(company_a,))
+            return_wh_item_id = conn.execute("""
+                INSERT INTO public.items
+                  (code,name,name_ar,description,item_type,item_group_id,base_unit_id,track_inventory,
+                   has_variants,purchase_price,sale_price,tax_code_id,reorder_level,default_warehouse_id,
+                   image_url,notes,is_active,company_id)
+                VALUES ('PUR-RETURN-WH-TEST','Purchase return warehouse test','اختبار مخزن المرتجع','',
+                        'purchased',NULL,%s,TRUE,TRUE,12,15,NULL,0,%s,'','',TRUE,%s)
+                RETURNING id
+            """,(unit_id,raw_wh,company_a)).fetchone()[0]
+            return_wh_variant_id = conn.execute("""
+                INSERT INTO public.item_variants
+                  (item_id,code,colour,size,attributes,barcode,is_active,company_id)
+                VALUES (%s,'PUR-RETURN-WH-TEST-V1','أزرق','M','{}'::jsonb,
+                        'PUR-RETURN-WH-TEST-V1',TRUE,%s)
+                RETURNING id
+            """,(return_wh_item_id,company_a)).fetchone()[0]
+            other_wh_receipt_id = conn.execute("""
+                INSERT INTO public.stock_movements
+                  (movement_date,kind,item_id,variant_id,warehouse_id,quantity,unit_cost,total_cost,
+                   source_type,source_id,reference,notes,reverses_movement_id,reversed_by_movement_id,
+                   created_by_id,created_at,company_id)
+                VALUES (%s,'receipt',%s,%s,%s,5,100,500,'test',NULL,
+                        'PUR-RETURN-OTHER-WH','',NULL,NULL,%s,now(),%s)
+                RETURNING id
+            """,(date.today()-timedelta(days=10),return_wh_item_id,return_wh_variant_id,fg_wh,profile_a,company_a)).fetchone()[0]
+            conn.execute("""
+                INSERT INTO public.stock_layers
+                  (item_id,variant_id,received_at,quantity_received,quantity_remaining,unit_cost,
+                   warehouse_id,movement_id,source_type,source_id,created_at,company_id)
+                VALUES (%s,%s,%s,5,5,100,%s,%s,'test',NULL,now(),%s)
+            """,(return_wh_item_id,return_wh_variant_id,date.today()-timedelta(days=10),fg_wh,other_wh_receipt_id,company_a))
+
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE authenticated")
+            conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)", (str(user_a),))
+            return_supplier = unpack_json(conn.execute(
+                "SELECT public.create_contact(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "name":"مورد مرتجع المخازن","kind":"supplier","phone":"01010000003",
+                    "address":"اختبار","governorate":"البحيرة","city":"دمنهور"
+                }))
+            ).fetchone()[0])
+            return_purchase_payload = {
+                "kind":"purchase","contact_id":return_supplier["id"],
+                "issue_date":date.today().isoformat(),
+                "idempotency_key":"purchase-return-warehouse-create-0001",
+                "lines":[
+                    {"description":"طبقة مخزن خامات أولى","quantity":1,"unit_price":10,
+                     "discount_rate":0,"tax_rate":0,"item_id":return_wh_item_id,
+                     "variant_id":return_wh_variant_id,"warehouse_id":raw_wh},
+                    {"description":"طبقة مخزن خامات ثانية","quantity":1,"unit_price":14,
+                     "discount_rate":0,"tax_rate":0,"item_id":return_wh_item_id,
+                     "variant_id":return_wh_variant_id,"warehouse_id":raw_wh}
+                ]
+            }
+            return_purchase_draft = unpack_json(conn.execute(
+                "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                (company_a,json.dumps(return_purchase_payload))
+            ).fetchone()[0])
+            conn.execute(
+                "SELECT public.issue_invoice(%s,%s)",
+                (company_a,return_purchase_draft["id"])
+            )
+            return_source_line_id = conn.execute(
+                "SELECT id FROM public.invoice_lines WHERE invoice_id=%s ORDER BY id LIMIT 1",
+                (return_purchase_draft["id"],)
+            ).fetchone()[0]
+            warehouse_return = unpack_json(conn.execute(
+                "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                (company_a,json.dumps({
+                    "original_invoice_id":return_purchase_draft["id"],
+                    "issue_date":date.today().isoformat(),
+                    "notes":"اختبار عزل تكلفة المرتجع حسب المخزن",
+                    "idempotency_key":"purchase-return-warehouse-return-0001",
+                    "lines":[{"source_line_id":return_source_line_id,"quantity":1}]
+                }))
+            ).fetchone()[0])
+            return_movement = conn.execute("""
+                SELECT id,warehouse_id,quantity,total_cost
+                FROM public.stock_movements
+                WHERE company_id=%s AND source_type='invoice_return' AND source_id=%s
+            """,(company_a,warehouse_return["id"])).fetchone()
+            assert return_movement[1]==raw_wh
+            assert float(return_movement[2])==-1
+            assert abs(float(return_movement[3])-12.0)<0.0001, return_movement
+            return_consumption = conn.execute("""
+                SELECT layer.warehouse_id,consumption.quantity,
+                       consumption.unit_cost,consumption.total_cost
+                FROM public.stock_consumptions consumption
+                JOIN public.stock_layers layer ON layer.id=consumption.layer_id
+                WHERE consumption.movement_id=%s
+            """,(return_movement[0],)).fetchone()
+            assert return_consumption[0]==raw_wh, return_consumption
+            assert float(return_consumption[1])==1
+            assert abs(float(return_consumption[2])-12.0)<0.0001
+            assert abs(float(return_consumption[3])-12.0)<0.0001
+            remaining_by_warehouse = {
+                row[0]:(float(row[1]),float(row[2]))
+                for row in conn.execute("""
+                    SELECT warehouse_id,sum(quantity_remaining),
+                           sum(quantity_remaining*unit_cost)
+                    FROM public.stock_layers
+                    WHERE company_id=%s AND item_id=%s AND quantity_remaining>0
+                    GROUP BY warehouse_id
+                """,(company_a,return_wh_item_id)).fetchall()
+            }
+            assert remaining_by_warehouse[raw_wh]==(1.0,12.0), remaining_by_warehouse
+            assert remaining_by_warehouse[fg_wh]==(5.0,500.0), remaining_by_warehouse
+
         # Restore FIFO for the independent invoice-issue regression below.
         with conn.transaction():
             conn.execute("""
@@ -3742,6 +3945,226 @@ def main() -> None:
                 (downstream_movement_id,),
             ).fetchone()==(-1,20)
 
+            # The bootstrap must not advertise an imported sales invoice as
+            # editable while an active return references it. Roll back the
+            # complete probe so the surrounding FIFO regression fixture stays
+            # unchanged.
+            class _ManagerEditabilityProbeRollback(Exception):
+                pass
+
+            try:
+                with conn.transaction():
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    return_probe_payload={
+                        "original_invoice_id":manager_edit_invoice_id,
+                        "issue_date":date.today().isoformat(),
+                        "notes":"Manager editability probe",
+                        "idempotency_key":"manager-editability-active-return-probe",
+                        "lines":[{"source_line_id":manager_edit_line_id,"quantity":1}],
+                    }
+                    conn.execute(
+                        "SELECT public.create_invoice_return(%s,%s::jsonb)",
+                        (company_a,json.dumps(return_probe_payload)),
+                    )
+                    return_probe_bootstrap=unpack_json(conn.execute(
+                        "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                    ).fetchone()[0])
+                    return_probe_invoice=next(
+                        invoice for invoice in return_probe_bootstrap["invoices"]
+                        if int(invoice["id"])==int(manager_edit_invoice_id)
+                    )
+                    assert return_probe_invoice["manager_editable"] is False, (
+                        "An imported sales invoice with an active return was advertised as editable"
+                    )
+                    blocked_return_edit_payload=dict(manager_edit_payload)
+                    blocked_return_edit_payload["idempotency_key"]="manager-editability-active-return-rpc-block"
+                    try:
+                        with conn.transaction():
+                            conn.execute(
+                                "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                                (company_a,manager_edit_invoice_id,json.dumps(blocked_return_edit_payload)),
+                            )
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate=="55000", (exc.sqlstate,exc.diag.message_primary)
+                        assert "linked returns" in (exc.diag.message_primary or "")
+                    else:
+                        raise AssertionError(
+                            "The server accepted editing an imported invoice with an active return"
+                        )
+                    raise _ManagerEditabilityProbeRollback()
+            except _ManagerEditabilityProbeRollback:
+                pass
+
+            # A separate dependent invoice line must also block editing even
+            # when it does not set invoices.return_of_id.
+            try:
+                with conn.transaction():
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    dependent_probe_payload=dict(manager_edit_payload)
+                    dependent_probe_payload["idempotency_key"]="manager-editability-dependent-line-probe"
+                    dependent_probe_line=dict(manager_edit_payload["lines"][0])
+                    dependent_probe_line.pop("source_line_id",None)
+                    dependent_probe_line.update(
+                        description="Dependent line probe",quantity=1,unit_price=1,
+                        discount_rate=0,tax_rate=0,
+                    )
+                    dependent_probe_payload["lines"]=[dependent_probe_line]
+                    dependent_probe=unpack_json(conn.execute(
+                        "SELECT public.create_invoice_draft(%s,%s::jsonb)",
+                        (company_a,json.dumps(dependent_probe_payload)),
+                    ).fetchone()[0])
+                    # This direct linkage is test-fixture setup, not an application
+                    # write; perform it as the migration owner, then restore the
+                    # authenticated role before exercising the public RPC.
+                    conn.execute("RESET ROLE")
+                    conn.execute(
+                        """UPDATE public.invoice_lines SET source_line_id=%s
+                           WHERE company_id=%s AND invoice_id=%s""",
+                        (manager_edit_line_id,company_a,dependent_probe["id"]),
+                    )
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    dependent_probe_bootstrap=unpack_json(conn.execute(
+                        "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                    ).fetchone()[0])
+                    dependent_probe_invoice=next(
+                        invoice for invoice in dependent_probe_bootstrap["invoices"]
+                        if int(invoice["id"])==int(manager_edit_invoice_id)
+                    )
+                    assert dependent_probe_invoice["manager_editable"] is False, (
+                        "An imported sales invoice with a dependent source line was advertised as editable"
+                    )
+                    blocked_edit_payload=dict(manager_edit_payload)
+                    blocked_edit_payload["idempotency_key"]="manager-editability-dependent-line-rpc-block"
+                    try:
+                        with conn.transaction():
+                            conn.execute(
+                                "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                                (company_a,manager_edit_invoice_id,json.dumps(blocked_edit_payload)),
+                            )
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate=="55000", (exc.sqlstate,exc.diag.message_primary)
+                        assert "linked returns" in (exc.diag.message_primary or "")
+                    else:
+                        raise AssertionError(
+                            "The server accepted editing an imported invoice with a dependent source line"
+                        )
+                    raise _ManagerEditabilityProbeRollback()
+            except _ManagerEditabilityProbeRollback:
+                pass
+
+            # A self-referencing source_line_id is malformed but must still
+            # be rejected by the bootstrap helper exactly as the write RPC does.
+            try:
+                with conn.transaction():
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    # Set up the malformed self-link as the migration owner;
+                    # restore authenticated before the bootstrap and RPC checks.
+                    conn.execute("RESET ROLE")
+                    conn.execute(
+                        """UPDATE public.invoice_lines SET source_line_id=id
+                           WHERE company_id=%s AND id=%s""",
+                        (company_a,manager_edit_line_id),
+                    )
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    self_link_bootstrap=unpack_json(conn.execute(
+                        "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                    ).fetchone()[0])
+                    self_link_invoice=next(
+                        invoice for invoice in self_link_bootstrap["invoices"]
+                        if int(invoice["id"])==int(manager_edit_invoice_id)
+                    )
+                    assert self_link_invoice["manager_editable"] is False, (
+                        "An imported sales invoice with a self-referencing source line was advertised as editable"
+                    )
+                    self_link_payload=dict(manager_edit_payload)
+                    self_link_payload["idempotency_key"]="manager-editability-self-link-rpc-block"
+                    try:
+                        with conn.transaction():
+                            conn.execute(
+                                "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                                (company_a,manager_edit_invoice_id,json.dumps(self_link_payload)),
+                            )
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate=="55000", (exc.sqlstate,exc.diag.message_primary)
+                        assert "linked returns" in (exc.diag.message_primary or "")
+                    else:
+                        raise AssertionError(
+                            "The server accepted editing an imported invoice with a self-referencing source line"
+                        )
+                    raise _ManagerEditabilityProbeRollback()
+            except _ManagerEditabilityProbeRollback:
+                pass
+
+            # A valid prior edit leaves a linked source-reversal/current-invoice pair;
+            # the read-only editability flag must continue to allow that safe state.
+            with conn.transaction():
+                conn.execute("SET LOCAL ROLE authenticated")
+                conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                valid_edit_bootstrap=unpack_json(conn.execute(
+                    "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                ).fetchone()[0])
+                valid_edit_invoice=next(
+                    invoice for invoice in valid_edit_bootstrap["invoices"]
+                    if int(invoice["id"])==int(manager_edit_invoice_id)
+                )
+                assert valid_edit_invoice["manager_editable"] is True, (
+                    "A validly edited Manager.io invoice was incorrectly hidden from the edit action"
+                )
+
+            # A balanced imported invoice that was edited through a valid reversal
+            # remains editable, but an unbalanced current journal must be hidden and
+            # rejected by the write RPC before it can be changed again.
+            try:
+                with conn.transaction():
+                    conn.execute("RESET ROLE")
+                    current_manager_journal_id=conn.execute(
+                        "SELECT journal_entry_id FROM public.invoices WHERE id=%s AND company_id=%s",
+                        (manager_edit_invoice_id,company_a),
+                    ).fetchone()[0]
+                    changed_journal_line=conn.execute("""
+                        UPDATE public.journal_lines
+                        SET debit=debit+1
+                        WHERE id=(
+                          SELECT id FROM public.journal_lines
+                          WHERE company_id=%s AND entry_id=%s AND debit>0
+                          ORDER BY id LIMIT 1
+                        )
+                        RETURNING id
+                    """,(company_a,current_manager_journal_id)).fetchone()
+                    assert changed_journal_line is not None, "The imported invoice journal must have a debit line"
+                    conn.execute("SET LOCAL ROLE authenticated")
+                    conn.execute("SELECT set_config('request.jwt.claim.sub', %s, true)",(str(user_a),))
+                    unbalanced_bootstrap=unpack_json(conn.execute(
+                        "SELECT public.factory_load_bootstrap(%s)",(company_a,)
+                    ).fetchone()[0])
+                    unbalanced_invoice=next(
+                        invoice for invoice in unbalanced_bootstrap["invoices"]
+                        if int(invoice["id"])==int(manager_edit_invoice_id)
+                    )
+                    assert unbalanced_invoice["manager_editable"] is False, (
+                        "An imported invoice with an unbalanced current journal was advertised as editable"
+                    )
+                    unbalanced_payload=dict(manager_edit_payload)
+                    unbalanced_payload["idempotency_key"]="manager-editability-unbalanced-journal-rpc-block"
+                    try:
+                        conn.execute(
+                            "SELECT public.update_invoice_draft(%s,%s,%s::jsonb)",
+                            (company_a,manager_edit_invoice_id,json.dumps(unbalanced_payload)),
+                        )
+                    except psycopg.Error as exc:
+                        assert exc.sqlstate=="55000", (exc.sqlstate,exc.diag.message_primary)
+                        assert "not balanced" in (exc.diag.message_primary or "")
+                    else:
+                        raise AssertionError(
+                            "The server accepted editing an imported invoice with an unbalanced current journal"
+                        )
+                    raise _ManagerEditabilityProbeRollback()
+            except _ManagerEditabilityProbeRollback:
+                pass
+
             # Clean up only the isolated regression fixture.
             with conn.transaction():
                 conn.execute("RESET ROLE")
@@ -4276,7 +4699,7 @@ def main() -> None:
             viewer_contacts = conn.execute(
                 "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_a,)
             ).fetchone()[0]
-            assert viewer_contacts == 2, "Viewer should retain read-only access to the existing customer and supplier"
+            assert viewer_contacts == 3, "Viewer should retain read-only access to the customer and both suppliers, including the warehouse-return fixture"
             viewer_invoice_payload = {
                 "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
                 "idempotency_key": "viewer-invoice-create-0001",

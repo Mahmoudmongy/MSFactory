@@ -15,8 +15,8 @@
  * translated through `serverRef()` first, so a document can reference a partner
  * created a moment ago.
  */
-import { apiJson } from './supabase.js?v=28';
-import { hydrateLegacyState } from './read-bridge.js?v=16';
+import { apiJson } from './supabase.js?v=30';
+import { hydrateLegacyState } from './read-bridge.js?v=17';
 import { createWriteQueue } from './write-bridge-queue.mjs';
 
 /** The database id behind a legacy row (local ids live in ``cloudId``). */
@@ -47,6 +47,13 @@ const writeQueue = createWriteQueue({
 // when users save from multiple workspace tabs at once.
 let uiMutationPending = Promise.resolve();
 function serializeUiMutation(task) {
+  // Keep the already-hydrated state available for browsing, but never start an
+  // optimistic mutation while the browser is offline. The queue is in-memory
+  // only and must not retain a write for a later replay.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    notify('انقطع الاتصال بالإنترنت. يمكنك تصفح البيانات، لكن الحفظ والتعديل والحذف متوقفة حتى عودة الاتصال.');
+    return Promise.resolve(false);
+  }
   const operation = uiMutationPending.then(task, task);
   uiMutationPending = operation.catch(() => {});
   return operation;
@@ -625,10 +632,12 @@ function wrapDocumentDelete() {
         if (hasActivePayment) {
           return notify('اعكس سندات القبض أو الدفع المخصصة لهذه الفاتورة أولاً، ثم أعد الإلغاء.');
         }
-        const hasActiveReturn = (state.docs || []).some(row =>
-          String(row.originalId || 0) === String(invoice.id)
-          && String(row.st || row.status || '').toLowerCase() === 'issued'
-        );
+        const hasActiveReturn = typeof window.factoryHasActiveInvoiceReturn === 'function'
+          ? window.factoryHasActiveInvoiceReturn(invoice, state)
+          : (state.docs || []).some(row =>
+              String(row.originalId || row.returnOfId || row.return_of_id || 0) === String(invoice.id)
+              && String(row.st ?? row.status ?? '').toLowerCase() !== 'void'
+            );
         if (hasActiveReturn) {
           return notify('لا يمكن إلغاء الفاتورة قبل عكس أو تصحيح المرتجع النشط.');
         }
@@ -1482,6 +1491,52 @@ function wrapScreenVisibilitySave() {
     window[name] = wrapped;
   }
 }
+  window.__factoryInventoryMutation = (path, method, payload = {}) => serializeUiMutation(async () => {
+    const { data, error } = await json(path, method, payload);
+    if (error) throw error;
+    return data;
+  });
+
+  window.__factoryCreateItemGroup = async (payload) => {
+    const data = await window.__factoryInventoryMutation('/inventory/groups', 'POST', payload);
+    if (data === false) return false;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row?.id) throw new Error('لم يتم استلام المجموعة الجديدة من قاعدة البيانات');
+    const state = window.__factoryGetState?.() || {};
+    state.itemGroups = Array.isArray(state.itemGroups) ? state.itemGroups : [];
+    if (!state.itemGroups.some((group) => Number(group.id) === Number(row.id))) state.itemGroups.push(row);
+    return row;
+  };
+
+  window.__factoryUpdateItemGroup = async (payload) => {
+    const id = Number(payload?.id);
+    if (!id) throw new Error('معرّف المجموعة غير صحيح');
+    const data = await window.__factoryInventoryMutation('/inventory/groups/' + id, 'PATCH', {
+      name: String(payload?.name || '').trim(),
+      parent_id: payload?.parent_id ? Number(payload.parent_id) : null,
+    });
+    if (data === false) return false;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row?.id) throw new Error('لم يتم تأكيد تعديل المجموعة من قاعدة البيانات');
+    const state = window.__factoryGetState?.() || {};
+    state.itemGroups = Array.isArray(state.itemGroups) ? state.itemGroups : [];
+    const index = state.itemGroups.findIndex((group) => Number(group.id) === id);
+    if (index >= 0) state.itemGroups[index] = row;
+    else state.itemGroups.push(row);
+    return row;
+  };
+
+  window.__factoryDeleteItemGroup = async (groupId) => {
+    const id = Number(groupId);
+    if (!id) throw new Error('معرّف المجموعة غير صحيح');
+    const data = await window.__factoryInventoryMutation('/inventory/groups/' + id, 'DELETE', {});
+    if (data === false) return false;
+    const state = window.__factoryGetState?.() || {};
+    state.itemGroups = (Array.isArray(state.itemGroups) ? state.itemGroups : [])
+      .filter((group) => Number(group.id) !== id);
+    return { id, deleted: true };
+  };
+
   wrapBizSave();
   wrapProfitMarginSave();
   wrapScreenVisibilitySave();

@@ -23,6 +23,9 @@ function factoryRenderSidebar(){
  document.title=S.name;
  cachePublicFactoryBranding();
  syncBrandIcons();
+ const topBrandLogo=$g("#top-brand-logo");if(topBrandLogo)topBrandLogo.src=brandLogo();
+ const topBrandName=$g("#top-brand-name");if(topBrandName)topBrandName.textContent=S.name||"MS Factory";
+ const topBrandSubtitle=$g("#top-brand-subtitle");if(topBrandSubtitle)topBrandSubtitle.textContent=LANGEN?"Factory management":"نظام إدارة المصنع";
  const cp=cloudProfile();
  if(cp&&!cp.is_admin){$g("#who").innerHTML='<option value="0">حساب الموظف</option>';$g("#who").disabled=true;}
  else{$g("#who").disabled=false;$g("#who").innerHTML=`<option value="0">الأدمن / Admin</option>`+U(S.emp,e=>`<option value="${e.id}" ${who==e.id?"selected":""}>${e.name}</option>`);}
@@ -42,17 +45,17 @@ function factoryRenderSidebar(){
  const sidebarSid=({sret:"sale",pret:"pur",py:"rc"})[openSid]||openSid;
  if(sidebarSid&&items.some(t=>t[0]===sidebarSid)){SB_LAST=sidebarSid;try{localStorage.setItem("factory-sidebar-last",SB_LAST)}catch(e){}}
  const cs=sidebarSid&&items.some(t=>t[0]===sidebarSid)?sidebarSid:(items.some(t=>t[0]===SB_LAST)?SB_LAST:tab);
- const renderLink=t=>`<a href="#" data-nav-id="${t[0]}" class="${t[0]==cs?"on":""}" ${t[0]==cs?'aria-current="page"':""}
+ const renderLink=t=>{const iconColor=t[1].match(/--icon-color:([^;"]+)/)?.[1]||"var(--chart-5)";return `<a href="#" data-nav-id="${t[0]}" class="${t[0]==cs?"on":""}" style="--nav-icon-color:${iconColor}" ${t[0]==cs?'aria-current="page"':""}
   onclick="handleNavClick(event, '${t[0]}')"
   ondblclick="event.preventDefault(); go('${t[0]}',0,true);"
   onauxclick="if(event.button==1){event.preventDefault(); go('${t[0]}',0,true);}"
   onmousedown="if(event.button==1) event.preventDefault()"
-><span class="nav-icon-tile" aria-hidden="true">${t[1]}</span><span class="nav-label">${t[2]}</span></a>`;
+><span class="nav-icon-tile" aria-hidden="true">${t[1]}</span><span class="nav-label">${t[2]}</span></a>`;};
  // Rebuilding the menu throws away the scroll position, which snapped the list
  // back to the top every time an icon was chosen. Keep the offset and only
  // bring the active link into view when it is actually out of sight.
  const prevScroll=$g("#sb .sb-nav-scroll")?.scrollTop||0;
- $g("#sb").innerHTML=`<span class="br"><img src="${brandLogo()}" alt="">${S.name}</span><div class="sb-nav-scroll">`+U(items,renderLink)+`</div><div class="sb-footer"><button type="button" class="sb-logout" onclick="signOutNow()" aria-label="${LANGEN?"Sign out":"خروج"}" title="${LANGEN?"Sign out":"خروج"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span>${LANGEN?"Sign out":"خروج"}</span></button></div>`;
+ $g("#sb").innerHTML=`<span class="br"><img src="${brandLogo()}" alt="">${S.name}</span><div class="sb-caption">${LANGEN?"MAIN MENU":"القائمة الرئيسية"}</div><div class="sb-nav-scroll">`+U(items,renderLink)+`</div><div class="sb-footer"><button type="button" class="sb-logout" onclick="signOutNow()" aria-label="${LANGEN?"Sign out":"خروج"}" title="${LANGEN?"Sign out":"خروج"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span>${LANGEN?"Sign out":"خروج"}</span></button></div>`;
  const scroller=$g("#sb .sb-nav-scroll");
  if(scroller){
   scroller.scrollTop=prevScroll;

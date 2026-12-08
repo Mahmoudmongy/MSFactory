@@ -15,7 +15,7 @@ function factoryRenderSettingsScreen(){
   {title:"الأدوات والملفات",items:[["print","قوالب الطباعة","tplForm()"],["import","استيراد من Excel","impForm()"]]},
   {title:"التسعير",items:[["margin","هامش الربح المقترح","pctForm()"]]}
  ];
- if(canManageManagerImport())groups[3].items.push(["manager","استيراد Manager.io","managerImportForm()"]);
+ if(canManageManagerImport()){groups[3].items.push(["manager","استيراد Manager.io","managerImportForm()"]);groups[3].items.push(["history","السجل التاريخي","openManagerHistory()"]);}
  if(canInstall()&&!isStandalone())groups[3].items.push(["install","تثبيت التطبيق","promptInstall()"]);
  const tile=t=>'<button type="button" class="tile" onclick="'+t[2]+'"><span class="tile-ico" style="--icon-color:'+icoColor(t[0])+'">'+ico(t[0])+'</span><span>'+t[1]+'</span></button>';
  return ph(N.set)+'<div class="factory-settings-groups">'+groups.map(group=>'<section class="factory-settings-group"><h3>'+group.title+'</h3><div class="tiles">'+U(group.items,tile)+'</div></section>').join('')+'</div>';

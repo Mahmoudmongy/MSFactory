@@ -42,7 +42,7 @@ function factoryRenderHomeScreen(){
  const sumType=(type)=> (S.accts||[]).filter(a=>a.t===type).reduce((n,a)=>n+bal(a.id,from,to),0);
  const sales=(S.accts||[]).filter(a=>a.k==="sales").reduce((n,a)=>n+bal(a.id,from,to),0);
  const income=sumType("I"),expenses=sumType("X"),profit=income-expenses;
- const cash=(S.accts||[]).filter(a=>a.cash).reduce((n,a)=>n+bal(a.id,"",to),0);
+ const cash=typeof window.factoryCashBalanceAt==="function"?window.factoryCashBalanceAt(to):(S.accts||[]).filter(a=>a.cash).reduce((n,a)=>n+bal(a.id,"",to),0);
  const receivables=(S.partners||[]).filter(p=>p.c).reduce((n,p)=>n+Math.max(0,pbal(p.id)),0);
  const payables=(S.partners||[]).filter(p=>p.s).reduce((n,p)=>n+Math.max(0,-pbal(p.id)),0);
  /* Purchases post to inventory, not to a "purchases" expense account, so the
@@ -124,30 +124,19 @@ function factoryRenderHomeScreen(){
   homeSectionBlocks(alerts,metrics,recentRows)
 }
 
-/* Built from the saved order so the display-order screen drives the bar.
-   The default order is the reading order the user asked for: export, period,
-   clear, then year/month/week/today. */
+/* Fixed shared reading order: export, clear, set period, year, month, week, today. */
 function homeActionButtons(from,to,open){
  const pressed=k=>{const range=rng(k,factoryPeriodOffset("home",k));return range[0]===from&&range[1]===to?"true":"false"};
  const html={
-  today:'<button type="button" class="g filter-quick-period" data-home-period="d" aria-pressed="'+pressed("d")+'" onclick="hpr(\'d\')">اليوم</button>',
-  week:'<button type="button" class="g filter-quick-period" data-home-period="w" aria-pressed="'+pressed("w")+'" onclick="hpr(\'w\')">الأسبوع</button>',
-  month:'<button type="button" class="g filter-quick-period" data-home-period="m" aria-pressed="'+pressed("m")+'" onclick="hpr(\'m\')">الشهر</button>',
-  year:'<button type="button" class="g filter-quick-period" data-home-period="y" aria-pressed="'+pressed("y")+'" onclick="hpr(\'y\')">السنة</button>',
-  period:'<button type="button" class="g home-period-toggle filter-date-toggle" aria-expanded="'+(open?'true':'false')+'" onclick="toggleHomePeriod(this)">'+(open?'إخفاء الفترة':'تحديد الفترة')+'</button>',
+  export:'<button type="button" class="g home-period-export" onclick="exportHomePeriod()">تصدير (Excel)</button>',
   clear:'<button type="button" class="g filter-clear" onclick="clearHomeFilters()">مسح الفلاتر</button>',
-  export:'<button type="button" class="g home-period-export" onclick="exportHomePeriod()">تصدير (Excel)</button>'
+  period:'<button type="button" class="g home-period-toggle filter-date-toggle" aria-expanded="'+(open?'true':'false')+'" onclick="toggleHomePeriod(this)">'+(open?'إخفاء الفترة':'تحديد الفترة')+'</button>',
+  year:'<button type="button" class="g filter-quick-period" data-home-period="y" aria-pressed="'+pressed("y")+'" onclick="hpr(\'y\')">السنة</button>',
+  month:'<button type="button" class="g filter-quick-period" data-home-period="m" aria-pressed="'+pressed("m")+'" onclick="hpr(\'m\')">الشهر</button>',
+  week:'<button type="button" class="g filter-quick-period" data-home-period="w" aria-pressed="'+pressed("w")+'" onclick="hpr(\'w\')">الأسبوع</button>',
+  today:'<button type="button" class="g filter-quick-period" data-home-period="d" aria-pressed="'+pressed("d")+'" onclick="hpr(\'d\')">اليوم</button>'
  };
- const prefs=readHomePrefs(),saved=(prefs.actionOrder||[]).filter(k=>html[k]);
- const legacyDefault=["today","week","month","period","clear","export"];
- const legacyDefaultWithYear=["today","week","month","year","period","clear","export"];
- const legacyRequested=["export","period","clear","month","week","today"];
- let order=saved.length?saved.slice():[];
- if(saved.join("|")===legacyDefault.join("|")||saved.join("|")===legacyDefaultWithYear.join("|"))order=[];
- else if(saved.join("|")===legacyRequested.join("|"))order=["export","period","clear","year","month","week","today"];
- for(const k of HOME_ACTION_ORDER)if(!order.includes(k))order.push(k);
- const hidden=prefs.actionHidden||{};
- return order.filter(k=>!hidden[k]).map(k=>html[k]).join("");
+ return [html.export,html.clear,html.period,html.year,html.month,html.week,html.today].join("");
 }
 
 function homeSectionBlocks(alerts,metrics,recentRows){
@@ -189,13 +178,6 @@ const HOME_METRIC_TITLES={
  avgInvoice:"متوسط الفاتورة",stockUnits:"وحدات المخزون"
 };
 const HOME_METRIC_ORDER=Object.keys(HOME_METRIC_TITLES);
-/* The seven period/action buttons are configurable too, so the layout screen
-   lists them beside the tiles. Keys match the DOM order the reader sees. */
-const HOME_ACTION_TITLES={
- export:"تصدير (Excel)",period:"تحديد الفترة",clear:"مسح الفلاتر",
- year:"السنة",month:"الشهر",week:"الأسبوع",today:"اليوم"
-};
-const HOME_ACTION_ORDER=Object.keys(HOME_ACTION_TITLES);
 const HOME_PREFS_KEY="factory-summary-layout";
 function readHomePrefs(){
  try{return JSON.parse(localStorage.getItem(HOME_PREFS_KEY)||"{}")||{};}
@@ -280,34 +262,5 @@ window.factorySummaryLayout={
   delete p.metricOrder;delete p.metricHidden;
   writeHomePrefs(p);
  },
- /* The period/action buttons are configurable on the same screen, so they need
-   the same four operations as the tiles. */
- actions(){
-  const p=readHomePrefs(),order=(p.actionOrder||[]).filter(k=>k in HOME_ACTION_TITLES);
-  for(const k of HOME_ACTION_ORDER)if(!order.includes(k))order.push(k);
-  return order;
- },
- actionTitles:()=>HOME_ACTION_TITLES,
- actionVisible:key=>!(readHomePrefs().actionHidden||{})[key],
- moveAction(key,dir){
-  const order=window.factorySummaryLayout.actions();
-  const i=order.indexOf(key),j=i+Number(dir);
-  if(i<0||j<0||j>=order.length)return;
-  order.splice(j,0,order.splice(i,1)[0]);
-  const p=readHomePrefs();p.actionOrder=order;writeHomePrefs(p);
- },
- /* Drag-and-drop needs to write a whole new order at once; the arrow buttons
-    only ever move one step, which is why they could get by with moveAction. */
- setActionOrder(keys){
-  const p=readHomePrefs();
-  p.actionOrder=(keys||[]).filter(k=>k in HOME_ACTION_TITLES);
-  writeHomePrefs(p);
- },
- setActionVisible(key,visible){
-  const p=readHomePrefs();p.actionHidden=p.actionHidden||{};
-  p.actionHidden[key]=!visible;writeHomePrefs(p);
- },
- resetActions(){
-  const p=readHomePrefs();delete p.actionOrder;delete p.actionHidden;writeHomePrefs(p);
- }
+
 };
