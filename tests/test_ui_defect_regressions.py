@@ -182,8 +182,10 @@ def test_inventory_screen_can_create_item_groups_through_existing_company_scoped
     assert 'onclick="itemGroupForm()"' in stock
     assert "function itemGroupForm()" in stock and "function saveItemGroup()" in stock
     assert "window.__factoryCreateItemGroup({name,parent_id})" in stock
-    assert "window.__factoryCreateItemGroup = (payload) => serializeUiMutation" in bridge
-    assert "json('/inventory/groups', 'POST', { name, parent_id: parentId })" in bridge
+    assert "window.__factoryInventoryMutation = (path, method, payload = {}) => serializeUiMutation(async () => {" in bridge
+    assert "window.__factoryCreateItemGroup = async (payload) => {" in bridge
+    assert "window.__factoryInventoryMutation('/inventory/groups', 'POST', payload)" in bridge
+    assert "path === '/inventory/groups' && method === 'POST'" in supabase
     assert "supabase.rpc('create_item_group'" in supabase
     assert "factory-item-group-form" in css
 
@@ -195,7 +197,7 @@ def test_invoice_discount_is_right_of_model_image_and_item_rows_are_compact():
     start = app.index('<div class="row doc-row doc-row-media')
     end = app.index('<div id="ls"></div>', start)
     media = app[start:end]
-    discount_layout = media[media.index(":`"):]
+    discount_layout = media[media.index(":`<div><label>"):]
     assert discount_layout.index("خصم مبيعات") < discount_layout.index('class="doc-media-field"')
     assert 'doc-row-media-return' in media
     assert 'D={t,lines:p.lines||[]' in app
@@ -227,7 +229,7 @@ def test_audit_log_uses_summary_style_period_filters_and_excel_export():
     assert "window.factoryCyclePeriod('audit',kind)" in audit
     assert "resetAuditPeriod();" in audit
     assert ".factory-audit-filter-actions{display:flex;flex:0 1 auto" in css
-    assert ".factory-audit-filter-actions .filter-clear{background:var(--filter-clear-bg)" in css
+    assert ".factory-audit-filter-actions>.filter-clear{background:var(--filter-clear-bg)" in css
 
 
 def test_manager_history_shortcut_is_moved_from_top_toolbar_to_settings():
@@ -263,7 +265,7 @@ def test_invoice_selectors_show_names_without_technical_or_parent_warehouse_labe
 def test_item_group_controls_require_the_same_permission_as_the_database_rpc():
     app = _read(APP_JS)
     stock = _read(LEGACY / "js" / "ui" / "screens" / "stock.js")
-    assert 'window.factoryCanManageItemGroups=()=>can("edit")&&(!cloudProfile()||cloudCan("item:manage")===true);' in app
+    assert 'window.factoryCanManageItemGroups=()=>cloudProfile()?cloudCan("item:manage")===true:can("edit");' in app
     assert "window.factoryCanManageItemGroups?.()??can(\"edit\")" in stock
     assert "window.__factoryCreateItemGroup({name,parent_id})" in stock
 
