@@ -557,6 +557,7 @@ def test_reference_active_navigation_uses_a_soft_brand_surface_and_filled_contro
     assert "border-color:var(--info-bd)" in active_nav
     assert "color:var(--brand-ink)" in active_nav
     assert "box-shadow:none" in active_nav
+    assert CSS.count("#sb a.on{") == 1, "sidebar active state must have one authoritative rule"
     assert_fill_and_text(
         rule(r"(?m)^button\{(?=[^}]*background:var\(--pr-fill\))([^}]*)\}")
     )
