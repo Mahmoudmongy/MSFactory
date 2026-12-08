@@ -44,7 +44,7 @@ def test_enhancements_asset_version_matches_the_service_worker_shell():
     assert "./css/dialogs.css?v=28" in index
     assert "./css/dialogs.css?v=28" in service_worker
     assert "./js/app.js?v=1848" in index
-    assert "./js/app.js?v=1847" in service_worker
+    assert "./js/app.js?v=1848" in service_worker
     assert "./js/ui/screens/home.js?v=23" in index
     assert "./js/ui/screens/home.js?v=23" in service_worker
     assert "./js/ui/screens/dashboard.js?v=25" in index
