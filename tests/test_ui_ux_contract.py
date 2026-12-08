@@ -1467,7 +1467,7 @@ def test_partner_statement_screen_shows_newest_movements_first_and_closing_total
     screen = ui[start:end]
     assert "const body=[...statement.rows].reverse().map(row=>" in screen
     assert screen.index("const body=") < screen.index("const closingRow=") < screen.index("const table=")
-    assert "+openingRow+closingRow+'</tbody></table></div>' in screen
+    assert "+openingRow+closingRow+'</tbody></table></div>'" in screen
 
 
 def test_partner_statement_party_kind_controls_due_direction_and_survives_period_actions() -> None:
@@ -1710,7 +1710,7 @@ def test_partner_statement_includes_payment_allocation_invoice_references() -> N
 
 def test_partner_statement_long_details_do_not_force_tall_rows() -> None:
     ui = read("legacy/js/ui/enhancements.js")
-    assert 'class="factory-partner-statement-description" title="'+ ' in ui
+    assert 'class="factory-partner-statement-description" title="' in ui
     css = read("legacy/css/msfactory-rebuild.css")
     assert ".factory-partner-statement-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;" in css
     assert "max-height:2.7em" in css
