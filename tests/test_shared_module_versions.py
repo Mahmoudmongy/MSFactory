@@ -36,9 +36,11 @@ def test_enhancements_asset_version_matches_the_service_worker_shell():
     service_worker = (ROOT / "legacy/sw.js").read_text(encoding="utf-8")
     assert "./js/ui/enhancements.js?v=27" in index
     assert "./js/ui/enhancements.js?v=27" in service_worker
-    assert "factory-v542" in service_worker
+    assert "factory-v543" in service_worker
     assert "./css/msfactory-rebuild.css?v=132" in index
     assert "./css/msfactory-rebuild.css?v=132" in service_worker
+    assert "./css/screens/dashboard.css?v=66" in index
+    assert "./css/screens/dashboard.css?v=66" in service_worker
     assert "./css/dialogs.css?v=28" in index
     assert "./css/dialogs.css?v=28" in service_worker
     assert "./js/app.js?v=1847" in index
