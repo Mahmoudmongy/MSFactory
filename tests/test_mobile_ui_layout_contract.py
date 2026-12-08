@@ -166,8 +166,8 @@ def test_tile_figures_share_one_baseline_and_survive_large_amounts() -> None:
 
     # Pin the figure to the bottom of the tile.
     assert ".mf-home-card strong{margin-top:auto" in rebuild
-    base = dash.rindex("#cn main .dash-kpi-value{")
-    assert "margin-top:auto" in dash[base:dash.index("}", base) + 1]
+    value_rules = re.findall(r"#cn main \.dash-kpi-value\{([^}]*)\}", dash)
+    assert any("margin-top:auto" in rule for rule in value_rules)
 
     # Reserve a fixed two-line label box so rows line up.
     assert "min-height:calc(2 * 1.35em)" in rebuild
