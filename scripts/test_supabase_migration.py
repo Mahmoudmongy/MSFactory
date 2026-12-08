@@ -4699,7 +4699,7 @@ def main() -> None:
             viewer_contacts = conn.execute(
                 "SELECT count(*) FROM public.contacts WHERE company_id=%s", (company_a,)
             ).fetchone()[0]
-            assert viewer_contacts == 2, "Viewer should retain read-only access to the existing customer and supplier"
+            assert viewer_contacts == 3, "Viewer should retain read-only access to the customer and both suppliers, including the warehouse-return fixture"
             viewer_invoice_payload = {
                 "kind": "sales", "contact_id": contact_id, "issue_date": date.today().isoformat(),
                 "idempotency_key": "viewer-invoice-create-0001",
