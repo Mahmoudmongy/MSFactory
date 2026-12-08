@@ -80,10 +80,10 @@ def test_home_summary_fits_two_rows_on_standard_phones() -> None:
 
 
 def test_dashboard_kpis_fit_two_rows_and_match_the_summary_tiles() -> None:
-    """The dashboard opens on data: ten figures in two rows, not four.
+    """Dashboard metrics follow the reference's two-column mobile / four-column desktop grid.
 
-    Tiles must also share the summary screen's metrics so both screens read as
-    one design rather than two densities.
+    Tiles also share the summary screen's typography and metric treatment while
+    retaining the dashboard's denser, responsive layout.
     """
     css = (ROOT / "legacy" / "css" / "screens" / "dashboard.css").read_text(encoding="utf-8")
 
@@ -264,8 +264,8 @@ def test_desktop_reuses_the_phone_tile_layout_instead_of_widening_it() -> None:
     desktop = dash[dash.index("@media(min-width:760px){"):]
     assert "repeat(4,minmax(0,1fr))" in desktop
     assert "repeat(5,minmax(0,1fr))" not in desktop
-    assert "min-height:143px" in css
-    assert "font-size:27px" in css
+    assert "min-height:143px" in dash
+    assert "font-size:27px" in dash
 
 
 def test_search_and_excel_share_one_row_with_matching_corners() -> None:
